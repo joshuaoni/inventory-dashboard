@@ -28,7 +28,9 @@ export const SideBar = () => {
   const isWorkstationsOpen =
     activeWorkstationId !== null || location.pathname === '/workstations';
   const isProjectsOpen =
-    activeProjectId !== null || location.pathname === '/projects' || location.pathname === '/';
+    activeProjectId !== null ||
+    location.pathname === '/projects' ||
+    location.pathname === '/';
 
   const handleProjectClick = (projectId: string) => {
     if (activeProjectId === projectId) {
@@ -198,8 +200,12 @@ export const SideBar = () => {
                     All Projects
                   </Text>
                   <Image
-                    src={isProjectsOpen || activeProjectId ? minusIcon : plusIcon}
-                    alt={isProjectsOpen || activeProjectId ? 'Collapse' : 'Expand'}
+                    src={
+                      isProjectsOpen || activeProjectId ? minusIcon : plusIcon
+                    }
+                    alt={
+                      isProjectsOpen || activeProjectId ? 'Collapse' : 'Expand'
+                    }
                     opacity={isProjectsOpen || activeProjectId ? 1 : 0.6}
                   />
                 </Flex>

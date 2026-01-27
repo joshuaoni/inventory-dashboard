@@ -56,7 +56,9 @@ export const Login = () => {
 
           <Text textDecoration="underline">Forgot password?</Text>
         </Flex>
-        <Meta4ERPButton onClick={() => {}}>Sign In</Meta4ERPButton>
+        <Meta4ERPButton width="100%" onClick={() => {}}>
+          Sign In
+        </Meta4ERPButton>
         <Text
           textDecoration="underline"
           my={4}

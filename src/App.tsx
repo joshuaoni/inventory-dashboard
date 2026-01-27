@@ -14,6 +14,7 @@ import { SuccessScreen } from './pages/SuccessScreen';
 import { ProjectPage } from './pages/ProjectPage';
 import { WorkstationsPage } from './pages/WorkstationsPage';
 import { WorkstationPage } from './pages/WorkstationPage';
+import { PersonnelsPage } from './pages/Personnels';
 
 // Layout
 import { Layout } from './components/Layout';
@@ -41,6 +42,7 @@ const appRoutes: RouteConfig[] = [
   { path: '/project/:projectId', element: <ProjectPage /> },
   { path: '/workstations', element: <WorkstationsPage /> },
   { path: '/workstation/:workstationId', element: <WorkstationPage /> },
+  { path: '/personnels', element: <PersonnelsPage /> },
 ];
 
 const queryClient = new QueryClient({

@@ -56,8 +56,8 @@ export const TransferOrderPopup = () => {
       <Box
         bg="white"
         color="#111723"
-        p={5}
-        h="685px"
+        // p={5}
+        h="720px"
         w="468px"
         spaceY={2}
         border="1px solid #D1D5DC"
@@ -65,8 +65,14 @@ export const TransferOrderPopup = () => {
         position="relative"
         onClick={(e) => e.stopPropagation()}
       >
-        <Flex justifyContent="space-between" alignItems="start" mb={2}>
-          <Box>
+        <Flex
+          borderBottom="1px solid #D1D5DC"
+          w="100%"
+          justifyContent="space-between"
+          alignItems="start"
+          mb={2}
+        >
+          <Box p={5}>
             <Text fontSize="22px" fontWeight={500}>
               Transfer Order Form
             </Text>
@@ -89,7 +95,7 @@ export const TransferOrderPopup = () => {
           </Box>
         </Flex>
 
-        <Box pt={5} spaceY={5}>
+        <Box p={5} spaceY={5}>
           <Box>
             <Text color="#111723" fontWeight={500}>
               Project description
@@ -113,6 +119,10 @@ export const TransferOrderPopup = () => {
               </Box>
             </Flex>
           </Box>
+
+          <Text color="#4A5565" fontSize="14px" fontWeight={500}>
+            Quantity printed
+          </Text>
 
           <Box bg="#F8F8F8" borderRadius={'xl'} border="1px solid #D1D5DC">
             <Text borderTopRadius={'xl'} bg="#D6EAF5" fontWeight={500} p={2}>

@@ -19,10 +19,8 @@ export const WorkstationPage = () => {
 
   // Filter projects that have this workstation
   // Match by checking if workstation name (without "Station") matches project workstation name
-  const workstationNameWithoutStation = workstation?.name.replace(
-    ' Station',
-    ''
-  ) || '';
+  const workstationNameWithoutStation =
+    workstation?.name.replace(' Station', '') || '';
 
   const allWorkstationProjects = useMemo(
     () =>
@@ -45,9 +43,7 @@ export const WorkstationPage = () => {
       return allWorkstationProjects;
     }
     if (activeTab === 'Pending') {
-      return allWorkstationProjects.filter(
-        (p) => p.status === 'In Progress'
-      );
+      return allWorkstationProjects.filter((p) => p.status === 'In Progress');
     }
     if (activeTab === 'Completed') {
       return allWorkstationProjects.filter((p) => p.status === 'Completed');
@@ -89,7 +85,9 @@ export const WorkstationPage = () => {
               key={tab}
               py={3}
               px={8}
-              borderRight={index < tabs.length - 1 ? '1px solid #D1D5DC' : 'none'}
+              borderRight={
+                index < tabs.length - 1 ? '1px solid #D1D5DC' : 'none'
+              }
               borderBottom={activeTab === tab ? 'none' : '1px solid #D1D5DC'}
               bg={activeTab === tab ? 'white' : '#F8F8F8'}
               cursor="pointer"
@@ -112,7 +110,8 @@ export const WorkstationPage = () => {
       >
         <Box mb={6}>
           <Text color="#4A5565" mb={2}>
-            Search {activeTab === 'All' ? 'all' : activeTab.toLowerCase()} projects
+            Search {activeTab === 'All' ? 'all' : activeTab.toLowerCase()}{' '}
+            projects
           </Text>
           <Meta4ERPInputField
             icon={searchIcon}
@@ -127,8 +126,8 @@ export const WorkstationPage = () => {
         ) : (
           <Box mt={8}>
             <Text color="#4A5565">
-              No {activeTab === 'All' ? '' : activeTab.toLowerCase()}{' '}
-              projects found for this workstation.
+              No {activeTab === 'All' ? '' : activeTab.toLowerCase()} projects
+              found for this workstation.
             </Text>
           </Box>
         )}
