@@ -7,6 +7,7 @@ import {
   assignStaffToStation,
   unassignStaffFromStation,
 } from '../../api/workstations';
+import { useAuthStore } from '../../store/authStore';
 
 export const AssignWorkstation = () => {
   const {
@@ -16,6 +17,7 @@ export const AssignWorkstation = () => {
     openSuccessPopup,
   } = usePersonnelStore();
   const { workstations, fetchWorkstations } = useWorkstationStore();
+  const token = useAuthStore((s) => s.token);
   const [selectedWorkstationIds, setSelectedWorkstationIds] = useState<
     string[]
   >([]);
@@ -23,8 +25,8 @@ export const AssignWorkstation = () => {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetchWorkstations();
-  }, [fetchWorkstations]);
+    if (token) fetchWorkstations(token);
+  }, [fetchWorkstations, token]);
 
   // Map current personnel workstations (names) to IDs for initial selection
   useEffect(() => {
@@ -62,17 +64,17 @@ export const AssignWorkstation = () => {
 
       // Make API calls for each change
       const assignPromises = stationsToAssign.map((stationId) =>
-        assignStaffToStation(stationId, userId)
+        assignStaffToStation(stationId, userId, token ?? undefined)
       );
       const unassignPromises = stationsToUnassign.map((stationId) =>
-        unassignStaffFromStation(stationId, userId)
+        unassignStaffFromStation(stationId, userId, token ?? undefined)
       );
 
       // Execute all API calls in parallel
       await Promise.all([...assignPromises, ...unassignPromises]);
 
       // Refresh personnel list to show updated workstations
-      await fetchPersonnels();
+      if (token) await fetchPersonnels(token);
 
       closeAssignWorkstationPopup();
 

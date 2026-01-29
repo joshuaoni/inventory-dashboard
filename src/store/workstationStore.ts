@@ -91,7 +91,7 @@ export const useWorkstationStore = create<WorkstationStore>((set) => ({
     try {
       // Fetch workstations, old aggregated activity, and new transfer-based activity in parallel
       const [workstationsResponse, activityResponse, transfersActivityResponse] = await Promise.all([
-        fetchAllWorkstations(),
+        fetchAllWorkstations(token),
         fetchStationsActivityAggregated(token).catch((err) => {
           console.error('Failed to fetch activity data:', err);
           return null;

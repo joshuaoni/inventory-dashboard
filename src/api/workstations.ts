@@ -19,13 +19,14 @@ export interface WorkstationsApiResponse {
   stations: StationApiResponse[];
 }
 
-export async function fetchAllWorkstations(): Promise<WorkstationsApiResponse> {
+export async function fetchAllWorkstations(token?: string): Promise<WorkstationsApiResponse> {
   const headers: HeadersInit = {
     'Content-Type': 'application/json',
   };
 
-  if (API_TOKEN) {
-    headers['Authorization'] = `Bearer ${API_TOKEN}`;
+  const authToken = token || API_TOKEN;
+  if (authToken) {
+    headers['Authorization'] = `Bearer ${authToken}`;
   }
 
   const response = await fetch(`${API_BASE_URL}/api/stations`, {
@@ -88,14 +89,16 @@ export interface AssignStaffResponse {
 
 export async function assignStaffToStation(
   stationId: string,
-  userId: string
+  userId: string,
+  token?: string
 ): Promise<AssignStaffResponse> {
   const headers: HeadersInit = {
     'Content-Type': 'application/json',
   };
 
-  if (API_TOKEN) {
-    headers['Authorization'] = `Bearer ${API_TOKEN}`;
+  const authToken = token || API_TOKEN;
+  if (authToken) {
+    headers['Authorization'] = `Bearer ${authToken}`;
   }
 
   const response = await fetch(
@@ -120,14 +123,16 @@ export async function assignStaffToStation(
 
 export async function unassignStaffFromStation(
   stationId: string,
-  userId: string
+  userId: string,
+  token?: string
 ): Promise<AssignStaffResponse> {
   const headers: HeadersInit = {
     'Content-Type': 'application/json',
   };
 
-  if (API_TOKEN) {
-    headers['Authorization'] = `Bearer ${API_TOKEN}`;
+  const authToken = token || API_TOKEN;
+  if (authToken) {
+    headers['Authorization'] = `Bearer ${authToken}`;
   }
 
   const response = await fetch(
