@@ -83,10 +83,10 @@ export const WorkstationProjectsTable = ({
     console.log('Selected project IDs:', selectedIds);
   };
 
-  // Show "Start Job" in "Incoming" tab (receives transfer)
-  // Show "Transfer" in "In Progress" tab (transfers to another station)
-  const shouldShowStartJob = activeTab === 'Incoming' && !isStaff;
-  const shouldShowTransfer = activeTab === 'In Progress' && !isStaff;
+  // Show "Start Job" in "Incoming" tab (receives transfer) - staff and managers
+  // Show "Transfer" in "In Progress" tab (transfers to another station) - staff and managers
+  const shouldShowStartJob = activeTab === 'Incoming';
+  const shouldShowTransfer = activeTab === 'In Progress';
 
   const actions: TableAction<Project>[] = [];
   
