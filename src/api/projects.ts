@@ -1,0 +1,145 @@
+const API_BASE_URL =
+  import.meta.env.VITE_API_BASE_URL ||
+  'https://inventory.createyourmeta-iv.com';
+const API_TOKEN = import.meta.env.VITE_API_TOKEN;
+
+export interface ProjectApiResponse {
+  _id: string;
+  projectName: string;
+  description?: string;
+  projectType?: string;
+  clientName?: string;
+  clientDetails?: string;
+  quantity?: number;
+  categories?: string[];
+  stations?: Array<{
+    station: string | { _id: string; name: string };
+    index: number;
+    quantity?: number; // Quantity at this station (calculated from transfers)
+  }>;
+  processes?: string[];
+  startDate?: string;
+  deadline?: string;
+  status?: 'Active' | 'In Progress' | 'Completed' | 'On Hold';
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface ProjectsApiResponse {
+  success?: boolean;
+  projects?: ProjectApiResponse[];
+  data?: ProjectApiResponse[];
+}
+
+export interface CreateProjectRequest {
+  projectName: string;
+  description?: string;
+  quantity?: number;
+  categories?: string[];
+  stations?: Array<{
+    station: string;
+    index: number;
+  }>;
+  startDate?: string;
+  deadline?: string;
+}
+
+export interface CreateProjectResponse {
+  success?: boolean;
+  message?: string;
+  project?: ProjectApiResponse;
+  data?: ProjectApiResponse;
+}
+
+export async function fetchAllProjects(token?: string): Promise<ProjectsApiResponse> {
+  const headers: HeadersInit = {
+    'Content-Type': 'application/json',
+  };
+
+  const authToken = token || API_TOKEN;
+  if (authToken) {
+    headers['Authorization'] = `Bearer ${authToken}`;
+  }
+
+  const response = await fetch(`${API_BASE_URL}/api/projects`, {
+    method: 'GET',
+    headers,
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(
+      errorData.message || `Failed to fetch projects: ${response.statusText}`
+    );
+  }
+
+  return response.json();
+}
+
+export async function createProject(
+  data: CreateProjectRequest,
+  token?: string
+): Promise<CreateProjectResponse> {
+  const headers: HeadersInit = {
+    'Content-Type': 'application/json',
+  };
+
+  const authToken = token || API_TOKEN;
+  if (authToken) {
+    headers['Authorization'] = `Bearer ${authToken}`;
+  }
+
+  const response = await fetch(`${API_BASE_URL}/api/projects`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(data),
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(
+      errorData.message || `Failed to create project: ${response.statusText}`
+    );
+  }
+
+  return response.json();
+}
+
+export interface ProjectsByStationApiResponse {
+  success: boolean;
+  projects: ProjectApiResponse[];
+  stationId: string;
+  count: number;
+}
+
+export async function fetchProjectsByStation(
+  stationId: string,
+  token?: string
+): Promise<ProjectsByStationApiResponse> {
+  const headers: HeadersInit = {
+    'Content-Type': 'application/json',
+  };
+
+  const authToken = token || API_TOKEN;
+  if (authToken) {
+    headers['Authorization'] = `Bearer ${authToken}`;
+  }
+
+  const response = await fetch(
+    `${API_BASE_URL}/api/projects/station/${stationId}`,
+    {
+      method: 'GET',
+      headers,
+    }
+  );
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(
+      errorData.message ||
+        `Failed to fetch projects by station: ${response.statusText}`
+    );
+  }
+
+  return response.json();
+}

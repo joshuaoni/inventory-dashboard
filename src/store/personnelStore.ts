@@ -1,16 +1,44 @@
 import { create } from 'zustand';
+import { fetchAllUsers, type UserApiResponse } from '../api/personnel';
 
 export interface Personnel {
   id: string;
   name: string;
   email: string;
   workstations: string[];
+  role?: 'STAFF' | 'MANAGER' | 'ADMIN';
+  department?: string;
+  isActive?: boolean;
 }
 
-interface PersonnelStore {
-  // State
-  personnels: Personnel[];
-}
+// Map API response to Personnel format
+const mapApiUserToPersonnel = (apiUser: UserApiResponse): Personnel => {
+  // Extract workstation names from API response
+  const workstations: string[] = apiUser.stations
+    ? apiUser.stations.map((station) => {
+        if (typeof station === 'string') {
+          return station;
+        }
+        return station.name || '';
+      })
+    : [];
+
+  // Combine firstName and lastName into name
+  const fullName = `${apiUser.firstName || ''} ${apiUser.lastName || ''}`.trim() || apiUser.email;
+
+  return {
+    id: apiUser._id,
+    name: fullName,
+    email: apiUser.email,
+    workstations,
+    role: apiUser.role,
+    department:
+      typeof apiUser.department === 'string'
+        ? apiUser.department
+        : apiUser.department?.name,
+    isActive: apiUser.isActive,
+  };
+};
 
 // Hardcoded personnel data - will be replaced with API endpoints later
 const initialPersonnels: Personnel[] = [
@@ -64,7 +92,92 @@ const initialPersonnels: Personnel[] = [
   },
 ];
 
-export const usePersonnelStore = create<PersonnelStore>(() => ({
+interface PersonnelStore {
+  // State
+  personnels: Personnel[];
+  isLoadingPersonnels: boolean;
+  personnelsError: string | null;
+  isDeletePopupOpen: boolean;
+  selectedPersonnelForDelete: Personnel | null;
+  isUpdateRolePopupOpen: boolean;
+  selectedPersonnelForUpdateRole: Personnel | null;
+  isAssignWorkstationPopupOpen: boolean;
+  selectedPersonnelForAssignWorkstation: Personnel | null;
+  isSuccessPopupOpen: boolean;
+  successPopupTitle: string;
+  successPopupDescription: string | null;
+
+  // Actions
+  fetchPersonnels: () => Promise<void>;
+  openDeletePopup: (personnel: Personnel) => void;
+  closeDeletePopup: () => void;
+  openUpdateRolePopup: (personnel: Personnel) => void;
+  closeUpdateRolePopup: () => void;
+  openAssignWorkstationPopup: (personnel: Personnel) => void;
+  closeAssignWorkstationPopup: () => void;
+  openSuccessPopup: (title: string, description?: string) => void;
+  closeSuccessPopup: () => void;
+}
+
+export const usePersonnelStore = create<PersonnelStore>((set) => ({
   // Initial state
-  personnels: initialPersonnels,
+  personnels: [], // Start with empty array, show loading instead of hardcoded data
+  isLoadingPersonnels: false,
+  personnelsError: null,
+  isDeletePopupOpen: false,
+  selectedPersonnelForDelete: null,
+  isUpdateRolePopupOpen: false,
+  selectedPersonnelForUpdateRole: null,
+  isAssignWorkstationPopupOpen: false,
+  selectedPersonnelForAssignWorkstation: null,
+  isSuccessPopupOpen: false,
+  successPopupTitle: '',
+  successPopupDescription: null,
+
+  // Actions
+  openDeletePopup: (personnel: Personnel) => {
+    set({ isDeletePopupOpen: true, selectedPersonnelForDelete: personnel });
+  },
+  closeDeletePopup: () => {
+    set({ isDeletePopupOpen: false, selectedPersonnelForDelete: null });
+  },
+  openUpdateRolePopup: (personnel: Personnel) => {
+    set({ isUpdateRolePopupOpen: true, selectedPersonnelForUpdateRole: personnel });
+  },
+  closeUpdateRolePopup: () => {
+    set({ isUpdateRolePopupOpen: false, selectedPersonnelForUpdateRole: null });
+  },
+  openAssignWorkstationPopup: (personnel: Personnel) => {
+    set({ isAssignWorkstationPopupOpen: true, selectedPersonnelForAssignWorkstation: personnel });
+  },
+  closeAssignWorkstationPopup: () => {
+    set({ isAssignWorkstationPopupOpen: false, selectedPersonnelForAssignWorkstation: null });
+  },
+  openSuccessPopup: (title: string, description?: string) => {
+    set({ isSuccessPopupOpen: true, successPopupTitle: title, successPopupDescription: description || null });
+  },
+  closeSuccessPopup: () => {
+    set({ isSuccessPopupOpen: false, successPopupTitle: '', successPopupDescription: null });
+  },
+  fetchPersonnels: async () => {
+    set({ isLoadingPersonnels: true, personnelsError: null });
+    try {
+      const response = await fetchAllUsers();
+      // Map API users to Personnel format
+      const mappedPersonnels = response.data.map(mapApiUserToPersonnel);
+      set({
+        personnels: mappedPersonnels,
+        isLoadingPersonnels: false,
+      });
+    } catch (error) {
+      set({
+        personnelsError:
+          error instanceof Error
+            ? error.message
+            : 'Failed to fetch personnels',
+        isLoadingPersonnels: false,
+      });
+      // Keep initial data on error
+    }
+  },
 }));

@@ -1,18 +1,81 @@
+import { useState, useEffect } from 'react';
 import { Box, Flex, Text, Textarea } from '@chakra-ui/react';
 import { Meta4ERPInputField } from '../ui/Meta4ERPInputField';
 import { Meta4ERPButton } from '../ui/Meta4ERPButton';
 import plusIcon from '../../assets/icons/plus.svg';
 import { Meta4ERPSelect } from '../ui/Meta4ERPSelect';
 import { useProjectStore } from '../../store';
+import { useWorkstationStore } from '../../store/workstationStore';
+import { useAuthStore } from '../../store/authStore';
 
 export const NewProjectPopup = () => {
-  const { closeNewProject } = useProjectStore();
+  const { closeNewProject, createNewProject, isCreatingProject, createProjectError } = useProjectStore();
+  const { workstations, fetchWorkstations } = useWorkstationStore();
+  const token = useAuthStore((s) => s.token);
+
+  const [projectName, setProjectName] = useState('');
+  const [description, setDescription] = useState('');
+  const [quantity, setQuantity] = useState('');
+  const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
+  const [selectedWorkstations, setSelectedWorkstations] = useState<string[]>([]);
+
+  useEffect(() => {
+    fetchWorkstations();
+  }, [fetchWorkstations]);
 
   const handleBackdropClick = (e: React.MouseEvent<HTMLDivElement>) => {
     if (e.target === e.currentTarget) {
       closeNewProject();
     }
   };
+
+  const handleSubmit = async () => {
+    if (!projectName.trim()) {
+      return;
+    }
+
+    try {
+      // Map selected workstation IDs to the format expected by API
+      const stations = selectedWorkstations.map((stationId, index) => ({
+        station: stationId,
+        index: index,
+      }));
+
+      await createNewProject(
+        {
+          projectName: projectName.trim(),
+          description: description.trim() || undefined,
+          quantity: quantity ? parseInt(quantity, 10) : undefined,
+          categories: selectedCategories.length > 0 ? selectedCategories : undefined,
+          stations: stations.length > 0 ? stations : undefined,
+        },
+        token || undefined
+      );
+
+      // Reset form
+      setProjectName('');
+      setDescription('');
+      setQuantity('');
+      setSelectedCategories([]);
+      setSelectedWorkstations([]);
+    } catch (error) {
+      // Error is handled by store
+      console.error('Failed to create project:', error);
+    }
+  };
+
+  // Prepare workstation options
+  const workstationOptions = workstations.map((ws) => ({
+    label: ws.name,
+    value: ws.id,
+  }));
+
+  // Category options (hardcoded for now, can be fetched from API later)
+  const categoryOptions = [
+    { label: 'Category 1', value: 'category-1' },
+    { label: 'Category 2', value: 'category-2' },
+    { label: 'Category 3', value: 'category-3' },
+  ];
 
   return (
     <Box
@@ -67,6 +130,8 @@ export const NewProjectPopup = () => {
             label="Project Name"
             type="text"
             placeholder="Name of project"
+            value={projectName}
+            onChange={(e) => setProjectName(e.target.value)}
           />
 
           <Box>
@@ -78,6 +143,8 @@ export const NewProjectPopup = () => {
               borderRadius="10px"
               p={2}
               h="100px"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
             />
           </Box>
 
@@ -87,6 +154,8 @@ export const NewProjectPopup = () => {
                 label="Quantity of products"
                 type="number"
                 placeholder="0"
+                value={quantity}
+                onChange={(e) => setQuantity(e.target.value)}
               />
             </Box>
 
@@ -95,11 +164,9 @@ export const NewProjectPopup = () => {
                 label="Category"
                 placeholder="Select category"
                 multiple
-                options={[
-                  { label: 'Category 1', value: 'category-1' },
-                  { label: 'Category 2', value: 'category-2' },
-                  { label: 'Category 3', value: 'category-3' },
-                ]}
+                options={categoryOptions}
+                value={selectedCategories}
+                onChange={(value) => setSelectedCategories(value as string[])}
               />
             </Box>
           </Flex>
@@ -108,15 +175,26 @@ export const NewProjectPopup = () => {
             label="Work stations"
             placeholder="Select work stations"
             multiple
-            options={[
-              { label: 'Work Station 1', value: 'workstation-1' },
-              { label: 'Work Station 2', value: 'workstation-2' },
-              { label: 'Work Station 3', value: 'workstation-3' },
-            ]}
+            options={workstationOptions}
+            value={selectedWorkstations}
+            onChange={(value) => setSelectedWorkstations(value as string[])}
           />
 
-          <Meta4ERPButton icon={plusIcon} width={'100%'} onClick={() => {}}>
-            Create new
+          {createProjectError && (
+            <Box>
+              <Text color="red.500" fontSize="14px">
+                {createProjectError}
+              </Text>
+            </Box>
+          )}
+
+          <Meta4ERPButton
+            icon={plusIcon}
+            width={'100%'}
+            onClick={handleSubmit}
+            disabled={isCreatingProject || !projectName.trim()}
+          >
+            {isCreatingProject ? 'Creating...' : 'Create new'}
           </Meta4ERPButton>
         </Box>
       </Box>

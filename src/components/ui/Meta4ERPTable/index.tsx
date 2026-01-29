@@ -11,9 +11,10 @@ export interface TableColumn<T> {
 }
 
 export interface TableAction<T> {
-  icon: ReactNode;
-  onClick: (item: T) => void;
+  icon?: ReactNode;
+  onClick: (item: T, event?: React.MouseEvent) => void;
   tooltip?: string;
+  render?: (item: T) => ReactNode;
 }
 
 export interface Meta4ERPTableProps<T> {
@@ -183,16 +184,25 @@ export function Meta4ERPTable<T extends object>({
                 {actions.length > 0 && (
                   <Table.Cell py={4}>
                     <Flex gap={2}>
-                      {actions.map((action, actionIndex) => (
-                        <Box
-                          key={actionIndex}
-                          cursor="pointer"
-                          onClick={() => action.onClick(item)}
-                          title={action.tooltip}
-                        >
-                          {action.icon}
-                        </Box>
-                      ))}
+                      {actions.map((action, actionIndex) => {
+                        if (action.render) {
+                          return (
+                            <Box key={actionIndex} title={action.tooltip}>
+                              {action.render(item)}
+                            </Box>
+                          );
+                        }
+                        return (
+                          <Box
+                            key={actionIndex}
+                            cursor="pointer"
+                            onClick={(e) => action.onClick(item, e)}
+                            title={action.tooltip}
+                          >
+                            {action.icon}
+                          </Box>
+                        );
+                      })}
                     </Flex>
                   </Table.Cell>
                 )}

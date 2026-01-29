@@ -5,13 +5,14 @@ import { useNavigate } from 'react-router-dom';
 import meta4logo from '../assets/meta4.png';
 import messageIcon from '../assets/icons/message-icon.svg';
 import { Meta4ERPInputField } from '../components/ui/Meta4ERPInputField';
-import { useAppDispatch, useAppSelector } from '../store/hooks';
-import { forgotPasswordAsync, clearError } from '../store/authSlice';
+import { useAuthStore } from '../store/authStore';
 
 export const ForgotPassword = () => {
   const navigate = useNavigate();
-  const dispatch = useAppDispatch();
-  const { isLoading, error } = useAppSelector((state) => state.auth);
+  const forgotPassword = useAuthStore((s) => s.forgotPassword);
+  const clearError = useAuthStore((s) => s.clearError);
+  const isLoading = useAuthStore((s) => s.isLoading);
+  const error = useAuthStore((s) => s.error);
 
   const [email, setEmail] = useState('');
   const [validationError, setValidationError] = useState<string | null>(null);
@@ -20,7 +21,7 @@ export const ForgotPassword = () => {
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setEmail(e.target.value);
     if (validationError) setValidationError(null);
-    if (error) dispatch(clearError());
+    if (error) clearError();
     if (isSuccess) setIsSuccess(false);
   };
 
@@ -42,14 +43,8 @@ export const ForgotPassword = () => {
     }
 
     try {
-      await dispatch(
-        forgotPasswordAsync({
-          email: email.trim(),
-        })
-      ).unwrap();
-
+      await forgotPassword({ email: email.trim() });
       setIsSuccess(true);
-      // Optionally navigate after a delay or show success message
     } catch (err) {
       console.error('Forgot password error:', err);
     }

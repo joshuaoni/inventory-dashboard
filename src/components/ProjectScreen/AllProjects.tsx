@@ -1,13 +1,41 @@
+import { useEffect } from 'react';
 import { Box, Flex, Text } from '@chakra-ui/react';
 import { Meta4ERPInputField } from '../ui/Meta4ERPInputField';
 import searchIcon from '../../assets/icons/search.svg';
 import { Meta4ERPButton } from '../ui/Meta4ERPButton';
 import plusIcon from '../../assets/icons/plus.svg';
 import { ProjectsTable } from './ProjectsTable';
+import { LoadingScreen } from '../LoadingScreen';
 import { useProjectStore } from '../../store';
+import { useAuthStore } from '../../store/authStore';
 
 export const AllProjects = () => {
-  const { openNewProject, projects } = useProjectStore();
+  const {
+    openNewProject,
+    projects,
+    fetchProjects,
+    isLoadingProjects,
+    projectsError,
+  } = useProjectStore();
+  const token = useAuthStore((s) => s.token);
+
+  useEffect(() => {
+    fetchProjects(token || undefined);
+  }, [fetchProjects, token]);
+
+  if (isLoadingProjects) {
+    return <LoadingScreen message="Loading projects..." />;
+  }
+
+  if (projectsError) {
+    return (
+      <Box>
+        <Text color="red.500" mb={4}>
+          Error: {projectsError}
+        </Text>
+      </Box>
+    );
+  }
 
   return (
     <Box>

@@ -5,13 +5,14 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import meta4logo from '../assets/meta4.png';
 import passwordIcon from '../assets/icons/password-icon.svg';
 import { Meta4ERPInputField } from '../components/ui/Meta4ERPInputField';
-import { useAppDispatch, useAppSelector } from '../store/hooks';
-import { resetPasswordAsync, clearError } from '../store/authSlice';
+import { useAuthStore } from '../store/authStore';
 
 export const SetPassword = () => {
   const navigate = useNavigate();
-  const dispatch = useAppDispatch();
-  const { isLoading, error } = useAppSelector((state) => state.auth);
+  const resetPassword = useAuthStore((s) => s.resetPassword);
+  const clearError = useAuthStore((s) => s.clearError);
+  const isLoading = useAuthStore((s) => s.isLoading);
+  const error = useAuthStore((s) => s.error);
   const [searchParams] = useSearchParams();
   const token = searchParams.get('token');
 
@@ -27,7 +28,7 @@ export const SetPassword = () => {
   const handleChange = (field: string) => (e: React.ChangeEvent<HTMLInputElement>) => {
     setFormData((prev) => ({ ...prev, [field]: e.target.value }));
     if (validationError) setValidationError(null);
-    if (error) dispatch(clearError());
+    if (error) clearError();
   };
 
   const handleSubmit = async (e: FormEvent) => {
@@ -54,14 +55,7 @@ export const SetPassword = () => {
     }
 
     try {
-      await dispatch(
-        resetPasswordAsync({
-          token,
-          newPassword: formData.newPassword,
-        })
-      ).unwrap();
-
-      // Navigate to login page after successful password reset
+      await resetPassword({ token, newPassword: formData.newPassword });
       navigate('/login');
     } catch (err) {
       console.error('Password reset error:', err);

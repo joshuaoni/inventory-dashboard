@@ -7,7 +7,6 @@ import projectsIcon from '../../assets/icons/projects.svg';
 import xCloseIcon from '../../assets/icons/x-close.svg';
 import { useProjectStore } from '../../store/projectStore';
 import { useAuthStore } from '../../store/authStore';
-import { useAppSelector } from '../../store/hooks';
 import { receiveTransfer, type TransferApiResponse } from '../../api/transfers';
 import { formatDateLong } from '../../utils/dateFormat';
 
@@ -22,9 +21,7 @@ export const StartJobPopup = () => {
     startJobWorkstationId,
   } = useProjectStore();
   const { openSuccessPopup } = useProjectStore();
-  const { token: authToken } = useAuthStore();
-  const { token: reduxToken } = useAppSelector((state) => state.auth);
-  const token = reduxToken || authToken;
+  const token = useAuthStore((s) => s.token);
   const queryClient = useQueryClient();
   const [isReceiving, setIsReceiving] = useState(false);
   const popupRef = useRef<HTMLDivElement>(null);

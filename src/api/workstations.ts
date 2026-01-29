@@ -1,0 +1,282 @@
+const API_BASE_URL =
+  import.meta.env.VITE_API_BASE_URL ||
+  'https://inventory.createyourmeta-iv.com';
+const API_TOKEN = import.meta.env.VITE_API_TOKEN;
+
+export interface StationApiResponse {
+  _id: string;
+  name: string;
+  location: string;
+  description: string;
+  category: string;
+  __v: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface WorkstationsApiResponse {
+  success: boolean;
+  stations: StationApiResponse[];
+}
+
+export async function fetchAllWorkstations(): Promise<WorkstationsApiResponse> {
+  const headers: HeadersInit = {
+    'Content-Type': 'application/json',
+  };
+
+  if (API_TOKEN) {
+    headers['Authorization'] = `Bearer ${API_TOKEN}`;
+  }
+
+  const response = await fetch(`${API_BASE_URL}/api/stations`, {
+    method: 'GET',
+    headers,
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(
+      errorData.message ||
+        `Failed to fetch workstations: ${response.statusText}`
+    );
+  }
+
+  return response.json();
+}
+
+export interface StationByIdApiResponse {
+  success: boolean;
+  station: StationApiResponse;
+}
+
+export async function fetchStationById(
+  stationId: string,
+  token?: string
+): Promise<StationByIdApiResponse> {
+  const headers: HeadersInit = {
+    'Content-Type': 'application/json',
+  };
+  const authToken = token || API_TOKEN;
+  if (authToken) {
+    headers['Authorization'] = `Bearer ${authToken}`;
+  }
+
+  const response = await fetch(`${API_BASE_URL}/api/stations/${stationId}`, {
+    method: 'GET',
+    headers,
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(
+      errorData.message ||
+        errorData.error ||
+        `Failed to fetch station: ${response.statusText}`
+    );
+  }
+  return response.json();
+}
+
+export interface AssignStaffRequest {
+  userId: string;
+}
+
+export interface AssignStaffResponse {
+  success: boolean;
+  message?: string;
+}
+
+export async function assignStaffToStation(
+  stationId: string,
+  userId: string
+): Promise<AssignStaffResponse> {
+  const headers: HeadersInit = {
+    'Content-Type': 'application/json',
+  };
+
+  if (API_TOKEN) {
+    headers['Authorization'] = `Bearer ${API_TOKEN}`;
+  }
+
+  const response = await fetch(
+    `${API_BASE_URL}/api/stations/${stationId}/assign-staff`,
+    {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ userId }),
+    }
+  );
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(
+      errorData.message ||
+        `Failed to assign staff to station: ${response.statusText}`
+    );
+  }
+
+  return response.json();
+}
+
+export async function unassignStaffFromStation(
+  stationId: string,
+  userId: string
+): Promise<AssignStaffResponse> {
+  const headers: HeadersInit = {
+    'Content-Type': 'application/json',
+  };
+
+  if (API_TOKEN) {
+    headers['Authorization'] = `Bearer ${API_TOKEN}`;
+  }
+
+  const response = await fetch(
+    `${API_BASE_URL}/api/stations/${stationId}/unassign-staff`,
+    {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ userId }),
+    }
+  );
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(
+      errorData.message ||
+        `Failed to unassign staff from station: ${response.statusText}`
+    );
+  }
+
+  return response.json();
+}
+
+/** Status aggregate from /api/projects/stations/activity/aggregated */
+export interface ActivityStatusAggregate {
+  count: number;
+  totalQuantity: number;
+}
+
+/** One station's activity from stationsActivity[] */
+export interface StationActivityItem {
+  station: { id: string; name: string; location?: string; category?: string };
+  aggregates: {
+    ACTIVE?: ActivityStatusAggregate;
+    PENDING?: ActivityStatusAggregate;
+    PAUSED?: ActivityStatusAggregate;
+    COMPLETED?: ActivityStatusAggregate;
+  };
+  summary: {
+    activeProjects: number;
+    pendingProjects: number;
+    pausedProjects: number;
+    completedProjects: number;
+    activeQuantity?: number;
+    [key: string]: number | undefined;
+  };
+  totals: { totalProjects: number; totalQuantity: number };
+}
+
+/** Response from /api/projects/stations/activity/aggregated */
+export interface StationsActivityAggregatedResponse {
+  success: boolean;
+  stationsActivity: StationActivityItem[];
+  overallAggregates?: Record<string, ActivityStatusAggregate>;
+  overallTotals?: { totalProjects: number; totalQuantity: number };
+}
+
+/** Flattened activity for store (maps API status names to UI names) */
+export interface StationActivityData {
+  stationId: string;
+  stationName?: string;
+  active: number;
+  inProgress: number;
+  completed: number;
+  onHold: number;
+  activeProjects: number;
+  pausedProjects: number;
+}
+
+export async function fetchStationsActivityAggregated(
+  token?: string
+): Promise<StationsActivityAggregatedResponse> {
+  const headers: HeadersInit = {
+    'Content-Type': 'application/json',
+  };
+
+  const authToken = token || API_TOKEN;
+  if (authToken) {
+    headers['Authorization'] = `Bearer ${authToken}`;
+  }
+
+  const response = await fetch(
+    `${API_BASE_URL}/api/projects/stations/activity/aggregated`,
+    {
+      method: 'GET',
+      headers,
+    }
+  );
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(
+      errorData.message ||
+        `Failed to fetch stations activity: ${response.statusText}`
+    );
+  }
+
+  return response.json();
+}
+
+export interface StationActivityByTransfersItem {
+  station: { id: string; name: string; location?: string; category?: string; code?: string; teamLead?: any };
+  counts: {
+    incoming: number;
+    inProgress: number;
+    completed: number;
+  };
+  totals: {
+    totalProjects: number;
+  };
+}
+
+export interface StationsActivityByTransfersResponse {
+  success: boolean;
+  stationsActivity: StationActivityByTransfersItem[];
+  overallTotals: {
+    incoming: number;
+    inProgress: number;
+    completed: number;
+    totalProjects: number;
+  };
+}
+
+export async function fetchStationsActivityByTransfers(
+  token?: string
+): Promise<StationsActivityByTransfersResponse> {
+  const headers: HeadersInit = {
+    'Content-Type': 'application/json',
+  };
+
+  const authToken = token || API_TOKEN;
+  if (authToken) {
+    headers['Authorization'] = `Bearer ${authToken}`;
+  }
+
+  const response = await fetch(
+    `${API_BASE_URL}/api/projects/stations/activity/transfers`,
+    {
+      method: 'GET',
+      headers,
+    }
+  );
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(
+      errorData.message ||
+        `Failed to fetch stations activity by transfers: ${response.statusText}`
+    );
+  }
+
+  return response.json();
+}

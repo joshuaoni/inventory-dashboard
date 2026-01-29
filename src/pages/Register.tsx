@@ -6,13 +6,14 @@ import meta4logo from '../assets/meta4.png';
 import messageIcon from '../assets/icons/message-icon.svg';
 import passwordIcon from '../assets/icons/password-icon.svg';
 import { Meta4ERPInputField } from '../components/ui/Meta4ERPInputField';
-import { useAppDispatch, useAppSelector } from '../store/hooks';
-import { registerUserAsync, clearError } from '../store/authSlice';
+import { useAuthStore } from '../store/authStore';
 
 export const Register = () => {
   const navigate = useNavigate();
-  const dispatch = useAppDispatch();
-  const { isLoading, error } = useAppSelector((state) => state.auth);
+  const register = useAuthStore((s) => s.register);
+  const clearError = useAuthStore((s) => s.clearError);
+  const isLoading = useAuthStore((s) => s.isLoading);
+  const error = useAuthStore((s) => s.error);
 
   const [formData, setFormData] = useState({
     firstName: '',
@@ -27,7 +28,7 @@ export const Register = () => {
   const handleChange = (field: string) => (e: React.ChangeEvent<HTMLInputElement>) => {
     setFormData((prev) => ({ ...prev, [field]: e.target.value }));
     if (validationError) setValidationError(null);
-    if (error) dispatch(clearError());
+    if (error) clearError();
   };
 
   const handleSubmit = async (e: FormEvent) => {
@@ -57,22 +58,17 @@ export const Register = () => {
     }
 
     try {
-      await dispatch(
-        registerUserAsync({
-          firstName: formData.firstName.trim(),
-          lastName: formData.lastName.trim(),
-          email: formData.email.trim(),
-          password: formData.password,
-          role: 'STAFF',
-          department: '',
-          stations: [],
-        })
-      ).unwrap();
-
-      // Navigate to login page after successful registration
+      await register({
+        firstName: formData.firstName.trim(),
+        lastName: formData.lastName.trim(),
+        email: formData.email.trim(),
+        password: formData.password,
+        role: 'STAFF',
+        department: '',
+        stations: [],
+      });
       navigate('/login');
     } catch (err) {
-    
       console.error('Registration error:', err);
     }
   };

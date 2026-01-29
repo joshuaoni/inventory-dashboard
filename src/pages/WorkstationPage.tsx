@@ -5,7 +5,6 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useWorkstationStore } from '../store/workstationStore';
 import { mapApiProjectToProject } from '../store/projectStore';
 import { useAuthStore } from '../store/authStore';
-import { useAppSelector } from '../store/hooks';
 import { WorkstationProjectsTable } from '../components/Workstations/WorkstationProjectsTable';
 import { LoadingScreen } from '../components/LoadingScreen';
 import searchIcon from '../assets/icons/search.svg';
@@ -39,7 +38,7 @@ export const WorkstationPage = () => {
   const navigate = useNavigate();
   const { workstations } = useWorkstationStore();
   const { currentUserProfile } = useAuthStore();
-  const { token } = useAppSelector((state) => state.auth);
+  const token = useAuthStore((s) => s.token);
   const [activeTab, setActiveTab] = useState('All');
 
   const workstationFromStore = workstations.find((ws) => ws.id === workstationId);

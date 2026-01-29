@@ -1,14 +1,15 @@
+import { useEffect } from 'react';
 import { Box, Flex, Text } from '@chakra-ui/react';
 import { Meta4ERPInputField } from '../ui/Meta4ERPInputField';
 import searchIcon from '../../assets/icons/search.svg';
-import { Meta4ERPButton } from '../ui/Meta4ERPButton';
-import plusIcon from '../../assets/icons/plus.svg';
 import {
   Meta4ERPTable,
   type TableColumn,
   type TableAction,
 } from '../ui/Meta4ERPTable';
+import { LoadingScreen } from '../LoadingScreen';
 import { usePersonnelStore, type Personnel } from '../../store/personnelStore';
+import { PersonnelActionsMenu } from './PersonnelActionsMenu';
 
 // 3-dots menu icon component
 const ThreeDotsIcon = () => (
@@ -65,7 +66,12 @@ const getColumns = (): TableColumn<Personnel>[] => [
 ];
 
 export const Personnels = () => {
-  const { personnels } = usePersonnelStore();
+  const { personnels, fetchPersonnels, isLoadingPersonnels, personnelsError } =
+    usePersonnelStore();
+
+  useEffect(() => {
+    fetchPersonnels();
+  }, [fetchPersonnels]);
 
   const handleSelectionChange = (selectedIds: string[]) => {
     console.log('Selected personnel IDs:', selectedIds);
@@ -73,14 +79,28 @@ export const Personnels = () => {
 
   const actions: TableAction<Personnel>[] = [
     {
-      icon: <ThreeDotsIcon />,
-      onClick: (item) => {
-        console.log('Action clicked for personnel:', item);
-        // Add action handler here (e.g., edit, delete, etc.)
-      },
+      icon: null, // Will be rendered by the table with popover
+      onClick: () => {}, // No-op, handled by popover
       tooltip: 'Actions',
+      render: (item) => (
+        <PersonnelActionsMenu personnel={item} trigger={<ThreeDotsIcon />} />
+      ),
     },
   ];
+
+  if (isLoadingPersonnels) {
+    return <LoadingScreen message="Loading personnels..." />;
+  }
+
+  if (personnelsError) {
+    return (
+      <Box>
+        <Text color="red.500" mb={4}>
+          Error: {personnelsError}
+        </Text>
+      </Box>
+    );
+  }
 
   return (
     <Box>
@@ -97,10 +117,6 @@ export const Personnels = () => {
           type="text"
           placeholder="Search for personnel"
         />
-
-        <Meta4ERPButton icon={plusIcon} bg="#D6EAF5" onClick={() => {}}>
-          Create Personnel
-        </Meta4ERPButton>
       </Flex>
 
       <Box>

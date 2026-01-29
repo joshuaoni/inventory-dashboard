@@ -8,7 +8,7 @@ import plusIcon from '../../assets/icons/plus.svg';
 import xCloseIcon from '../../assets/icons/x-close.svg';
 import { Meta4ERPSelect } from '../ui/Meta4ERPSelect';
 import { useProjectStore } from '../../store';
-import { useAppSelector } from '../../store/hooks';
+import { useAuthStore } from '../../store/authStore';
 import { createTransfer } from '../../api/transfers';
 import { fetchAllWorkstations } from '../../api/workstations';
 import type { StationApiResponse } from '../../api/workstations';
@@ -16,7 +16,7 @@ import type { StationApiResponse } from '../../api/workstations';
 export const TransferOrderPopup = () => {
   const { closeTransferOrder, openSuccessPopup, selectedProjectForStartJob } =
     useProjectStore();
-  const { token } = useAppSelector((state) => state.auth);
+  const token = useAuthStore((s) => s.token);
   const { workstationId } = useParams<{ workstationId: string }>();
   const queryClient = useQueryClient();
 

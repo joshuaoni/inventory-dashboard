@@ -7,13 +7,15 @@ import messageIcon from '../assets/icons/message-icon.svg';
 import passwordIcon from '../assets/icons/password-icon.svg';
 import { Meta4ERPButton } from '../components/ui/Meta4ERPButton';
 import { Meta4ERPInputField } from '../components/ui/Meta4ERPInputField';
-import { useAppDispatch, useAppSelector } from '../store/hooks';
-import { loginUserAsync, clearError } from '../store/authSlice';
+import { useAuthStore } from '../store/authStore';
 
 export const Login = () => {
   const navigate = useNavigate();
-  const dispatch = useAppDispatch();
-  const { isLoading, error } = useAppSelector((state) => state.auth);
+  const login = useAuthStore((s) => s.login);
+  const fetchCurrentUser = useAuthStore((s) => s.fetchCurrentUser);
+  const clearError = useAuthStore((s) => s.clearError);
+  const isLoading = useAuthStore((s) => s.isLoading);
+  const error = useAuthStore((s) => s.error);
 
   const [formData, setFormData] = useState({
     email: '',
@@ -26,7 +28,7 @@ export const Login = () => {
   const handleChange = (field: string) => (e: React.ChangeEvent<HTMLInputElement>) => {
     setFormData((prev) => ({ ...prev, [field]: e.target.value }));
     if (validationError) setValidationError(null);
-    if (error) dispatch(clearError());
+    if (error) clearError();
   };
 
   const handleCheckboxChange = (checked: boolean) => {
@@ -48,14 +50,12 @@ export const Login = () => {
     }
 
     try {
-      await dispatch(
-        loginUserAsync({
-          email: formData.email.trim(),
-          password: formData.password,
-        })
-      ).unwrap();
+      const result = await login({
+        email: formData.email.trim(),
+        password: formData.password,
+      });
 
-      // Navigate to dashboard after successful login
+      await fetchCurrentUser(result.token ?? undefined);
       navigate('/dashboard');
     } catch (err) {
       console.error('Login error:', err);
