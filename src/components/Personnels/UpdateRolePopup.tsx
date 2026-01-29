@@ -2,31 +2,40 @@ import { useState } from 'react';
 import { Box, Button, Flex, Text } from '@chakra-ui/react';
 import { Meta4ERPSelect } from '../ui/Meta4ERPSelect';
 import { usePersonnelStore } from '../../store/personnelStore';
+import { useAuthStore } from '../../store/authStore';
+import { updateUserRole } from '../../api/personnel';
 
 export const UpdateRolePopup = () => {
   const {
     closeUpdateRolePopup,
     selectedPersonnelForUpdateRole,
     openSuccessPopup,
+    fetchPersonnels,
   } = usePersonnelStore();
+  const token = useAuthStore((s) => s.token);
   const [selectedRole, setSelectedRole] = useState<string>(
     selectedPersonnelForUpdateRole?.role || ''
   );
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const handleUpdate = async () => {
+    if (!selectedPersonnelForUpdateRole || !selectedRole || !token) return;
+    setError(null);
+    setIsSubmitting(true);
     try {
-      console.log(
-        'Updating role for personnel:',
-        selectedPersonnelForUpdateRole
+      await updateUserRole(
+        selectedPersonnelForUpdateRole.id,
+        selectedRole as 'STAFF' | 'MANAGER' | 'ADMIN',
+        token
       );
-      console.log('New role:', selectedRole);
-      // TODO: Implement update role API call
-      // For now, just show success
       closeUpdateRolePopup();
-      // Show success popup
       openSuccessPopup('Role updated successfully');
-    } catch (error) {
-      console.error('Failed to update role:', error);
+      await fetchPersonnels(token);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to update role');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -89,6 +98,12 @@ export const UpdateRolePopup = () => {
           />
         </Box>
 
+        {error && (
+          <Text color="red.500" fontSize="sm" mb={3}>
+            {error}
+          </Text>
+        )}
+
         <Flex gap={3} w="100%">
           <Button
             flex={1}
@@ -99,6 +114,7 @@ export const UpdateRolePopup = () => {
             bg="transparent"
             _hover={{ bg: '#F8F8F8' }}
             onClick={closeUpdateRolePopup}
+            disabled={isSubmitting}
           >
             Cancel
           </Button>
@@ -111,11 +127,11 @@ export const UpdateRolePopup = () => {
             py={3}
             _hover={{ bg: '#0A0E14' }}
             onClick={handleUpdate}
-            disabled={!selectedRole}
-            opacity={selectedRole ? 1 : 0.5}
-            cursor={selectedRole ? 'pointer' : 'not-allowed'}
+            disabled={!selectedRole || isSubmitting}
+            opacity={selectedRole && !isSubmitting ? 1 : 0.5}
+            cursor={selectedRole && !isSubmitting ? 'pointer' : 'not-allowed'}
           >
-            Update
+            {isSubmitting ? 'Updating...' : 'Update'}
           </Button>
         </Flex>
       </Box>
