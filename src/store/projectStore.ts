@@ -1,6 +1,13 @@
 import { create } from 'zustand';
+import {
+  fetchAllProjects,
+  createProject,
+  type ProjectApiResponse,
+  type CreateProjectRequest,
+} from '../api/projects';
 
 export interface Workstation {
+  id: string;
   name: string;
   quantity: number;
 }
@@ -14,138 +21,368 @@ export interface Project {
   workstations: Workstation[];
   status: 'Active' | 'In Progress' | 'Completed' | 'On Hold';
   // Additional fields for project overview
+  description?: string;
   lineOperator?: string;
   createdDate?: string;
   confirmationDate?: string;
   currentStage?: string;
 }
 
+// Map API response to Project format
+export const mapApiProjectToProject = (apiProject: ProjectApiResponse): Project => {
+  // Extract workstations from API response
+  // Backend now includes all stations (initially assigned + via transfers) with quantities
+  const workstations: Workstation[] = apiProject.stations
+    ? apiProject.stations
+        .sort((a, b) => (a.index || 999) - (b.index || 999))
+        .map((station) => {
+          const stationId =
+            typeof station.station === 'string'
+              ? station.station
+              : station.station?._id || '';
+          const stationName =
+            typeof station.station === 'string'
+              ? ''
+              : station.station?.name || '';
+          // Use quantity from API if available (backend now calculates it)
+          const quantity = (station as any).quantity !== undefined 
+            ? (station as any).quantity 
+            : 0;
+          return {
+            id: stationId,
+            name: stationName,
+            quantity: quantity,
+          };
+        })
+        .filter((ws) => ws.name) // Filter out stations without names (shouldn't happen, but safety check)
+    : [];
+
+  // Generate ID tag from project name or use a default
+  const generateIdTag = (name: string, id: string): string => {
+    if (!name) {
+      return `PRJ-${id.slice(-6).toUpperCase()}`;
+    }
+    const words = name.split(' ').filter((w) => w.length > 0);
+    const initials = words
+      .map((word) => word[0])
+      .join('')
+      .toUpperCase()
+      .slice(0, 3);
+    const num = id.slice(-3).toUpperCase();
+    return `PRJ-${initials || 'PRO'}${num}`;
+  };
+
+  // Determine status from API or default to Active
+  const determineStatus = ():
+    | 'Active'
+    | 'In Progress'
+    | 'Completed'
+    | 'On Hold' => {
+    // Use status from API if available
+    if (apiProject.status) {
+      return apiProject.status;
+    }
+    // Default to Active if not available
+    return 'Active';
+  };
+
+  return {
+    id: apiProject._id,
+    name: apiProject.projectName || apiProject._id,
+    idTag: generateIdTag(apiProject.projectName || '', apiProject._id),
+    quantity: apiProject.quantity || 0,
+    dateStarted: apiProject.startDate || apiProject.createdAt,
+    workstations,
+    status: determineStatus(),
+    description: apiProject.description,
+    lineOperator: undefined, // Can be fetched separately if available
+    createdDate: apiProject.createdAt
+      ? new Date(apiProject.createdAt).toLocaleDateString('en-GB', {
+          day: 'numeric',
+          month: 'long',
+          year: 'numeric',
+        })
+      : undefined,
+    confirmationDate: apiProject.createdAt
+      ? new Date(apiProject.createdAt).toLocaleDateString('en-GB', {
+          day: 'numeric',
+          month: 'long',
+          year: 'numeric',
+        })
+      : undefined,
+    currentStage: '1st stage of production', // Default, can be calculated based on stations
+  };
+};
+
 interface ProjectStore {
   // State
   isNewProjectOpen: boolean;
   isTransferOrderOpen: boolean;
+  isStartJobPopupOpen: boolean;
+  selectedProjectForStartJob: Project | null;
+  startJobPopupPosition: { top: number; right: number } | null;
+  startJobActiveTab: string;
+  startJobIncomingTransfers: any[];
+  startJobWorkstationId: string | undefined;
   projects: Project[];
+  isLoadingProjects: boolean;
+  projectsError: string | null;
+  isCreatingProject: boolean;
+  createProjectError: string | null;
+  isSuccessPopupOpen: boolean;
+  successPopupTitle: string;
+  successPopupDescription: string | null;
 
   // Actions
   openNewProject: () => void;
   closeNewProject: () => void;
   openTransferOrder: () => void;
   closeTransferOrder: () => void;
+  openStartJobPopup: (
+    project: Project,
+    event: React.MouseEvent,
+    activeTab?: string,
+    incomingTransfers?: any[],
+    workstationId?: string
+  ) => void;
+  closeStartJobPopup: (preserveProjectForTransfer?: boolean) => void;
+  setProjectForTransfer: (project: Project) => void;
   getProjectById: (id: string) => Project | undefined;
+  fetchProjects: (token?: string) => Promise<void>;
+  createNewProject: (
+    data: CreateProjectRequest,
+    token?: string
+  ) => Promise<void>;
+  openSuccessPopup: (title: string, description?: string) => void;
+  closeSuccessPopup: () => void;
 }
 
-// Hardcoded project data - will be replaced with API endpoints later
-const initialProjects: Project[] = [
-  {
-    id: '1',
-    name: 'Wema Bank Job',
-    idTag: 'PRJ-001',
-    quantity: 150,
-    dateStarted: '2025-01-10',
-    workstations: [
-      { name: 'Assembly', quantity: 12 },
-      { name: 'Welding', quantity: 8 },
-    ],
-    status: 'Active',
-    lineOperator: 'Marvellous Adesanya',
-    createdDate: '12th January 2026',
-    confirmationDate: '12th January 2026',
-    currentStage: '1st stage of production',
-  },
-  {
-    id: '2',
-    name: 'Offshore Drilling Rig',
-    idTag: 'PRJ-002',
-    quantity: 75,
-    dateStarted: '2025-01-05',
-    workstations: [
-      { name: 'Fabrication', quantity: 15 },
-      { name: 'QC', quantity: 3 },
-    ],
-    status: 'In Progress',
-    lineOperator: 'John Doe',
-    createdDate: '5th January 2026',
-    confirmationDate: '5th January 2026',
-    currentStage: '2nd stage of production',
-  },
-  {
-    id: '3',
-    name: 'Solar Farm Installation',
-    idTag: 'PRJ-003',
-    quantity: 500,
-    dateStarted: '2024-12-15',
-    workstations: [
-      { name: 'Electrical', quantity: 25 },
-      { name: 'Assembly', quantity: 40 },
-    ],
-    status: 'Completed',
-    lineOperator: 'Jane Smith',
-    createdDate: '15th December 2025',
-    confirmationDate: '15th December 2025',
-    currentStage: 'Completed',
-  },
-  {
-    id: '4',
-    name: 'Highway Expansion',
-    idTag: 'PRJ-004',
-    quantity: 200,
-    dateStarted: '2025-01-18',
-    workstations: [
-      { name: 'Concrete', quantity: 18 },
-      { name: 'Paving', quantity: 22 },
-    ],
-    status: 'Active',
-    lineOperator: 'Mike Johnson',
-    createdDate: '18th January 2026',
-    confirmationDate: '18th January 2026',
-    currentStage: '1st stage of production',
-  },
-  {
-    id: '5',
-    name: 'Warehouse Automation',
-    idTag: 'PRJ-005',
-    quantity: 30,
-    dateStarted: '2025-01-12',
-    workstations: [
-      { name: 'Robotics', quantity: 5 },
-      { name: 'Software', quantity: 2 },
-    ],
-    status: 'On Hold',
-    lineOperator: 'Sarah Williams',
-    createdDate: '12th January 2026',
-    confirmationDate: '12th January 2026',
-    currentStage: 'On Hold',
-  },
-  {
-    id: '6',
-    name: 'Port Terminal Upgrade',
-    idTag: 'PRJ-006',
-    quantity: 120,
-    dateStarted: '2024-11-20',
-    workstations: [
-      { name: 'Crane', quantity: 10 },
-      { name: 'Logistics', quantity: 14 },
-    ],
-    status: 'Completed',
-    lineOperator: 'David Brown',
-    createdDate: '20th November 2025',
-    confirmationDate: '20th November 2025',
-    currentStage: 'Completed',
-  },
-];
+// // Hardcoded project data - will be replaced with API endpoints later
+// const initialProjects: Project[] = [
+//   {
+//     id: '1',
+//     name: 'Wema Bank Job',
+//     idTag: 'PRJ-001',
+//     quantity: 150,
+//     dateStarted: '2025-01-10',
+//     workstations: [
+//       { id: 'ws-1', name: 'Assembly', quantity: 12 },
+//       { id: 'ws-2', name: 'Welding', quantity: 8 },
+//     ],
+//     status: 'Active',
+//     lineOperator: 'Marvellous Adesanya',
+//     createdDate: '12th January 2026',
+//     confirmationDate: '12th January 2026',
+//     currentStage: '1st stage of production',
+//   },
+//   {
+//     id: '2',
+//     name: 'Offshore Drilling Rig',
+//     idTag: 'PRJ-002',
+//     quantity: 75,
+//     dateStarted: '2025-01-05',
+//     workstations: [
+//       { id: 'ws-3', name: 'Fabrication', quantity: 15 },
+//       { id: 'ws-4', name: 'QC', quantity: 3 },
+//     ],
+//     status: 'In Progress',
+//     lineOperator: 'John Doe',
+//     createdDate: '5th January 2026',
+//     confirmationDate: '5th January 2026',
+//     currentStage: '2nd stage of production',
+//   },
+//   {
+//     id: '3',
+//     name: 'Solar Farm Installation',
+//     idTag: 'PRJ-003',
+//     quantity: 500,
+//     dateStarted: '2024-12-15',
+//     workstations: [
+//       { id: 'ws-5', name: 'Electrical', quantity: 25 },
+//       { id: 'ws-1', name: 'Assembly', quantity: 40 },
+//     ],
+//     status: 'Completed',
+//     lineOperator: 'Jane Smith',
+//     createdDate: '15th December 2025',
+//     confirmationDate: '15th December 2025',
+//     currentStage: 'Completed',
+//   },
+//   {
+//     id: '4',
+//     name: 'Highway Expansion',
+//     idTag: 'PRJ-004',
+//     quantity: 200,
+//     dateStarted: '2025-01-18',
+//     workstations: [
+//       { id: 'ws-6', name: 'Concrete', quantity: 18 },
+//       { id: 'ws-7', name: 'Paving', quantity: 22 },
+//     ],
+//     status: 'Active',
+//     lineOperator: 'Mike Johnson',
+//     createdDate: '18th January 2026',
+//     confirmationDate: '18th January 2026',
+//     currentStage: '1st stage of production',
+//   },
+//   {
+//     id: '5',
+//     name: 'Warehouse Automation',
+//     idTag: 'PRJ-005',
+//     quantity: 30,
+//     dateStarted: '2025-01-12',
+//     workstations: [
+//       { id: 'ws-8', name: 'Robotics', quantity: 5 },
+//       { id: 'ws-9', name: 'Software', quantity: 2 },
+//     ],
+//     status: 'On Hold',
+//     lineOperator: 'Sarah Williams',
+//     createdDate: '12th January 2026',
+//     confirmationDate: '12th January 2026',
+//     currentStage: 'On Hold',
+//   },
+//   {
+//     id: '6',
+//     name: 'Port Terminal Upgrade',
+//     idTag: 'PRJ-006',
+//     quantity: 120,
+//     dateStarted: '2024-11-20',
+//     workstations: [
+//       { id: 'ws-10', name: 'Crane', quantity: 10 },
+//       { id: 'ws-11', name: 'Logistics', quantity: 14 },
+//     ],
+//     status: 'Completed',
+//     lineOperator: 'David Brown',
+//     createdDate: '20th November 2025',
+//     confirmationDate: '20th November 2025',
+//     currentStage: 'Completed',
+//   },
+// ];
 
 export const useProjectStore = create<ProjectStore>((set, get) => ({
   // Initial state
   isNewProjectOpen: false,
   isTransferOrderOpen: false,
-  projects: initialProjects,
+  isStartJobPopupOpen: false,
+  selectedProjectForStartJob: null,
+  startJobPopupPosition: null,
+  startJobActiveTab: 'All',
+  startJobIncomingTransfers: [],
+  startJobWorkstationId: undefined,
+  projects: [], // Start with empty array, show loading instead of hardcoded data
+  isLoadingProjects: false,
+  projectsError: null,
+  isCreatingProject: false,
+  createProjectError: null,
+  isSuccessPopupOpen: false,
+  successPopupTitle: '',
+  successPopupDescription: null,
 
   // Actions
   openNewProject: () => set({ isNewProjectOpen: true }),
   closeNewProject: () => set({ isNewProjectOpen: false }),
   openTransferOrder: () => set({ isTransferOrderOpen: true }),
-  closeTransferOrder: () => set({ isTransferOrderOpen: false }),
+  closeTransferOrder: () =>
+    set({ isTransferOrderOpen: false, selectedProjectForStartJob: null }),
+  openStartJobPopup: (
+    project: Project,
+    event: React.MouseEvent,
+    activeTab = 'All',
+    incomingTransfers = [],
+    workstationId?: string
+  ) => {
+    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    set({
+      isStartJobPopupOpen: true,
+      selectedProjectForStartJob: project,
+      startJobPopupPosition: {
+        top: rect.bottom + 4,
+        right: window.innerWidth - rect.right,
+      },
+      startJobActiveTab: activeTab,
+      startJobIncomingTransfers: incomingTransfers,
+      startJobWorkstationId: workstationId,
+    });
+  },
+  closeStartJobPopup: (preserveProjectForTransfer?: boolean) =>
+    set({
+      isStartJobPopupOpen: false,
+      startJobPopupPosition: null,
+      ...(preserveProjectForTransfer
+        ? {}
+        : {
+            selectedProjectForStartJob: null,
+            startJobActiveTab: 'All',
+            startJobIncomingTransfers: [],
+            startJobWorkstationId: undefined,
+          }),
+    }),
+  setProjectForTransfer: (project: Project) =>
+    set({ selectedProjectForStartJob: project }),
+  openSuccessPopup: (title: string, description?: string) => {
+    set({
+      isSuccessPopupOpen: true,
+      successPopupTitle: title,
+      successPopupDescription: description || null,
+    });
+  },
+  closeSuccessPopup: () => {
+    set({
+      isSuccessPopupOpen: false,
+      successPopupTitle: '',
+      successPopupDescription: null,
+    });
+  },
   getProjectById: (id: string) => {
     return get().projects.find((project) => project.id === id);
+  },
+  fetchProjects: async (token?: string) => {
+    set({ isLoadingProjects: true, projectsError: null });
+    try {
+      const response = await fetchAllProjects(token);
+      // Handle different possible response structures
+      let projectsArray: ProjectApiResponse[] = [];
+
+      if (Array.isArray(response)) {
+        projectsArray = response;
+      } else if (response.projects && Array.isArray(response.projects)) {
+        projectsArray = response.projects;
+      } else if (response.data && Array.isArray(response.data)) {
+        projectsArray = response.data;
+      }
+
+      // Map API projects to our Project format
+      const mappedProjects = projectsArray.map(mapApiProjectToProject);
+
+      set({ projects: mappedProjects, isLoadingProjects: false });
+    } catch (error) {
+      set({
+        projectsError:
+          error instanceof Error ? error.message : 'Failed to fetch projects',
+        isLoadingProjects: false,
+      });
+      // Keep initial data on error
+    }
+  },
+  createNewProject: async (data: CreateProjectRequest, token?: string) => {
+    set({ isCreatingProject: true, createProjectError: null });
+    try {
+      await createProject(data, token);
+
+      // Refresh projects list after successful creation
+      await get().fetchProjects(token);
+
+      // Close the popup and show success
+      set({ isNewProjectOpen: false, isCreatingProject: false });
+      get().openSuccessPopup(
+        'Created project successfully',
+        'Your project has been created and is ready for production.'
+      );
+    } catch (error) {
+      set({
+        createProjectError:
+          error instanceof Error ? error.message : 'Failed to create project',
+        isCreatingProject: false,
+      });
+      throw error; // Re-throw so component can handle it
+    }
   },
 }));

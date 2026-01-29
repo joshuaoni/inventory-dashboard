@@ -7,6 +7,15 @@ import searchIcon from '../../assets/icons/search.svg';
 export const Workstations = () => {
   const { workstations } = useWorkstationStore();
 
+  // Debug: Log workstation data to see counts
+  console.log('Workstations data with counts:', workstations.map(ws => ({
+    name: ws.name,
+    id: ws.id,
+    incoming: ws.incoming,
+    inProgress: ws.inProgress,
+    completed: ws.completed,
+  })));
+
   return (
     <Box>
       <Box>

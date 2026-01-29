@@ -11,10 +11,11 @@ export const Meta4ERPButton = ({
   icon,
   iconColor = 'white',
   width = 'contain',
+  py = '12px',
   ...rest
 }: Meta4ERPButtonProps) => {
   return (
-    <Button borderRadius="8px" w={width} bg="#111723" color="white" {...rest}>
+    <Button borderRadius="8px" w={width} bg="#111723" color="white" py={py} {...rest}>
       {icon && (
         <Image
           src={icon}

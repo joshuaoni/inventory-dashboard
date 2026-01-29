@@ -14,10 +14,16 @@ import { SuccessScreen } from './pages/SuccessScreen';
 import { ProjectPage } from './pages/ProjectPage';
 import { WorkstationsPage } from './pages/WorkstationsPage';
 import { WorkstationPage } from './pages/WorkstationPage';
+import { PersonnelsPage } from './pages/Personnels';
+import { StaffNoWorkstation } from './pages/StaffNoWorkstation';
+import { TransferOrdersPage } from './pages/TransferOrdersPage';
 
 // Layout
 import { Layout } from './components/Layout';
 import { Projects } from './pages/Projects';
+import { ProtectedRoute } from './components/ProtectedRoute';
+import { StaffRedirect } from './components/StaffRedirect';
+import { AuthInitializer } from './components/AuthInitializer';
 
 interface RouteConfig {
   path: string;
@@ -35,12 +41,78 @@ const authRoutes: RouteConfig[] = [
 
 // App routes - with sidebar/layout
 const appRoutes: RouteConfig[] = [
-  { path: '/', element: <Projects /> },
-  { path: '/dashboard', element: <Projects /> },
-  { path: '/projects', element: <Projects /> },
-  { path: '/project/:projectId', element: <ProjectPage /> },
-  { path: '/workstations', element: <WorkstationsPage /> },
-  { path: '/workstation/:workstationId', element: <WorkstationPage /> },
+  {
+    path: '/',
+    element: (
+      <ProtectedRoute>
+        <StaffRedirect />
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: '/dashboard',
+    element: (
+      <ProtectedRoute>
+        <Projects />
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: '/projects',
+    element: (
+      <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
+        <Projects />
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: '/project/:projectId',
+    element: (
+      <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
+        <ProjectPage />
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: '/workstations',
+    element: (
+      <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
+        <WorkstationsPage />
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: '/workstation/:workstationId',
+    element: (
+      <ProtectedRoute>
+        <WorkstationPage />
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: '/personnels',
+    element: (
+      <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
+        <PersonnelsPage />
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: '/transfer-orders',
+    element: (
+      <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
+        <TransferOrdersPage />
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: '/staff/no-workstation',
+    element: (
+      <ProtectedRoute allowedRoles={['STAFF']}>
+        <StaffNoWorkstation />
+      </ProtectedRoute>
+    ),
+  },
 ];
 
 const queryClient = new QueryClient({
@@ -57,21 +129,23 @@ function App() {
     <ChakraProvider value={defaultSystem}>
       <QueryClientProvider client={queryClient}>
         <BrowserRouter>
-          <Routes>
-            {/* Auth routes - no layout/sidebar */}
-            {authRoutes.map(({ path, element }) => (
-              <Route key={path} path={path} element={element} />
-            ))}
+          <AuthInitializer>
+            <Routes>
+                {/* Auth routes - no layout/sidebar */}
+                {authRoutes.map(({ path, element }) => (
+                  <Route key={path} path={path} element={element} />
+                ))}
 
-            {/* App routes - with layout/sidebar */}
-            {appRoutes.map(({ path, element }) => (
-              <Route
-                key={path}
-                path={path}
-                element={<Layout>{element}</Layout>}
-              />
-            ))}
-          </Routes>
+                {/* App routes - with layout/sidebar */}
+                {appRoutes.map(({ path, element }) => (
+                  <Route
+                    key={path}
+                    path={path}
+                    element={<Layout>{element}</Layout>}
+                  />
+                ))}
+              </Routes>
+          </AuthInitializer>
         </BrowserRouter>
       </QueryClientProvider>
     </ChakraProvider>
