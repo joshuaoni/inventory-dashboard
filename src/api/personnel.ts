@@ -62,3 +62,39 @@ export async function fetchAllUsers(token?: string): Promise<UsersApiResponse> {
 
   return response.json();
 }
+
+export interface UpdateUserRoleResponse {
+  success: boolean;
+  message?: string;
+  data?: UserApiResponse;
+}
+
+export async function updateUserRole(
+  userId: string,
+  role: 'STAFF' | 'MANAGER' | 'ADMIN',
+  token?: string
+): Promise<UpdateUserRoleResponse> {
+  const headers: HeadersInit = {
+    'Content-Type': 'application/json',
+  };
+
+  const authToken = token || API_TOKEN;
+  if (authToken) {
+    headers['Authorization'] = `Bearer ${authToken}`;
+  }
+
+  const response = await fetch(`${API_BASE_URL}/api/users/${userId}/role`, {
+    method: 'PATCH',
+    headers,
+    body: JSON.stringify({ role }),
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(
+      errorData.message || `Failed to update user role: ${response.statusText}`
+    );
+  }
+
+  return response.json();
+}
