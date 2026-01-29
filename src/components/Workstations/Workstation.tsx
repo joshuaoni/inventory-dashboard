@@ -9,6 +9,13 @@ interface WorkstationProps {
 export const Workstation = ({ workstation }: WorkstationProps) => {
   const navigate = useNavigate();
 
+  // Use transfer-based counts (incoming, inProgress, completed)
+  const projectCounts = {
+    incoming: workstation.incoming ?? 0,
+    inProgress: workstation.inProgress ?? 0,
+    completed: workstation.completed ?? 0,
+  };
+
   return (
     <Box
       border="3px solid #E4E7EC"
@@ -21,38 +28,41 @@ export const Workstation = ({ workstation }: WorkstationProps) => {
       _hover={{ borderColor: '#1447E6', transform: 'translateY(-2px)' }}
       transition="all 0.2s"
     >
-      <Text fontSize="14px" fontWeight={500} mb={2} color="#111723">
+      <Text
+        fontSize="14px"
+        fontWeight={600}
+        mb={2}
+        color="#111723"
+        pb={2}
+        borderBottom="0.903px solid rgba(214, 234, 245, 0.50)"
+      >
         {workstation.name}
       </Text>
       <Flex justifyContent="space-between">
         <Box>
-          <Text fontSize="14px" color="#4A5565" mb={1}>
-            Active Projects
+          <Text fontSize="14px" color="#111723" mb={1}>
+            Incoming
           </Text>
-          <Text fontSize="14px" color="#4A5565" mb={1}>
-            In Progress Projects
+          <Text fontSize="14px" color="#111723" mb={1}>
+            In Progress
           </Text>
-          <Text fontSize="14px" color="#4A5565" mb={1}>
-            Completed Projects
-          </Text>
-          <Text fontSize="14px" color="#4A5565" mb={1}>
-            On Hold Projects
+          <Text fontSize="14px" color="#111723" mb={1}>
+            Completed
           </Text>
         </Box>
         <Box color="#4A5565" fontSize="14px">
-          <Text mb={1}>145</Text>
-          <Text mb={1}>145</Text>
-          <Text mb={1}>145</Text>
-          <Text mb={1}>145</Text>
+          <Text mb={1}>{projectCounts.incoming}</Text>
+          <Text mb={1}>{projectCounts.inProgress}</Text>
+          <Text mb={1}>{projectCounts.completed}</Text>
         </Box>
       </Flex>
 
       <Box mt={3} pt={3} borderTop="1px solid #E5E5E5">
         <Text fontSize="14px" color="#111723" mb={1}>
-          {workstation.adminRole}
+          {workstation.adminRole || 'Station'}
         </Text>
         <Text color="#4A5565" fontSize="14px" fontWeight={500}>
-          {workstation.adminName}
+          {workstation.adminName || 'N/A'}
         </Text>
       </Box>
     </Box>

@@ -2,6 +2,7 @@ import { Box, Flex, Text } from '@chakra-ui/react';
 import { useNavigate } from 'react-router-dom';
 import { Meta4ERPTable, type TableColumn } from '../ui/Meta4ERPTable';
 import type { Project } from '../../store/projectStore';
+import { formatDate } from '../../utils/dateFormat';
 
 interface ProjectsTableProps {
   data: Project[];
@@ -16,7 +17,7 @@ const getColumns = (
     render: (item) => (
       <Text
         cursor="pointer"
-        color="#1447E6"
+        color="#111723"
         _hover={{ textDecoration: 'underline' }}
         onClick={() => navigate(`/project/${item.id}`)}
       >
@@ -26,7 +27,11 @@ const getColumns = (
   },
   { key: 'idTag', label: 'ID Tag' },
   { key: 'quantity', label: 'Quantity' },
-  { key: 'dateStarted', label: 'Date Started' },
+  {
+    key: 'dateStarted',
+    label: 'Date Started',
+    render: (item) => <Text>{formatDate(item.dateStarted)}</Text>,
+  },
   {
     key: 'workstations',
     label: 'Workstations',

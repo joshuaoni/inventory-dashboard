@@ -7,9 +7,15 @@ import {
 } from '../ui/Meta4ERPTable';
 import type { Project } from '../../store/projectStore';
 import { useProjectStore } from '../../store';
+import { useAuthStore } from '../../store/authStore';
+import type { TransferApiResponse } from '../../api/transfers';
+import { formatDate } from '../../utils/dateFormat';
 
 interface WorkstationProjectsTableProps {
   data: Project[];
+  incomingTransfers?: TransferApiResponse[];
+  activeTab?: string;
+  workstationId?: string;
 }
 
 // 3-dots menu icon component
@@ -32,79 +38,90 @@ const ThreeDotsIcon = () => (
 );
 
 const getColumns = (
-  navigate: (path: string) => void
+  navigate: (path: string) => void,
+  isStaff: boolean
 ): TableColumn<Project>[] => [
   {
     key: 'name',
     label: 'Project Name',
-    render: (item) => (
-      <Text
-        cursor="pointer"
-        color="#1447E6"
-        _hover={{ textDecoration: 'underline' }}
-        onClick={() => navigate(`/project/${item.id}`)}
-      >
-        {item.name}
-      </Text>
-    ),
+    render: (item) =>
+      isStaff ? (
+        <Text color="#111723">{item.name}</Text>
+      ) : (
+        <Text
+          cursor="pointer"
+          color="#111723"
+          _hover={{ textDecoration: 'underline' }}
+          onClick={() => navigate(`/project/${item.id}`)}
+        >
+          {item.name}
+        </Text>
+      ),
   },
   { key: 'idTag', label: 'ID Tag' },
   { key: 'quantity', label: 'Quantity' },
-  { key: 'dateStarted', label: 'Date Started' },
   {
-    key: 'status',
-    label: 'Status',
-    render: (item) => {
-      const colors: Record<string, string> = {
-        Active: '#1447E6',
-        'In Progress': '#F59E0B',
-        Completed: '#111723',
-        'On Hold': '#EF4444',
-      };
-      return (
-        <Box
-          as="span"
-          px={2}
-          py={1}
-          borderRadius="full"
-          bg={`${colors[item.status]}20`}
-          color={colors[item.status]}
-          fontSize="sm"
-        >
-          {item.status}
-        </Box>
-      );
-    },
+    key: 'dateStarted',
+    label: 'Date Started',
+    render: (item) => <Text>{formatDate(item.dateStarted)}</Text>,
   },
 ];
 
 export const WorkstationProjectsTable = ({
   data,
+  incomingTransfers = [],
+  activeTab = 'All',
+  workstationId,
 }: WorkstationProjectsTableProps) => {
   const navigate = useNavigate();
-  const { openTransferOrder } = useProjectStore();
+  const { openStartJobPopup, openTransferOrder, setProjectForTransfer } = useProjectStore();
+  const { currentUserProfile } = useAuthStore();
+
+  const isStaff = currentUserProfile?.role === 'STAFF';
 
   const handleSelectionChange = (selectedIds: string[]) => {
     console.log('Selected project IDs:', selectedIds);
   };
 
-  const actions: TableAction<Project>[] = [
-    {
+  // Show "Start Job" in "Incoming" tab (receives transfer)
+  // Show "Transfer" in "In Progress" tab (transfers to another station)
+  const shouldShowStartJob = activeTab === 'Incoming' && !isStaff;
+  const shouldShowTransfer = activeTab === 'In Progress' && !isStaff;
+
+  const actions: TableAction<Project>[] = [];
+  
+  if (shouldShowStartJob) {
+    actions.push({
       icon: <ThreeDotsIcon />,
-      onClick: (item) => {
-        console.log('Action clicked for project:', item);
-        openTransferOrder();
+      onClick: (item, event?: React.MouseEvent) => {
+        if (event) {
+          openStartJobPopup(item, event, activeTab, incomingTransfers, workstationId);
+        }
       },
-      tooltip: 'Transfer order',
-    },
-  ];
+      tooltip: 'Start job (Receive transfer)',
+    });
+  }
+
+  if (shouldShowTransfer) {
+    actions.push({
+      icon: <ThreeDotsIcon />,
+      onClick: (item, event?: React.MouseEvent) => {
+        if (event) {
+          // Store the project for transfer and open transfer order popup
+          setProjectForTransfer(item);
+          openTransferOrder();
+        }
+      },
+      tooltip: 'Transfer to another station',
+    });
+  }
 
   return (
     <Box>
       <Meta4ERPTable
         data={data}
-        columns={getColumns(navigate)}
-        showCheckboxes={true}
+        columns={getColumns(navigate, isStaff)}
+        showCheckboxes={!isStaff} // Hide checkboxes for staff
         onSelectionChange={handleSelectionChange}
         actions={actions}
       />
