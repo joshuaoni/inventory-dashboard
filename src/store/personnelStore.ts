@@ -56,7 +56,7 @@ interface PersonnelStore {
   successPopupDescription: string | null;
 
   // Actions
-  fetchPersonnels: () => Promise<void>;
+  fetchPersonnels: (token?: string) => Promise<void>;
   openDeletePopup: (personnel: Personnel) => void;
   closeDeletePopup: () => void;
   openUpdateRolePopup: (personnel: Personnel) => void;
@@ -107,10 +107,10 @@ export const usePersonnelStore = create<PersonnelStore>((set) => ({
   closeSuccessPopup: () => {
     set({ isSuccessPopupOpen: false, successPopupTitle: '', successPopupDescription: null });
   },
-  fetchPersonnels: async () => {
+  fetchPersonnels: async (token?: string) => {
     set({ isLoadingPersonnels: true, personnelsError: null });
     try {
-      const response = await fetchAllUsers();
+      const response = await fetchAllUsers(token);
       // Map API users to Personnel format
       const mappedPersonnels = response.data.map(mapApiUserToPersonnel);
       set({

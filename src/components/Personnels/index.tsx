@@ -9,6 +9,7 @@ import {
 } from '../ui/Meta4ERPTable';
 import { LoadingScreen } from '../LoadingScreen';
 import { usePersonnelStore, type Personnel } from '../../store/personnelStore';
+import { useAuthStore } from '../../store/authStore';
 import { PersonnelActionsMenu } from './PersonnelActionsMenu';
 
 // 3-dots menu icon component
@@ -68,10 +69,11 @@ const getColumns = (): TableColumn<Personnel>[] => [
 export const Personnels = () => {
   const { personnels, fetchPersonnels, isLoadingPersonnels, personnelsError } =
     usePersonnelStore();
+  const token = useAuthStore((s) => s.token);
 
   useEffect(() => {
-    fetchPersonnels();
-  }, [fetchPersonnels]);
+    if (token) fetchPersonnels(token);
+  }, [fetchPersonnels, token]);
 
   const handleSelectionChange = (selectedIds: string[]) => {
     console.log('Selected personnel IDs:', selectedIds);

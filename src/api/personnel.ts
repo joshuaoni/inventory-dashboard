@@ -38,13 +38,14 @@ export interface UsersApiResponse {
   data: UserApiResponse[];
 }
 
-export async function fetchAllUsers(): Promise<UsersApiResponse> {
+export async function fetchAllUsers(token?: string): Promise<UsersApiResponse> {
   const headers: HeadersInit = {
     'Content-Type': 'application/json',
   };
 
-  if (API_TOKEN) {
-    headers['Authorization'] = `Bearer ${API_TOKEN}`;
+  const authToken = token || API_TOKEN;
+  if (authToken) {
+    headers['Authorization'] = `Bearer ${authToken}`;
   }
 
   const response = await fetch(`${API_BASE_URL}/api/users`, {
