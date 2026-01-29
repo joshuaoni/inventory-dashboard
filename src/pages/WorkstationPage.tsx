@@ -11,10 +11,9 @@ import searchIcon from '../assets/icons/search.svg';
 import { Meta4ERPInputField } from '../components/ui/Meta4ERPInputField';
 import { fetchStationById } from '../api/workstations';
 import { fetchProjectsByStation } from '../api/projects';
-import { fetchTransfers, type TransferApiResponse } from '../api/transfers';
+import { fetchTransfers } from '../api/transfers';
 import type { WorkstationData } from '../store/workstationStore';
 import type { StationApiResponse } from '../api/workstations';
-import type { Project } from '../store/projectStore';
 
 const tabs = ['All', 'Incoming', 'In Progress', 'Completed'];
 
@@ -59,7 +58,7 @@ export const WorkstationPage = () => {
   const {
     data: projectsByStationResponse,
     isLoading: isLoadingProjectsByStation,
-    refetch: refetchProjectsByStation,
+    refetch: _refetchProjectsByStation,
   } = useQuery({
     queryKey: ['projectsByStation', workstationId, token],
     queryFn: () => fetchProjectsByStation(workstationId!, token ?? undefined),
@@ -71,7 +70,7 @@ export const WorkstationPage = () => {
   const {
     data: incomingTransfersResponse,
     isLoading: isLoadingIncomingTransfers,
-    refetch: refetchIncomingTransfers,
+    refetch: _refetchIncomingTransfers,
   } = useQuery({
     queryKey: ['transfersToStation', workstationId, token],
     queryFn: () => fetchTransfers({ toStation: workstationId! }, token ?? undefined),

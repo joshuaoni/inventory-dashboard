@@ -31,8 +31,8 @@ export const Login = () => {
     if (error) clearError();
   };
 
-  const handleCheckboxChange = (checked: boolean) => {
-    setFormData((prev) => ({ ...prev, rememberMe: checked }));
+  const handleCheckboxChange = (details: { checked?: boolean | 'indeterminate' }) => {
+    setFormData((prev) => ({ ...prev, rememberMe: details.checked === true }));
   };
 
   const handleSubmit = async (e: FormEvent) => {
