@@ -131,20 +131,20 @@ function App() {
         <BrowserRouter>
           <AuthInitializer>
             <Routes>
-                {/* Auth routes - no layout/sidebar */}
-                {authRoutes.map(({ path, element }) => (
-                  <Route key={path} path={path} element={element} />
-                ))}
+              {/* Auth routes - no layout/sidebar */}
+              {authRoutes.map(({ path, element }) => (
+                <Route key={path} path={path} element={element} />
+              ))}
 
-                {/* App routes - with layout/sidebar */}
-                {appRoutes.map(({ path, element }) => (
-                  <Route
-                    key={path}
-                    path={path}
-                    element={<Layout>{element}</Layout>}
-                  />
-                ))}
-              </Routes>
+              {/* App routes - with layout/sidebar */}
+              {appRoutes.map(({ path, element }) => (
+                <Route
+                  key={path}
+                  path={path}
+                  element={<Layout>{element}</Layout>}
+                />
+              ))}
+            </Routes>
           </AuthInitializer>
         </BrowserRouter>
       </QueryClientProvider>

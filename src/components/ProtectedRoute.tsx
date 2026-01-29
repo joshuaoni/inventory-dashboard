@@ -1,6 +1,6 @@
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
-import { Box, Text, Flex } from '@chakra-ui/react';
+import { Box, Text } from '@chakra-ui/react';
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
@@ -53,8 +53,8 @@ export const ProtectedRoute = ({
         return <Navigate to="/staff/no-workstation" replace />;
       }
     }
-    // For other roles trying to access staff-only routes, redirect to projects
-    if (allowedRoles.includes('STAFF') && currentUserProfile.role !== 'STAFF') {
+    // For other roles (e.g. ADMIN/MANAGER) trying to access staff-only routes, redirect to projects
+    if (allowedRoles.includes('STAFF')) {
       return <Navigate to={redirectTo || '/projects'} replace />;
     }
     // For other roles, redirect to default or specified redirect

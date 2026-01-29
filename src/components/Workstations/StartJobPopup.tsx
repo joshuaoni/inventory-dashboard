@@ -283,8 +283,7 @@ export const StartJobPopup = () => {
         <Meta4ERPButton 
           onClick={handleStartJob} 
           width="100%"
-          isLoading={isReceiving}
-          loadingText={startJobActiveTab === 'Incoming' ? 'Receiving...' : 'Starting...'}
+          loading={isReceiving}
         >
           {startJobActiveTab === 'Incoming' ? 'Start Job (Receive Transfer)' : 'Start Job'}
         </Meta4ERPButton>

@@ -86,12 +86,13 @@ export const mapApiProjectToProject = (apiProject: ProjectApiResponse): Project 
     return 'Active';
   };
 
+  const dateStarted = apiProject.startDate ?? apiProject.createdAt ?? '';
   return {
     id: apiProject._id,
     name: apiProject.projectName || apiProject._id,
     idTag: generateIdTag(apiProject.projectName || '', apiProject._id),
     quantity: apiProject.quantity || 0,
-    dateStarted: apiProject.startDate || apiProject.createdAt,
+    dateStarted,
     workstations,
     status: determineStatus(),
     description: apiProject.description,
