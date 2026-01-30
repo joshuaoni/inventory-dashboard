@@ -53,7 +53,7 @@ const appRoutes: RouteConfig[] = [
     path: '/dashboard',
     element: (
       <ProtectedRoute>
-        <Projects />
+        <StaffRedirect />
       </ProtectedRoute>
     ),
   },

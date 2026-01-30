@@ -7,6 +7,7 @@ import { Meta4ERPSelect } from '../ui/Meta4ERPSelect';
 import { useProjectStore } from '../../store';
 import { useWorkstationStore } from '../../store/workstationStore';
 import { useAuthStore } from '../../store/authStore';
+import { fetchCategories, type CategoryApiResponse } from '../../api/categories';
 
 export const NewProjectPopup = () => {
   const { closeNewProject, createNewProject, isCreatingProject, createProjectError } = useProjectStore();
@@ -18,10 +19,19 @@ export const NewProjectPopup = () => {
   const [quantity, setQuantity] = useState('');
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [selectedWorkstations, setSelectedWorkstations] = useState<string[]>([]);
+  const [categories, setCategories] = useState<CategoryApiResponse[]>([]);
 
   useEffect(() => {
-    fetchWorkstations();
-  }, [fetchWorkstations]);
+    if (!token) return;
+    fetchWorkstations(token);
+    fetchCategories(token)
+      .then((res) => setCategories(res.categories || []))
+      .catch((err) => {
+        // Non-blocking: keep categories empty if endpoint fails
+        console.error('Failed to fetch categories:', err);
+        setCategories([]);
+      });
+  }, [fetchWorkstations, token]);
 
   const handleBackdropClick = (e: React.MouseEvent<HTMLDivElement>) => {
     if (e.target === e.currentTarget) {
@@ -70,12 +80,10 @@ export const NewProjectPopup = () => {
     value: ws.id,
   }));
 
-  // Category options (hardcoded for now, can be fetched from API later)
-  const categoryOptions = [
-    { label: 'Category 1', value: 'category-1' },
-    { label: 'Category 2', value: 'category-2' },
-    { label: 'Category 3', value: 'category-3' },
-  ];
+  const categoryOptions = categories.map((c) => ({
+    label: c.name,
+    value: c._id,
+  }));
 
   return (
     <Box

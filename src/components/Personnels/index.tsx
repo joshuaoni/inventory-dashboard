@@ -32,10 +32,48 @@ const ThreeDotsIcon = () => (
   </Box>
 );
 
-const getColumns = (): TableColumn<Personnel>[] => [
+const getColumns = (currentUserId?: string): TableColumn<Personnel>[] => [
   {
     key: 'name',
     label: 'Name',
+    render: (item) => {
+      const isYou = !!currentUserId && item.id === currentUserId;
+      const isAdmin = item.role === 'ADMIN';
+      return (
+        <Flex alignItems="center" gap={2} flexWrap="wrap">
+          <Text>{item.name}</Text>
+          {isAdmin && (
+            <Box
+              as="span"
+              px={2}
+              py={0.5}
+              borderRadius="999px"
+              bg="#EEF2FF"
+              color="#3730A3"
+              fontSize="12px"
+              fontWeight={600}
+              textTransform="uppercase"
+            >
+              Admin
+            </Box>
+          )}
+          {isYou && (
+            <Box
+              as="span"
+              px={2}
+              py={0.5}
+              borderRadius="999px"
+              bg="#ECFDF3"
+              color="#027A48"
+              fontSize="12px"
+              fontWeight={600}
+            >
+              You
+            </Box>
+          )}
+        </Flex>
+      );
+    },
   },
   {
     key: 'email',
@@ -70,6 +108,8 @@ export const Personnels = () => {
   const { personnels, fetchPersonnels, isLoadingPersonnels, personnelsError } =
     usePersonnelStore();
   const token = useAuthStore((s) => s.token);
+  const currentUserProfile = useAuthStore((s) => s.currentUserProfile);
+  const currentUserId = currentUserProfile?._id;
 
   useEffect(() => {
     if (token) fetchPersonnels(token);
@@ -104,6 +144,14 @@ export const Personnels = () => {
     );
   }
 
+  const displayPersonnels = [...personnels].sort((a, b) => {
+    if (!currentUserId) return 0;
+    const aIsYou = a.id === currentUserId;
+    const bIsYou = b.id === currentUserId;
+    if (aIsYou === bIsYou) return 0;
+    return aIsYou ? -1 : 1;
+  });
+
   return (
     <Box>
       <Text fontSize="22px" fontWeight={500} color="#111723" mb={2}>
@@ -123,8 +171,8 @@ export const Personnels = () => {
 
       <Box>
         <Meta4ERPTable
-          data={personnels}
-          columns={getColumns()}
+          data={displayPersonnels}
+          columns={getColumns(currentUserId)}
           showCheckboxes={true}
           onSelectionChange={handleSelectionChange}
           actions={actions}

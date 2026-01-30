@@ -17,7 +17,7 @@ export const SideBar = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const params = useParams<{ projectId?: string; workstationId?: string }>();
-  const { openNewProject, projects } = useProjectStore();
+  const { projects } = useProjectStore();
   const { workstations } = useWorkstationStore();
   const { currentUserProfile, logout } = useAuthStore();
 
@@ -44,8 +44,7 @@ export const SideBar = () => {
     activeWorkstationId !== null || location.pathname === '/workstations';
   const isProjectsOpen =
     activeProjectId !== null ||
-    location.pathname === '/projects' ||
-    location.pathname === '/';
+    location.pathname === '/projects';
 
   const handleProjectClick = (projectId: string) => {
     if (activeProjectId === projectId) {
@@ -94,7 +93,7 @@ export const SideBar = () => {
     if (activeProjectId) {
       // If a project is active, collapse by going to projects list
       navigate('/projects');
-    } else if (location.pathname === '/projects' || location.pathname === '/') {
+    } else if (location.pathname === '/projects') {
       // Already on projects page, collapse by navigating to personnels (neutral route)
       // This prevents automatically expanding workstations
       if (isAdminOrManager) {
@@ -172,19 +171,6 @@ export const SideBar = () => {
           />
 
           <Box mt={5} spaceY={7} fontWeight={500}>
-            {!isStaff && (
-              <Flex
-                gap={3}
-                alignItems="center"
-                cursor="pointer"
-                onClick={openNewProject}
-                _hover={{ opacity: 0.7 }}
-              >
-                <Image src={plusIcon} alt="Plus Icon" />
-                <Text>Create new</Text>
-              </Flex>
-            )}
-
             {isStaff ? (
               // Staff view: Show only assigned workstations
               <Box>
@@ -228,6 +214,85 @@ export const SideBar = () => {
             ) : (
               // Admin/Manager view: Show all workstations and projects
               <>
+                <Box>
+                  <Flex
+                    gap={3}
+                    alignItems="center"
+                    cursor="pointer"
+                    onClick={handleProjectsToggle}
+                    _hover={{ opacity: 0.7 }}
+                  >
+                    <Image src={projectsIcon} alt="Projects Icon" />
+                    <Flex
+                      flex={1}
+                      justifyContent="space-between"
+                      alignItems="center"
+                      pr={2}
+                    >
+                      <Text fontWeight={activeProjectId ? 600 : 500}>
+                        All Projects
+                      </Text>
+                      <Image
+                        src={
+                          isProjectsOpen || activeProjectId
+                            ? minusIcon
+                            : plusIcon
+                        }
+                        alt={
+                          isProjectsOpen || activeProjectId
+                            ? 'Collapse'
+                            : 'Expand'
+                        }
+                        opacity={
+                          isProjectsOpen || activeProjectId ? 1 : 0.6
+                        }
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleProjectsToggle();
+                        }}
+                        cursor="pointer"
+                      />
+                    </Flex>
+                  </Flex>
+
+                  {(isProjectsOpen || activeProjectId) && (
+                    <Box spaceY={3} mt={4}>
+                      {projects.map((project) => {
+                        const isActive = activeProjectId === project.id;
+                        return (
+                          <Box
+                            key={project.id}
+                            cursor="pointer"
+                            onClick={() => handleProjectClick(project.id)}
+                          >
+                            <Flex
+                              justifyContent="space-between"
+                              alignItems="center"
+                              bg={isActive ? '#F5F5F5' : 'white'}
+                              py={2}
+                              pr={2}
+                              borderRadius={5}
+                            >
+                              <Text
+                                fontWeight={isActive ? 500 : 400}
+                                color={isActive ? '#111723' : '#4A5565'}
+                                pl={9}
+                              >
+                                {project.name}
+                              </Text>
+                              <Image
+                                src={isActive ? minusIcon : plusIcon}
+                                alt={isActive ? 'Minus Icon' : 'Plus Icon'}
+                                opacity={isActive ? 1 : 0.6}
+                              />
+                            </Flex>
+                          </Box>
+                        );
+                      })}
+                    </Box>
+                  )}
+                </Box>
+
                 <Box>
                   <Flex
                     gap={3}
@@ -295,83 +360,6 @@ export const SideBar = () => {
                                 pl={9}
                               >
                                 {workstation.name}
-                              </Text>
-                              <Image
-                                src={isActive ? minusIcon : plusIcon}
-                                alt={isActive ? 'Minus Icon' : 'Plus Icon'}
-                                opacity={isActive ? 1 : 0.6}
-                              />
-                            </Flex>
-                          </Box>
-                        );
-                      })}
-                    </Box>
-                  )}
-                </Box>
-
-                <Box>
-                  <Flex
-                    gap={3}
-                    alignItems="center"
-                    cursor="pointer"
-                    onClick={handleProjectsToggle}
-                    _hover={{ opacity: 0.7 }}
-                  >
-                    <Image src={projectsIcon} alt="Projects Icon" />
-                    <Flex
-                      flex={1}
-                      justifyContent="space-between"
-                      alignItems="center"
-                      pr={2}
-                    >
-                      <Text fontWeight={activeProjectId ? 600 : 500}>
-                        All Projects
-                      </Text>
-                      <Image
-                        src={
-                          isProjectsOpen || activeProjectId
-                            ? minusIcon
-                            : plusIcon
-                        }
-                        alt={
-                          isProjectsOpen || activeProjectId
-                            ? 'Collapse'
-                            : 'Expand'
-                        }
-                        opacity={isProjectsOpen || activeProjectId ? 1 : 0.6}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleProjectsToggle();
-                        }}
-                        cursor="pointer"
-                      />
-                    </Flex>
-                  </Flex>
-
-                  {(isProjectsOpen || activeProjectId) && (
-                    <Box spaceY={3} mt={4}>
-                      {projects.map((project) => {
-                        const isActive = activeProjectId === project.id;
-                        return (
-                          <Box
-                            key={project.id}
-                            cursor="pointer"
-                            onClick={() => handleProjectClick(project.id)}
-                          >
-                            <Flex
-                              justifyContent="space-between"
-                              alignItems="center"
-                              bg={isActive ? '#F5F5F5' : 'white'}
-                              py={2}
-                              pr={2}
-                              borderRadius={5}
-                            >
-                              <Text
-                                fontWeight={isActive ? 500 : 400}
-                                color={isActive ? '#111723' : '#4A5565'}
-                                pl={9}
-                              >
-                                {project.name}
                               </Text>
                               <Image
                                 src={isActive ? minusIcon : plusIcon}
