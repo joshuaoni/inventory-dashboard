@@ -34,7 +34,12 @@ export const TransferOrderPopup = () => {
     setIsLoadingStations(true);
     fetchAllWorkstations(token ?? undefined)
       .then((res) => {
-        if (!cancelled && res.stations) setStations(res.stations);
+        if (!cancelled && res.stations) {
+          const filtered = workstationId
+            ? res.stations.filter((s) => s._id !== workstationId)
+            : res.stations;
+          setStations(filtered);
+        }
       })
       .finally(() => {
         if (!cancelled) setIsLoadingStations(false);
@@ -42,7 +47,7 @@ export const TransferOrderPopup = () => {
     return () => {
       cancelled = true;
     };
-  }, [selectedProjectForStartJob, token]);
+  }, [selectedProjectForStartJob, token, workstationId]);
 
   const handleSubmit = async () => {
     if (!selectedProjectForStartJob || !toStationId || !quantity.trim()) {

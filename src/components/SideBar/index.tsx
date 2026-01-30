@@ -3,8 +3,6 @@ import { Box, Text, Image, Flex } from '@chakra-ui/react';
 import meta4logo from '../../assets/4-logo.png';
 import personnelIcon from '../../assets/icons/personnel.svg';
 import logoutIcon from '../../assets/icons/logout.svg';
-import { Meta4ERPInputField } from '../ui/Meta4ERPInputField';
-import searchIcon from '../../assets/icons/search.svg';
 import plusIcon from '../../assets/icons/plus.svg';
 import minusIcon from '../../assets/icons/minus.svg';
 import workStationIcon from '../../assets/icons/workspaces.svg';
@@ -164,12 +162,6 @@ export const SideBar = () => {
             ERP Management System
           </Text>
 
-          <Meta4ERPInputField
-            icon={searchIcon}
-            type="text"
-            placeholder="Search"
-          />
-
           <Box mt={5} spaceY={7} fontWeight={500}>
             {isStaff ? (
               // Staff view: Show only assigned workstations
@@ -212,87 +204,8 @@ export const SideBar = () => {
                 ) : null}
               </Box>
             ) : (
-              // Admin/Manager view: Show all workstations and projects
+              // Admin/Manager view: Show all workstations
               <>
-                <Box>
-                  <Flex
-                    gap={3}
-                    alignItems="center"
-                    cursor="pointer"
-                    onClick={handleProjectsToggle}
-                    _hover={{ opacity: 0.7 }}
-                  >
-                    <Image src={projectsIcon} alt="Projects Icon" />
-                    <Flex
-                      flex={1}
-                      justifyContent="space-between"
-                      alignItems="center"
-                      pr={2}
-                    >
-                      <Text fontWeight={activeProjectId ? 600 : 500}>
-                        All Projects
-                      </Text>
-                      <Image
-                        src={
-                          isProjectsOpen || activeProjectId
-                            ? minusIcon
-                            : plusIcon
-                        }
-                        alt={
-                          isProjectsOpen || activeProjectId
-                            ? 'Collapse'
-                            : 'Expand'
-                        }
-                        opacity={
-                          isProjectsOpen || activeProjectId ? 1 : 0.6
-                        }
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleProjectsToggle();
-                        }}
-                        cursor="pointer"
-                      />
-                    </Flex>
-                  </Flex>
-
-                  {(isProjectsOpen || activeProjectId) && (
-                    <Box spaceY={3} mt={4}>
-                      {projects.map((project) => {
-                        const isActive = activeProjectId === project.id;
-                        return (
-                          <Box
-                            key={project.id}
-                            cursor="pointer"
-                            onClick={() => handleProjectClick(project.id)}
-                          >
-                            <Flex
-                              justifyContent="space-between"
-                              alignItems="center"
-                              bg={isActive ? '#F5F5F5' : 'white'}
-                              py={2}
-                              pr={2}
-                              borderRadius={5}
-                            >
-                              <Text
-                                fontWeight={isActive ? 500 : 400}
-                                color={isActive ? '#111723' : '#4A5565'}
-                                pl={9}
-                              >
-                                {project.name}
-                              </Text>
-                              <Image
-                                src={isActive ? minusIcon : plusIcon}
-                                alt={isActive ? 'Minus Icon' : 'Plus Icon'}
-                                opacity={isActive ? 1 : 0.6}
-                              />
-                            </Flex>
-                          </Box>
-                        );
-                      })}
-                    </Box>
-                  )}
-                </Box>
-
                 <Box>
                   <Flex
                     gap={3}
