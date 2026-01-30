@@ -55,10 +55,10 @@ export const ProtectedRoute = ({
     }
     // For other roles (e.g. ADMIN/MANAGER) trying to access staff-only routes, redirect to projects
     if (allowedRoles.includes('STAFF')) {
-      return <Navigate to={redirectTo || '/projects'} replace />;
+      return <Navigate to={redirectTo || '/workstations'} replace />;
     }
     // For other roles, redirect to default or specified redirect
-    return <Navigate to={redirectTo || '/projects'} replace />;
+    return <Navigate to={redirectTo || '/workstations'} replace />;
   }
 
   return <>{children}</>;

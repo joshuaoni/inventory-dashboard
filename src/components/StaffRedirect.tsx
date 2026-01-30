@@ -24,6 +24,6 @@ export const StaffRedirect = () => {
     }
   }
 
-  // For admin/manager, redirect to projects
-  return <Navigate to="/projects" replace />;
+  // For admin/manager, redirect to workstations overview
+  return <Navigate to="/workstations" replace />;
 };
