@@ -113,7 +113,9 @@ const getColumns = (
   // Transferred to column: only on Transferred tab
   if (activeTab === 'Transferred') {
     columns.splice(3, 0, {
-      key: 'transferredTo',
+      // Use an existing key from Project just to satisfy typing;
+      // actual content is fully controlled via render.
+      key: 'id',
       label: 'Transferred to',
       render: (item) => {
         const destinations = getTransferredTo(item.id);
