@@ -7,7 +7,6 @@ import { Meta4ERPSelect } from '../ui/Meta4ERPSelect';
 import { useProjectStore } from '../../store';
 import { useWorkstationStore } from '../../store/workstationStore';
 import { useAuthStore } from '../../store/authStore';
-import { fetchCategories, type CategoryApiResponse } from '../../api/categories';
 
 export const NewProjectPopup = () => {
   const { closeNewProject, createNewProject, isCreatingProject, createProjectError } = useProjectStore();
@@ -17,20 +16,11 @@ export const NewProjectPopup = () => {
   const [projectName, setProjectName] = useState('');
   const [description, setDescription] = useState('');
   const [quantity, setQuantity] = useState('');
-  const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
-  const [selectedWorkstations, setSelectedWorkstations] = useState<string[]>([]);
-  const [categories, setCategories] = useState<CategoryApiResponse[]>([]);
+  const [startingStationId, setStartingStationId] = useState<string>('');
 
   useEffect(() => {
     if (!token) return;
     fetchWorkstations(token);
-    fetchCategories(token)
-      .then((res) => setCategories(res.categories || []))
-      .catch((err) => {
-        // Non-blocking: keep categories empty if endpoint fails
-        console.error('Failed to fetch categories:', err);
-        setCategories([]);
-      });
   }, [fetchWorkstations, token]);
 
   const handleBackdropClick = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -45,19 +35,17 @@ export const NewProjectPopup = () => {
     }
 
     try {
-      // Map selected workstation IDs to the format expected by API
-      const stations = selectedWorkstations.map((stationId, index) => ({
-        station: stationId,
-        index: index,
-      }));
+      // Single starting location: quantity is applied only at this station
+      const stations = startingStationId
+        ? [{ station: startingStationId, index: 0 }]
+        : undefined;
 
       await createNewProject(
         {
           projectName: projectName.trim(),
           description: description.trim() || undefined,
           quantity: quantity ? parseInt(quantity, 10) : undefined,
-          categories: selectedCategories.length > 0 ? selectedCategories : undefined,
-          stations: stations.length > 0 ? stations : undefined,
+          stations,
         },
         token || undefined
       );
@@ -66,8 +54,7 @@ export const NewProjectPopup = () => {
       setProjectName('');
       setDescription('');
       setQuantity('');
-      setSelectedCategories([]);
-      setSelectedWorkstations([]);
+      setStartingStationId('');
     } catch (error) {
       // Error is handled by store
       console.error('Failed to create project:', error);
@@ -78,11 +65,6 @@ export const NewProjectPopup = () => {
   const workstationOptions = workstations.map((ws) => ({
     label: ws.name,
     value: ws.id,
-  }));
-
-  const categoryOptions = categories.map((c) => ({
-    label: c.name,
-    value: c._id,
   }));
 
   return (
@@ -156,36 +138,20 @@ export const NewProjectPopup = () => {
             />
           </Box>
 
-          <Flex gap={4}>
-            <Box flex={1}>
-              <Meta4ERPInputField
-                label="Quantity of products"
-                type="number"
-                placeholder="0"
-                value={quantity}
-                onChange={(e) => setQuantity(e.target.value)}
-              />
-            </Box>
-
-            <Box flex={1}>
-              <Meta4ERPSelect
-                label="Category"
-                placeholder="Select category"
-                multiple
-                options={categoryOptions}
-                value={selectedCategories}
-                onChange={(value) => setSelectedCategories(value as string[])}
-              />
-            </Box>
-          </Flex>
+          <Meta4ERPInputField
+            label="Quantity of products"
+            type="number"
+            placeholder="0"
+            value={quantity}
+            onChange={(e) => setQuantity(e.target.value)}
+          />
 
           <Meta4ERPSelect
-            label="Work stations"
-            placeholder="Select work stations"
-            multiple
+            label="Starting location"
+            placeholder="Select starting workstation"
             options={workstationOptions}
-            value={selectedWorkstations}
-            onChange={(value) => setSelectedWorkstations(value as string[])}
+            value={startingStationId}
+            onChange={(value) => setStartingStationId((value as string) ?? '')}
           />
 
           {createProjectError && (

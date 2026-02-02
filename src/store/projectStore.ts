@@ -26,6 +26,7 @@ export interface Project {
   createdDate?: string;
   confirmationDate?: string;
   currentStage?: string;
+  createdBy?: string; // Display name of user who created the project
 }
 
 // Map API response to Project format
@@ -87,6 +88,11 @@ export const mapApiProjectToProject = (apiProject: ProjectApiResponse): Project 
   };
 
   const dateStarted = apiProject.startDate ?? apiProject.createdAt ?? '';
+  const createdByName =
+    apiProject.createdBy && typeof apiProject.createdBy === 'object'
+      ? `${apiProject.createdBy.firstName ?? ''} ${apiProject.createdBy.lastName ?? ''}`.trim()
+      : undefined;
+
   return {
     id: apiProject._id,
     name: apiProject.projectName || apiProject._id,
@@ -97,6 +103,7 @@ export const mapApiProjectToProject = (apiProject: ProjectApiResponse): Project 
     status: determineStatus(),
     description: apiProject.description,
     lineOperator: undefined, // Can be fetched separately if available
+    createdBy: createdByName || undefined,
     createdDate: apiProject.createdAt
       ? new Date(apiProject.createdAt).toLocaleDateString('en-GB', {
           day: 'numeric',

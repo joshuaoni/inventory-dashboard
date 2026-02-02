@@ -1,7 +1,4 @@
-const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL ||
-  'https://inventory.createyourmeta-iv.com';
-const API_TOKEN = import.meta.env.VITE_API_TOKEN;
+import { API_BASE_URL, API_TOKEN } from './config';
 
 export interface DepartmentApiResponse {
   _id: string;

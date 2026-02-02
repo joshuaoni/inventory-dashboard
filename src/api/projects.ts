@@ -1,7 +1,4 @@
-const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL ||
-  'https://inventory.createyourmeta-iv.com';
-const API_TOKEN = import.meta.env.VITE_API_TOKEN;
+import { API_BASE_URL, API_TOKEN } from './config';
 
 export interface ProjectApiResponse {
   _id: string;
@@ -23,6 +20,7 @@ export interface ProjectApiResponse {
   status?: 'Active' | 'In Progress' | 'Completed' | 'On Hold';
   createdAt?: string;
   updatedAt?: string;
+  createdBy?: string | { _id: string; firstName?: string; lastName?: string };
 }
 
 export interface ProjectsApiResponse {
@@ -99,6 +97,42 @@ export async function createProject(
     const errorData = await response.json().catch(() => ({}));
     throw new Error(
       errorData.message || `Failed to create project: ${response.statusText}`
+    );
+  }
+
+  return response.json();
+}
+
+export interface ProjectByIdApiResponse {
+  success?: boolean;
+  project?: ProjectApiResponse;
+}
+
+export async function fetchProjectById(
+  projectId: string,
+  token?: string
+): Promise<ProjectByIdApiResponse> {
+  const headers: HeadersInit = {
+    'Content-Type': 'application/json',
+  };
+
+  const authToken = token || API_TOKEN;
+  if (authToken) {
+    headers['Authorization'] = `Bearer ${authToken}`;
+  }
+
+  const response = await fetch(`${API_BASE_URL}/api/projects/${projectId}`, {
+    method: 'GET',
+    headers,
+  });
+
+  if (!response.ok) {
+    if (response.status === 404) {
+      return { success: false };
+    }
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(
+      errorData.message || `Failed to fetch project: ${response.statusText}`
     );
   }
 

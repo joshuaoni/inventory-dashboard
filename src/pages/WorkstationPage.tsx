@@ -15,7 +15,7 @@ import { fetchTransfers } from '../api/transfers';
 import type { WorkstationData } from '../store/workstationStore';
 import type { StationApiResponse } from '../api/workstations';
 
-const tabs = ['All', 'Incoming', 'In Progress', 'Completed'];
+const tabs = ['All', 'Incoming', 'In Progress', 'Transferred'];
 
 function mapStationToWorkstationData(api: StationApiResponse): WorkstationData {
   return {
@@ -114,14 +114,22 @@ export const WorkstationPage = () => {
     );
   }, [workstation, projectsByStationResponse, mapApiProjectToProject]);
 
-  // Determine project state based on transfers and quantity (Option 2: Quantity-Based Completion)
-  // Returns the state for tab filtering
-  const getProjectState = (projectId: string): 'Incoming' | 'In Progress' | 'Completed' | null => {
-    // Get the project to check its quantity at this station
+  // Project has at least one outgoing transfer FROM this station (log as transferred)
+  const projectIdsWithOutgoingTransfers = useMemo(() => {
+    const ids = new Set<string>();
+    (outgoingTransfersResponse?.transfers || []).forEach((t) => {
+      if (!t.project) return;
+      const pid = typeof t.project === 'string' ? t.project : t.project._id;
+      ids.add(pid);
+    });
+    return ids;
+  }, [outgoingTransfersResponse?.transfers]);
+
+  // Determine project state for Incoming / In Progress (Transferred is separate: any project with outgoing transfer)
+  const getProjectState = (projectId: string): 'Incoming' | 'In Progress' | null => {
     const project = allWorkstationProjects.find((p) => p.id === projectId);
     if (!project) return null;
 
-    // Get all transfers TO this station for this project (excluding REJECTED)
     const incomingTransfers = incomingTransfersResponse?.transfers?.filter((transfer) => {
       if (!transfer.project || transfer.status === 'REJECTED') return false;
       const transferProjectId =
@@ -129,32 +137,17 @@ export const WorkstationPage = () => {
       return transferProjectId === projectId;
     }) || [];
 
-    // Check if project is initially assigned to this station
     const isInitiallyAssigned = project.workstations.some((ws) => ws.id === workstation?.id) || false;
 
-    // If no transfers and not initially assigned, don't show in specific tabs
     if (incomingTransfers.length === 0 && !isInitiallyAssigned) {
       return null;
     }
 
-    // PRIORITY 1: COMPLETED - All work done (quantity at station = 0)
-    // Option 2: Quantity-based completion - work is done when all items are transferred out
-    if (project.quantity === 0) {
-      return 'Completed';
-    }
-
-    // PRIORITY 2: INCOMING - Items coming to this station (not yet received)
-    // Check for incoming transfers FIRST (before checking if initially assigned)
-    // This ensures transferred items show as "Incoming" even if project is initially assigned
     const hasIncoming = incomingTransfers.some(
       (t) => t.status === 'PENDING' || t.status === 'IN_TRANSIT' || t.status === 'PAUSED'
     );
     if (hasIncoming) return 'Incoming';
 
-    // PRIORITY 3: IN PROGRESS - Items at this station, work is happening
-    // - Has RECEIVED transfers (items received, work in progress)
-    // - OR: Initially assigned to station AND no incoming transfers (work can be done)
-    // - OR: Items are at station (quantity > 0) AND no incoming transfers
     const hasReceived = incomingTransfers.some((t) => t.status === 'RECEIVED');
     if (hasReceived || (isInitiallyAssigned && !hasIncoming) || (project.quantity > 0 && !hasIncoming)) {
       return 'In Progress';
@@ -163,36 +156,41 @@ export const WorkstationPage = () => {
     return null;
   };
 
-  // Calculate counts for each tab based on actual project states
+  // Tab counts: Incoming/In Progress by state; Transferred = projects (in our list) that have at least one outgoing transfer
   const tabCounts = useMemo(() => {
-    const counts = {
-      'All': allWorkstationProjects.length,
-      'Incoming': 0,
-      'In Progress': 0,
-      'Completed': 0,
-    };
-
+    let incoming = 0;
+    let inProgress = 0;
+    let transferred = 0;
     allWorkstationProjects.forEach((project) => {
       const state = getProjectState(project.id);
-      if (state) {
-        counts[state as keyof typeof counts]++;
-      }
+      if (state === 'Incoming') incoming++;
+      else if (state === 'In Progress') inProgress++;
+      if (projectIdsWithOutgoingTransfers.has(project.id)) transferred++;
     });
-
-    return counts;
-  }, [allWorkstationProjects, incomingTransfersResponse, outgoingTransfersResponse, workstation]);
+    return {
+      'All': allWorkstationProjects.length,
+      'Incoming': incoming,
+      'In Progress': inProgress,
+      'Transferred': transferred,
+    };
+  }, [allWorkstationProjects, incomingTransfersResponse, outgoingTransfersResponse, workstation, projectIdsWithOutgoingTransfers]);
 
   // Filter projects by active tab
   const workstationProjects = useMemo(() => {
     if (activeTab === 'All') {
       return allWorkstationProjects;
     }
-
+    if (activeTab === 'Transferred') {
+      // Show all projects that have at least one outgoing transfer (log of transfers)
+      return allWorkstationProjects.filter((project) =>
+        projectIdsWithOutgoingTransfers.has(project.id)
+      );
+    }
     return allWorkstationProjects.filter((project) => {
       const projectState = getProjectState(project.id);
       return projectState === activeTab;
     });
-  }, [allWorkstationProjects, activeTab, incomingTransfersResponse, outgoingTransfersResponse, workstation]);
+  }, [allWorkstationProjects, activeTab, incomingTransfersResponse, outgoingTransfersResponse, workstation, projectIdsWithOutgoingTransfers]);
 
   const isLoadingProjects = isLoadingProjectsByStation || isLoadingIncomingTransfers || isLoadingOutgoingTransfers;
 
@@ -297,13 +295,14 @@ export const WorkstationPage = () => {
           <WorkstationProjectsTable 
             data={workstationProjects} 
             incomingTransfers={incomingTransfersResponse?.transfers || []}
+            outgoingTransfers={outgoingTransfersResponse?.transfers || []}
             activeTab={activeTab}
             workstationId={workstationId}
           />
         ) : (
           <Box mt={8}>
             <Text color="#4A5565">
-              No {activeTab === 'All' ? '' : activeTab.toLowerCase()} projects
+              No {activeTab === 'All' ? '' : activeTab === 'Transferred' ? 'transferred' : activeTab.toLowerCase()} projects
               found for this workstation.
             </Text>
           </Box>

@@ -1,7 +1,4 @@
-const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL ||
-  'https://inventory.createyourmeta-iv.com';
-const API_TOKEN = import.meta.env.VITE_API_TOKEN;
+import { API_BASE_URL, API_TOKEN } from './config';
 
 /** Transfer order status (from API docs) */
 export type TransferStatus =
@@ -147,6 +144,32 @@ export async function receiveTransfer(
     const errorData = await response.json().catch(() => ({}));
     throw new Error(
       errorData.error || errorData.message || `Failed to receive transfer: ${response.statusText}`
+    );
+  }
+  return response.json();
+}
+
+export async function fetchTransfersByProject(
+  projectId: string,
+  token?: string
+): Promise<TransfersListResponse> {
+  const headers: HeadersInit = {
+    'Content-Type': 'application/json',
+  };
+  const authToken = token || API_TOKEN;
+  if (authToken) {
+    headers['Authorization'] = `Bearer ${authToken}`;
+  }
+
+  const response = await fetch(`${API_BASE_URL}/api/transfers/project/${projectId}`, {
+    method: 'GET',
+    headers,
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(
+      errorData.error || errorData.message || `Failed to fetch transfers for project: ${response.statusText}`
     );
   }
   return response.json();

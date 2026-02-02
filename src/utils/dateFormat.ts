@@ -48,3 +48,33 @@ export function formatDateLong(date: string | Date | undefined | null): string {
     return 'N/A';
   }
 }
+
+/**
+ * Format a date with time for timelines (e.g., "10:40am | 20 Nov 2025")
+ */
+export function formatDateWithTime(date: string | Date | undefined | null): string {
+  if (!date) return 'N/A';
+  
+  try {
+    const dateObj = typeof date === 'string' ? new Date(date) : date;
+    
+    if (isNaN(dateObj.getTime())) {
+      return 'N/A';
+    }
+    
+    const time = dateObj.toLocaleTimeString('en-GB', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true,
+    });
+    const datePart = dateObj.toLocaleDateString('en-GB', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    });
+    return `${time} | ${datePart}`;
+  } catch (error) {
+    console.error('Error formatting date:', error);
+    return 'N/A';
+  }
+}

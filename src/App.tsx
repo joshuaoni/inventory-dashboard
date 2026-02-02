@@ -12,6 +12,7 @@ import { SuccessScreen } from './pages/SuccessScreen';
 
 // App Pages
 import { ProjectPage } from './pages/ProjectPage';
+import { ProjectFlowPage } from './pages/ProjectFlowPage';
 import { WorkstationsPage } from './pages/WorkstationsPage';
 import { WorkstationPage } from './pages/WorkstationPage';
 import { PersonnelsPage } from './pages/Personnels';
@@ -70,6 +71,14 @@ const appRoutes: RouteConfig[] = [
     element: (
       <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
         <ProjectPage />
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: '/project/:projectId/flow',
+    element: (
+      <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
+        <ProjectFlowPage />
       </ProtectedRoute>
     ),
   },
