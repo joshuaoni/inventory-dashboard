@@ -18,14 +18,17 @@ export const Workstation = ({ workstation }: WorkstationProps) => {
 
   return (
     <Box
-      border="3px solid #E4E7EC"
-      borderRadius="2xl"
-      px={6}
+      border="1px solid #E4E7EC"
+      borderRadius="xl"
+      boxShadow="sm"
+      bg="white"
+      px={5}
       py={4}
-      maxW="250px"
+      maxW="260px"
+      minW="220px"
       cursor="pointer"
       onClick={() => navigate(`/workstation/${workstation.id}`)}
-      _hover={{ borderColor: '#1447E6', transform: 'translateY(-2px)' }}
+      _hover={{ borderColor: '#1447E6', boxShadow: 'md', transform: 'translateY(-2px)' }}
       transition="all 0.2s"
     >
       <Text

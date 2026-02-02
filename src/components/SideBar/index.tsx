@@ -3,20 +3,14 @@ import { Box, Text, Image, Flex } from '@chakra-ui/react';
 import meta4logo from '../../assets/4-logo.png';
 import personnelIcon from '../../assets/icons/personnel.svg';
 import logoutIcon from '../../assets/icons/logout.svg';
-import plusIcon from '../../assets/icons/plus.svg';
-import minusIcon from '../../assets/icons/minus.svg';
 import workStationIcon from '../../assets/icons/workspaces.svg';
 import projectsIcon from '../../assets/icons/projects.svg';
-import { useProjectStore } from '../../store';
-import { useWorkstationStore } from '../../store/workstationStore';
 import { useAuthStore } from '../../store/authStore';
 
 export const SideBar = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const params = useParams<{ projectId?: string; workstationId?: string }>();
-  const { projects } = useProjectStore();
-  const { workstations } = useWorkstationStore();
   const { currentUserProfile, logout } = useAuthStore();
 
   // Check if user is staff
@@ -33,77 +27,15 @@ export const SideBar = () => {
       }))
     : [];
 
-  // Derive active project and workstation from route params
-  const activeProjectId = params.projectId || null;
+  // Derive active workstation and projects from route params
   const activeWorkstationId = params.workstationId || null;
-
-  // Derive dropdown states from route
-  const isWorkstationsOpen =
-    activeWorkstationId !== null || location.pathname === '/workstations';
-  const isProjectsOpen =
-    activeProjectId !== null ||
-    location.pathname === '/projects';
-
-  const handleProjectClick = (projectId: string) => {
-    if (activeProjectId === projectId) {
-      navigate('/projects');
-    } else {
-      navigate(`/project/${projectId}`);
-    }
-  };
+  const isProjectsActive =
+    location.pathname === '/projects' || params.projectId != null;
+  const isWorkstationsActive =
+    location.pathname === '/workstations' || activeWorkstationId != null;
 
   const handleWorkstationClick = (workstationId: string) => {
-    if (isStaff) {
-      // Staff always navigate to their workstation
-      navigate(`/workstation/${workstationId}`);
-    } else {
-      if (activeWorkstationId === workstationId) {
-        navigate('/workstations');
-      } else {
-        navigate(`/workstation/${workstationId}`);
-      }
-    }
-  };
-
-  const handleWorkstationsToggle = () => {
-    // Staff cannot access workstations overview page
-    if (isStaff) {
-      return;
-    }
-
-    if (activeWorkstationId) {
-      // If a workstation is active, collapse by going to overview
-      navigate('/workstations');
-    } else if (location.pathname === '/workstations') {
-      // Already on workstations page, collapse by navigating to personnels (neutral route)
-      if (isAdminOrManager) {
-        navigate('/personnels');
-      } else {
-        navigate('/projects');
-      }
-    } else {
-      // Expand by navigating to workstations
-      navigate('/workstations');
-    }
-  };
-
-  const handleProjectsToggle = () => {
-    if (activeProjectId) {
-      // If a project is active, collapse by going to projects list
-      navigate('/projects');
-    } else if (location.pathname === '/projects') {
-      // Already on projects page, collapse by navigating to personnels (neutral route)
-      // This prevents automatically expanding workstations
-      if (isAdminOrManager) {
-        navigate('/personnels');
-      } else {
-        // For non-admin/manager, navigate to workstations
-        navigate('/workstations');
-      }
-    } else {
-      // Expand by navigating to projects
-      navigate('/projects');
-    }
+    navigate(`/workstation/${workstationId}`);
   };
 
   const handleLogout = async () => {
@@ -164,7 +96,7 @@ export const SideBar = () => {
 
           <Box mt={5} spaceY={7} fontWeight={500}>
             {isStaff ? (
-              // Staff view: Show only assigned workstations
+              // Staff view: Show only assigned workstations (no dropdown)
               <Box>
                 {assignedWorkstations.length > 0 ? (
                   <Box spaceY={3}>
@@ -177,7 +109,6 @@ export const SideBar = () => {
                           onClick={() => handleWorkstationClick(workstation.id)}
                         >
                           <Flex
-                            justifyContent="space-between"
                             alignItems="center"
                             bg={isActive ? '#F5F5F5' : 'white'}
                             py={2}
@@ -187,15 +118,9 @@ export const SideBar = () => {
                             <Text
                               fontWeight={isActive ? 500 : 400}
                               color={isActive ? '#111723' : '#4A5565'}
-                              pl={0}
                             >
                               {workstation.name}
                             </Text>
-                            <Image
-                              src={isActive ? minusIcon : plusIcon}
-                              alt={isActive ? 'Minus Icon' : 'Plus Icon'}
-                              opacity={isActive ? 1 : 0.6}
-                            />
                           </Flex>
                         </Box>
                       );
@@ -204,87 +129,52 @@ export const SideBar = () => {
                 ) : null}
               </Box>
             ) : (
-              // Admin/Manager view: Show all workstations
+              // Admin/Manager view: Show All projects + Workstations
               <>
+                {/* All projects - only for admins/managers, not staff */}
                 <Box>
                   <Flex
                     gap={3}
                     alignItems="center"
                     cursor="pointer"
-                    onClick={handleWorkstationsToggle}
+                    onClick={() => navigate('/projects')}
                     _hover={{ opacity: 0.7 }}
+                    bg={isProjectsActive ? '#F5F5F5' : 'white'}
+                    py={2}
+                    pr={2}
+                    borderRadius={5}
                   >
-                    <Image src={workStationIcon} alt="Work Station Icon" />
-                    <Flex
-                      flex={1}
-                      justifyContent="space-between"
-                      alignItems="center"
-                      pr={2}
+                    <Image src={projectsIcon} alt="All projects" />
+                    <Text
+                      fontWeight={isProjectsActive ? 600 : 500}
+                      color={isProjectsActive ? '#111723' : '#4A5565'}
                     >
-                      <Text fontWeight={activeWorkstationId ? 600 : 500}>
-                        Workstations
-                      </Text>
-                      <Image
-                        src={
-                          isWorkstationsOpen || activeWorkstationId
-                            ? minusIcon
-                            : plusIcon
-                        }
-                        alt={
-                          isWorkstationsOpen || activeWorkstationId
-                            ? 'Collapse'
-                            : 'Expand'
-                        }
-                        opacity={
-                          isWorkstationsOpen || activeWorkstationId ? 1 : 0.6
-                        }
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleWorkstationsToggle();
-                        }}
-                        cursor="pointer"
-                      />
-                    </Flex>
+                      All projects
+                    </Text>
                   </Flex>
+                </Box>
 
-                  {(isWorkstationsOpen || activeWorkstationId) && (
-                    <Box spaceY={3} mt={4}>
-                      {workstations.map((workstation) => {
-                        const isActive = activeWorkstationId === workstation.id;
-                        return (
-                          <Box
-                            key={workstation.id}
-                            cursor="pointer"
-                            onClick={() =>
-                              handleWorkstationClick(workstation.id)
-                            }
-                          >
-                            <Flex
-                              justifyContent="space-between"
-                              alignItems="center"
-                              bg={isActive ? '#F5F5F5' : 'white'}
-                              py={2}
-                              pr={2}
-                              borderRadius={5}
-                            >
-                              <Text
-                                fontWeight={isActive ? 500 : 400}
-                                color={isActive ? '#111723' : '#4A5565'}
-                                pl={9}
-                              >
-                                {workstation.name}
-                              </Text>
-                              <Image
-                                src={isActive ? minusIcon : plusIcon}
-                                alt={isActive ? 'Minus Icon' : 'Plus Icon'}
-                                opacity={isActive ? 1 : 0.6}
-                              />
-                            </Flex>
-                          </Box>
-                        );
-                      })}
-                    </Box>
-                  )}
+                {/* Workstations - single link like All projects */}
+                <Box>
+                  <Flex
+                    gap={3}
+                    alignItems="center"
+                    cursor="pointer"
+                    onClick={() => navigate('/workstations')}
+                    _hover={{ opacity: 0.7 }}
+                    bg={isWorkstationsActive ? '#F5F5F5' : 'white'}
+                    py={2}
+                    pr={2}
+                    borderRadius={5}
+                  >
+                    <Image src={workStationIcon} alt="Workstations" />
+                    <Text
+                      fontWeight={isWorkstationsActive ? 600 : 500}
+                      color={isWorkstationsActive ? '#111723' : '#4A5565'}
+                    >
+                      Workstations
+                    </Text>
+                  </Flex>
                 </Box>
               </>
             )}

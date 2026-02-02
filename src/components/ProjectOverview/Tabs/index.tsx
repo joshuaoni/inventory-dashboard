@@ -1,189 +1,130 @@
-import { useState } from 'react';
-import { Box, Flex, Image, Text } from '@chakra-ui/react';
+import { useState, useEffect, useMemo } from 'react';
+import { Box, Flex, Image, Text, Spinner } from '@chakra-ui/react';
 import projectStageIcon from '../../../assets/icons/project-stage.svg';
+import { fetchTransfersByProject, type TransferApiResponse } from '../../../api/transfers';
+import { formatDateWithTime } from '../../../utils/dateFormat';
+import type { Project } from '../../../store/projectStore';
+import { useAuthStore } from '../../../store/authStore';
 
-const stages = [
-  {
-    title: 'Project created',
-    time: '10:40am | 20 Nov 2025',
-    note: 'Note: Lorem ipsum dolor sit amet consectetur. Cras venenatis urna amet at. Id facilisis.',
-  },
-  {
-    title: 'Print Production',
-    time: '10:40am | 22 Nov 2025',
-    note: 'Note: Lorem ipsum dolor sit amet consectetur. Cras venenatis urna amet at. Id facilisis.',
-  },
-  {
-    title: 'Coating',
-    time: '11:15am | 23 Nov 2025',
-    note: 'Note: Lorem ipsum dolor sit amet consectetur. Cras venenatis urna amet at. Id facilisis.',
-  },
-  {
-    title: 'Sanding',
-    time: '09:30am | 24 Nov 2025',
-    note: 'Note: Lorem ipsum dolor sit amet consectetur. Cras venenatis urna amet at. Id facilisis.',
-  },
-  {
-    title: 'Spraying',
-    time: '02:20pm | 25 Nov 2025',
-    note: 'Note: Lorem ipsum dolor sit amet consectetur. Cras venenatis urna amet at. Id facilisis.',
-  },
-  {
-    title: 'Packaging',
-    time: '04:45pm | 26 Nov 2025',
-    note: 'Note: Lorem ipsum dolor sit amet consectetur. Cras venenatis urna amet at. Id facilisis.',
-  },
-];
+export interface TimelineItem {
+  title: string;
+  time: string;
+  note: string;
+  stationNames: string[];
+  createdAt: string;
+}
 
-const printProductionTimelines = [
-  {
-    title: 'Project Started',
-    time: '10:40am | 22 Nov 2025',
-    note: 'Note: Print production initiated for Lagos E1 GP Boat project.',
-  },
-  {
-    title: '500 figurines printed',
-    time: '1:40pm | 25 Nov 2025',
-    note: 'Note: First batch of 500 figurines completed successfully.',
-  },
-  {
-    title: 'Transfer order for 500 figurines to coating',
-    time: '5:40pm | 26 Nov 2025',
-    note: 'Note: Transfer order created for 500 figurines to move to coating stage.',
-  },
-  {
-    title: 'Transfer order for 200 figurines to coating',
-    time: '8:20pm | 27 Nov 2025',
-    note: 'Note: Additional batch of 200 figurines transferred to coating.',
-  },
-];
+function getStationName(
+  ref: string | { _id: string; name?: string } | undefined
+): string {
+  if (!ref) return '';
+  if (typeof ref === 'string') return '';
+  return ref.name ?? '';
+}
 
-const coatingTimelines = [
-  {
-    title: '500 received from printing',
-    time: '9:00am | 27 Nov 2025',
-    note: 'Note: Received 500 figurines from print production stage.',
-  },
-  {
-    title: '300 coated',
-    time: '2:30pm | 27 Nov 2025',
-    note: 'Note: Successfully coated 300 figurines with protective layer.',
-  },
-  {
-    title: 'Transfer order for 100 figurines to sanding',
-    time: '4:15pm | 28 Nov 2025',
-    note: 'Note: Transfer order created for 100 coated figurines to sanding stage.',
-  },
-  {
-    title: '200 coated',
-    time: '11:00am | 29 Nov 2025',
-    note: 'Note: Completed coating for remaining 200 figurines.',
-  },
-  {
-    title: 'Transfer order for 200 figurines to sanding',
-    time: '3:45pm | 29 Nov 2025',
-    note: 'Note: Transfer order created for 200 coated figurines to sanding.',
-  },
-];
+function getCreatedByName(
+  ref: string | { _id: string; firstName?: string; lastName?: string } | undefined
+): string {
+  if (!ref) return '';
+  if (typeof ref === 'string') return '';
+  return `${ref.firstName ?? ''} ${ref.lastName ?? ''}`.trim();
+}
 
-const sandingTimelines = [
-  {
-    title: '100 received from coating',
-    time: '10:00am | 29 Nov 2025',
-    note: 'Note: Received 100 coated figurines from coating stage.',
-  },
-  {
-    title: '100 sanded',
-    time: '3:20pm | 29 Nov 2025',
-    note: 'Note: Completed sanding process for 100 figurines.',
-  },
-  {
-    title: 'Transfer order for 100 figurines to spraying',
-    time: '5:00pm | 29 Nov 2025',
-    note: 'Note: Transfer order created for 100 sanded figurines to spraying stage.',
-  },
-  {
-    title: '200 received from coating',
-    time: '9:30am | 30 Nov 2025',
-    note: 'Note: Received additional 200 coated figurines from coating.',
-  },
-  {
-    title: '150 sanded',
-    time: '2:15pm | 30 Nov 2025',
-    note: 'Note: Completed sanding for 150 figurines from second batch.',
-  },
-];
+function buildOverviewTimeline(
+  project: Project,
+  transfers: TransferApiResponse[]
+): TimelineItem[] {
+  const items: TimelineItem[] = [];
+  const firstStationName =
+    project.workstations?.[0]?.name ?? 'Starting station';
 
-const sprayingTimelines = [
-  {
-    title: '100 received from sanding',
-    time: '8:00am | 30 Nov 2025',
-    note: 'Note: Received 100 sanded figurines from sanding stage.',
-  },
-  {
-    title: '100 sprayed',
-    time: '1:30pm | 30 Nov 2025',
-    note: 'Note: Completed spraying process for 100 figurines.',
-  },
-  {
-    title: 'Transfer order for 100 figurines to packaging',
-    time: '4:00pm | 30 Nov 2025',
-    note: 'Note: Transfer order created for 100 sprayed figurines to packaging.',
-  },
-  {
-    title: '150 received from sanding',
-    time: '9:00am | 1 Dec 2025',
-    note: 'Note: Received 150 sanded figurines from sanding stage.',
-  },
-  {
-    title: '150 sprayed',
-    time: '3:45pm | 1 Dec 2025',
-    note: 'Note: Completed spraying for all 150 figurines.',
-  },
-];
+  if (project.createdDate || project.dateStarted) {
+    const createdAt = project.dateStarted ?? project.createdDate ?? '';
+    const createdBy = project.createdBy ?? '';
+    const title = createdBy
+      ? `Project created by ${createdBy}`
+      : 'Project created';
+    items.push({
+      title,
+      time: formatDateWithTime(createdAt),
+      note: `Project started with ${project.quantity ?? 0} units at ${firstStationName}.`,
+      stationNames: [firstStationName],
+      createdAt,
+    });
+  }
 
-const packagingTimelines = [
-  {
-    title: '100 received from spraying',
-    time: '8:30am | 1 Dec 2025',
-    note: 'Note: Received 100 sprayed figurines from spraying stage.',
-  },
-  {
-    title: '100 packaged',
-    time: '12:00pm | 1 Dec 2025',
-    note: 'Note: Successfully packaged 100 figurines for shipment.',
-  },
-  {
-    title: 'Transfer order for 100 figurines to curing',
-    time: '2:30pm | 1 Dec 2025',
-    note: 'Note: Transfer order created for 100 packaged figurines to curing.',
-  },
-  {
-    title: '150 received from spraying',
-    time: '9:00am | 2 Dec 2025',
-    note: 'Note: Received 150 sprayed figurines from spraying stage.',
-  },
-  {
-    title: '150 packaged',
-    time: '4:00pm | 2 Dec 2025',
-    note: 'Note: Completed packaging for remaining 150 figurines.',
-  },
-];
+  const sortedTransfers = [...transfers].sort(
+    (a, b) =>
+      new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+  );
 
-const tabs = [
-  'Overview',
-  'Print Production',
-  'Coating',
-  'Sanding',
-  'Spraying',
-  'Packaging',
-];
+  for (const t of sortedTransfers) {
+    const toName = getStationName(t.toStation);
+    const fromName = getStationName(t.fromStation);
+    const stationNames = [fromName, toName].filter(Boolean);
+    const createdByName = getCreatedByName(t.createdBy);
+    const title = createdByName
+      ? `Transfer order for ${t.quantity} units to ${toName} by ${createdByName}`
+      : `Transfer order for ${t.quantity} units to ${toName}`;
 
-const renderTimeline = (timelineData: typeof stages) => {
+    const noteParts: string[] = [];
+    if (t.reason?.trim()) {
+      noteParts.push(`Note: ${t.reason.trim()}.`);
+    }
+    noteParts.push(`Status: ${t.status}.`);
+    if (t.status === 'RECEIVED' && t.receivedAt) {
+      noteParts.push(`Received at ${formatDateWithTime(t.receivedAt)}.`);
+    }
+    const note = noteParts.join(' ');
+
+    items.push({
+      title,
+      time: formatDateWithTime(t.createdAt),
+      note,
+      stationNames,
+      createdAt: t.createdAt,
+    });
+  }
+
+  return items.sort(
+    (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+  );
+}
+
+function getUniqueStationNames(
+  project: Project,
+  transfers: TransferApiResponse[]
+): string[] {
+  const names = new Set<string>();
+  for (const ws of project.workstations ?? []) {
+    if (ws.name) names.add(ws.name);
+  }
+  for (const t of transfers) {
+    const toName = getStationName(t.toStation);
+    const fromName = getStationName(t.fromStation);
+    if (toName) names.add(toName);
+    if (fromName) names.add(fromName);
+  }
+  return Array.from(names).sort();
+}
+
+interface TabsProps {
+  projectId: string;
+  project: Project;
+}
+
+const renderTimeline = (timelineData: TimelineItem[]) => {
+  if (timelineData.length === 0) {
+    return (
+      <Text color="#4A5565" fontSize="14px">
+        No timeline events for this view.
+      </Text>
+    );
+  }
   return (
     <>
       {timelineData.map((item, index) => (
-        <Box key={`${item.title}-${index}`}>
+        <Box key={`${item.title}-${item.time}-${index}`}>
           <Flex alignItems="start" gap={4}>
             <Box
               position="relative"
@@ -222,35 +163,87 @@ const renderTimeline = (timelineData: typeof stages) => {
   );
 };
 
-export const Tabs = () => {
+export const Tabs = ({ projectId, project }: TabsProps) => {
+  const token = useAuthStore((s) => s.token);
   const [activeTab, setActiveTab] = useState('Overview');
+  const [transfers, setTransfers] = useState<TransferApiResponse[]>([]);
+  const [isLoadingTransfers, setIsLoadingTransfers] = useState(true);
+  const [transfersError, setTransfersError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!projectId || !token) {
+      setIsLoadingTransfers(false);
+      return;
+    }
+    let cancelled = false;
+    setIsLoadingTransfers(true);
+    setTransfersError(null);
+    fetchTransfersByProject(projectId, token)
+      .then((res) => {
+        if (!cancelled) {
+          setTransfers(res.transfers ?? []);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setTransfersError(
+            err instanceof Error ? err.message : 'Failed to load transfers'
+          );
+          setTransfers([]);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoadingTransfers(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [projectId, token]);
+
+  const overviewTimeline = useMemo(
+    () => buildOverviewTimeline(project, transfers),
+    [project, transfers]
+  );
+
+  const stationNames = useMemo(
+    () => getUniqueStationNames(project, transfers),
+    [project, transfers]
+  );
+
+  const tabs = useMemo(
+    () => ['Overview', ...stationNames],
+    [stationNames]
+  );
+
+  const timelineByTab = useMemo(() => {
+    const map: Record<string, TimelineItem[]> = {
+      Overview: overviewTimeline,
+    };
+    for (const name of stationNames) {
+      map[name] = overviewTimeline.filter((item) =>
+        item.stationNames.some((s) => s === name)
+      );
+    }
+    return map;
+  }, [overviewTimeline, stationNames]);
 
   const renderTabContent = () => {
-    if (activeTab === 'Overview') {
-      return renderTimeline(stages);
+    if (isLoadingTransfers) {
+      return (
+        <Flex py={8} justify="center">
+          <Spinner size="lg" color="#1447E6" />
+        </Flex>
+      );
     }
-
-    if (activeTab === 'Print Production') {
-      return renderTimeline(printProductionTimelines);
+    if (transfersError) {
+      return (
+        <Text color="red.500" py={4}>
+          {transfersError}
+        </Text>
+      );
     }
-
-    if (activeTab === 'Coating') {
-      return renderTimeline(coatingTimelines);
-    }
-
-    if (activeTab === 'Sanding') {
-      return renderTimeline(sandingTimelines);
-    }
-
-    if (activeTab === 'Spraying') {
-      return renderTimeline(sprayingTimelines);
-    }
-
-    if (activeTab === 'Packaging') {
-      return renderTimeline(packagingTimelines);
-    }
-
-    return null;
+    const data = timelineByTab[activeTab] ?? [];
+    return renderTimeline(data);
   };
 
   return (
