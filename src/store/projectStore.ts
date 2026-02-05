@@ -73,17 +73,17 @@ export const mapApiProjectToProject = (apiProject: ProjectApiResponse): Project 
     return `PRJ-${initials || 'PRO'}${num}`;
   };
 
-  // Determine status from API or default to Active
+  // Map backend status (ACTIVE, PENDING, PAUSED, COMPLETED) to display status
   const determineStatus = ():
     | 'Active'
     | 'In Progress'
     | 'Completed'
     | 'On Hold' => {
-    // Use status from API if available
-    if (apiProject.status) {
-      return apiProject.status;
-    }
-    // Default to Active if not available
+    const raw = (apiProject.status ?? '').toUpperCase();
+    if (raw === 'ACTIVE') return 'Active';
+    if (raw === 'COMPLETED') return 'Completed';
+    if (raw === 'PAUSED') return 'On Hold';
+    if (raw === 'PENDING') return 'In Progress'; // backend default PENDING = in progress
     return 'Active';
   };
 

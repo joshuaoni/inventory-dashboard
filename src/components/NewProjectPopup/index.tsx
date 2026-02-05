@@ -16,7 +16,7 @@ export const NewProjectPopup = () => {
   const [projectName, setProjectName] = useState('');
   const [description, setDescription] = useState('');
   const [quantity, setQuantity] = useState('');
-  const [startingStationId, setStartingStationId] = useState<string>('');
+  const [selectedStationIds, setSelectedStationIds] = useState<string[]>([]);
 
   useEffect(() => {
     if (!token) return;
@@ -35,10 +35,19 @@ export const NewProjectPopup = () => {
     }
 
     try {
-      // Single starting location: quantity is applied only at this station
-      const stations = startingStationId
-        ? [{ station: startingStationId, index: 0 }]
-        : undefined;
+      // Multiple workstations: backend assigns quantity only to the first (index 0).
+      // We want the "first" to follow the global workstation ordering, NOT the order of selection.
+      const orderedSelectedIds =
+        selectedStationIds.length > 0
+          ? workstations
+              .map((ws) => ws.id)
+              .filter((id) => selectedStationIds.includes(id))
+          : [];
+
+      const stations =
+        orderedSelectedIds.length > 0
+          ? orderedSelectedIds.map((stationId, index) => ({ station: stationId, index }))
+          : undefined;
 
       await createNewProject(
         {
@@ -54,7 +63,7 @@ export const NewProjectPopup = () => {
       setProjectName('');
       setDescription('');
       setQuantity('');
-      setStartingStationId('');
+      setSelectedStationIds([]);
     } catch (error) {
       // Error is handled by store
       console.error('Failed to create project:', error);
@@ -147,12 +156,19 @@ export const NewProjectPopup = () => {
           />
 
           <Meta4ERPSelect
-            label="Starting location"
-            placeholder="Select starting workstation"
+            label="Workstations"
+            placeholder="Select workstations (quantity applies to first in system order)"
             options={workstationOptions}
-            value={startingStationId}
-            onChange={(value) => setStartingStationId((value as string) ?? '')}
+            value={selectedStationIds}
+            onChange={(value) => setSelectedStationIds((value as string[]) ?? [])}
+            multiple
           />
+          {selectedStationIds.length > 0 && (
+            <Text fontSize="sm" color="#4A5565">
+              Quantity is applied to the first workstation in the system order (e.g. Oregun Store 1),
+              not the order you select them.
+            </Text>
+          )}
 
           {createProjectError && (
             <Box>

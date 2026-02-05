@@ -139,6 +139,45 @@ export async function fetchProjectById(
   return response.json();
 }
 
+export interface StartProjectAtStationResponse {
+  success: boolean;
+  message?: string;
+}
+
+export async function startProjectAtStation(
+  projectId: string,
+  stationId: string,
+  token?: string
+): Promise<StartProjectAtStationResponse> {
+  const headers: HeadersInit = {
+    'Content-Type': 'application/json',
+  };
+
+  const authToken = token || API_TOKEN;
+  if (authToken) {
+    headers['Authorization'] = `Bearer ${authToken}`;
+  }
+
+  const response = await fetch(
+    `${API_BASE_URL}/api/projects/${projectId}/start-at-station`,
+    {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ stationId }),
+    }
+  );
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(
+      errorData.message ||
+        `Failed to start job at station: ${response.statusText}`
+    );
+  }
+
+  return response.json();
+}
+
 export interface ProjectsByStationApiResponse {
   success: boolean;
   projects: ProjectApiResponse[];

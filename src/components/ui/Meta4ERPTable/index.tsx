@@ -24,6 +24,7 @@ export interface Meta4ERPTableProps<T> {
   showCheckboxes?: boolean;
   onSelectionChange?: (selectedIds: string[]) => void;
   idKey?: keyof T;
+  onRowClick?: (item: T) => void;
 }
 
 export function Meta4ERPTable<T extends object>({
@@ -33,6 +34,7 @@ export function Meta4ERPTable<T extends object>({
   showCheckboxes = false,
   onSelectionChange,
   idKey = 'id' as keyof T,
+  onRowClick,
 }: Meta4ERPTableProps<T>) {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
@@ -149,15 +151,25 @@ export function Meta4ERPTable<T extends object>({
             const isSelected = selectedIds.has(itemId);
 
             return (
-              <Table.Row key={itemId} _hover={{ bg: 'gray.50' }}>
+              <Table.Row
+                key={itemId}
+                _hover={{ bg: onRowClick ? 'gray.50' : undefined }}
+                cursor={onRowClick ? 'pointer' : 'default'}
+                onClick={() => {
+                  if (onRowClick) {
+                    onRowClick(item);
+                  }
+                }}
+              >
                 {showCheckboxes && (
                   <Table.Cell borderRight="1px solid #E5E5E5">
                     <Box display="flex" justifyContent="center">
                       <Checkbox.Root
                         checked={isSelected}
-                        onCheckedChange={(e) =>
-                          handleSelectItem(itemId, !!e.checked)
-                        }
+                        onCheckedChange={(e) => {
+                          // Prevent row click when toggling checkbox
+                          handleSelectItem(itemId, !!e.checked);
+                        }}
                       >
                         <Checkbox.HiddenInput />
                         <Checkbox.Control borderRadius="4px" />
@@ -196,7 +208,10 @@ export function Meta4ERPTable<T extends object>({
                           <Box
                             key={actionIndex}
                             cursor="pointer"
-                            onClick={(e) => action.onClick(item, e)}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              action.onClick(item, e);
+                            }}
                             title={action.tooltip}
                           >
                             {action.icon}

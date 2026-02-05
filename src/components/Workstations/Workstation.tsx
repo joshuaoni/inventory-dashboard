@@ -13,7 +13,7 @@ export const Workstation = ({ workstation }: WorkstationProps) => {
   const projectCounts = {
     incoming: workstation.incoming ?? 0,
     inProgress: workstation.inProgress ?? 0,
-    completed: workstation.completed ?? 0,
+    transferred: workstation.completed ?? 0,
   };
 
   return (
@@ -50,13 +50,13 @@ export const Workstation = ({ workstation }: WorkstationProps) => {
             In Progress
           </Text>
           <Text fontSize="14px" color="#111723" mb={1}>
-            Completed
+            Transferred
           </Text>
         </Box>
         <Box color="#4A5565" fontSize="14px">
           <Text mb={1}>{projectCounts.incoming}</Text>
           <Text mb={1}>{projectCounts.inProgress}</Text>
-          <Text mb={1}>{projectCounts.completed}</Text>
+          <Text mb={1}>{projectCounts.transferred}</Text>
         </Box>
       </Flex>
 

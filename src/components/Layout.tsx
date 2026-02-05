@@ -38,7 +38,7 @@ export function Layout({ children }: LayoutProps) {
 
         {/* Main Content */}
         <Box flex={1} overflow="auto" bg="white">
-          <Box className="p-8">{children}</Box>
+          <Box px={4} py={6}>{children}</Box>
         </Box>
       </Box>
 

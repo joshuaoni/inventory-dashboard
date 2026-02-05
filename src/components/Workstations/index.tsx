@@ -1,4 +1,4 @@
-import { Box, Flex, Grid, Text } from '@chakra-ui/react';
+import { Box, Flex,  Text } from '@chakra-ui/react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Workstation } from './Workstation';
@@ -7,6 +7,7 @@ import type { WorkstationData } from '../../store/workstationStore';
 import { Meta4ERPInputField } from '../ui/Meta4ERPInputField';
 import { Meta4ERPSelect } from '../ui/Meta4ERPSelect';
 import { Meta4ERPTable, type TableColumn } from '../ui/Meta4ERPTable';
+import { Meta4ERPButton } from '../ui/Meta4ERPButton';
 import searchIcon from '../../assets/icons/search.svg';
 
 const VIEW_OPTIONS = [
@@ -45,7 +46,7 @@ const getColumns = (navigate: (path: string) => void): TableColumn<WorkstationDa
   },
   {
     key: 'completed',
-    label: 'Completed',
+    label: 'Transferred',
     render: (item) => item.completed ?? 0,
   },
   {
@@ -63,12 +64,35 @@ const getColumns = (navigate: (path: string) => void): TableColumn<WorkstationDa
 export const Workstations = () => {
   const { workstations } = useWorkstationStore();
   const [view, setView] = useState<'grid' | 'table'>('grid');
+  const [search, setSearch] = useState('');
   const navigate = useNavigate();
+
+  const normalizedSearch = search.trim().toLowerCase();
+  const filteredWorkstations =
+    normalizedSearch.length === 0
+      ? workstations
+      : workstations.filter((ws) => {
+          const name = ws.name?.toLowerCase() ?? '';
+          const adminName = ws.adminName?.toLowerCase() ?? '';
+          const adminRole = ws.adminRole?.toLowerCase() ?? '';
+          return (
+            name.includes(normalizedSearch) ||
+            adminName.includes(normalizedSearch) ||
+            adminRole.includes(normalizedSearch)
+          );
+        });
+
+  // Group workstations into rows of 4 for zigzag layout
+  const rowSize = 4;
+  const rows: WorkstationData[][] = [];
+  for (let i = 0; i < filteredWorkstations.length; i += rowSize) {
+    rows.push(filteredWorkstations.slice(i, i + rowSize));
+  }
 
   return (
     <Box maxW="1400px">
       <Box mb={8}>
-        <Flex flexWrap="wrap" alignItems="flex-end" gap={4} mb={4}>
+        <Flex justifyContent="space-between" alignItems="flex-end" gap={4} mb={4}>
           <Box>
             <Text fontSize="22px" fontWeight={600} color="#111723" mb={1}>
               All Workstations
@@ -77,15 +101,22 @@ export const Workstations = () => {
               Search for workstation
             </Text>
           </Box>
-      
+          <Meta4ERPButton
+            width="auto"
+            onClick={() => navigate('/workstations/stats')}
+          >
+            View stats
+          </Meta4ERPButton>
         </Flex>
 
-<Flex justifyContent="space-between" gap={4}>
+        <Flex justifyContent="space-between" gap={4}>
           <Meta4ERPInputField
             icon={searchIcon}
             type="text"
             width="340px"
             placeholder="Search for workstation"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
           />
           <Meta4ERPSelect
             options={VIEW_OPTIONS}
@@ -93,28 +124,67 @@ export const Workstations = () => {
             onChange={(v) => setView((v as 'grid' | 'table') || 'grid')}
             placeholder="View"
             width="140px"
-          /> 
-          </Flex>
+          />
+        </Flex>
       </Box>
 
-      {workstations.length === 0 ? (
+      {filteredWorkstations.length === 0 ? (
         <Text color="#4A5565" mt={8}>No workstations found.</Text>
       ) : view === 'grid' ? (
-        <Grid
-          templateColumns="repeat(auto-fill, minmax(260px, 1fr))"
-          gap={5}
-          mt={6}
-        >
-          {workstations.map((ws) => (
-            <Workstation key={ws.id} workstation={ws} />
-          ))}
-        </Grid>
+        <Box maxW="1100px" ml={0} mt={6}>
+          {rows.map((row, rowIndex) => {
+            const isEvenRow = rowIndex % 2 === 0;
+            const orderedRow = isEvenRow ? row : [...row].reverse();
+            const horizontalArrow = isEvenRow ? '→' : '←';
+
+            return (
+              <Box key={rowIndex} mb={5}>
+                {/* Row of workstations with horizontal arrows */}
+                <Flex justifyContent="space-between" alignItems="center">
+                  {orderedRow.map((ws, idx) => (
+                    <Flex key={ws.id} alignItems="center">
+                      <Workstation workstation={ws} />
+                      {idx < orderedRow.length - 1 && (
+                        <Flex
+                          alignItems="center"
+                          justifyContent="center"
+                          mx={6}
+                          minW="48px"
+                        >
+                          <Text fontSize="24px" color="#A0AEC0">
+                            {horizontalArrow}
+                          </Text>
+                        </Flex>
+                      )}
+                    </Flex>
+                  ))}
+                </Flex>
+
+                {/* Down arrow between rows */}
+                {rowIndex < rows.length - 1 && (
+                  <Flex
+                    justifyContent={isEvenRow ? 'flex-end' : 'flex-start'}
+                    mt={3}
+                    mb={2}
+                    pr={isEvenRow ? 6 : 0}
+                    pl={!isEvenRow ? 6 : 0}
+                  >
+                    <Text fontSize="24px" color="#A0AEC0">
+                      ↓
+                    </Text>
+                  </Flex>
+                )}
+              </Box>
+            );
+          })}
+        </Box>
       ) : (
         <Box mt={6}>
           <Meta4ERPTable
-            data={workstations}
+            data={filteredWorkstations}
             columns={getColumns(navigate)}
             idKey="id"
+            onRowClick={(item) => navigate(`/workstation/${item.id}`)}
           />
         </Box>
       )}

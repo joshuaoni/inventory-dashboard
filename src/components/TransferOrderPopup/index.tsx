@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Box, Flex, Text, Textarea, Image } from '@chakra-ui/react';
@@ -10,8 +10,6 @@ import { Meta4ERPSelect } from '../ui/Meta4ERPSelect';
 import { useProjectStore } from '../../store';
 import { useAuthStore } from '../../store/authStore';
 import { createTransfer } from '../../api/transfers';
-import { fetchAllWorkstations } from '../../api/workstations';
-import type { StationApiResponse } from '../../api/workstations';
 
 export const TransferOrderPopup = () => {
   const { closeTransferOrder, openSuccessPopup, selectedProjectForStartJob } =
@@ -23,31 +21,14 @@ export const TransferOrderPopup = () => {
   const [quantity, setQuantity] = useState<string>('');
   const [toStationId, setToStationId] = useState<string>('');
   const [reason, setReason] = useState<string>('');
-  const [stations, setStations] = useState<StationApiResponse[]>([]);
-  const [isLoadingStations, setIsLoadingStations] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!selectedProjectForStartJob) return;
-    let cancelled = false;
-    setIsLoadingStations(true);
-    fetchAllWorkstations(token ?? undefined)
-      .then((res) => {
-        if (!cancelled && res.stations) {
-          const filtered = workstationId
-            ? res.stations.filter((s) => s._id !== workstationId)
-            : res.stations;
-          setStations(filtered);
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setIsLoadingStations(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [selectedProjectForStartJob, token, workstationId]);
+  // Only show workstations that are part of this project (excluding current station)
+  const stationOptions =
+    selectedProjectForStartJob?.workstations
+      ?.filter((ws) => ws.id !== workstationId)
+      .map((ws) => ({ label: ws.name, value: ws.id })) ?? [];
 
   const handleSubmit = async () => {
     if (!selectedProjectForStartJob || !toStationId || !quantity.trim()) {
@@ -99,8 +80,6 @@ export const TransferOrderPopup = () => {
       closeTransferOrder();
     }
   };
-
-  const stationOptions = stations.map((s) => ({ label: s.name, value: s._id }));
 
   return (
     <Box
@@ -217,8 +196,8 @@ export const TransferOrderPopup = () => {
                       <Meta4ERPSelect
                         label="Location"
                         placeholder={
-                          isLoadingStations
-                            ? 'Loading stations...'
+                          stationOptions.length === 0
+                            ? 'No other stations in this project'
                             : 'Select location'
                         }
                         options={stationOptions}

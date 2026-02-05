@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Box, Flex, Text } from '@chakra-ui/react';
 import { Meta4ERPInputField } from '../ui/Meta4ERPInputField';
 import searchIcon from '../../assets/icons/search.svg';
@@ -18,6 +18,7 @@ export const AllProjects = () => {
     projectsError,
   } = useProjectStore();
   const token = useAuthStore((s) => s.token);
+  const [search, setSearch] = useState('');
 
   useEffect(() => {
     fetchProjects(token || undefined);
@@ -37,6 +38,25 @@ export const AllProjects = () => {
     );
   }
 
+  const normalizedSearch = search.trim().toLowerCase();
+  const filteredProjects =
+    normalizedSearch.length === 0
+      ? projects
+      : projects.filter((p) => {
+          const name = p.name?.toLowerCase() ?? '';
+          const idTag = p.idTag?.toLowerCase() ?? '';
+          const status = p.status?.toLowerCase() ?? '';
+          const workstationNames = p.workstations
+            .map((ws) => ws.name.toLowerCase())
+            .join(' ');
+          return (
+            name.includes(normalizedSearch) ||
+            idTag.includes(normalizedSearch) ||
+            status.includes(normalizedSearch) ||
+            workstationNames.includes(normalizedSearch)
+          );
+        });
+
   return (
     <Box>
       <Text fontSize="22px" fontWeight={500} color="#111723">
@@ -50,6 +70,8 @@ export const AllProjects = () => {
             icon={searchIcon}
             type="text"
             placeholder="Search for project"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
           />
 
           <Meta4ERPButton
@@ -63,7 +85,7 @@ export const AllProjects = () => {
       </Box>
 
       <Box mt={7}>
-        <ProjectsTable data={projects} />
+        <ProjectsTable data={filteredProjects} />
       </Box>
     </Box>
   );

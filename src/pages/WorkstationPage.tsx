@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Box, Flex, Text } from '@chakra-ui/react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useWorkstationStore } from '../store/workstationStore';
+import { useRecentItemsStore } from '../store/recentItemsStore';
 import { mapApiProjectToProject } from '../store/projectStore';
 import { useAuthStore } from '../store/authStore';
 import { WorkstationProjectsTable } from '../components/Workstations/WorkstationProjectsTable';
@@ -53,6 +54,13 @@ export const WorkstationPage = () => {
     ? mapStationToWorkstationData(stationResponse.station)
     : null;
   const workstation = workstationFromStore ?? fetchedWorkstation;
+
+  const addRecentWorkstation = useRecentItemsStore((s) => s.addRecentWorkstation);
+  useEffect(() => {
+    if (workstation?.id && workstation?.name) {
+      addRecentWorkstation(workstation.id, workstation.name);
+    }
+  }, [workstation?.id, workstation?.name, addRecentWorkstation]);
 
   // Fetch projects for this station
   const {
@@ -114,8 +122,26 @@ export const WorkstationPage = () => {
     );
   }, [workstation, projectsByStationResponse, mapApiProjectToProject]);
 
-  // Project has at least one outgoing transfer FROM this station (log as transferred)
+  // Exclude "start at station" self-transfers (fromStation === toStation) - not real transfers out
+  const isRealOutgoingTransfer = (t: { fromStation?: string | { _id?: string }; toStation?: string | { _id?: string }; project?: unknown }) => {
+    const fromId = typeof t.fromStation === 'string' ? t.fromStation : t.fromStation?._id;
+    const toId = typeof t.toStation === 'string' ? t.toStation : t.toStation?._id;
+    return !!fromId && !!toId && fromId !== toId;
+  };
+
+  // Project has at least one real outgoing transfer FROM this station (excludes start-at-station self-transfer)
   const projectIdsWithOutgoingTransfers = useMemo(() => {
+    const ids = new Set<string>();
+    (outgoingTransfersResponse?.transfers || []).forEach((t) => {
+      if (!t.project || !isRealOutgoingTransfer(t)) return;
+      const pid = typeof t.project === 'string' ? t.project : t.project._id;
+      ids.add(pid);
+    });
+    return ids;
+  }, [outgoingTransfersResponse?.transfers]);
+
+  // Project has at least one outgoing transfer FROM this station (any transfer, including self "start job")
+  const projectIdsWithAnyOutgoingFromThisStation = useMemo(() => {
     const ids = new Set<string>();
     (outgoingTransfersResponse?.transfers || []).forEach((t) => {
       if (!t.project) return;
@@ -126,6 +152,7 @@ export const WorkstationPage = () => {
   }, [outgoingTransfersResponse?.transfers]);
 
   // Determine project state for Incoming / In Progress (Transferred is separate: any project with outgoing transfer)
+  // Initially assigned (starting station) shows as Incoming so staff can "Start Job"
   const getProjectState = (projectId: string): 'Incoming' | 'In Progress' | null => {
     const project = allWorkstationProjects.find((p) => p.id === projectId);
     if (!project) return null;
@@ -137,22 +164,79 @@ export const WorkstationPage = () => {
       return transferProjectId === projectId;
     }) || [];
 
-    const isInitiallyAssigned = project.workstations.some((ws) => ws.id === workstation?.id) || false;
-
-    if (incomingTransfers.length === 0 && !isInitiallyAssigned) {
-      return null;
-    }
+    const quantityAtStation = project.quantity ?? 0;
 
     const hasIncoming = incomingTransfers.some(
       (t) => t.status === 'PENDING' || t.status === 'IN_TRANSIT' || t.status === 'PAUSED'
     );
-    if (hasIncoming) return 'Incoming';
+    const hasReceived = incomingTransfers.some(
+      (t) => t.status === 'RECEIVED' || t.status === 'COMPLETED'
+    );
+    const hasAnyOutgoingFromThisStation = projectIdsWithAnyOutgoingFromThisStation.has(projectId);
 
-    const hasReceived = incomingTransfers.some((t) => t.status === 'RECEIVED');
-    if (hasReceived || (isInitiallyAssigned && !hasIncoming) || (project.quantity > 0 && !hasIncoming)) {
+    // If no relation and no quantity at this station, project is not here
+    if (!hasIncoming && quantityAtStation === 0 && !hasAnyOutgoingFromThisStation && !hasReceived) {
+      console.log('[WorkstationPage] getProjectState -> null', {
+        projectId,
+        workstationId: workstation?.id,
+        state: null,
+        quantityAtStation,
+        hasAnyOutgoingFromThisStation,
+        hasIncoming,
+        hasReceived,
+      });
+      return null;
+    }
+
+    // 1) Incoming: has pending/in-transit/paused transfers to this station
+    if (hasIncoming) {
+      console.log('[WorkstationPage] getProjectState -> Incoming (hasIncoming)', {
+        projectId,
+        workstationId: workstation?.id,
+        quantityAtStation,
+        hasAnyOutgoingFromThisStation,
+        hasIncoming,
+        hasReceived,
+      });
+      return 'Incoming';
+    }
+
+    // 2) Incoming: newly created at this station (no transfers yet), quantity > 0
+    //    - No incoming, not yet received, no outgoing from this station
+    if (!hasReceived && quantityAtStation > 0 && !hasAnyOutgoingFromThisStation) {
+      console.log('[WorkstationPage] getProjectState -> Incoming (new at station, !received, no outgoing)', {
+        projectId,
+        workstationId: workstation?.id,
+        quantityAtStation,
+        hasAnyOutgoingFromThisStation,
+        hasIncoming,
+        hasReceived,
+      });
+      return 'Incoming';
+    }
+
+    // 3) In Progress: there is actual quantity at this station and no incoming
+    if (quantityAtStation > 0) {
+      console.log('[WorkstationPage] getProjectState -> In Progress', {
+        projectId,
+        workstationId: workstation?.id,
+        quantityAtStation,
+        hasAnyOutgoingFromThisStation,
+        hasIncoming,
+        hasReceived,
+      });
       return 'In Progress';
     }
 
+    console.log('[WorkstationPage] getProjectState -> null (fallback)', {
+      projectId,
+      workstationId: workstation?.id,
+      quantityAtStation,
+      hasAnyOutgoingFromThisStation,
+      hasIncoming,
+      hasReceived,
+    });
+    // Otherwise, no longer at this station (shows only in Transferred via outgoing transfers)
     return null;
   };
 
