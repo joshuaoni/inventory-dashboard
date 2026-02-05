@@ -8,6 +8,7 @@ import xCloseIcon from '../../assets/icons/x-close.svg';
 import { useProjectStore } from '../../store/projectStore';
 import { useAuthStore } from '../../store/authStore';
 import { receiveTransfer, type TransferApiResponse } from '../../api/transfers';
+import { startProjectAtStation } from '../../api/projects';
 import { formatDateLong } from '../../utils/dateFormat';
 
 export const StartJobPopup = () => {
@@ -45,67 +46,83 @@ export const StartJobPopup = () => {
   }, [selectedProjectForStartJob, startJobPopupPosition, closeStartJobPopup]);
 
   const handleStartJob = async () => {
-    // If in "Incoming" tab, receive the transfer instead of creating a new one
-    if (
-      startJobActiveTab === 'Incoming' &&
-      selectedProjectForStartJob &&
-      startJobIncomingTransfers.length > 0
-    ) {
-      // Find a receivable transfer (PENDING/IN_TRANSIT/PAUSED) for this project
-      // IMPORTANT: Filter for receivable status FIRST, then match project
-      // This ensures we find the correct transfer when multiple transfers exist
-      const projectTransfer = startJobIncomingTransfers.find((transfer: TransferApiResponse) => {
-        if (!transfer.project) return false;
-        
-        // First check if transfer is in a receivable state
-        const isReceivable = transfer.status === 'PENDING' ||
+    // Incoming tab: either receive a transfer or (when there is no transfer yet) start job at this station
+    if (startJobActiveTab === 'Incoming' && selectedProjectForStartJob && startJobWorkstationId) {
+      // Group incoming transfers at THIS station for THIS project
+      const incomingForProjectAtStation = startJobIncomingTransfers.filter(
+        (transfer: TransferApiResponse) => {
+          if (!transfer.project) return false;
+          const transferProjectId =
+            typeof transfer.project === 'string' ? transfer.project : transfer.project._id;
+          return transferProjectId === selectedProjectForStartJob.id;
+        }
+      );
+
+      // Case 1: No incoming transfers at this station for this project → treat as "start job" without transfer
+      if (incomingForProjectAtStation.length === 0) {
+        setIsReceiving(true);
+        try {
+          await startProjectAtStation(
+            selectedProjectForStartJob.id,
+            startJobWorkstationId,
+            token ?? undefined
+          );
+          queryClient.invalidateQueries({ queryKey: ['transfers'] });
+          queryClient.invalidateQueries({ queryKey: ['transfersToStation'] });
+          queryClient.invalidateQueries({ queryKey: ['transfersFromStation'] });
+          queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
+          if (token) {
+            await Promise.all([
+              queryClient.refetchQueries({
+                queryKey: ['transfersToStation', startJobWorkstationId, token],
+                exact: true,
+              }),
+              queryClient.refetchQueries({
+                queryKey: ['projectsByStation', startJobWorkstationId, token],
+                exact: true,
+              }),
+            ]);
+          }
+          closeStartJobPopup();
+          openSuccessPopup('Job started successfully. Project moved to In Progress.');
+        } catch (err: any) {
+          console.error('Failed to start job at station:', err);
+          openSuccessPopup('Error', err?.message ?? 'Failed to start job at station');
+        } finally {
+          setIsReceiving(false);
+        }
+        return;
+      }
+
+      // 2) Look for a receivable transfer (PENDING/IN_TRANSIT/PAUSED) for this project at this station
+      const projectTransfer = incomingForProjectAtStation.find((transfer: TransferApiResponse) => {
+        const isReceivable =
+          transfer.status === 'PENDING' ||
           transfer.status === 'IN_TRANSIT' ||
           transfer.status === 'PAUSED';
-        
-        if (!isReceivable) return false;
-        
-        // Then check if it matches the project
-        const transferProjectId =
-          typeof transfer.project === 'string'
-            ? transfer.project
-            : transfer.project._id;
-        return transferProjectId === selectedProjectForStartJob.id;
+        return isReceivable;
       });
 
-      // If we found a receivable transfer, receive it
       if (projectTransfer) {
         setIsReceiving(true);
         try {
           await receiveTransfer(projectTransfer._id, token ?? undefined);
-          
-          // Invalidate and immediately refetch queries to refresh data
-          // This ensures the UI updates right away without needing multiple clicks
+          queryClient.invalidateQueries({ queryKey: ['transfers'] });
+          queryClient.invalidateQueries({ queryKey: ['transfersToStation'] });
+          queryClient.invalidateQueries({ queryKey: ['transfersFromStation'] });
+          queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
           if (startJobWorkstationId && token) {
-            // Invalidate first
-            queryClient.invalidateQueries({ queryKey: ['transfers'] });
-            queryClient.invalidateQueries({ queryKey: ['transfersToStation'] });
-            queryClient.invalidateQueries({ queryKey: ['transfersFromStation'] });
-            queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
-            
-            // Then immediately refetch the critical queries with exact keys
             await Promise.all([
-              queryClient.refetchQueries({ 
+              queryClient.refetchQueries({
                 queryKey: ['transfersToStation', startJobWorkstationId, token],
-                exact: true
+                exact: true,
               }),
-              queryClient.refetchQueries({ 
+              queryClient.refetchQueries({
                 queryKey: ['projectsByStation', startJobWorkstationId, token],
-                exact: true
+                exact: true,
               }),
             ]);
-          } else {
-            // Fallback: just invalidate if we don't have workstationId or token
-            queryClient.invalidateQueries({ queryKey: ['transfers'] });
-            queryClient.invalidateQueries({ queryKey: ['transfersToStation'] });
-            queryClient.invalidateQueries({ queryKey: ['transfersFromStation'] });
-            queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
           }
-          
           closeStartJobPopup();
           openSuccessPopup('Transfer received successfully. Project moved to In Progress.');
         } catch (error: any) {
@@ -115,32 +132,23 @@ export const StartJobPopup = () => {
           setIsReceiving(false);
         }
         return;
-      } else {
-        // Check if there are any transfers for this project (but not receivable)
-        const anyTransferForProject = startJobIncomingTransfers.find((transfer: TransferApiResponse) => {
-          if (!transfer.project) return false;
-          const transferProjectId =
-            typeof transfer.project === 'string'
-              ? transfer.project
-              : transfer.project._id;
-          return transferProjectId === selectedProjectForStartJob.id;
-        });
-        
-        if (anyTransferForProject) {
-          // Transfer exists but not in receivable state
-          closeStartJobPopup();
-          openSuccessPopup('Notice', 'This transfer has already been received or is not in a receivable state.');
-          return;
-        } else {
-          // No transfer found for this project in Incoming tab
-          closeStartJobPopup();
-          openSuccessPopup('Error', 'No incoming transfer found for this project.');
-          return;
-        }
       }
+
+      // 3) Any other transfer for this project at this station (already received / not receivable)
+      const anyTransferForProject = incomingForProjectAtStation.length > 0;
+      if (anyTransferForProject) {
+        closeStartJobPopup();
+        openSuccessPopup('Notice', 'This transfer has already been received or is not in a receivable state.');
+        return;
+      }
+
+      // 4) No receivable transfer and no matching transfer at this station
+      closeStartJobPopup();
+      openSuccessPopup('Error', 'No incoming transfer found for this project at this workstation.');
+      return;
     }
 
-    // Default behavior: If not in Incoming tab, open transfer order popup (for creating new transfers)
+    // Not Incoming tab: open transfer order popup (for creating new transfers)
     if (startJobActiveTab !== 'Incoming') {
       openTransferOrder();
       closeStartJobPopup(true);

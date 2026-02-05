@@ -8,6 +8,7 @@ import calendarIcon from '../../assets/icons/calendar.svg';
 import projectsIcon from '../../assets/icons/projects.svg';
 import { Tabs } from './Tabs';
 import { useProjectStore } from '../../store';
+import { useRecentItemsStore } from '../../store/recentItemsStore';
 import type { Project } from '../../store/projectStore';
 import { Meta4ERPButton } from '../ui/Meta4ERPButton';
 import { fetchProjectById } from '../../api/projects';
@@ -62,6 +63,12 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
   }, [projectId, token, getProjectById]);
 
   const displayProject = project ?? (projectId ? getProjectById(projectId) : null);
+  const addRecentProject = useRecentItemsStore((s) => s.addRecentProject);
+  useEffect(() => {
+    if (displayProject?.id && displayProject?.name) {
+      addRecentProject(displayProject.id, displayProject.name);
+    }
+  }, [displayProject?.id, displayProject?.name, addRecentProject]);
 
   if (isLoading && !displayProject) {
     return (

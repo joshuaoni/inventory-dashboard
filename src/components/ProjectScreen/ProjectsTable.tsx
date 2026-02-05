@@ -101,6 +101,7 @@ export const ProjectsTable = ({ data }: ProjectsTableProps) => {
         columns={getColumns(navigate)}
         showCheckboxes
         onSelectionChange={handleSelectionChange}
+        onRowClick={(item) => navigate(`/project/${item.id}`)}
       />
     </Box>
   );

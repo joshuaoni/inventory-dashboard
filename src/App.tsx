@@ -18,6 +18,8 @@ import { WorkstationPage } from './pages/WorkstationPage';
 import { PersonnelsPage } from './pages/Personnels';
 import { StaffNoWorkstation } from './pages/StaffNoWorkstation';
 import { TransferOrdersPage } from './pages/TransferOrdersPage';
+import { WorkstationsZigzagDemoPage } from './pages/WorkstationsZigzagDemoPage';
+import { WorkstationsStatsPage } from './pages/WorkstationsStatsPage';
 
 // Layout
 import { Layout } from './components/Layout';
@@ -87,6 +89,22 @@ const appRoutes: RouteConfig[] = [
     element: (
       <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
         <WorkstationsPage />
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: '/workstations-zigzag-demo',
+    element: (
+      <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
+        <WorkstationsZigzagDemoPage />
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: '/workstations/stats',
+    element: (
+      <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
+        <WorkstationsStatsPage />
       </ProtectedRoute>
     ),
   },

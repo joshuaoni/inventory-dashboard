@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Box, Flex, Text } from '@chakra-ui/react';
 import { Meta4ERPInputField } from '../ui/Meta4ERPInputField';
 import searchIcon from '../../assets/icons/search.svg';
@@ -110,6 +110,7 @@ export const Personnels = () => {
   const token = useAuthStore((s) => s.token);
   const currentUserProfile = useAuthStore((s) => s.currentUserProfile);
   const currentUserId = currentUserProfile?._id;
+  const [search, setSearch] = useState('');
 
   useEffect(() => {
     if (token) fetchPersonnels(token);
@@ -144,7 +145,24 @@ export const Personnels = () => {
     );
   }
 
-  const displayPersonnels = [...personnels].sort((a, b) => {
+  const normalizedSearch = search.trim().toLowerCase();
+  const filteredPersonnels =
+    normalizedSearch.length === 0
+      ? personnels
+      : personnels.filter((p) => {
+          const name = p.name?.toLowerCase() ?? '';
+          const email = p.email?.toLowerCase() ?? '';
+          const role = p.role?.toLowerCase() ?? '';
+          const workstationsText = p.workstations.join(' ').toLowerCase();
+          return (
+            name.includes(normalizedSearch) ||
+            email.includes(normalizedSearch) ||
+            role.includes(normalizedSearch) ||
+            workstationsText.includes(normalizedSearch)
+          );
+        });
+
+  const displayPersonnels = [...filteredPersonnels].sort((a, b) => {
     if (!currentUserId) return 0;
     const aIsYou = a.id === currentUserId;
     const bIsYou = b.id === currentUserId;
@@ -166,6 +184,8 @@ export const Personnels = () => {
           icon={searchIcon}
           type="text"
           placeholder="Search for personnel"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
         />
       </Flex>
 
@@ -176,6 +196,11 @@ export const Personnels = () => {
           showCheckboxes={true}
           onSelectionChange={handleSelectionChange}
           actions={actions}
+          onRowClick={(item) => {
+            // No detail page yet; keep rows selectable but non-navigating
+            // You can later change this to navigate to a personnel detail page
+            console.log('Row clicked:', item);
+          }}
         />
       </Box>
     </Box>
