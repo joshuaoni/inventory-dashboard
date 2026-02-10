@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useCallback } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Box, Flex, Text } from '@chakra-ui/react';
 import { useParams, useNavigate } from 'react-router-dom';
@@ -41,10 +41,16 @@ export const WorkstationPage = () => {
   const token = useAuthStore((s) => s.token);
   const [activeTab, setActiveTab] = useState('All');
 
-  const workstationFromStore = workstations.find((ws) => ws.id === workstationId);
+  const workstationFromStore = workstations.find(
+    (ws) => ws.id === workstationId
+  );
 
   // When not in store (e.g. after refresh), fetch station by ID
-  const { data: stationResponse, isLoading: isLoadingStation, error: stationError } = useQuery({
+  const {
+    data: stationResponse,
+    isLoading: isLoadingStation,
+    error: stationError,
+  } = useQuery({
     queryKey: ['station', workstationId, token],
     queryFn: () => fetchStationById(workstationId!, token ?? undefined),
     enabled: !!workstationId && !workstationFromStore,
@@ -55,7 +61,9 @@ export const WorkstationPage = () => {
     : null;
   const workstation = workstationFromStore ?? fetchedWorkstation;
 
-  const addRecentWorkstation = useRecentItemsStore((s) => s.addRecentWorkstation);
+  const addRecentWorkstation = useRecentItemsStore(
+    (s) => s.addRecentWorkstation
+  );
   useEffect(() => {
     if (workstation?.id && workstation?.name) {
       addRecentWorkstation(workstation.id, workstation.name);
@@ -66,22 +74,20 @@ export const WorkstationPage = () => {
   const {
     data: projectsByStationResponse,
     isLoading: isLoadingProjectsByStation,
-    refetch: _refetchProjectsByStation,
   } = useQuery({
     queryKey: ['projectsByStation', workstationId, token],
     queryFn: () => fetchProjectsByStation(workstationId!, token ?? undefined),
     enabled: !!workstationId && !!token,
   });
 
-
   // Fetch transfers TO this station (incoming transfers)
   const {
     data: incomingTransfersResponse,
     isLoading: isLoadingIncomingTransfers,
-    refetch: _refetchIncomingTransfers,
   } = useQuery({
     queryKey: ['transfersToStation', workstationId, token],
-    queryFn: () => fetchTransfers({ toStation: workstationId! }, token ?? undefined),
+    queryFn: () =>
+      fetchTransfers({ toStation: workstationId! }, token ?? undefined),
     enabled: !!workstationId && !!token,
   });
 
@@ -91,7 +97,8 @@ export const WorkstationPage = () => {
     isLoading: isLoadingOutgoingTransfers,
   } = useQuery({
     queryKey: ['transfersFromStation', workstationId, token],
-    queryFn: () => fetchTransfers({ fromStation: workstationId! }, token ?? undefined),
+    queryFn: () =>
+      fetchTransfers({ fromStation: workstationId! }, token ?? undefined),
     enabled: !!workstationId && !!token,
   });
 
@@ -117,15 +124,21 @@ export const WorkstationPage = () => {
     if (!workstation || !projectsByStationResponse?.projects) return [];
 
     // Backend now returns projects with correct quantities calculated
-    return projectsByStationResponse.projects.map((apiProject) => 
+    return projectsByStationResponse.projects.map((apiProject) =>
       mapApiProjectToProject(apiProject)
     );
-  }, [workstation, projectsByStationResponse, mapApiProjectToProject]);
+  }, [workstation, projectsByStationResponse]);
 
   // Exclude "start at station" self-transfers (fromStation === toStation) - not real transfers out
-  const isRealOutgoingTransfer = (t: { fromStation?: string | { _id?: string }; toStation?: string | { _id?: string }; project?: unknown }) => {
-    const fromId = typeof t.fromStation === 'string' ? t.fromStation : t.fromStation?._id;
-    const toId = typeof t.toStation === 'string' ? t.toStation : t.toStation?._id;
+  const isRealOutgoingTransfer = (t: {
+    fromStation?: string | { _id?: string };
+    toStation?: string | { _id?: string };
+    project?: unknown;
+  }) => {
+    const fromId =
+      typeof t.fromStation === 'string' ? t.fromStation : t.fromStation?._id;
+    const toId =
+      typeof t.toStation === 'string' ? t.toStation : t.toStation?._id;
     return !!fromId && !!toId && fromId !== toId;
   };
 
@@ -153,29 +166,43 @@ export const WorkstationPage = () => {
 
   // Determine project state for Incoming / In Progress (Transferred is separate: any project with outgoing transfer)
   // Initially assigned (starting station) shows as Incoming so staff can "Start Job"
-  const getProjectState = (projectId: string): 'Incoming' | 'In Progress' | null => {
+  const getProjectState = useCallback((
+    projectId: string
+  ): 'Incoming' | 'In Progress' | null => {
     const project = allWorkstationProjects.find((p) => p.id === projectId);
     if (!project) return null;
 
-    const incomingTransfers = incomingTransfersResponse?.transfers?.filter((transfer) => {
-      if (!transfer.project || transfer.status === 'REJECTED') return false;
-      const transferProjectId =
-        typeof transfer.project === 'string' ? transfer.project : transfer.project._id;
-      return transferProjectId === projectId;
-    }) || [];
+    const incomingTransfers =
+      incomingTransfersResponse?.transfers?.filter((transfer) => {
+        if (!transfer.project || transfer.status === 'REJECTED') return false;
+        const transferProjectId =
+          typeof transfer.project === 'string'
+            ? transfer.project
+            : transfer.project._id;
+        return transferProjectId === projectId;
+      }) || [];
 
     const quantityAtStation = project.quantity ?? 0;
 
     const hasIncoming = incomingTransfers.some(
-      (t) => t.status === 'PENDING' || t.status === 'IN_TRANSIT' || t.status === 'PAUSED'
+      (t) =>
+        t.status === 'PENDING' ||
+        t.status === 'IN_TRANSIT' ||
+        t.status === 'PAUSED'
     );
     const hasReceived = incomingTransfers.some(
       (t) => t.status === 'RECEIVED' || t.status === 'COMPLETED'
     );
-    const hasAnyOutgoingFromThisStation = projectIdsWithAnyOutgoingFromThisStation.has(projectId);
+    const hasAnyOutgoingFromThisStation =
+      projectIdsWithAnyOutgoingFromThisStation.has(projectId);
 
     // If no relation and no quantity at this station, project is not here
-    if (!hasIncoming && quantityAtStation === 0 && !hasAnyOutgoingFromThisStation && !hasReceived) {
+    if (
+      !hasIncoming &&
+      quantityAtStation === 0 &&
+      !hasAnyOutgoingFromThisStation &&
+      !hasReceived
+    ) {
       console.log('[WorkstationPage] getProjectState -> null', {
         projectId,
         workstationId: workstation?.id,
@@ -190,28 +217,38 @@ export const WorkstationPage = () => {
 
     // 1) Incoming: has pending/in-transit/paused transfers to this station
     if (hasIncoming) {
-      console.log('[WorkstationPage] getProjectState -> Incoming (hasIncoming)', {
-        projectId,
-        workstationId: workstation?.id,
-        quantityAtStation,
-        hasAnyOutgoingFromThisStation,
-        hasIncoming,
-        hasReceived,
-      });
+      console.log(
+        '[WorkstationPage] getProjectState -> Incoming (hasIncoming)',
+        {
+          projectId,
+          workstationId: workstation?.id,
+          quantityAtStation,
+          hasAnyOutgoingFromThisStation,
+          hasIncoming,
+          hasReceived,
+        }
+      );
       return 'Incoming';
     }
 
     // 2) Incoming: newly created at this station (no transfers yet), quantity > 0
     //    - No incoming, not yet received, no outgoing from this station
-    if (!hasReceived && quantityAtStation > 0 && !hasAnyOutgoingFromThisStation) {
-      console.log('[WorkstationPage] getProjectState -> Incoming (new at station, !received, no outgoing)', {
-        projectId,
-        workstationId: workstation?.id,
-        quantityAtStation,
-        hasAnyOutgoingFromThisStation,
-        hasIncoming,
-        hasReceived,
-      });
+    if (
+      !hasReceived &&
+      quantityAtStation > 0 &&
+      !hasAnyOutgoingFromThisStation
+    ) {
+      console.log(
+        '[WorkstationPage] getProjectState -> Incoming (new at station, !received, no outgoing)',
+        {
+          projectId,
+          workstationId: workstation?.id,
+          quantityAtStation,
+          hasAnyOutgoingFromThisStation,
+          hasIncoming,
+          hasReceived,
+        }
+      );
       return 'Incoming';
     }
 
@@ -238,9 +275,16 @@ export const WorkstationPage = () => {
     });
     // Otherwise, no longer at this station (shows only in Transferred via outgoing transfers)
     return null;
-  };
+  }, [
+    allWorkstationProjects,
+    incomingTransfersResponse,
+    projectIdsWithAnyOutgoingFromThisStation,
+    workstation?.id,
+  ]);
 
-  // Tab counts: Incoming/In Progress by state; Transferred = projects (in our list) that have at least one outgoing transfer
+  // Tab counts: Incoming/In Progress by state; Transferred = projects (in our list) that have at least one outgoing transfer.
+  // "All" should only include projects that actually have a relationship with this workstation
+  // (Incoming, In Progress, or Transferred) and hide placeholder rows with 0 quantity and no transfers.
   const tabCounts = useMemo(() => {
     let incoming = 0;
     let inProgress = 0;
@@ -251,18 +295,31 @@ export const WorkstationPage = () => {
       else if (state === 'In Progress') inProgress++;
       if (projectIdsWithOutgoingTransfers.has(project.id)) transferred++;
     });
+    const allVisible = allWorkstationProjects.filter((project) => {
+      const state = getProjectState(project.id);
+      const hasTransferred = projectIdsWithOutgoingTransfers.has(project.id);
+      // Only count projects that are Incoming/In Progress or have been Transferred.
+      return state !== null || hasTransferred;
+    }).length;
     return {
-      'All': allWorkstationProjects.length,
-      'Incoming': incoming,
+      All: allVisible,
+      Incoming: incoming,
       'In Progress': inProgress,
-      'Transferred': transferred,
+      Transferred: transferred,
     };
-  }, [allWorkstationProjects, incomingTransfersResponse, outgoingTransfersResponse, workstation, projectIdsWithOutgoingTransfers]);
+  }, [allWorkstationProjects, projectIdsWithOutgoingTransfers, getProjectState]);
 
   // Filter projects by active tab
   const workstationProjects = useMemo(() => {
     if (activeTab === 'All') {
-      return allWorkstationProjects;
+      // For "All", only show projects that are actually present at this workstation
+      // (Incoming or In Progress) or have been Transferred from here.
+      // This hides future-route placeholder rows with 0 quantity and no transfer activity.
+      return allWorkstationProjects.filter((project) => {
+        const state = getProjectState(project.id);
+        const hasTransferred = projectIdsWithOutgoingTransfers.has(project.id);
+        return state !== null || hasTransferred;
+      });
     }
     if (activeTab === 'Transferred') {
       // Show all projects that have at least one outgoing transfer (log of transfers)
@@ -274,9 +331,12 @@ export const WorkstationPage = () => {
       const projectState = getProjectState(project.id);
       return projectState === activeTab;
     });
-  }, [allWorkstationProjects, activeTab, incomingTransfersResponse, outgoingTransfersResponse, workstation, projectIdsWithOutgoingTransfers]);
+  }, [allWorkstationProjects, activeTab, projectIdsWithOutgoingTransfers, getProjectState]);
 
-  const isLoadingProjects = isLoadingProjectsByStation || isLoadingIncomingTransfers || isLoadingOutgoingTransfers;
+  const isLoadingProjects =
+    isLoadingProjectsByStation ||
+    isLoadingIncomingTransfers ||
+    isLoadingOutgoingTransfers;
 
   const getSearchPlaceholder = () => {
     const tabText = activeTab === 'All' ? 'all' : activeTab.toLowerCase();
@@ -291,7 +351,9 @@ export const WorkstationPage = () => {
     return (
       <Box p={5} bg="white" minH="100vh">
         <Text fontSize="22px" fontWeight={500} color="red.500">
-          {stationError instanceof Error ? stationError.message : 'Failed to load workstation'}
+          {stationError instanceof Error
+            ? stationError.message
+            : 'Failed to load workstation'}
         </Text>
       </Box>
     );
@@ -376,8 +438,8 @@ export const WorkstationPage = () => {
         {isLoadingProjects ? (
           <LoadingScreen message="Loading projects..." />
         ) : workstationProjects.length > 0 ? (
-          <WorkstationProjectsTable 
-            data={workstationProjects} 
+          <WorkstationProjectsTable
+            data={workstationProjects}
             incomingTransfers={incomingTransfersResponse?.transfers || []}
             outgoingTransfers={outgoingTransfersResponse?.transfers || []}
             activeTab={activeTab}
@@ -386,8 +448,13 @@ export const WorkstationPage = () => {
         ) : (
           <Box mt={8}>
             <Text color="#4A5565">
-              No {activeTab === 'All' ? '' : activeTab === 'Transferred' ? 'transferred' : activeTab.toLowerCase()} projects
-              found for this workstation.
+              No{' '}
+              {activeTab === 'All'
+                ? ''
+                : activeTab === 'Transferred'
+                  ? 'transferred'
+                  : activeTab.toLowerCase()}{' '}
+              projects found for this workstation.
             </Text>
           </Box>
         )}

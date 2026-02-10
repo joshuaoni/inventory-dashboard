@@ -68,12 +68,9 @@ export const SideBar = () => {
   };
 
   const handleProjectsToggle = () => {
-    if (activeProjectId) {
-      navigate('/projects');
-    } else if (location.pathname === '/projects') {
-      if (isAdminOrManager) navigate('/personnels');
-      else navigate('/workstations');
-    } else {
+    // Always take the user to the projects overview.
+    // A second click while already on /projects should keep them on the same page.
+    if (location.pathname !== '/projects') {
       navigate('/projects');
     }
   };
@@ -107,16 +104,6 @@ export const SideBar = () => {
         >
           <Box>
             <Image src={meta4logo} alt="Meta4 Logo" />
-            {isAdminOrManager && (
-              <Image
-                src={personnelIcon}
-                alt="Personnel Icon"
-                cursor="pointer"
-                onClick={() => navigate('/personnels')}
-                _hover={{ opacity: 0.7 }}
-                mt={7}
-              />
-            )}
           </Box>
           <Box mt="auto" mb="180px">
             <Image
@@ -341,6 +328,24 @@ export const SideBar = () => {
                     </Box>
                   )}
                 </Box>
+
+                {/* Personnel menu item (for Admin/Manager) */}
+                {isAdminOrManager && (
+                  <Box mt={7}>
+                    <Flex
+                      gap={3}
+                      alignItems="center"
+                      cursor="pointer"
+                      onClick={() => navigate('/personnels')}
+                      _hover={{ opacity: 0.7 }}
+                    >
+                      <Image src={personnelIcon} alt="Personnel" />
+                      <Text fontWeight={500} color="#4A5565">
+                        Personnel
+                      </Text>
+                    </Flex>
+                  </Box>
+                )}
               </>
             )}
           </Box>
