@@ -52,6 +52,10 @@ export const Register = () => {
       setValidationError('Password is required');
       return;
     }
+    if (formData.password.length < 6) {
+      setValidationError('Password must be at least 6 characters');
+      return;
+    }
     if (formData.password !== formData.confirmPassword) {
       setValidationError('Passwords do not match');
       return;

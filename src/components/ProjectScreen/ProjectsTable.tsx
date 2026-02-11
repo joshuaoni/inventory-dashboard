@@ -19,7 +19,7 @@ const getColumns = (
         cursor="pointer"
         color="#111723"
         _hover={{ textDecoration: 'underline' }}
-        onClick={() => navigate(`/project/${item.id}`)}
+        onClick={() => navigate(`/projects/${item.id}`)}
       >
         {item.name}
       </Text>
@@ -101,7 +101,7 @@ export const ProjectsTable = ({ data }: ProjectsTableProps) => {
         columns={getColumns(navigate)}
         showCheckboxes
         onSelectionChange={handleSelectionChange}
-        onRowClick={(item) => navigate(`/project/${item.id}`)}
+        onRowClick={(item) => navigate(`/projects/${item.id}`)}
       />
     </Box>
   );

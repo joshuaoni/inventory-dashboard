@@ -35,6 +35,7 @@ function buildOverviewTimeline(
   transfers: TransferApiResponse[]
 ): TimelineItem[] {
   const items: TimelineItem[] = [];
+  // API returns stations in global display order (e.g. Printing first)
   const firstStationName =
     project.workstations?.[0]?.name ?? 'Starting station';
 
@@ -91,21 +92,33 @@ function buildOverviewTimeline(
   );
 }
 
+/** Station names for tabs: API returns stations in display order; append any from transfers not in project. */
 function getUniqueStationNames(
   project: Project,
   transfers: TransferApiResponse[]
 ): string[] {
-  const names = new Set<string>();
+  const ordered: string[] = [];
+  const seen = new Set<string>();
   for (const ws of project.workstations ?? []) {
-    if (ws.name) names.add(ws.name);
+    if (ws.name && !seen.has(ws.name)) {
+      seen.add(ws.name);
+      ordered.push(ws.name);
+    }
   }
-  for (const t of transfers) {
+  const sortedTransfers = [...transfers].sort(
+    (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+  );
+  for (const t of sortedTransfers) {
     const toName = getStationName(t.toStation);
     const fromName = getStationName(t.fromStation);
-    if (toName) names.add(toName);
-    if (fromName) names.add(fromName);
+    for (const name of [fromName, toName]) {
+      if (name && !seen.has(name)) {
+        seen.add(name);
+        ordered.push(name);
+      }
+    }
   }
-  return Array.from(names).sort();
+  return ordered;
 }
 
 interface TabsProps {

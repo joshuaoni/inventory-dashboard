@@ -69,7 +69,7 @@ const appRoutes: RouteConfig[] = [
     ),
   },
   {
-    path: '/project/:projectId',
+    path: '/projects/:projectId',
     element: (
       <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
         <ProjectPage />
@@ -77,7 +77,7 @@ const appRoutes: RouteConfig[] = [
     ),
   },
   {
-    path: '/project/:projectId/flow',
+    path: '/projects/:projectId/flow',
     element: (
       <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
         <ProjectFlowPage />
