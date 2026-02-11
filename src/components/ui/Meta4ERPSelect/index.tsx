@@ -47,8 +47,18 @@ export const Meta4ERPSelect = ({
 
   const selectedValue = useMemo(() => {
     if (!value) return undefined;
-    return Array.isArray(value) ? value : [value];
-  }, [value]);
+    if (!Array.isArray(value)) return [value];
+
+    // For multi-select, keep visual order aligned with options order,
+    // so selections respect the global workstation/system order.
+    if (!multiple) return value;
+    const orderMap = new Map(options.map((opt, idx) => [opt.value, idx]));
+    return [...value].sort((a, b) => {
+      const ai = orderMap.get(a) ?? Number.MAX_SAFE_INTEGER;
+      const bi = orderMap.get(b) ?? Number.MAX_SAFE_INTEGER;
+      return ai - bi;
+    });
+  }, [value, multiple, options]);
 
   const handleChange = (details: { value: string[] }) => {
     if (!onChange) return;
