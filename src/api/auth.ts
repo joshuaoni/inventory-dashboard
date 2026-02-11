@@ -115,8 +115,16 @@ export async function registerUser(
 
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
+    // Prefer detailed validation errors from backend (e.g. password length)
+    const validationMessage =
+      Array.isArray((errorData as any).errors) && (errorData as any).errors.length > 0
+        ? (errorData as any).errors.map((e: any) => e.msg).join(', ')
+        : undefined;
+
     throw new Error(
-      errorData.message || `Registration failed: ${response.statusText}`
+      validationMessage ||
+        (errorData as any).message ||
+        `Registration failed: ${response.statusText}`
     );
   }
 

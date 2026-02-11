@@ -131,7 +131,7 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
         </Box>
 
         <Meta4ERPButton
-          onClick={() => navigate(`/project/${projectId}/flow`)}
+          onClick={() => navigate(`/projects/${projectId}/flow`)}
           width="auto"
         >
           View Flow

@@ -71,10 +71,10 @@ export const Navbar = () => {
 
   const breadcrumbs = rawBreadcrumbs.map((crumb) => {
     // Show friendly names for specific detail routes
-    if (crumb.path.startsWith('/project/')) {
-      const parts = crumb.path.split('/');
-      const id = parts[2];
-      if (id) {
+    if (crumb.path.startsWith('/projects/')) {
+      const parts = crumb.path.split('/').filter(Boolean);
+      const id = parts[1]; // projects, id, [flow]
+      if (parts.length === 2 && id) {
         const project = getProjectById(id);
         if (project) {
           return { ...crumb, label: project.name || crumb.label };
@@ -110,6 +110,23 @@ export const Navbar = () => {
             ERP Management System
           </Text>
           <Flex mt={1} alignItems="center" gap={2} flexWrap="wrap">
+            {breadcrumbs.length >= 2 && (
+              <>
+                <Text
+                  as="button"
+                  onClick={() => navigate(breadcrumbs[breadcrumbs.length - 2].path)}
+                  fontSize="13px"
+                  color="#1447E6"
+                  _hover={{ textDecoration: 'underline' }}
+                  aria-label="Go back"
+                >
+                  &lt;
+                </Text>
+                <Text fontSize="13px" color="#A0AEC0">
+                  /
+                </Text>
+              </>
+            )}
             {breadcrumbs.map((crumb, index) => {
               const isLast = index === breadcrumbs.length - 1;
               return (

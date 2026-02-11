@@ -43,6 +43,8 @@ export const Meta4ERPInputField = ({
           placeholder={placeholder}
           value={value}
           onChange={onChange}
+          color="#111723"
+          _placeholder={{ color: '#4A5565' }}
         />
       </InputGroup>
     </Box>

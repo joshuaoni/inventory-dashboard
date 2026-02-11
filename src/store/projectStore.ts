@@ -31,11 +31,9 @@ export interface Project {
 
 // Map API response to Project format
 export const mapApiProjectToProject = (apiProject: ProjectApiResponse): Project => {
-  // Extract workstations from API response
-  // Backend now includes all stations (initially assigned + via transfers) with quantities
+  // Extract workstations from API response (backend returns them in global display order)
   const workstations: Workstation[] = apiProject.stations
     ? apiProject.stations
-        .sort((a, b) => (a.index || 999) - (b.index || 999))
         .map((station) => {
           const stationId =
             typeof station.station === 'string'

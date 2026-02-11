@@ -136,7 +136,7 @@ const getColumns = (
     return '';
   };
 
-  // For Transferred tab: sum quantity transferred out for this project (only real transfers to other stations)
+  // For Transferred tab: sum quantity transferred out (real transfers to other stations only; excludes self "start job").
   const getTransferredQuantity = (projectId: string): number => {
     if (!outgoingTransfers || !workstationId) return 0;
     return outgoingTransfers
@@ -148,7 +148,7 @@ const getColumns = (
       .reduce((sum, t) => sum + (t.quantity ?? 0), 0);
   };
 
-  // For Transferred tab: list of destinations (station name + quantity) for this project (only real transfers)
+  // For Transferred tab: list of destinations (station name + quantity) for this project (real transfers only)
   const getTransferredTo = (projectId: string): { name: string; quantity: number }[] => {
     if (!outgoingTransfers) return [];
     return outgoingTransfers
@@ -176,7 +176,7 @@ const getColumns = (
             cursor="pointer"
             color="#111723"
             _hover={{ textDecoration: 'underline' }}
-            onClick={() => navigate(`/project/${item.id}`)}
+            onClick={() => navigate(`/projects/${item.id}`)}
           >
             {item.name}
           </Text>
@@ -366,7 +366,7 @@ export const WorkstationProjectsTable = ({
         actions={actions}
         onRowClick={(item) => {
           // For workstation projects, clicking the row should navigate to the project overview
-          navigate(`/project/${item.id}`);
+          navigate(`/projects/${item.id}`);
         }}
       />
     </Box>

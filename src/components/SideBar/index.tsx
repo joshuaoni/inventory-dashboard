@@ -45,7 +45,7 @@ export const SideBar = () => {
     if (activeProjectId === projectId) {
       navigate('/projects');
     } else {
-      navigate(`/project/${projectId}`);
+      navigate(`/projects/${projectId}`);
     }
   };
 
