@@ -35,10 +35,18 @@ export const NewProjectPopup = () => {
     }
 
     try {
-      // Use the order the user selected as the route order: first selected = index 0 (e.g. Printing first).
-      const stations =
+      // Derive process order from global workstation order (STATION_DISPLAY_ORDER via backend).
+      // Quantity is applied to the first selected station in that global order.
+      const orderedSelectedIds =
         selectedStationIds.length > 0
-          ? selectedStationIds.map((stationId, index) => ({ station: stationId, index }))
+          ? workstations
+              .map((ws) => ws.id)
+              .filter((id) => selectedStationIds.includes(id))
+          : [];
+
+      const stations =
+        orderedSelectedIds.length > 0
+          ? orderedSelectedIds.map((stationId, index) => ({ station: stationId, index }))
           : undefined;
 
       await createNewProject(
@@ -149,7 +157,7 @@ export const NewProjectPopup = () => {
 
           <Meta4ERPSelect
             label="Workstations"
-            placeholder="Select workstations in the order of your route (first = starting station)"
+            placeholder="Select workstations (quantity applies to first in system order)"
             options={workstationOptions}
             value={selectedStationIds}
             onChange={(value) => setSelectedStationIds((value as string[]) ?? [])}
@@ -157,7 +165,8 @@ export const NewProjectPopup = () => {
           />
           {selectedStationIds.length > 0 && (
             <Text fontSize="sm" color="#4A5565">
-              Select in the order of your route. The first station you select is the starting station (quantity applied there).
+              Quantity is applied to the first workstation in the system order (e.g. Printing-Station),
+              not necessarily the first one you click.
             </Text>
           )}
 
