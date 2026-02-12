@@ -179,7 +179,12 @@ export const Personnels = () => {
         Search for personnel
       </Text>
 
-      <Flex justifyContent="space-between" mb={7} gap={4}>
+      <Flex
+        justifyContent="space-between"
+        mb={7}
+        gap={4}
+        flexDirection={{ base: 'column', md: 'row' }}
+      >
         <Meta4ERPInputField
           icon={searchIcon}
           type="text"

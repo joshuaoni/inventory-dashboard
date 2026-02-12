@@ -261,30 +261,39 @@ export const Tabs = ({ projectId, project }: TabsProps) => {
 
   return (
     <Box>
-      <Flex
-        bg="#F8F8F8"
-        w="100%"
-        color="#111723"
-        borderTop="1px solid #D1D5DC"
-        borderLeft="1px solid #D1D5DC"
-        borderRight="1px solid #D1D5DC"
+      {/* Scrollable tab strip; hide native scrollbar but keep scroll behavior */}
+      <Box
+        overflowX="auto"
+        overflowY="hidden"
+        className="hide-horizontal-scrollbar"
       >
-        {tabs.map((tab, index) => (
-          <Box
-            key={tab}
-            py={3}
-            px={8}
-            borderRight={index < tabs.length - 1 ? '1px solid #D1D5DC' : 'none'}
-            borderBottom={activeTab === tab ? 'none' : '1px solid #D1D5DC'}
-            bg={activeTab === tab ? 'white' : '#F8F8F8'}
-            cursor="pointer"
-            onClick={() => setActiveTab(tab)}
-            _hover={{ bg: activeTab === tab ? 'white' : '#F0F0F0' }}
-          >
-            <Text fontWeight={400}>{tab}</Text>
-          </Box>
-        ))}
-      </Flex>
+        <Flex
+          bg="#F8F8F8"
+          w="max-content"
+          minW="100%"
+          color="#111723"
+          borderTop="1px solid #D1D5DC"
+          borderLeft="1px solid #D1D5DC"
+          borderRight="1px solid #D1D5DC"
+        >
+          {tabs.map((tab, index) => (
+            <Box
+              key={tab}
+              py={3}
+              px={8}
+              borderRight={index < tabs.length - 1 ? '1px solid #D1D5DC' : 'none'}
+              borderBottom={activeTab === tab ? 'none' : '1px solid #D1D5DC'}
+              bg={activeTab === tab ? 'white' : '#F8F8F8'}
+              cursor="pointer"
+              onClick={() => setActiveTab(tab)}
+              _hover={{ bg: activeTab === tab ? 'white' : '#F0F0F0' }}
+              whiteSpace="nowrap"
+            >
+              <Text fontWeight={400}>{tab}</Text>
+            </Box>
+          ))}
+        </Flex>
+      </Box>
 
       <Box
         bg="white"

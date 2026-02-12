@@ -1,9 +1,7 @@
 import { Box, Flex, Grid, Image, Text, Spinner } from '@chakra-ui/react';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import statusIcon from '../../assets/icons/status.svg';
 import reportIcon from '../../assets/icons/report.svg';
-import tagIcon from '../../assets/icons/tag.svg';
 import calendarIcon from '../../assets/icons/calendar.svg';
 import projectsIcon from '../../assets/icons/projects.svg';
 import { Tabs } from './Tabs';
@@ -72,7 +70,14 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
 
   if (isLoading && !displayProject) {
     return (
-      <Box bg="#FFFFFF" minH="100vh" p={5} display="flex" alignItems="center" justifyContent="center">
+      <Box
+        bg="#FFFFFF"
+        minH="100vh"
+        p={{ base: 4, md: 5 }}
+        display="flex"
+        alignItems="center"
+        justifyContent="center"
+      >
         <Spinner size="xl" color="#1447E6" />
       </Box>
     );
@@ -80,7 +85,7 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
 
   if (error) {
     return (
-      <Box bg="#FFFFFF" minH="100vh" p={5}>
+      <Box bg="#FFFFFF" minH="100vh" p={{ base: 4, md: 5 }}>
         <Text color="red.500" fontSize="22px" fontWeight={500}>
           {error}
         </Text>
@@ -90,7 +95,7 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
 
   if (!displayProject) {
     return (
-      <Box bg="#FFFFFF" minH="100vh" p={5}>
+      <Box bg="#FFFFFF" minH="100vh" p={{ base: 4, md: 5 }}>
         <Text color="black" fontSize="22px" fontWeight={500}>
           Project not found
         </Text>
@@ -98,35 +103,12 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
     );
   }
 
-  const statusColors: Record<string, string> = {
-    Active: '#1447E6',
-    'In Progress': '#F59E0B',
-    Completed: '#111723',
-    'On Hold': '#EF4444',
-  };
-
   return (
-    <Box bg="#FFFFFF" minH="100vh" p={5}>
+    <Box bg="#FFFFFF" minH="100vh" p={{ base: 4, md: 5 }}>
       <Flex gap={3} alignItems="center" mb={5}>
         <Box flex={1}>
           <Text color="black" fontSize="22px" fontWeight={500}>
             {displayProject.name}
-          </Text>
-          <Text color="#4A5565">
-            {displayProject.currentStage || '1st stage of production'}
-          </Text>
-        </Box>
-
-        <Box
-          bg={`${statusColors[displayProject.status] || '#1447E6'}20`}
-          py={1}
-          px={3}
-          borderRadius="8px"
-          h="fit-content"
-          w="fit-content"
-        >
-          <Text color={statusColors[displayProject.status] || '#1447E6'}>
-            {displayProject.status}
           </Text>
         </Box>
 
@@ -145,30 +127,14 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
         p={5}
         color="#4A5565"
       >
-        <Grid templateColumns="1fr 1fr" maxW="40%" gapY={3}>
+        <Grid
+          templateColumns={{ base: '1fr', md: '1fr 1fr' }}
+          maxW={{ base: '100%', md: '40%' }}
+          gapY={3}
+          columnGap={6}
+        >
           <Box>
             <Flex gap={2}>
-              <Image src={reportIcon} alt="status" />
-              <Text>Status</Text>
-            </Flex>
-          </Box>
-          <Box>
-            <Flex gap={2}>
-              <Image src={statusIcon} alt="status" />
-              <Text>{displayProject.status}</Text>
-            </Flex>
-          </Box>
-          <Box>
-            <Flex alignItems="center" gap={2}>
-              <Image src={tagIcon} alt="status" />
-              <Text>Line operator</Text>
-            </Flex>
-          </Box>
-          <Box>
-            <Text>{displayProject.lineOperator || 'N/A'}</Text>
-          </Box>
-          <Box>
-            <Flex alignItems="center" gap={2}>
               <Image src={projectsIcon} alt="quantity" />
               <Text>Quantity</Text>
             </Flex>
@@ -189,18 +155,6 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
             <Flex alignItems="center" gap={2}>
               <Image src={calendarIcon} alt="status" />
               <Text>{displayProject.createdDate || displayProject.dateStarted}</Text>
-            </Flex>
-          </Box>
-          <Box>
-            <Flex alignItems="center" gap={2}>
-              <Image src={reportIcon} alt="status" />
-              <Text>Confirmation date</Text>
-            </Flex>
-          </Box>
-          <Box>
-            <Flex alignItems="center" gap={2}>
-              <Image src={calendarIcon} alt="status" />
-              <Text>{displayProject.confirmationDate || displayProject.dateStarted}</Text>
             </Flex>
           </Box>
         </Grid>

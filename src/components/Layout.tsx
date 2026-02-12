@@ -9,6 +9,7 @@ import { UpdateRolePopup } from './Personnels/UpdateRolePopup';
 import { AssignWorkstation } from './Personnels/AssignWorkstation';
 import { StartJobPopup } from './Workstations/StartJobPopup';
 import { SuccessPopupModal } from './SuccessPopupModal';
+import { BugReportButton } from './BugReportButton';
 import { useProjectStore } from '../store';
 import { usePersonnelStore } from '../store/personnelStore';
 
@@ -32,12 +33,18 @@ export function Layout({ children }: LayoutProps) {
       <SideBar />
 
       {/* Main Content Area with Navbar */}
-      <Box flex={1} display="flex" flexDirection="column" overflow="hidden">
-        {/* Navbar */}
+      <Box
+        flex={1}
+        display="flex"
+        flexDirection="column"
+        overflow="hidden"
+        ml="280px" // match sidebar width so content doesn't sit under it
+      >
+        {/* Navbar (fixed in Navbar component) */}
         <Navbar />
 
-        {/* Main Content */}
-        <Box flex={1} overflow="auto" bg="white">
+        {/* Main Content (padded down so it doesn't hide under navbar) */}
+        <Box flex={1} overflow="auto" bg="white" pt="72px">
           <Box px={4} py={6}>{children}</Box>
         </Box>
       </Box>
@@ -50,6 +57,7 @@ export function Layout({ children }: LayoutProps) {
       {isUpdateRolePopupOpen && <UpdateRolePopup />}
       {isAssignWorkstationPopupOpen && <AssignWorkstation />}
       <SuccessPopupModal />
+      <BugReportButton />
     </Flex>
   );
 }

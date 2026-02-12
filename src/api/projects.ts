@@ -139,6 +139,51 @@ export async function fetchProjectById(
   return response.json();
 }
 
+export interface UpdateProjectRequest {
+  projectName?: string;
+  quantity?: number;
+  stations?: Array<{
+    station: string;
+    index: number;
+  }>;
+}
+
+export interface UpdateProjectResponse {
+  success?: boolean;
+  message?: string;
+  project?: ProjectApiResponse;
+}
+
+export async function updateProject(
+  projectId: string,
+  data: UpdateProjectRequest,
+  token?: string
+): Promise<UpdateProjectResponse> {
+  const headers: HeadersInit = {
+    'Content-Type': 'application/json',
+  };
+
+  const authToken = token || API_TOKEN;
+  if (authToken) {
+    headers['Authorization'] = `Bearer ${authToken}`;
+  }
+
+  const response = await fetch(`${API_BASE_URL}/api/projects/${projectId}`, {
+    method: 'PUT',
+    headers,
+    body: JSON.stringify(data),
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(
+      errorData.message || `Failed to update project: ${response.statusText}`
+    );
+  }
+
+  return response.json();
+}
+
 export interface StartProjectAtStationResponse {
   success: boolean;
   message?: string;
@@ -172,6 +217,40 @@ export async function startProjectAtStation(
     throw new Error(
       errorData.message ||
         `Failed to start job at station: ${response.statusText}`
+    );
+  }
+
+  return response.json();
+}
+
+export interface DeleteProjectResponse {
+  success?: boolean;
+  message?: string;
+}
+
+export async function deleteProject(
+  projectId: string,
+  token?: string
+): Promise<DeleteProjectResponse> {
+  const headers: HeadersInit = {
+    'Content-Type': 'application/json',
+  };
+
+  const authToken = token || API_TOKEN;
+  if (authToken) {
+    headers['Authorization'] = `Bearer ${authToken}`;
+  }
+
+  const response = await fetch(`${API_BASE_URL}/api/projects/${projectId}`, {
+    method: 'DELETE',
+    headers,
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(
+      (errorData as any).message ||
+        `Failed to delete project: ${response.statusText}`
     );
   }
 
