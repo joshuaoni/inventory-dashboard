@@ -2,8 +2,11 @@ import { create } from 'zustand';
 import {
   fetchAllProjects,
   createProject,
+  updateProject,
+  deleteProject,
   type ProjectApiResponse,
   type CreateProjectRequest,
+  type UpdateProjectRequest,
 } from '../api/projects';
 
 export interface Workstation {
@@ -157,6 +160,12 @@ interface ProjectStore {
   fetchProjects: (token?: string) => Promise<void>;
   createNewProject: (
     data: CreateProjectRequest,
+    token?: string
+  ) => Promise<void>;
+  deleteProjects: (ids: string[], token?: string) => Promise<void>;
+  updateProject: (
+    id: string,
+    data: UpdateProjectRequest,
     token?: string
   ) => Promise<void>;
   openSuccessPopup: (title: string, description?: string) => void;
@@ -389,6 +398,36 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
         isCreatingProject: false,
       });
       throw error; // Re-throw so component can handle it
+    }
+  },
+  deleteProjects: async (ids: string[], token?: string) => {
+    if (!ids.length) return;
+    try {
+      await Promise.all(ids.map((id) => deleteProject(id, token)));
+      set((state) => ({
+        projects: state.projects.filter((p) => !ids.includes(p.id)),
+      }));
+      get().openSuccessPopup(
+        'Deleted project(s)',
+        ids.length === 1
+          ? 'The project has been deleted.'
+          : `${ids.length} projects have been deleted.`
+      );
+    } catch (error) {
+      console.error('Error deleting projects:', error);
+    }
+  },
+  updateProject: async (id: string, data: UpdateProjectRequest, token?: string) => {
+    try {
+      const response = await updateProject(id, data, token);
+      if (response.project) {
+        const updated = mapApiProjectToProject(response.project);
+        set((state) => ({
+          projects: state.projects.map((p) => (p.id === id ? updated : p)),
+        }));
+      }
+    } catch (error) {
+      console.error('Error updating project:', error);
     }
   },
 }));

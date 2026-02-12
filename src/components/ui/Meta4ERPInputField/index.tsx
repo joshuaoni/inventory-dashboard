@@ -1,5 +1,5 @@
-import { Box, Input, Text, Image, InputGroup } from '@chakra-ui/react';
-import type { ChangeEvent } from 'react';
+import { Box, Input, Text, Image, InputGroup, Box as ChakraBox } from '@chakra-ui/react';
+import { useState, type ChangeEvent } from 'react';
 import type { BoxProps } from '@chakra-ui/react';
 
 interface Meta4ERPInputFieldProps {
@@ -27,6 +27,10 @@ export const Meta4ERPInputField = ({
   maxWidth,
   minWidth,
 }: Meta4ERPInputFieldProps) => {
+  const [showPassword, setShowPassword] = useState(false);
+  const isPassword = type === 'password';
+  const inputType = isPassword && !showPassword ? 'password' : 'text';
+
   return (
     <Box width={width} maxWidth={maxWidth} minWidth={minWidth}>
       {label && <Text color="black">{label}</Text>}
@@ -37,9 +41,24 @@ export const Meta4ERPInputField = ({
         borderRadius="8px"
         border="1px solid #D1D5DC"
         startElement={icon ? <Image src={icon} alt={iconAlt} /> : undefined}
+        endElement={
+          isPassword ? (
+            <ChakraBox
+              as="button"
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              px={3}
+              fontSize="12px"
+              color="#1447E6"
+              _hover={{ textDecoration: 'underline' }}
+            >
+              {showPassword ? 'Hide' : 'Show'}
+            </ChakraBox>
+          ) : undefined
+        }
       >
         <Input
-          type={type}
+          type={inputType}
           placeholder={placeholder}
           value={value}
           onChange={onChange}

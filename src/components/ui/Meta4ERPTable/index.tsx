@@ -163,11 +163,15 @@ export function Meta4ERPTable<T extends object>({
               >
                 {showCheckboxes && (
                   <Table.Cell borderRight="1px solid #E5E5E5">
-                    <Box display="flex" justifyContent="center">
+                    <Box
+                      display="flex"
+                      justifyContent="center"
+                      // Prevent row click when interacting with the checkbox
+                      onClick={(e) => e.stopPropagation()}
+                    >
                       <Checkbox.Root
                         checked={isSelected}
                         onCheckedChange={(e) => {
-                          // Prevent row click when toggling checkbox
                           handleSelectItem(itemId, !!e.checked);
                         }}
                       >

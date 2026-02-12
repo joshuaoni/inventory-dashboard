@@ -1,8 +1,10 @@
-import { Box, Flex, Text } from '@chakra-ui/react';
+import { Box, Flex, Text, Image } from '@chakra-ui/react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { useAuthStore } from '../store/authStore';
+// import { useAuthStore } from '../store/authStore';
 import { useProjectStore } from '../store/projectStore';
 import { useWorkstationStore } from '../store/workstationStore';
+import bellIcon from '../assets/icons/bell.svg';
+import chevronLeftIcon from '../assets/icons/chevron-left.svg';
 
 interface Crumb {
   label: string;
@@ -56,16 +58,16 @@ function buildBreadcrumbs(pathname: string): Crumb[] {
 }
 
 export const Navbar = () => {
-  const { currentUserProfile } = useAuthStore();
+  // const { currentUserProfile } = useAuthStore();
   const location = useLocation();
   const navigate = useNavigate();
   const { getProjectById } = useProjectStore();
   const { workstations } = useWorkstationStore();
 
-  const userName =
-    currentUserProfile?.firstName && currentUserProfile?.lastName
-      ? `${currentUserProfile.firstName} ${currentUserProfile.lastName}`
-      : currentUserProfile?.email || 'User';
+  // const userName =
+  //   currentUserProfile?.firstName && currentUserProfile?.lastName
+  //     ? `${currentUserProfile.firstName} ${currentUserProfile.lastName}`
+  //     : currentUserProfile?.email || 'User';
 
   const rawBreadcrumbs = buildBreadcrumbs(location.pathname);
 
@@ -103,30 +105,35 @@ export const Navbar = () => {
       px={6}
       py={4}
       w="100%"
+      position="fixed"
+      top={0}
+      left="280px"
+      right={0}
+      zIndex={1000}
     >
       <Flex justifyContent="space-between" alignItems="center">
-        <Box>
-          <Text fontSize="18px" fontWeight={500} color="#111723">
-            ERP Management System
-          </Text>
-          <Flex mt={1} alignItems="center" gap={2} flexWrap="wrap">
-            {breadcrumbs.length >= 2 && (
-              <>
-                <Text
-                  as="button"
-                  onClick={() => navigate(breadcrumbs[breadcrumbs.length - 2].path)}
-                  fontSize="13px"
-                  color="#1447E6"
-                  _hover={{ textDecoration: 'underline' }}
-                  aria-label="Go back"
-                >
-                  &lt;
-                </Text>
-                <Text fontSize="13px" color="#A0AEC0">
-                  /
-                </Text>
-              </>
-            )}
+        <Box display="flex" alignItems="center" gap={4}>
+          {/* Navigation buttons */}
+          <Flex alignItems="center" gap={2}>
+            <Image
+              src={chevronLeftIcon}
+              alt="Back"
+              cursor="pointer"
+              boxSize="24px"
+              onClick={() => navigate(-1)}
+            />
+            <Image
+              src={chevronLeftIcon}
+              alt="Forward"
+              cursor="pointer"
+              boxSize="24px"
+              transform="rotate(180deg)"
+              onClick={() => navigate(1)}
+            />
+          </Flex>
+
+          {/* Breadcrumbs */}
+          <Flex alignItems="center" gap={3} flexWrap="wrap">
             {breadcrumbs.map((crumb, index) => {
               const isLast = index === breadcrumbs.length - 1;
               return (
@@ -135,19 +142,19 @@ export const Navbar = () => {
                     <Text
                       as="button"
                       onClick={() => navigate(crumb.path)}
-                      fontSize="13px"
+                      fontSize="16px"
                       color="#1447E6"
                       _hover={{ textDecoration: 'underline' }}
                     >
                       {crumb.label}
                     </Text>
                   ) : (
-                    <Text fontSize="13px" color="#4A5565">
+                    <Text fontSize="16px" color="#4A5565">
                       {crumb.label}
                     </Text>
                   )}
                   {!isLast && (
-                    <Text fontSize="13px" color="#A0AEC0">
+                    <Text fontSize="16px" color="#A0AEC0">
                       /
                     </Text>
                   )}
@@ -156,9 +163,12 @@ export const Navbar = () => {
             })}
           </Flex>
         </Box>
-        <Text fontSize="14px" color="#4A5565">
-          {userName}
-        </Text>
+        <Image
+          src={bellIcon}
+          alt="Notifications"
+          cursor="pointer"
+          // boxSize="20px"
+        />
       </Flex>
     </Box>
   );

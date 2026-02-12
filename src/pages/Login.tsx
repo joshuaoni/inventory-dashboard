@@ -65,14 +65,15 @@ export const Login = () => {
   return (
     <Box
       bg="#E9E9FF"
-      h="100vh"
+      minH="100vh"
       w="100vw"
       display="flex"
       flexDirection="column"
       justifyContent="center"
       alignItems="center"
+      px={{ base: 4, md: 0 }}
     >
-      <Box minW="500px" maxW="700px">
+      <Box w="100%" maxW="500px">
         <Image src={meta4logo} alt="Meta4 Logo" w={32} h={6} my={4} />
         <Text color="#111723" fontSize="22px">
           Welcome to Meta-IV ERP Solutions

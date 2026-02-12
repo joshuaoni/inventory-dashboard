@@ -353,7 +353,7 @@ export const WorkstationPage = () => {
 
   if (stationError && !workstation) {
     return (
-      <Box p={5} bg="white" minH="100vh">
+      <Box p={{ base: 4, md: 5 }} bg="white" minH="100vh">
         <Text fontSize="22px" fontWeight={500} color="red.500">
           {stationError instanceof Error
             ? stationError.message
@@ -365,7 +365,7 @@ export const WorkstationPage = () => {
 
   if (!workstation) {
     return (
-      <Box p={5} bg="white" minH="100vh">
+      <Box p={{ base: 4, md: 5 }} bg="white" minH="100vh">
         <Text fontSize="22px" fontWeight={500} color="#111723">
           Workstation not found
         </Text>
@@ -424,7 +424,7 @@ export const WorkstationPage = () => {
         borderRight="1px solid #D1D5DC"
         borderLeft="1px solid #D1D5DC"
         borderBottom="1px solid #D1D5DC"
-        p={5}
+        p={{ base: 4, md: 5 }}
       >
         <Box mb={6}>
           <Text color="#4A5565" mb={2}>

@@ -34,3 +34,14 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: #64748b;
 }
+
+/* Utility: hide horizontal scrollbar for specific containers while keeping scroll */
+.hide-horizontal-scrollbar {
+  scrollbar-width: none; /* Firefox */
+  -ms-overflow-style: none; /* IE/Edge */
+}
+
+.hide-horizontal-scrollbar::-webkit-scrollbar {
+  height: 0px;
+  background: transparent;
+}
