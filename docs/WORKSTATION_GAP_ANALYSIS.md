@@ -11,12 +11,14 @@ This document identifies the gaps between the expected workstation functionality
 ### 1. **Project-Station Association Mismatch** ⚠️ CRITICAL
 
 **Problem:**
+
 - The frontend determines which projects belong to a workstation by checking if the project's `workstations` array contains the station ID
 - This array comes from the project's initial `stations` field (set at project creation)
 - **When a transfer is created, the project's `stations` array is NOT updated**
 - Therefore, projects transferred to a new workstation won't appear there
 
 **Current Implementation:**
+
 ```typescript
 // WorkstationPage.tsx line 82-89
 const allWorkstationProjects = useMemo(
@@ -31,11 +33,13 @@ const allWorkstationProjects = useMemo(
 ```
 
 **Root Cause:**
+
 - Projects are fetched via `fetchAllProjects()` which returns all projects with their initial `stations` array
 - Transfers are tracked separately in the backend but don't update the project's `stations` field
 - The backend likely tracks project-station relationships through transfers, but the frontend isn't using that data
 
 **Expected Behavior:**
+
 - Projects should appear in a workstation if:
   1. The project was initially assigned to that station (in `stations` array), OR
   2. There are transfers TO that station (regardless of status)
@@ -45,11 +49,13 @@ const allWorkstationProjects = useMemo(
 ### 2. **Missing API Endpoint Usage** ⚠️ CRITICAL
 
 **Problem:**
+
 - There's a `fetchProjectsByStation(stationId)` API function that exists but is **never used**
 - The `WorkstationPage` component uses `fetchAllProjects()` and filters client-side
 - This approach cannot account for transfers
 
 **Current Implementation:**
+
 ```typescript
 // WorkstationPage.tsx line 58-62
 useEffect(() => {
@@ -60,15 +66,17 @@ useEffect(() => {
 ```
 
 **Available but Unused:**
+
 ```typescript
 // api/projects.ts line 114-144
 export async function fetchProjectsByStation(
   stationId: string,
   token?: string
-): Promise<ProjectsByStationApiResponse>
+): Promise<ProjectsByStationApiResponse>;
 ```
 
 **Expected Behavior:**
+
 - Should use `fetchProjectsByStation(workstationId)` to get projects that belong to that station
 - This endpoint likely returns projects based on both initial assignment AND transfers
 
@@ -77,11 +85,13 @@ export async function fetchProjectsByStation(
 ### 3. **No Project Refresh After Transfer** ⚠️ HIGH
 
 **Problem:**
+
 - When a transfer is created, only the `transfers` query is invalidated
 - The projects list is **not refreshed**
 - This means transferred projects won't appear in the destination workstation until manual page refresh
 
 **Current Implementation:**
+
 ```typescript
 // TransferOrderPopup/index.tsx line 74
 queryClient.invalidateQueries({ queryKey: ['transfers'] });
@@ -90,6 +100,7 @@ queryClient.invalidateQueries({ queryKey: ['transfers'] });
 ```
 
 **Expected Behavior:**
+
 - After creating a transfer, should:
   1. Invalidate projects query
   2. Refresh projects list (or refetch projects for both source and destination stations)
@@ -99,6 +110,7 @@ queryClient.invalidateQueries({ queryKey: ['transfers'] });
 ### 4. **Missing Incoming/In-Progress/Completed Logic** ⚠️ HIGH
 
 **Problem:**
+
 - Current tabs filter by **project status** (Active, In Progress, Completed, On Hold)
 - User wants tabs based on **transfer states** for that specific workstation:
   - **Incoming**: Projects with transfers TO this station that are PENDING or IN_TRANSIT
@@ -106,6 +118,7 @@ queryClient.invalidateQueries({ queryKey: ['transfers'] });
   - **Completed**: Projects where all batches for this station are COMPLETED
 
 **Current Implementation:**
+
 ```typescript
 // WorkstationPage.tsx line 17
 const tabs = ['All', 'Active', 'In Progress', 'Completed', 'On Hold'];
@@ -121,6 +134,7 @@ const workstationProjects = useMemo(() => {
 ```
 
 **Expected Behavior:**
+
 - Tabs should be: `['All', 'Incoming', 'In Progress', 'Completed']`
 - Filtering logic should:
   1. Fetch transfers for the current workstation
@@ -128,6 +142,7 @@ const workstationProjects = useMemo(() => {
   3. Show projects in appropriate tabs based on transfer statuses
 
 **Missing Data:**
+
 - Frontend doesn't fetch transfers when loading workstation page
 - No logic to determine project state based on transfers
 - Need to understand: What makes a project "In Progress" at a station?
@@ -139,9 +154,11 @@ const workstationProjects = useMemo(() => {
 ### 5. **Tab Names Mismatch** ⚠️ MEDIUM
 
 **Current Tabs:**
+
 - `['All', 'Active', 'In Progress', 'Completed', 'On Hold']`
 
 **Expected Tabs:**
+
 - `['All', 'Incoming', 'In Progress', 'Completed']`
 
 **Note:** "On Hold" might still be needed if projects can be paused at a workstation level.
@@ -151,6 +168,7 @@ const workstationProjects = useMemo(() => {
 ### 6. **Batch Quantity Tracking** ⚠️ MEDIUM
 
 **Problem:**
+
 - User mentioned transferring "40 batches" but the project didn't show up
 - The `Workstation` interface has a `quantity` field that's always set to 0:
   ```typescript
@@ -160,6 +178,7 @@ const workstationProjects = useMemo(() => {
 - No logic to calculate quantity per workstation based on transfers
 
 **Expected Behavior:**
+
 - Should track quantity of items/batches at each workstation
 - Quantity should be calculated from:
   - Initial assignment quantity (if any)
@@ -171,6 +190,7 @@ const workstationProjects = useMemo(() => {
 ### 7. **Backend Data Model Understanding** ⚠️ UNKNOWN
 
 **Questions to Answer:**
+
 1. Does the backend update project `stations` array when transfers are created?
 2. Does `GET /api/projects/station/:stationId` return projects based on transfers?
 3. How does the backend determine if a project is "incoming", "in progress", or "completed" at a station?
@@ -178,6 +198,7 @@ const workstationProjects = useMemo(() => {
 5. What makes a batch "completed" at a station? Is there a separate completion endpoint?
 
 **Recommendation:**
+
 - Need to review backend API documentation or code to understand:
   - Project-station relationship model
   - Transfer status workflow
@@ -234,6 +255,7 @@ const workstationProjects = useMemo(() => {
 ## Files That Need Changes
 
 ### Frontend:
+
 1. `src/pages/WorkstationPage.tsx` - Major refactor needed
 2. `src/components/TransferOrderPopup/index.tsx` - Add project refresh
 3. `src/api/projects.ts` - Verify `fetchProjectsByStation` usage
@@ -241,6 +263,7 @@ const workstationProjects = useMemo(() => {
 5. `src/store/projectStore.ts` - May need to add station-specific project fetching
 
 ### Backend (if changes needed):
+
 - Need to verify backend endpoints support the required functionality
 - May need new endpoints or modifications to existing ones
 
