@@ -8,6 +8,7 @@ import {
   type CreateProjectRequest,
   type UpdateProjectRequest,
 } from '../api/projects';
+import { formatDateTimeShort } from '../utils/dateFormat';
 
 export interface Workstation {
   id: string;
@@ -106,18 +107,10 @@ export const mapApiProjectToProject = (apiProject: ProjectApiResponse): Project 
     lineOperator: undefined, // Can be fetched separately if available
     createdBy: createdByName || undefined,
     createdDate: apiProject.createdAt
-      ? new Date(apiProject.createdAt).toLocaleDateString('en-GB', {
-          day: 'numeric',
-          month: 'long',
-          year: 'numeric',
-        })
+      ? formatDateTimeShort(apiProject.createdAt)
       : undefined,
     confirmationDate: apiProject.createdAt
-      ? new Date(apiProject.createdAt).toLocaleDateString('en-GB', {
-          day: 'numeric',
-          month: 'long',
-          year: 'numeric',
-        })
+      ? formatDateTimeShort(apiProject.createdAt)
       : undefined,
     currentStage: '1st stage of production', // Default, can be calculated based on stations
   };

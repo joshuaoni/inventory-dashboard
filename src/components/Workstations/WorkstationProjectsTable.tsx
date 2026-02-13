@@ -9,7 +9,7 @@ import type { Project } from '../../store/projectStore';
 import { useProjectStore } from '../../store';
 import { useAuthStore } from '../../store/authStore';
 import type { TransferApiResponse } from '../../api/transfers';
-import { formatDate } from '../../utils/dateFormat';
+import { formatDateTimeShort } from '../../utils/dateFormat';
 
 interface WorkstationProjectsTableProps {
   data: Project[];
@@ -202,7 +202,7 @@ const getColumns = (
     {
       key: 'dateStarted',
       label: 'Date Started',
-      render: (item) => <Text>{formatDate(item.dateStarted)}</Text>,
+      render: (item) => <Text>{formatDateTimeShort(item.dateStarted)}</Text>,
     },
   ];
 
