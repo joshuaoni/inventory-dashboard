@@ -33,9 +33,11 @@ const getColumns = (
   { key: 'idTag', label: 'ID Tag' },
   { key: 'quantity', label: 'Quantity' },
   {
-    key: 'dateStarted',
-    label: 'Date Started',
-    render: (item) => <Text>{formatDate(item.dateStarted)}</Text>,
+    key: 'createdDate',
+    label: 'Date Created',
+    render: (item) => (
+      <Text>{item.createdDate || formatDate(item.dateStarted)}</Text>
+    ),
   },
   {
     key: 'workstations',

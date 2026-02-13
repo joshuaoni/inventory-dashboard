@@ -230,6 +230,39 @@ export async function getCurrentUser(
   return response.json();
 }
 
+export interface DeleteUserAccountResponse {
+  message?: string;
+}
+
+export async function deleteUserAccount(
+  userId: string,
+  token?: string
+): Promise<DeleteUserAccountResponse> {
+  const headers: HeadersInit = {
+    'Content-Type': 'application/json',
+  };
+
+  const authToken = token || API_TOKEN;
+  if (authToken) {
+    headers['Authorization'] = `Bearer ${authToken}`;
+  }
+
+  const response = await fetch(`${API_BASE_URL}/api/auth/delete-account`, {
+    method: 'DELETE',
+    headers,
+    body: JSON.stringify({ userId }),
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(
+      (errorData as any).message || `Failed to delete user: ${response.statusText}`
+    );
+  }
+
+  return response.json();
+}
+
 export interface LogoutResponse {
   success: boolean;
   message?: string;
