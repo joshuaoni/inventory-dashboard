@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { fetchAllUsers, type UserApiResponse } from '../api/personnel';
+import { deleteUserAccount } from '../api/auth';
 
 export interface Personnel {
   id: string;
@@ -57,6 +58,7 @@ interface PersonnelStore {
 
   // Actions
   fetchPersonnels: (token?: string) => Promise<void>;
+  deletePersonnel: (userId: string, token?: string) => Promise<void>;
   openDeletePopup: (personnel: Personnel) => void;
   closeDeletePopup: () => void;
   openUpdateRolePopup: (personnel: Personnel) => void;
@@ -126,6 +128,16 @@ export const usePersonnelStore = create<PersonnelStore>((set) => ({
         isLoadingPersonnels: false,
       });
       // Keep initial data on error
+    }
+  },
+  deletePersonnel: async (userId: string, token?: string) => {
+    try {
+      await deleteUserAccount(userId, token);
+      set((state) => ({
+        personnels: state.personnels.filter((p) => p.id !== userId),
+      }));
+    } catch (error) {
+      throw error;
     }
   },
 }));

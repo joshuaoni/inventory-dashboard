@@ -1,14 +1,36 @@
 import { Box, Button, Flex, Image, Text } from '@chakra-ui/react';
+import { useState } from 'react';
 import trashIcon from '../../assets/icons/trash.svg';
 import { usePersonnelStore } from '../../store/personnelStore';
+import { useAuthStore } from '../../store/authStore';
 
 export const DeletePopup = () => {
-  const { closeDeletePopup, selectedPersonnelForDelete } = usePersonnelStore();
+  const token = useAuthStore((s) => s.token);
+  const {
+    closeDeletePopup,
+    selectedPersonnelForDelete,
+    deletePersonnel,
+    openSuccessPopup,
+  } = usePersonnelStore();
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const handleDelete = () => {
-    console.log('Deleting personnel:', selectedPersonnelForDelete);
-    // TODO: Implement delete API call
-    closeDeletePopup();
+  const handleDelete = async () => {
+    if (!selectedPersonnelForDelete) return;
+    setError(null);
+    setIsDeleting(true);
+    try {
+      await deletePersonnel(selectedPersonnelForDelete.id, token ?? undefined);
+      closeDeletePopup();
+      openSuccessPopup(
+        'Personnel deleted',
+        `${selectedPersonnelForDelete.name} has been removed.`
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to delete personnel');
+    } finally {
+      setIsDeleting(false);
+    }
   };
 
   const handleBackdropClick = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -55,6 +77,11 @@ export const DeletePopup = () => {
               </Text>
               ? This action cannot be undone.
             </Text>
+            {error && (
+              <Text color="red.500" fontSize="sm" mt={2}>
+                {error}
+              </Text>
+            )}
           </Box>
           <Flex gap={3} w="100%" mt={2}>
             <Button
@@ -66,6 +93,7 @@ export const DeletePopup = () => {
               bg="transparent"
               _hover={{ bg: '#F8F8F8' }}
               onClick={closeDeletePopup}
+              isDisabled={isDeleting}
             >
               Cancel
             </Button>
@@ -78,6 +106,9 @@ export const DeletePopup = () => {
               py={3}
               _hover={{ bg: '#B30909' }}
               onClick={handleDelete}
+              isLoading={isDeleting}
+              loadingText="Deleting..."
+              isDisabled={isDeleting}
             >
               Delete
             </Button>

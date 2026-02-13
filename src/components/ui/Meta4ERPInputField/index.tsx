@@ -45,6 +45,7 @@ export const Meta4ERPInputField = ({
           isPassword ? (
             <ChakraBox
               as="button"
+              type="button"
               onClick={() => setShowPassword((prev) => !prev)}
               px={3}
               fontSize="12px"
