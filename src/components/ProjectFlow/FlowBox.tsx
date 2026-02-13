@@ -1,5 +1,6 @@
 import { Box, Text, Flex } from '@chakra-ui/react';
 import { useNavigate } from 'react-router-dom';
+import { formatDateTimeShort } from '../../utils/dateFormat';
 
 export interface FlowStep {
   stationId: string;
@@ -38,15 +39,6 @@ const statusLabels: Record<string, string> = {
 
 export const FlowBox = ({ step }: FlowBoxProps) => {
   const navigate = useNavigate();
-
-  const formatDate = (dateStr?: string) => {
-    if (!dateStr) return 'N/A';
-    return new Date(dateStr).toLocaleDateString('en-GB', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-    });
-  };
 
   return (
     <Box
@@ -92,7 +84,7 @@ export const FlowBox = ({ step }: FlowBoxProps) => {
         </Box>
         <Box color="#4A5565" fontSize="14px" textAlign="right">
           <Text mb={1} fontWeight={500}>{step.quantity ?? 0}</Text>
-          <Text mb={1}>{formatDate(step.arrivedAt)}</Text>
+          <Text mb={1}>{formatDateTimeShort(step.arrivedAt)}</Text>
           <Text 
             mb={1} 
             color={statusColors[step.status || ''] || '#4A5565'}

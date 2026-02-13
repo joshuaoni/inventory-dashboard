@@ -2,7 +2,7 @@ import { Box, Flex, Text } from '@chakra-ui/react';
 import { useNavigate } from 'react-router-dom';
 import { Meta4ERPTable, type TableColumn } from '../ui/Meta4ERPTable';
 import type { Project } from '../../store/projectStore';
-import { formatDate } from '../../utils/dateFormat';
+import { formatDate, formatDateTimeShort } from '../../utils/dateFormat';
 import { useState } from 'react';
 import { Meta4ERPInputField } from '../ui/Meta4ERPInputField';
 import { Meta4ERPButton } from '../ui/Meta4ERPButton';
@@ -38,6 +38,11 @@ const getColumns = (
     render: (item) => (
       <Text>{item.createdDate || formatDate(item.dateStarted)}</Text>
     ),
+  },
+  {
+    key: 'dateStarted',
+    label: 'Date Started',
+    render: (item) => <Text>{formatDateTimeShort(item.dateStarted)}</Text>,
   },
   {
     key: 'workstations',
