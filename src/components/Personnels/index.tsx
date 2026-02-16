@@ -201,6 +201,7 @@ export const Personnels = () => {
           showCheckboxes={true}
           onSelectionChange={handleSelectionChange}
           actions={actions}
+          pageSize={25}
           onRowClick={(item) => {
             // No detail page yet; keep rows selectable but non-navigating
             // You can later change this to navigate to a personnel detail page

@@ -20,9 +20,7 @@ export const SideBar = () => {
 
   // Check if user is staff
   const isStaff = currentUserProfile?.role === 'STAFF';
-  const isAdminOrManager =
-    currentUserProfile?.role === 'ADMIN' ||
-    currentUserProfile?.role === 'MANAGER';
+  const isAdmin = currentUserProfile?.role === 'ADMIN';
 
   // Get assigned workstations for staff
   const assignedWorkstations = isStaff
@@ -312,23 +310,40 @@ export const SideBar = () => {
                 )}
               </Box>
 
-              {/* Personnel menu item (for Admin/Manager) */}
-              {isAdminOrManager && (
-                <Box mt={7}>
-                  <Flex
-                    gap={3}
-                    alignItems="center"
-                    cursor="pointer"
-                    onClick={() => navigate('/personnels')}
-                    _hover={{ opacity: 0.7 }}
-                  >
-                    <Image src={personnelIcon} alt="Personnel" />
-                    <Text fontWeight={500} color="#4A5565">
-                      Personnel
-                    </Text>
-                  </Flex>
-                </Box>
-              )}
+                {/* Personnel & Activity Logs (ADMIN only) */}
+                {isAdmin && (
+                  <>
+                    <Box mt={7}>
+                      <Flex
+                        gap={3}
+                        alignItems="center"
+                        cursor="pointer"
+                        onClick={() => navigate('/personnels')}
+                        _hover={{ opacity: 0.7 }}
+                      >
+                        <Image src={personnelIcon} alt="Personnel" />
+                        <Text fontWeight={500} color="#4A5565">
+                          Personnel
+                        </Text>
+                      </Flex>
+                    </Box>
+
+                    <Box mt={5}>
+                      <Flex
+                        gap={3}
+                        alignItems="center"
+                        cursor="pointer"
+                        onClick={() => navigate('/activity-logs')}
+                        _hover={{ opacity: 0.7 }}
+                      >
+                        <Image src={projectsIcon} alt="Activity Logs" />
+                        <Text fontWeight={500} color="#4A5565">
+                          Activity logs
+                        </Text>
+                      </Flex>
+                    </Box>
+                  </>
+                )}
             </>
           )}
         </Box>

@@ -2,14 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { Box, Text, Image, Grid, Flex, Portal } from '@chakra-ui/react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Meta4ERPButton } from '../ui/Meta4ERPButton';
-import calendarIcon from '../../assets/icons/calendar.svg';
 import projectsIcon from '../../assets/icons/projects.svg';
 import xCloseIcon from '../../assets/icons/x-close.svg';
 import { useProjectStore } from '../../store/projectStore';
 import { useAuthStore } from '../../store/authStore';
 import { receiveTransfer, type TransferApiResponse } from '../../api/transfers';
 import { startProjectAtStation } from '../../api/projects';
-import { formatDateLong } from '../../utils/dateFormat';
 
 export const StartJobPopup = () => {
   const {
@@ -228,33 +226,6 @@ export const StartJobPopup = () => {
         </Box>
 
         <Grid templateColumns="1fr 1fr" gap={4} mb={6}>
-          <Box>
-            <Text color="#4A5565" fontWeight={500} mb={1}>
-              Created date
-            </Text>
-
-            <Flex alignItems="center" gap={1}>
-              <Image src={calendarIcon} alt="calendar" w={5} h={5} />
-              <Text color="#111723">
-                {selectedProjectForStartJob.createdDate
-                  ? formatDateLong(selectedProjectForStartJob.createdDate)
-                  : 'N/A'}
-              </Text>
-            </Flex>
-          </Box>
-
-          <Box>
-            <Text color="#4A5565" fontWeight={500} mb={1}>
-              Date started
-            </Text>
-            <Flex alignItems="center" gap={1}>
-              <Image src={calendarIcon} alt="calendar" w={5} h={5} />
-              <Text color="#111723">
-                {formatDateLong(selectedProjectForStartJob.dateStarted)}
-              </Text>
-            </Flex>
-          </Box>
-
           <Box>
             <Text color="#4A5565" fontWeight={500} mb={1}>
               Quantity

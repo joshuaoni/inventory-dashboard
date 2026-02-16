@@ -20,6 +20,7 @@ import { StaffNoWorkstation } from './pages/StaffNoWorkstation';
 import { TransferOrdersPage } from './pages/TransferOrdersPage';
 import { WorkstationsZigzagDemoPage } from './pages/WorkstationsZigzagDemoPage';
 import { WorkstationsStatsPage } from './pages/WorkstationsStatsPage';
+import { ActivityLogsPage } from './pages/ActivityLogsPage';
 
 // Layout
 import { Layout } from './components/Layout';
@@ -119,7 +120,7 @@ const appRoutes: RouteConfig[] = [
   {
     path: '/personnels',
     element: (
-      <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
+      <ProtectedRoute allowedRoles={['ADMIN']}>
         <PersonnelsPage />
       </ProtectedRoute>
     ),
@@ -129,6 +130,14 @@ const appRoutes: RouteConfig[] = [
     element: (
       <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
         <TransferOrdersPage />
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: '/activity-logs',
+    element: (
+      <ProtectedRoute allowedRoles={['ADMIN']}>
+        <ActivityLogsPage />
       </ProtectedRoute>
     ),
   },

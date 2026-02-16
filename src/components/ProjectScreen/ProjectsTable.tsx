@@ -2,7 +2,6 @@ import { Box, Flex, Text } from '@chakra-ui/react';
 import { useNavigate } from 'react-router-dom';
 import { Meta4ERPTable, type TableColumn } from '../ui/Meta4ERPTable';
 import type { Project } from '../../store/projectStore';
-import { formatDate, formatDateTimeShort } from '../../utils/dateFormat';
 import { useState } from 'react';
 import { Meta4ERPInputField } from '../ui/Meta4ERPInputField';
 import { Meta4ERPButton } from '../ui/Meta4ERPButton';
@@ -32,18 +31,6 @@ const getColumns = (
   },
   { key: 'idTag', label: 'ID Tag' },
   { key: 'quantity', label: 'Quantity' },
-  {
-    key: 'createdDate',
-    label: 'Date Created',
-    render: (item) => (
-      <Text>{item.createdDate || formatDate(item.dateStarted)}</Text>
-    ),
-  },
-  {
-    key: 'dateStarted',
-    label: 'Date Started',
-    render: (item) => <Text>{formatDateTimeShort(item.dateStarted)}</Text>,
-  },
   {
     key: 'workstations',
     label: 'Workstations',
@@ -185,6 +172,7 @@ export const ProjectsTable = ({ data }: ProjectsTableProps) => {
         showCheckboxes
         onSelectionChange={handleSelectionChange}
         onRowClick={(item) => navigate(`/projects/${item.id}`)}
+        pageSize={25}
       />
 
       {isEditing && selectedProject && (
