@@ -93,7 +93,7 @@ export const DeletePopup = () => {
               bg="transparent"
               _hover={{ bg: '#F8F8F8' }}
               onClick={closeDeletePopup}
-              isDisabled={isDeleting}
+              disabled={isDeleting}
             >
               Cancel
             </Button>
@@ -106,9 +106,9 @@ export const DeletePopup = () => {
               py={3}
               _hover={{ bg: '#B30909' }}
               onClick={handleDelete}
-              isLoading={isDeleting}
+              loading={isDeleting}
               loadingText="Deleting..."
-              isDisabled={isDeleting}
+              disabled={isDeleting}
             >
               Delete
             </Button>
