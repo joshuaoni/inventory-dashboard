@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import { useState } from 'react';
-import { Table, Box, Checkbox, Flex } from '@chakra-ui/react';
+import { useState, useMemo, useEffect } from 'react';
+import { Table, Box, Checkbox, Flex, Text, Button } from '@chakra-ui/react';
 
 export interface TableColumn<T> {
   key: keyof T;
@@ -25,6 +25,8 @@ export interface Meta4ERPTableProps<T> {
   onSelectionChange?: (selectedIds: string[]) => void;
   idKey?: keyof T;
   onRowClick?: (item: T) => void;
+  /** When set, enables client-side pagination with this page size */
+  pageSize?: number;
 }
 
 export function Meta4ERPTable<T extends object>({
@@ -35,8 +37,27 @@ export function Meta4ERPTable<T extends object>({
   onSelectionChange,
   idKey = 'id' as keyof T,
   onRowClick,
+  pageSize: pageSizeProp,
 }: Meta4ERPTableProps<T>) {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [currentPage, setCurrentPage] = useState(1);
+
+  const pageSize = pageSizeProp ?? 0;
+  const totalItems = data.length;
+  const totalPages = pageSize > 0 ? Math.max(1, Math.ceil(totalItems / pageSize)) : 1;
+  const safePage = Math.min(Math.max(1, currentPage), totalPages);
+
+  const displayedData = useMemo(() => {
+    if (pageSize <= 0) return data;
+    const start = (safePage - 1) * pageSize;
+    return data.slice(start, start + pageSize);
+  }, [data, pageSize, safePage]);
+
+  useEffect(() => {
+    if (totalPages > 0 && currentPage > totalPages) {
+      setCurrentPage(1);
+    }
+  }, [totalPages, currentPage]);
 
   const getItemId = (item: T, index: number): string => {
     const id = item[idKey];
@@ -44,8 +65,12 @@ export function Meta4ERPTable<T extends object>({
   };
 
   const handleSelectAll = (checked: boolean) => {
+    const source = pageSize > 0 ? displayedData : data;
     if (checked) {
-      const allIds = data.map((item, index) => getItemId(item, index));
+      const allIds = source.map((item, index) => {
+        const globalIndex = pageSize > 0 ? (safePage - 1) * pageSize + index : index;
+        return getItemId(data[globalIndex], globalIndex);
+      });
       setSelectedIds(new Set(allIds));
       onSelectionChange?.(allIds);
     } else {
@@ -65,9 +90,13 @@ export function Meta4ERPTable<T extends object>({
     onSelectionChange?.(Array.from(newSelected));
   };
 
+  const checkData = pageSize > 0 ? displayedData : data;
+  const checkIndices = pageSize > 0
+    ? Array.from({ length: checkData.length }, (_, i) => (safePage - 1) * pageSize + i)
+    : data.map((_, i) => i);
   const isAllSelected =
-    data.length > 0 &&
-    data.every((item, index) => selectedIds.has(getItemId(item, index)));
+    checkData.length > 0 &&
+    checkData.every((_, i) => selectedIds.has(getItemId(data[checkIndices[i]], checkIndices[i])));
 
   const renderCell = (item: T, column: TableColumn<T>): ReactNode => {
     if (column.render) {
@@ -146,8 +175,9 @@ export function Meta4ERPTable<T extends object>({
           </Table.Row>
         </Table.Header>
         <Table.Body>
-          {data.map((item, index) => {
-            const itemId = getItemId(item, index);
+          {displayedData.map((item, index) => {
+            const globalIndex = pageSize > 0 ? (safePage - 1) * pageSize + index : index;
+            const itemId = getItemId(item, globalIndex);
             const isSelected = selectedIds.has(itemId);
 
             return (
@@ -230,6 +260,45 @@ export function Meta4ERPTable<T extends object>({
           })}
         </Table.Body>
       </Table.Root>
+
+      {pageSize > 0 && totalItems > pageSize && (
+        <Flex
+          mt={4}
+          justifyContent="space-between"
+          alignItems="center"
+          flexWrap="wrap"
+          gap={3}
+          px={2}
+          py={2}
+          borderTop="1px solid #E5E5E5"
+        >
+          <Text fontSize="14px" color="#4A5565">
+            Showing {(safePage - 1) * pageSize + 1}–
+            {Math.min(safePage * pageSize, totalItems)} of {totalItems}
+          </Text>
+          <Flex gap={2} alignItems="center">
+            <Text fontSize="14px" color="#4A5565" mr={2}>
+              Page {safePage} of {totalPages}
+            </Text>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={safePage <= 1}
+              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+            >
+              Previous
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={safePage >= totalPages}
+              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+            >
+              Next
+            </Button>
+          </Flex>
+        </Flex>
+      )}
     </Box>
   );
 }

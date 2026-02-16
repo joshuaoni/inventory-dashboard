@@ -184,6 +184,7 @@ export const Workstations = () => {
             data={filteredWorkstations}
             columns={getColumns(navigate)}
             idKey="id"
+            pageSize={25}
             onRowClick={(item) => navigate(`/workstation/${item.id}`)}
           />
         </Box>

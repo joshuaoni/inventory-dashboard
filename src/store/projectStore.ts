@@ -48,13 +48,14 @@ export const mapApiProjectToProject = (apiProject: ProjectApiResponse): Project 
               ? ''
               : station.station?.name || '';
           // Use quantity from API if available (backend now calculates it)
-          const quantity = (station as any).quantity !== undefined 
-            ? (station as any).quantity 
-            : 0;
+          const quantity =
+            (station as any).quantity !== undefined
+              ? (station as any).quantity
+              : 0;
           return {
             id: stationId,
             name: stationName,
-            quantity: quantity,
+            quantity,
           };
         })
         .filter((ws) => ws.name) // Filter out stations without names (shouldn't happen, but safety check)
@@ -95,11 +96,22 @@ export const mapApiProjectToProject = (apiProject: ProjectApiResponse): Project 
       ? `${apiProject.createdBy.firstName ?? ''} ${apiProject.createdBy.lastName ?? ''}`.trim()
       : undefined;
 
+  // Prefer explicit project.quantity from API; if missing or zero, fall back to sum of station quantities
+  const totalQuantityFromApi =
+    typeof apiProject.quantity === 'number' ? apiProject.quantity : 0;
+  const totalQuantityFromStations =
+    workstations.length > 0
+      ? workstations.reduce((sum, ws) => sum + (ws.quantity || 0), 0)
+      : 0;
+
+  const mappedQuantity =
+    totalQuantityFromApi > 0 ? totalQuantityFromApi : totalQuantityFromStations;
+
   return {
     id: apiProject._id,
     name: apiProject.projectName || apiProject._id,
     idTag: generateIdTag(apiProject.projectName || '', apiProject._id),
-    quantity: apiProject.quantity || 0,
+    quantity: mappedQuantity,
     dateStarted,
     workstations,
     status: determineStatus(),

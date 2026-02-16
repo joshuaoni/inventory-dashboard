@@ -9,7 +9,6 @@ import type { Project } from '../../store/projectStore';
 import { useProjectStore } from '../../store';
 import { useAuthStore } from '../../store/authStore';
 import type { TransferApiResponse } from '../../api/transfers';
-import { formatDateTimeShort } from '../../utils/dateFormat';
 
 interface WorkstationProjectsTableProps {
   data: Project[];
@@ -199,11 +198,6 @@ const getColumns = (
         </Text>
       ),
     },
-    {
-      key: 'dateStarted',
-      label: 'Date Started',
-      render: (item) => <Text>{formatDateTimeShort(item.dateStarted)}</Text>,
-    },
   ];
 
   // Status column: only on All tab
@@ -300,8 +294,8 @@ export const WorkstationProjectsTable = ({
     return '';
   };
 
-  // Incoming tab: Start Job only
-  if (shouldShowStartJob) {
+  // Incoming tab: Start Job only (STAFF can start/receive jobs)
+  if (shouldShowStartJob && isStaff) {
     actions.push({
       icon: <ThreeDotsIcon />,
       onClick: (item, event?: React.MouseEvent) => {
@@ -313,8 +307,8 @@ export const WorkstationProjectsTable = ({
     });
   }
 
-  // In Progress tab: Transfer only
-  if (shouldShowTransfer) {
+  // In Progress tab: Transfer only (STAFF can create transfers)
+  if (shouldShowTransfer && isStaff) {
     actions.push({
       icon: <ThreeDotsIcon />,
       onClick: (item, event?: React.MouseEvent) => {
@@ -327,8 +321,8 @@ export const WorkstationProjectsTable = ({
     });
   }
 
-  // All tab: per-row behavior based on status
-  if (activeTab === 'All') {
+  // All tab: per-row behavior based on status (actions only for STAFF)
+  if (activeTab === 'All' && isStaff) {
     actions.push({
       icon: <ThreeDotsIcon />,
       onClick: (item, event?: React.MouseEvent) => {
@@ -364,6 +358,7 @@ export const WorkstationProjectsTable = ({
         showCheckboxes={!isStaff} // Hide checkboxes for staff
         onSelectionChange={handleSelectionChange}
         actions={actions}
+        pageSize={25}
         onRowClick={(item) => {
           // For workstation projects, clicking the row should navigate to the project overview
           navigate(`/projects/${item.id}`);
