@@ -67,10 +67,11 @@ export function Meta4ERPTable<T extends object>({
   const handleSelectAll = (checked: boolean) => {
     const source = pageSize > 0 ? displayedData : data;
     if (checked) {
-      const allIds = source.map((item, index) => {
+      const allIds: string[] = [];
+      for (let index = 0; index < source.length; index++) {
         const globalIndex = pageSize > 0 ? (safePage - 1) * pageSize + index : index;
-        return getItemId(data[globalIndex], globalIndex);
-      });
+        allIds.push(getItemId(data[globalIndex], globalIndex));
+      }
       setSelectedIds(new Set(allIds));
       onSelectionChange?.(allIds);
     } else {
