@@ -29,7 +29,7 @@ const getColumns = (
       </Text>
     ),
   },
-  { key: 'idTag', label: 'ID Tag' },
+  { key: 'idTag', label: 'ID' },
   { key: 'quantity', label: 'Quantity' },
   {
     key: 'workstations',

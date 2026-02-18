@@ -61,7 +61,8 @@ export const mapApiProjectToProject = (apiProject: ProjectApiResponse): Project 
         .filter((ws) => ws.name) // Filter out stations without names (shouldn't happen, but safety check)
     : [];
 
-  // Generate ID tag from project name or use a default
+  // Prefer backend-provided project code when available; otherwise fall back
+  // to a generated, human-readable ID based on name and _id.
   const generateIdTag = (name: string, id: string): string => {
     if (!name) {
       return `PRJ-${id.slice(-6).toUpperCase()}`;
@@ -110,7 +111,7 @@ export const mapApiProjectToProject = (apiProject: ProjectApiResponse): Project 
   return {
     id: apiProject._id,
     name: apiProject.projectName || apiProject._id,
-    idTag: generateIdTag(apiProject.projectName || '', apiProject._id),
+    idTag: apiProject.projectCode || generateIdTag(apiProject.projectName || '', apiProject._id),
     quantity: mappedQuantity,
     dateStarted,
     workstations,

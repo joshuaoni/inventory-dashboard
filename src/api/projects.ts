@@ -3,6 +3,7 @@ import { API_BASE_URL, API_TOKEN } from './config';
 export interface ProjectApiResponse {
   _id: string;
   projectName: string;
+  projectCode?: string;
   description?: string;
   projectType?: string;
   clientName?: string;
