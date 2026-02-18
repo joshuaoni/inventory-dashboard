@@ -41,6 +41,12 @@ export const SideBar = () => {
   const [isProjectsOpen, setIsProjectsOpen] = useState(true);
 
   const handleProjectClick = (projectId: string) => {
+    console.log(
+      '[SideBar] handleProjectClick projectId:',
+      projectId,
+      'type:',
+      typeof projectId
+    );
     if (activeProjectId === projectId) {
       navigate('/projects');
     } else {

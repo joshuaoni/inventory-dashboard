@@ -175,7 +175,17 @@ const getColumns = (
             cursor="pointer"
             color="#111723"
             _hover={{ textDecoration: 'underline' }}
-            onClick={() => navigate(`/projects/${item.id}`)}
+            onClick={() => {
+              console.log(
+                '[WorkstationProjectsTable] name click item:',
+                item,
+                'item.id:',
+                item.id,
+                'type:',
+                typeof item.id
+              );
+              navigate(`/projects/${item.id}`);
+            }}
           >
             {item.name}
           </Text>
@@ -361,6 +371,14 @@ export const WorkstationProjectsTable = ({
         pageSize={25}
         onRowClick={(item) => {
           // For workstation projects, clicking the row should navigate to the project overview
+          console.log(
+            '[WorkstationProjectsTable] row click item:',
+            item,
+            'item.id:',
+            item.id,
+            'type:',
+            typeof item.id
+          );
           navigate(`/projects/${item.id}`);
         }}
       />
