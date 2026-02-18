@@ -111,7 +111,7 @@ export const ActivityLogsPage = () => {
       label: 'Path',
       width: '200px',
       render: (item) => (
-        <Text fontSize="12px" color="#4A5565" noOfLines={2} title={item.path}>
+        <Text fontSize="12px" color="#4A5565" title={item.path} css={{ overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2 }}>
           {item.path ?? '—'}
         </Text>
       ),
@@ -121,7 +121,7 @@ export const ActivityLogsPage = () => {
       label: 'Message',
       width: '180px',
       render: (item) => (
-        <Text fontSize="12px" color="#4A5565" noOfLines={2} title={item.message}>
+        <Text fontSize="12px" color="#4A5565" title={item.message} css={{ overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2 }}>
           {item.message ?? '—'}
         </Text>
       ),

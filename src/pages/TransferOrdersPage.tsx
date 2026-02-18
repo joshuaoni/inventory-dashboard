@@ -1,14 +1,27 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { fetchTransfers, receiveTransfer, type TransferApiResponse } from '../api/transfers';
+import {
+  fetchTransfers,
+  receiveTransfer,
+  type TransferApiResponse,
+} from '../api/transfers';
 import { TransferOrdersTable } from '../components/TransferOrdersTable';
 import { useMemo } from 'react';
 import { useAuthStore } from '../store/authStore';
-import { Box, Flex, Text, Button, Spinner } from '@chakra-ui/react';
+import {
+  Box,
+  Text,
+  //  Flex,  Button, Spinner
+} from '@chakra-ui/react';
 
 export function TransferOrdersPage() {
   const token = useAuthStore((s) => s.token);
 
-  const { data, isLoading, refetch, isFetching } = useQuery({
+  const {
+    data,
+    isLoading,
+    refetch,
+    //  isFetching
+  } = useQuery({
     queryKey: ['transfers-pending', token],
     queryFn: () => fetchTransfers({ status: 'PENDING' }, token ?? undefined),
     enabled: !!token,
@@ -30,20 +43,26 @@ export function TransferOrdersPage() {
     const totalOrders = orders.length;
     const totalQuantity = orders.reduce((acc, o) => acc + o.quantity, 0);
     const fromStations = new Set(
-      orders.map((o) =>
-        typeof o.fromStation === 'object' && o.fromStation?.name
-          ? o.fromStation.name
-          : String(o.fromStation ?? '')
-      ).filter(Boolean)
+      orders
+        .map((o) =>
+          typeof o.fromStation === 'object' && o.fromStation?.name
+            ? o.fromStation.name
+            : String(o.fromStation ?? '')
+        )
+        .filter(Boolean)
     ).size;
     const toStations = new Set(
-      orders.map((o) =>
-        typeof o.toStation === 'object' && o.toStation?.name
-          ? o.toStation.name
-          : String(o.toStation ?? '')
-      ).filter(Boolean)
+      orders
+        .map((o) =>
+          typeof o.toStation === 'object' && o.toStation?.name
+            ? o.toStation.name
+            : String(o.toStation ?? '')
+        )
+        .filter(Boolean)
     ).size;
-    const completedCount = orders.filter((o) => o.status === 'COMPLETED').length;
+    const completedCount = orders.filter(
+      (o) => o.status === 'COMPLETED'
+    ).length;
 
     return {
       totalOrders,
@@ -60,21 +79,22 @@ export function TransferOrdersPage() {
         Pending transfer approvals
       </Text>
       <Text fontSize="14px" color="#4A5565" mb={4}>
-        Team leads, managers and admins can review and approve all pending transfer
-        requests. Currently {stats.totalOrders} pending with total quantity {stats.totalQuantity}.
+        Team leads, managers and admins can review and approve all pending
+        transfer requests. Currently {stats.totalOrders} pending with total
+        quantity {stats.totalQuantity}.
       </Text>
 
-      <Flex alignItems="center" justifyContent="space-between" mb={4} gap={3} wrap="wrap">
+      {/* <Flex alignItems="center" justifyContent="space-between" mb={4} gap={3} wrap="wrap">
         <Button
           size="sm"
           variant="outline"
           onClick={() => refetch()}
-          isDisabled={isFetching}
-          leftIcon={isFetching ? <Spinner size="xs" /> : undefined}
+          disabled={isFetching}
         >
+          {isFetching ? <Spinner size="xs" marginRight={2} /> : null}
           Refresh
         </Button>
-      </Flex>
+      </Flex> */}
 
       <TransferOrdersTable
         orders={orders}
