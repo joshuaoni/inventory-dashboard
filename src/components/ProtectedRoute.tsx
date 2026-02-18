@@ -1,16 +1,24 @@
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
 import { Box, Text } from '@chakra-ui/react';
+import type { CurrentUserData } from '../api/auth';
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
   allowedRoles?: ('STAFF' | 'MANAGER' | 'ADMIN')[];
+  /** When true, STAFF are allowed only if they are a team lead (have leadingStations). Ignored for non-STAFF. */
+  allowStaffOnlyIfTeamLead?: boolean;
   redirectTo?: string;
+}
+
+function isTeamLead(profile: CurrentUserData | null): boolean {
+  return (profile?.leadingStations?.length ?? 0) > 0;
 }
 
 export const ProtectedRoute = ({
   children,
   allowedRoles,
+  allowStaffOnlyIfTeamLead = false,
   redirectTo,
 }: ProtectedRouteProps) => {
   const { currentUserProfile, isLoadingProfile } = useAuthStore();
@@ -41,7 +49,6 @@ export const ProtectedRoute = ({
     if (currentUserProfile.role === 'STAFF') {
       const assignedStations = currentUserProfile.stations || [];
       if (assignedStations.length > 0) {
-        // Redirect to first assigned workstation
         return (
           <Navigate
             to={`/workstation/${assignedStations[0]._id}`}
@@ -49,16 +56,31 @@ export const ProtectedRoute = ({
           />
         );
       } else {
-        // Redirect to empty state
         return <Navigate to="/staff/no-workstation" replace />;
       }
     }
-    // For other roles (e.g. ADMIN/MANAGER) trying to access staff-only routes, redirect to projects
     if (allowedRoles.includes('STAFF')) {
       return <Navigate to={redirectTo || '/workstations'} replace />;
     }
-    // For other roles, redirect to default or specified redirect
     return <Navigate to={redirectTo || '/workstations'} replace />;
+  }
+
+  // STAFF allowed but only if team lead (e.g. pending transfers page)
+  if (
+    allowStaffOnlyIfTeamLead &&
+    currentUserProfile.role === 'STAFF' &&
+    !isTeamLead(currentUserProfile as CurrentUserData)
+  ) {
+    const assignedStations = currentUserProfile.stations || [];
+    if (assignedStations.length > 0) {
+      return (
+        <Navigate
+          to={`/workstation/${assignedStations[0]._id}`}
+          replace
+        />
+      );
+    }
+    return <Navigate to="/staff/no-workstation" replace />;
   }
 
   return <>{children}</>;
