@@ -128,7 +128,7 @@ const appRoutes: RouteConfig[] = [
   {
     path: '/transfer-orders',
     element: (
-      <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
+      <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER', 'STAFF']}>
         <TransferOrdersPage />
       </ProtectedRoute>
     ),

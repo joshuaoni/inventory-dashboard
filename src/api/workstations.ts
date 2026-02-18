@@ -118,6 +118,44 @@ export async function assignStaffToStation(
   return response.json();
 }
 
+export interface AssignTeamLeadsRequest {
+  userId: string;
+  stationIds: string[];
+}
+
+export async function assignTeamLeads(
+  { userId, stationIds }: AssignTeamLeadsRequest,
+  token?: string
+): Promise<AssignStaffResponse> {
+  const headers: HeadersInit = {
+    'Content-Type': 'application/json',
+  };
+
+  const authToken = token || API_TOKEN;
+  if (authToken) {
+    headers['Authorization'] = `Bearer ${authToken}`;
+  }
+
+  const response = await fetch(
+    `${API_BASE_URL}/api/stations/assign-team-leads`,
+    {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ userId, stationIds }),
+    }
+  );
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(
+      errorData.message ||
+        `Failed to assign team leads: ${response.statusText}`
+    );
+  }
+
+  return response.json();
+}
+
 export async function unassignStaffFromStation(
   stationId: string,
   userId: string,
@@ -252,6 +290,36 @@ export interface StationsActivityByTransfersResponse {
   };
 }
 
+/** Raw activity response from /api/projects/stations/activity */
+export interface StationRawActivityItem {
+  station: { id: string; name: string; location?: string; category?: string };
+  activity: {
+    ACTIVE: any[];
+    PENDING: any[];
+    PAUSED: any[];
+    COMPLETED: any[];
+  };
+  totals: {
+    ACTIVE: number;
+    PENDING: number;
+    PAUSED: number;
+    COMPLETED: number;
+    TOTAL: number;
+  };
+}
+
+export interface StationsActivityRawResponse {
+  success: boolean;
+  stationsActivity: StationRawActivityItem[];
+  overallTotals?: {
+    ACTIVE: number;
+    PENDING: number;
+    PAUSED: number;
+    COMPLETED: number;
+    TOTAL: number;
+  };
+}
+
 export async function fetchStationsActivityByTransfers(
   token?: string
 ): Promise<StationsActivityByTransfersResponse> {
@@ -277,6 +345,37 @@ export async function fetchStationsActivityByTransfers(
     throw new Error(
       errorData.message ||
         `Failed to fetch stations activity by transfers: ${response.statusText}`
+    );
+  }
+
+  return response.json();
+}
+
+export async function fetchStationsActivityRaw(
+  token?: string
+): Promise<StationsActivityRawResponse> {
+  const headers: HeadersInit = {
+    'Content-Type': 'application/json',
+  };
+
+  const authToken = token || API_TOKEN;
+  if (authToken) {
+    headers['Authorization'] = `Bearer ${authToken}`;
+  }
+
+  const response = await fetch(
+    `${API_BASE_URL}/api/projects/stations/activity`,
+    {
+      method: 'GET',
+      headers,
+    }
+  );
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(
+      (errorData as any).message ||
+        `Failed to fetch stations activity: ${response.statusText}`
     );
   }
 

@@ -12,7 +12,7 @@ import searchIcon from '../assets/icons/search.svg';
 import { Meta4ERPInputField } from '../components/ui/Meta4ERPInputField';
 import { fetchStationById } from '../api/workstations';
 import { fetchProjectsByStation } from '../api/projects';
-import { fetchTransfers } from '../api/transfers';
+import { fetchTransfers, isTransferAwaitingApproval } from '../api/transfers';
 import type { WorkstationData } from '../store/workstationStore';
 import type { StationApiResponse } from '../api/workstations';
 
@@ -102,6 +102,18 @@ export const WorkstationPage = () => {
     enabled: !!workstationId && !!token,
   });
 
+  // Temporary debug: inspect workstation and transfer payloads from backend
+  useEffect(() => {
+    if (!workstationId) return;
+
+    console.log('[WorkstationPage] Debug backend data', {
+      workstationId,
+      workstation,
+      incomingTransfers: incomingTransfersResponse?.transfers,
+      outgoingTransfers: outgoingTransfersResponse?.transfers,
+    });
+  }, [workstationId, workstation, incomingTransfersResponse, outgoingTransfersResponse]);
+
   // Verify staff can only access their assigned workstations
   useEffect(() => {
     if (currentUserProfile?.role === 'STAFF' && workstationId) {
@@ -174,6 +186,11 @@ export const WorkstationPage = () => {
       const incomingTransfers =
         incomingTransfersResponse?.transfers?.filter((transfer) => {
           if (!transfer.project || transfer.status === 'REJECTED') return false;
+          // Exclude transfers that are still awaiting approval;
+          // they belong on the Pending Transfers page, not
+          // yet in the "Incoming" tab at the workstation.
+          if (isTransferAwaitingApproval(transfer)) return false;
+
           const transferProjectId =
             typeof transfer.project === 'string'
               ? transfer.project
@@ -444,7 +461,11 @@ export const WorkstationPage = () => {
         ) : workstationProjects.length > 0 ? (
           <WorkstationProjectsTable
             data={workstationProjects}
-            incomingTransfers={incomingTransfersResponse?.transfers || []}
+            incomingTransfers={
+              (incomingTransfersResponse?.transfers || []).filter(
+                (t) => !isTransferAwaitingApproval(t)
+              )
+            }
             outgoingTransfers={outgoingTransfersResponse?.transfers || []}
             activeTab={activeTab}
             workstationId={workstationId}
