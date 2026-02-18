@@ -23,7 +23,17 @@ const getColumns = (
         cursor="pointer"
         color="#111723"
         _hover={{ textDecoration: 'underline' }}
-        onClick={() => navigate(`/projects/${item.id}`)}
+        onClick={() => {
+          console.log(
+            '[ProjectsTable] name click item:',
+            item,
+            'item.id:',
+            item.id,
+            'type:',
+            typeof item.id
+          );
+          navigate(`/projects/${item.id}`);
+        }}
       >
         {item.name}
       </Text>
@@ -171,7 +181,17 @@ export const ProjectsTable = ({ data }: ProjectsTableProps) => {
         columns={getColumns(navigate)}
         showCheckboxes
         onSelectionChange={handleSelectionChange}
-        onRowClick={(item) => navigate(`/projects/${item.id}`)}
+        onRowClick={(item) => {
+          console.log(
+            '[ProjectsTable] row click item:',
+            item,
+            'item.id:',
+            item.id,
+            'type:',
+            typeof item.id
+          );
+          navigate(`/projects/${item.id}`);
+        }}
         pageSize={25}
       />
 
