@@ -84,18 +84,6 @@ export function TransferOrdersPage() {
         quantity {stats.totalQuantity}.
       </Text>
 
-      {/* <Flex alignItems="center" justifyContent="space-between" mb={4} gap={3} wrap="wrap">
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => refetch()}
-          disabled={isFetching}
-        >
-          {isFetching ? <Spinner size="xs" marginRight={2} /> : null}
-          Refresh
-        </Button>
-      </Flex> */}
-
       <TransferOrdersTable
         orders={orders}
         isLoading={isLoading || approveMutation.isPending}
