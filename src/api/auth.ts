@@ -75,6 +75,15 @@ export interface CurrentUserData {
     description?: string;
     category?: string;
   }>;
+  /** Stations where this user is the team lead (backend sets Station.teamLead = user). Only present when user is team lead of at least one station. */
+  leadingStations?: Array<{
+    _id: string;
+    name: string;
+    location?: string;
+    description?: string;
+    category?: string;
+    code?: string;
+  }>;
   departments?: Array<{
     _id: string;
     name: string;
