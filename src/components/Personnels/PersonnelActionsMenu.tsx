@@ -22,7 +22,7 @@ export const PersonnelActionsMenu = ({
   } | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLDivElement>(null);
-  const { openDeletePopup, openUpdateRolePopup, openAssignWorkstationPopup } =
+  const { openDeletePopup, openUpdateRolePopup, openAssignWorkstationPopup, openAssignTeamLeadPopup } =
     usePersonnelStore();
 
   const handleDelete = () => {
@@ -37,6 +37,11 @@ export const PersonnelActionsMenu = ({
 
   const handleReassignWorkstation = () => {
     openAssignWorkstationPopup(personnel);
+    setIsOpen(false);
+  };
+
+  const handleAssignTeamLead = () => {
+    openAssignTeamLeadPopup(personnel);
     setIsOpen(false);
   };
 
@@ -204,6 +209,39 @@ export const PersonnelActionsMenu = ({
               </Box>
               <Text fontSize="14px" color="inherit">
                 Reassign Workstation
+              </Text>
+            </Flex>
+
+            <Flex
+              gap={3}
+              px={'16px'}
+              py={'12px'}
+              borderRadius="8px"
+              cursor="pointer"
+              color={hoveredItem === 'assignTeamLead' ? 'white' : '#111723'}
+              bg={hoveredItem === 'assignTeamLead' ? '#111723' : 'transparent'}
+              onMouseEnter={() => setHoveredItem('assignTeamLead')}
+              onMouseLeave={() => setHoveredItem(null)}
+              onClick={handleAssignTeamLead}
+              transition="all 0.2s"
+            >
+              <Box transition="filter 0.2s">
+                <Image
+                  src={reassignIcon}
+                  alt="assign team lead"
+                  w={4}
+                  h={4}
+                  style={{
+                    filter:
+                      hoveredItem === 'assignTeamLead'
+                        ? 'brightness(0) invert(1)'
+                        : 'brightness(0)',
+                    transition: 'filter 0.2s',
+                  }}
+                />
+              </Box>
+              <Text fontSize="14px" color="inherit">
+                Assign Team Lead
               </Text>
             </Flex>
           </Box>

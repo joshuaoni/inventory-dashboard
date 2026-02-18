@@ -7,6 +7,7 @@ import { TransferOrderPopup } from './TransferOrderPopup';
 import { DeletePopup } from './Personnels/DeletePopup';
 import { UpdateRolePopup } from './Personnels/UpdateRolePopup';
 import { AssignWorkstation } from './Personnels/AssignWorkstation';
+import { AssignTeamLead } from './Personnels/AssignTeamLead';
 import { StartJobPopup } from './Workstations/StartJobPopup';
 import { SuccessPopupModal } from './SuccessPopupModal';
 import { BugReportButton } from './BugReportButton';
@@ -24,6 +25,7 @@ export function Layout({ children }: LayoutProps) {
     isDeletePopupOpen,
     isUpdateRolePopupOpen,
     isAssignWorkstationPopupOpen,
+    isAssignTeamLeadPopupOpen,
   } = usePersonnelStore();
   // Session restoration is now handled by AuthInitializer
 
@@ -56,6 +58,7 @@ export function Layout({ children }: LayoutProps) {
       {isDeletePopupOpen && <DeletePopup />}
       {isUpdateRolePopupOpen && <UpdateRolePopup />}
       {isAssignWorkstationPopupOpen && <AssignWorkstation />}
+      {isAssignTeamLeadPopupOpen && <AssignTeamLead />}
       <SuccessPopupModal />
       <BugReportButton />
     </Flex>

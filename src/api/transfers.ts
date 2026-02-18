@@ -36,6 +36,15 @@ export interface TransferApiResponse {
   receivedAt?: string | null;
   createdAt: string;
   updatedAt: string;
+  // Some backends may include an explicit boolean flag for
+  // "this transfer is still awaiting approval" before it
+  // should appear as Incoming at the target station.
+  // We keep these optional so we don't break when the
+  // exact field name changes backend-side.
+  pendingTransfer?: boolean;
+  pendingApproval?: boolean;
+  isPendingApproval?: boolean;
+  isPendingTransfer?: boolean;
 }
 
 export interface TransfersListResponse {
@@ -173,4 +182,29 @@ export async function fetchTransfersByProject(
     );
   }
   return response.json();
+}
+
+/**
+ * Helper to detect whether a transfer is still awaiting
+ * approval and therefore should NOT yet count as an
+ * "Incoming" transfer at the target workstation.
+ *
+ * The backend exposes a boolean flag; we defensively
+ * support several common field names so that the UI
+ * keeps working if the exact name varies slightly.
+ */
+export function isTransferAwaitingApproval(transfer: TransferApiResponse): boolean {
+  const t = transfer as unknown as {
+    pendingTransfer?: boolean;
+    pendingApproval?: boolean;
+    isPendingApproval?: boolean;
+    isPendingTransfer?: boolean;
+  };
+
+  if (typeof t.pendingTransfer === 'boolean') return t.pendingTransfer;
+  if (typeof t.pendingApproval === 'boolean') return t.pendingApproval;
+  if (typeof t.isPendingApproval === 'boolean') return t.isPendingApproval;
+  if (typeof t.isPendingTransfer === 'boolean') return t.isPendingTransfer;
+
+  return false;
 }

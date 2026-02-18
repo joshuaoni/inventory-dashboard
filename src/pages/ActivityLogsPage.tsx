@@ -1,130 +1,145 @@
-import { useEffect, useState } from 'react';
-import { Box, Flex, Text, Input, Spinner, Button } from '@chakra-ui/react';
+import { useState } from 'react';
+import { Box, Flex, Text, Input, Spinner } from '@chakra-ui/react';
+import { useQuery } from '@tanstack/react-query';
 import { useAuthStore } from '../store/authStore';
-import {
-  fetchActivityLogs,
-  type ActivityLog,
-  type ActivityLogsQuery,
-} from '../api/logs';
-import { formatDateTimeShort } from '../utils/dateFormat';
+import { fetchActivityLogs, type ActivityLog, type ActivityLogsQuery } from '../api/logs';
 import { Meta4ERPTable, type TableColumn } from '../components/ui/Meta4ERPTable';
+import { Meta4ERPSelect } from '../components/ui/Meta4ERPSelect';
 
-/** User-friendly labels for action codes */
-const ACTION_LABELS: Record<string, string> = {
-  LOGIN: 'Logged in',
-  LOGOUT: 'Logged out',
-  CREATE: 'Created',
-  UPDATE: 'Updated',
-  DELETE: 'Deleted',
-  VIEW: 'Viewed',
-  START_PROJECT: 'Started project',
-  TRANSFER: 'Transfer created',
-  APPROVE: 'Approved',
-  RECEIVE: 'Received transfer',
-  ASSIGN: 'Assigned',
-  UNASSIGN: 'Unassigned',
-  OTHER: 'Other',
-};
+const ACTION_OPTIONS = [
+  '',
+  'LOGIN',
+  'LOGOUT',
+  'CREATE',
+  'UPDATE',
+  'DELETE',
+  'VIEW',
+  'START_PROJECT',
+  'TRANSFER',
+  'APPROVE',
+  'RECEIVE',
+  'ASSIGN',
+  'UNASSIGN',
+  'OTHER',
+];
 
-function getActionLabel(log: ActivityLog): string {
-  if (log.message && log.message.trim().length > 0 && log.message.length <= 120) {
-    return log.message.trim();
-  }
-  return ACTION_LABELS[log.action] ?? log.action;
+const RESOURCE_OPTIONS = [
+  '',
+  'project',
+  'station',
+  'user',
+  'category',
+  'department',
+  'transfer',
+  'auth',
+  'other',
+];
+
+function formatUser(log: ActivityLog): string {
+  const u = log.user;
+  if (!u) return '—';
+  if (typeof u === 'string') return u;
+  const parts = [u.firstName, u.lastName].filter(Boolean);
+  if (parts.length) return parts.join(' ');
+  return u.email ?? '—';
 }
 
 export const ActivityLogsPage = () => {
   const token = useAuthStore((s) => s.token);
-  const [logs, setLogs] = useState<ActivityLog[]>([]);
-  const [pagination, setPagination] = useState({
-    page: 1,
-    limit: 20,
-    total: 0,
-    totalPages: 0,
-  });
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [query, setQuery] = useState<ActivityLogsQuery>({
-    page: 1,
-    limit: 20,
-  });
+  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState('');
+  const [actionFilter, setActionFilter] = useState('');
+  const [resourceFilter, setResourceFilter] = useState('');
+  const limit = 25;
 
-  const fetchLogs = async () => {
-    if (!token) return;
-    setIsLoading(true);
-    setError(null);
-    try {
-      const res = await fetchActivityLogs(query, token);
-      setLogs(res.logs);
-      if (res.pagination) {
-        setPagination(res.pagination);
-      }
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'Failed to load activity logs'
-      );
-    } finally {
-      setIsLoading(false);
-    }
+  const queryParams: ActivityLogsQuery = {
+    page,
+    limit,
+    ...(search.trim() && { search: search.trim() }),
+    ...(actionFilter && { action: actionFilter }),
+    ...(resourceFilter && { resource: resourceFilter }),
   };
 
-  useEffect(() => {
-    void fetchLogs();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token, query.action, query.resource, query.search, query.page, query.limit]);
+  const { data, isLoading, error } = useQuery({
+    queryKey: ['activity-logs', token, queryParams],
+    queryFn: () => fetchActivityLogs(queryParams, token ?? undefined),
+    enabled: !!token,
+  });
 
-  const handleFilterChange =
-    (field: keyof ActivityLogsQuery) =>
-    (e: React.ChangeEvent<HTMLInputElement>) => {
-      const value = e.target.value || undefined;
-      setQuery((prev) => ({
-        ...prev,
-        [field]: value,
-        page: 1,
-      }));
-    };
+  const logs = data?.logs ?? [];
+  const pagination = data?.pagination;
 
   const columns: TableColumn<ActivityLog>[] = [
     {
-      key: 'createdAt',
-      label: 'Time',
-      render: (log) => <Text>{formatDateTimeShort(log.createdAt)}</Text>,
-    },
-    {
       key: 'user',
       label: 'User',
-      render: (log) => {
-        const user =
-          log.user && typeof log.user === 'object'
-            ? `${log.user.firstName ?? ''} ${log.user.lastName ?? ''}`.trim() ||
-              log.user.email ||
-              '—'
-            : '—';
-        return <Text>{user}</Text>;
-      },
+      render: (item) => (
+        <Text fontSize="14px" color="#111723">
+          {formatUser(item)}
+        </Text>
+      ),
     },
     {
       key: 'action',
       label: 'Action',
-      render: (log) => <Text>{getActionLabel(log)}</Text>,
+      render: (item) => (
+        <Text fontSize="14px" color="#4A5565">
+          {item.action ?? '—'}
+        </Text>
+      ),
     },
-    { key: 'resource', label: 'Resource' },
-    { key: 'method', label: 'Method' },
+    {
+      key: 'resource',
+      label: 'Resource',
+      render: (item) => (
+        <Text fontSize="14px" color="#4A5565">
+          {item.resource ?? '—'}
+        </Text>
+      ),
+    },
+    {
+      key: 'method',
+      label: 'Method',
+      render: (item) => (
+        <Text fontSize="14px" color="#4A5565">
+          {item.method ?? '—'}
+        </Text>
+      ),
+    },
     {
       key: 'path',
       label: 'Path',
-      render: (log) => (
-        <Text maxW="260px" overflow="hidden" textOverflow="ellipsis" whiteSpace="nowrap">
-          {log.path}
+      width: '200px',
+      render: (item) => (
+        <Text fontSize="12px" color="#4A5565" noOfLines={2} title={item.path}>
+          {item.path ?? '—'}
         </Text>
       ),
     },
     {
       key: 'message',
       label: 'Message',
-      render: (log) => (
-        <Text maxW="320px" overflow="hidden" textOverflow="ellipsis" whiteSpace="nowrap">
-          {log.message || '—'}
+      width: '180px',
+      render: (item) => (
+        <Text fontSize="12px" color="#4A5565" noOfLines={2} title={item.message}>
+          {item.message ?? '—'}
+        </Text>
+      ),
+    },
+    {
+      key: 'createdAt',
+      label: 'Date',
+      render: (item) => (
+        <Text fontSize="14px" color="#4A5565">
+          {item.createdAt
+            ? new Date(item.createdAt).toLocaleString('en-GB', {
+                day: '2-digit',
+                month: 'short',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+              })
+            : '—'}
         </Text>
       ),
     },
@@ -136,17 +151,42 @@ export const ActivityLogsPage = () => {
         Activity logs
       </Text>
       <Text fontSize="14px" color="#4A5565" mb={5}>
-        Recent actions across projects, workstations, users and transfers.
+        Platform activity from the backend /api/logs. Filter by action, resource, or search path and message.
       </Text>
 
-      <Flex gap={3} mb={4} wrap="wrap">
+      <Flex gap={3} mb={4} wrap="wrap" alignItems="center">
         <Input
           placeholder="Search path or message"
-          value={query.search ?? ''}
-          onChange={handleFilterChange('search')}
-          maxW="260px"
+          value={search}
+          onChange={(e) => {
+            setSearch(e.target.value);
+            setPage(1);
+          }}
+          maxW="240px"
           size="sm"
         />
+        <Box width="160px">
+          <Meta4ERPSelect
+            placeholder="Action"
+            options={ACTION_OPTIONS.filter(Boolean).map((a) => ({ value: a, label: a }))}
+            value={actionFilter}
+            onChange={(v) => {
+              setActionFilter((v as string) ?? '');
+              setPage(1);
+            }}
+          />
+        </Box>
+        <Box width="140px">
+          <Meta4ERPSelect
+            placeholder="Resource"
+            options={RESOURCE_OPTIONS.filter(Boolean).map((r) => ({ value: r, label: r }))}
+            value={resourceFilter}
+            onChange={(v) => {
+              setResourceFilter((v as string) ?? '');
+              setPage(1);
+            }}
+          />
+        </Box>
       </Flex>
 
       {isLoading && (
@@ -160,7 +200,13 @@ export const ActivityLogsPage = () => {
 
       {error && (
         <Text color="red.500" fontSize="14px" mb={3}>
-          {error}
+          {error instanceof Error ? error.message : 'Failed to load activity logs'}
+        </Text>
+      )}
+
+      {pagination && (
+        <Text fontSize="14px" color="#4A5565" mb={2}>
+          Page {pagination.page} of {pagination.totalPages} — {pagination.total} total
         </Text>
       )}
 
@@ -174,50 +220,52 @@ export const ActivityLogsPage = () => {
         {logs.length === 0 && !isLoading && (
           <Box py={4}>
             <Text fontSize="14px" color="#4A5565" textAlign="center">
-              No activity logs found for the current filters.
+              No activity logs found.
             </Text>
           </Box>
         )}
-
-        {pagination.totalPages > 1 && (
-          <Flex
-            mt={4}
-            justifyContent="space-between"
-            alignItems="center"
-            flexWrap="wrap"
-            gap={3}
-          >
-            <Text fontSize="14px" color="#4A5565">
-              Page {pagination.page} of {pagination.totalPages}
-              {pagination.total > 0 &&
-                ` (${pagination.total} total)`}
-            </Text>
-            <Flex gap={2}>
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={pagination.page <= 1}
-                onClick={() =>
-                  setQuery((q) => ({ ...q, page: (q.page ?? 1) - 1 }))
-                }
-              >
-                Previous
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={pagination.page >= pagination.totalPages}
-                onClick={() =>
-                  setQuery((q) => ({ ...q, page: (q.page ?? 1) + 1 }))
-                }
-              >
-                Next
-              </Button>
-            </Flex>
-          </Flex>
-        )}
       </Box>
+
+      {pagination && pagination.totalPages > 1 && (
+        <Flex gap={2} mt={4} alignItems="center">
+          <Text fontSize="14px" color="#4A5565">
+            Page:
+          </Text>
+          <button
+            type="button"
+            onClick={() => setPage((p) => Math.max(1, p - 1))}
+            disabled={page <= 1}
+            style={{
+              padding: '4px 10px',
+              border: '1px solid #E5E5E5',
+              borderRadius: '6px',
+              background: page <= 1 ? '#f5f5f5' : 'white',
+              cursor: page <= 1 ? 'not-allowed' : 'pointer',
+              fontSize: '14px',
+            }}
+          >
+            Previous
+          </button>
+          <Text fontSize="14px" color="#111723">
+            {page} / {pagination.totalPages}
+          </Text>
+          <button
+            type="button"
+            onClick={() => setPage((p) => Math.min(pagination.totalPages, p + 1))}
+            disabled={page >= pagination.totalPages}
+            style={{
+              padding: '4px 10px',
+              border: '1px solid #E5E5E5',
+              borderRadius: '6px',
+              background: page >= pagination.totalPages ? '#f5f5f5' : 'white',
+              cursor: page >= pagination.totalPages ? 'not-allowed' : 'pointer',
+              fontSize: '14px',
+            }}
+          >
+            Next
+          </button>
+        </Flex>
+      )}
     </Box>
   );
 };
-

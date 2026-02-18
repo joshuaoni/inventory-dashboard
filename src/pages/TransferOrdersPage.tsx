@@ -1,22 +1,30 @@
-import { useQuery } from '@tanstack/react-query';
-import { Truck, RefreshCw, MapPin, ArrowRightLeft } from 'lucide-react';
-import { fetchTransfers } from '../api/transfers';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { fetchTransfers, receiveTransfer, type TransferApiResponse } from '../api/transfers';
 import { TransferOrdersTable } from '../components/TransferOrdersTable';
-import { StatsCard } from '../components/StatsCard';
 import { useMemo } from 'react';
 import { useAuthStore } from '../store/authStore';
-import { Box, Text } from '@chakra-ui/react';
+import { Box, Flex, Text, Button, Spinner } from '@chakra-ui/react';
 
 export function TransferOrdersPage() {
   const token = useAuthStore((s) => s.token);
 
   const { data, isLoading, refetch, isFetching } = useQuery({
-    queryKey: ['transfers', token],
-    queryFn: () => fetchTransfers(undefined, token ?? undefined),
+    queryKey: ['transfers-pending', token],
+    queryFn: () => fetchTransfers({ status: 'PENDING' }, token ?? undefined),
     enabled: !!token,
   });
 
   const orders = data?.transfers ?? [];
+
+  const approveMutation = useMutation({
+    mutationFn: async (order: TransferApiResponse) => {
+      if (!token) throw new Error('Not authenticated');
+      return receiveTransfer(order._id, token);
+    },
+    onSuccess: () => {
+      void refetch();
+    },
+  });
 
   const stats = useMemo(() => {
     const totalOrders = orders.length;
@@ -47,59 +55,32 @@ export function TransferOrdersPage() {
   }, [orders]);
 
   return (
-    <Box p={5} bg="white" minH="100vh">
-      <div className="space-y-6">
-        <div className="flex items-center justify-between">
-          <div>
-            <div className="flex items-center gap-3 mb-2">
-              <div className="w-10 h-10 bg-cyan-500/20 rounded-lg flex items-center justify-center">
-                <Truck className="w-5 h-5 text-cyan-400" />
-              </div>
-              <h1 className="text-3xl font-bold text-slate-800">Transfer Orders</h1>
-            </div>
-            <Text color="slate.500">
-              Track transfers between stations ({orders.length} total)
-            </Text>
-          </div>
-          <button
-            onClick={() => refetch()}
-            disabled={isFetching}
-            className="flex items-center gap-2 px-4 py-2.5 bg-cyan-500/20 text-cyan-600 border border-cyan-500/30 rounded-lg hover:bg-cyan-500/30 transition-all disabled:opacity-50"
-          >
-            <RefreshCw className={`w-4 h-4 ${isFetching ? 'animate-spin' : ''}`} />
-            Refresh
-          </button>
-        </div>
+    <Box bg="white" minH="100vh" p={5}>
+      <Text fontSize="22px" fontWeight={600} color="#111723" mb={1}>
+        Pending transfer approvals
+      </Text>
+      <Text fontSize="14px" color="#4A5565" mb={4}>
+        Team leads, managers and admins can review and approve all pending transfer
+        requests. Currently {stats.totalOrders} pending with total quantity {stats.totalQuantity}.
+      </Text>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          <StatsCard
-            title="Total Orders"
-            value={stats.totalOrders}
-            icon={<Truck className="w-6 h-6" />}
-            color="cyan"
-          />
-          <StatsCard
-            title="Total Qty Moved"
-            value={stats.totalQuantity}
-            icon={<ArrowRightLeft className="w-6 h-6" />}
-            color="emerald"
-          />
-          <StatsCard
-            title="Source Stations"
-            value={stats.uniqueFromStations}
-            icon={<MapPin className="w-6 h-6" />}
-            color="amber"
-          />
-          <StatsCard
-            title="Destination Stations"
-            value={stats.uniqueToStations}
-            icon={<MapPin className="w-6 h-6" />}
-            color="violet"
-          />
-        </div>
+      <Flex alignItems="center" justifyContent="space-between" mb={4} gap={3} wrap="wrap">
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => refetch()}
+          isDisabled={isFetching}
+          leftIcon={isFetching ? <Spinner size="xs" /> : undefined}
+        >
+          Refresh
+        </Button>
+      </Flex>
 
-        <TransferOrdersTable orders={orders} isLoading={isLoading} />
-      </div>
+      <TransferOrdersTable
+        orders={orders}
+        isLoading={isLoading || approveMutation.isPending}
+        onApprove={(order) => approveMutation.mutate(order)}
+      />
     </Box>
   );
 }

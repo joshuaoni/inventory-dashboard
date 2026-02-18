@@ -1,31 +1,11 @@
-import type {
-  TransferApiResponse,
-  TransferStatus,
-  TransferStationRef,
-} from '../api/transfers';
+import { Box, Flex, Spinner, Text, Button } from '@chakra-ui/react';
+import { Meta4ERPTable, type TableColumn, type TableAction } from './ui/Meta4ERPTable';
+import { isTransferAwaitingApproval, type TransferApiResponse, type TransferStationRef } from '../api/transfers';
 
 interface TransferOrdersTableProps {
   orders: TransferApiResponse[];
   isLoading?: boolean;
-}
-
-function getStatusColor(status: TransferStatus): string {
-  switch (status) {
-    case 'COMPLETED':
-      return 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30';
-    case 'PENDING':
-      return 'bg-amber-500/20 text-amber-400 border-amber-500/30';
-    case 'IN_TRANSIT':
-      return 'bg-cyan-500/20 text-cyan-400 border-cyan-500/30';
-    case 'RECEIVED':
-      return 'bg-blue-500/20 text-blue-400 border-blue-500/30';
-    case 'PAUSED':
-      return 'bg-orange-500/20 text-orange-400 border-orange-500/30';
-    case 'REJECTED':
-      return 'bg-rose-500/20 text-rose-400 border-rose-500/30';
-    default:
-      return 'bg-slate-500/20 text-slate-400 border-slate-500/30';
-  }
+  onApprove?: (order: TransferApiResponse) => void;
 }
 
 function projectName(t: TransferApiResponse): string {
@@ -41,81 +21,132 @@ function stationName(s: string | TransferStationRef | undefined): string {
   return typeof s === 'string' ? s : '—';
 }
 
-export function TransferOrdersTable({ orders, isLoading }: TransferOrdersTableProps) {
+function createdByName(t: TransferApiResponse): string {
+  const u = t.createdBy;
+  if (!u) return '—';
+  if (typeof u === 'string') return u;
+  const parts = [u.firstName, u.lastName].filter(Boolean);
+  return parts.length > 0 ? parts.join(' ') : '—';
+}
+
+export function TransferOrdersTable({ orders, isLoading, onApprove }: TransferOrdersTableProps) {
   if (isLoading) {
     return (
-      <div className="bg-slate-800/50 border border-slate-700 rounded-xl p-8">
-        <div className="flex items-center justify-center gap-3 text-slate-400">
-          <div className="w-6 h-6 border-2 border-cyan-400 border-t-transparent rounded-full animate-spin" />
-          <span>Loading transfer orders...</span>
-        </div>
-      </div>
+      <Box borderWidth="1px" borderRadius="12px" p={6}>
+        <Flex alignItems="center" justifyContent="center" gap={3}>
+          <Spinner size="sm" />
+          <Text fontSize="14px" color="#4A5565">
+            Loading transfer orders...
+          </Text>
+        </Flex>
+      </Box>
     );
   }
 
+  const columns: TableColumn<TransferApiResponse>[] = [
+    {
+      key: 'project',
+      label: 'Project',
+      render: (item) => (
+        <Text fontSize="14px" fontWeight={500} color="#111723">
+          {projectName(item)}
+        </Text>
+      ),
+    },
+    {
+      key: 'createdBy',
+      label: 'Requested by',
+      render: (item) => (
+        <Text fontSize="14px" color="#4A5565">
+          {createdByName(item)}
+        </Text>
+      ),
+    },
+    {
+      key: 'fromStation',
+      label: 'From → To',
+      render: (item) => (
+        <Text fontSize="14px" color="#4A5565">
+          {stationName(item.fromStation)} → {stationName(item.toStation)}
+        </Text>
+      ),
+    },
+    {
+      key: 'quantity',
+      label: 'Quantity',
+      render: (item) => (
+        <Text fontSize="14px" fontWeight={500} color="#111723">
+          {item.quantity}
+        </Text>
+      ),
+    },
+    {
+      key: 'status',
+      label: 'Status',
+      render: (item) => (
+        <Text fontSize="14px" color="#4A5565">
+          {isTransferAwaitingApproval(item)
+            ? 'Pending approval'
+            : item.status.replace('_', ' ')}
+        </Text>
+      ),
+    },
+    {
+      key: 'createdAt',
+      label: 'Created At',
+      render: (item) => (
+        <Text fontSize="14px" color="#4A5565">
+          {item.createdAt
+            ? new Date(item.createdAt).toLocaleDateString('en-GB', {
+                day: '2-digit',
+                month: 'short',
+                year: 'numeric',
+              })
+            : 'N/A'}
+        </Text>
+      ),
+    },
+  ];
+
+  const actions: TableAction<TransferApiResponse>[] =
+    onApprove != null
+      ? [
+          {
+            render: (item) => (
+              <Button
+                size="xs"
+                variant="outline"
+                colorScheme="green"
+                disabled={item.status !== 'PENDING'}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onApprove(item);
+                }}
+              >
+                Approve
+              </Button>
+            ),
+            onClick: () => {},
+          },
+        ]
+      : [];
+
   return (
-    <div className="bg-slate-800/50 border border-slate-700 rounded-xl overflow-hidden">
-      <div className="overflow-x-auto">
-        <table className="w-full">
-          <thead>
-            <tr className="border-b border-slate-700 bg-slate-900/30">
-              <th className="text-left py-4 px-4 font-medium text-slate-400">Project</th>
-              <th className="text-left py-4 px-4 font-medium text-slate-400">From → To</th>
-              <th className="text-left py-4 px-4 font-medium text-slate-400">Quantity</th>
-              <th className="text-left py-4 px-4 font-medium text-slate-400">Status</th>
-              <th className="text-left py-4 px-4 font-medium text-slate-400">Date</th>
-            </tr>
-          </thead>
-          <tbody>
-            {orders.length === 0 ? (
-              <tr>
-                <td colSpan={5} className="py-12 text-center text-slate-400">
-                  <p>No transfer orders found</p>
-                </td>
-              </tr>
-            ) : (
-              orders.map((order) => (
-                <tr
-                  key={order._id}
-                  className="border-b border-slate-700/50 hover:bg-slate-700/20 transition-colors"
-                >
-                  <td className="py-4 px-4 font-medium text-slate-200">
-                    {projectName(order)}
-                  </td>
-                  <td className="py-4 px-4 text-sm text-slate-300">
-                    <span className="max-w-[120px] truncate inline-block" title={stationName(order.fromStation)}>
-                      {stationName(order.fromStation)}
-                    </span>
-                    <span className="mx-2 text-cyan-400">→</span>
-                    <span className="max-w-[120px] truncate inline-block" title={stationName(order.toStation)}>
-                      {stationName(order.toStation)}
-                    </span>
-                  </td>
-                  <td className="py-4 px-4 font-semibold text-slate-200">{order.quantity}</td>
-                  <td className="py-4 px-4">
-                    <span
-                      className={`px-2.5 py-1 rounded-full text-xs font-medium border capitalize ${getStatusColor(
-                        order.status
-                      )}`}
-                    >
-                      {order.status.replace('_', ' ')}
-                    </span>
-                  </td>
-                  <td className="py-4 px-4 text-slate-400 text-sm">
-                    {order.createdAt
-                      ? new Date(order.createdAt).toLocaleDateString('en-GB', {
-                          day: '2-digit',
-                          month: 'short',
-                          year: 'numeric',
-                        })
-                      : 'N/A'}
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
-    </div>
+    <Box borderWidth="1px" borderRadius="12px" overflow="hidden">
+      <Meta4ERPTable<TransferApiResponse>
+        data={orders}
+        columns={columns}
+        actions={actions.length ? actions : undefined}
+        showCheckboxes={false}
+        idKey="_id"
+      />
+      {orders.length === 0 && !isLoading && (
+        <Box py={4}>
+          <Text fontSize="14px" color="#4A5565" textAlign="center">
+            No transfer orders found.
+          </Text>
+        </Box>
+      )}
+    </Box>
   );
 }

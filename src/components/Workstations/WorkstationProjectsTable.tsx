@@ -247,8 +247,8 @@ export const WorkstationProjectsTable = ({
     console.log('Selected project IDs:', selectedIds);
   };
 
-  // Show "Start Job" in "Incoming" tab (receives transfer) - staff and managers
-  // Show "Transfer" in "In Progress" tab (transfers to another station) - staff and managers
+  // Show "Start Job" in "Incoming" tab (receives transfer)
+  // Show "Transfer" in "In Progress" tab (transfers to another station)
   const shouldShowStartJob = activeTab === 'Incoming';
   const shouldShowTransfer = activeTab === 'In Progress';
 
@@ -294,8 +294,8 @@ export const WorkstationProjectsTable = ({
     return '';
   };
 
-  // Incoming tab: Start Job only (STAFF can start/receive jobs)
-  if (shouldShowStartJob && isStaff) {
+  // Incoming tab: Start Job action
+  if (shouldShowStartJob) {
     actions.push({
       icon: <ThreeDotsIcon />,
       onClick: (item, event?: React.MouseEvent) => {
@@ -307,8 +307,8 @@ export const WorkstationProjectsTable = ({
     });
   }
 
-  // In Progress tab: Transfer only (STAFF can create transfers)
-  if (shouldShowTransfer && isStaff) {
+  // In Progress tab: Transfer action
+  if (shouldShowTransfer) {
     actions.push({
       icon: <ThreeDotsIcon />,
       onClick: (item, event?: React.MouseEvent) => {
@@ -321,8 +321,8 @@ export const WorkstationProjectsTable = ({
     });
   }
 
-  // All tab: per-row behavior based on status (actions only for STAFF)
-  if (activeTab === 'All' && isStaff) {
+  // All tab: per-row behavior based on status
+  if (activeTab === 'All') {
     actions.push({
       icon: <ThreeDotsIcon />,
       onClick: (item, event?: React.MouseEvent) => {

@@ -18,7 +18,7 @@ export const SideBar = () => {
   const { recentWorkstations, recentProjects } = useRecentItemsStore();
   const { currentUserProfile, logout } = useAuthStore();
 
-  // Check if user is staff
+  // Check roles
   const isStaff = currentUserProfile?.role === 'STAFF';
   const isAdmin = currentUserProfile?.role === 'ADMIN';
 
@@ -123,7 +123,7 @@ export const SideBar = () => {
         {/* Menus (scrollable if long) */}
         <Box mt={1} spaceY={7} fontWeight={500} flex={1} overflow="auto">
           {isStaff ? (
-            // Staff view: Show only assigned workstations (no dropdown)
+            // Staff (team lead) view: assigned workstations + pending transfers link
             <Box>
               {assignedWorkstations.length > 0 ? (
                 <Box spaceY={3}>
@@ -154,6 +154,22 @@ export const SideBar = () => {
                   })}
                 </Box>
               ) : null}
+
+              {/* Pending transfers for team leads */}
+              <Box mt={6}>
+                <Flex
+                  gap={3}
+                  alignItems="center"
+                  cursor="pointer"
+                  onClick={() => navigate('/transfer-orders')}
+                  _hover={{ opacity: 0.7 }}
+                >
+                  <Image src={projectsIcon} alt="Pending transfers" />
+                  <Text fontWeight={500} color="#4A5565">
+                    Pending transfers
+                  </Text>
+                </Flex>
+              </Box>
             </Box>
           ) : (
             // Admin/Manager view: Workstations and All projects as expandable submenus
@@ -308,6 +324,22 @@ export const SideBar = () => {
                     })}
                   </Box>
                 )}
+              </Box>
+
+              {/* Pending transfers for admins/managers */}
+              <Box mt={7}>
+                <Flex
+                  gap={3}
+                  alignItems="center"
+                  cursor="pointer"
+                  onClick={() => navigate('/transfer-orders')}
+                  _hover={{ opacity: 0.7 }}
+                >
+                  <Image src={projectsIcon} alt="Pending transfers" />
+                  <Text fontWeight={500} color="#4A5565">
+                    Pending transfers
+                  </Text>
+                </Flex>
               </Box>
 
                 {/* Personnel & Activity Logs (ADMIN only) */}
