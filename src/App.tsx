@@ -21,6 +21,7 @@ import { TransferOrdersPage } from './pages/TransferOrdersPage';
 import { WorkstationsZigzagDemoPage } from './pages/WorkstationsZigzagDemoPage';
 import { WorkstationsStatsPage } from './pages/WorkstationsStatsPage';
 import { ActivityLogsPage } from './pages/ActivityLogsPage';
+import { AdminDashboard } from './pages/AdminDashboard';
 
 // Layout
 import { Layout } from './components/Layout';
@@ -56,8 +57,8 @@ const appRoutes: RouteConfig[] = [
   {
     path: '/dashboard',
     element: (
-      <ProtectedRoute>
-        <StaffRedirect />
+      <ProtectedRoute allowedRoles={['ADMIN']}>
+        <AdminDashboard />
       </ProtectedRoute>
     ),
   },

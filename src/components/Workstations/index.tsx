@@ -1,14 +1,15 @@
-import { Box, Flex,  Text } from '@chakra-ui/react';
-import { useState } from 'react';
+import { Box, Flex, Text } from '@chakra-ui/react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Workstation } from './Workstation';
-import { useWorkstationStore } from '../../store';
+import { useWorkstationStore, useProjectStore, useAuthStore } from '../../store';
 import type { WorkstationData } from '../../store/workstationStore';
 import { Meta4ERPInputField } from '../ui/Meta4ERPInputField';
 import { Meta4ERPSelect } from '../ui/Meta4ERPSelect';
 import { Meta4ERPTable, type TableColumn } from '../ui/Meta4ERPTable';
 import { Meta4ERPButton } from '../ui/Meta4ERPButton';
 import searchIcon from '../../assets/icons/search.svg';
+import { LoadingScreen } from '../LoadingScreen';
 
 const VIEW_OPTIONS = [
   { value: 'grid', label: 'Grid' },
@@ -62,10 +63,55 @@ const getColumns = (navigate: (path: string) => void): TableColumn<WorkstationDa
 ];
 
 export const Workstations = () => {
-  const { workstations } = useWorkstationStore();
+  const {
+    workstations,
+    fetchWorkstations,
+    isLoadingWorkstations,
+    workstationsError,
+  } = useWorkstationStore();
+  const { fetchProjects, projects } = useProjectStore();
+  const { currentUserProfile } = useAuthStore();
+  const token = useAuthStore((s) => s.token);
   const [view, setView] = useState<'grid' | 'table'>('grid');
   const [search, setSearch] = useState('');
   const navigate = useNavigate();
+
+  // Redirect staff away from workstations overview page
+  useEffect(() => {
+    if (currentUserProfile?.role === 'STAFF') {
+      const assignedStations = currentUserProfile.stations || [];
+      if (assignedStations.length > 0) {
+        navigate(`/workstation/${assignedStations[0]._id}`, { replace: true });
+      } else {
+        navigate('/staff/no-workstation', { replace: true });
+      }
+    }
+  }, [currentUserProfile, navigate]);
+
+  // Load projects then workstations (workstations fetch includes aggregated activity for stats)
+  useEffect(() => {
+    if (currentUserProfile?.role !== 'STAFF' && token) {
+      const loadData = async () => {
+        if (projects.length === 0) {
+          await fetchProjects(token);
+        }
+        await fetchWorkstations(token);
+      };
+      loadData();
+    }
+  }, [fetchWorkstations, fetchProjects, currentUserProfile, token, projects.length]);
+
+  if (isLoadingWorkstations) {
+    return <LoadingScreen message="Loading workstations..." />;
+  }
+
+  if (workstationsError) {
+    return (
+      <Box p={5} bg="white" minH="100vh">
+        <Text color="red.500">Error: {workstationsError}</Text>
+      </Box>
+    );
+  }
 
   const normalizedSearch = search.trim().toLowerCase();
   const filteredWorkstations =

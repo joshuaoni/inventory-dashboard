@@ -89,7 +89,10 @@ export const Meta4ERPSelect = ({
           color="#111723"
         >
           <Select.Trigger>
-            <Select.ValueText placeholder={placeholder} color="#111723" />
+            <Select.ValueText
+              placeholder={placeholder}
+              color="#666666"
+            />
           </Select.Trigger>
           <Select.IndicatorGroup>
             <Select.Indicator color="#111723" />

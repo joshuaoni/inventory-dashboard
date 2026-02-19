@@ -45,13 +45,19 @@ export const StartJobPopup = () => {
 
   const handleStartJob = async () => {
     // Incoming tab: either receive a transfer or (when there is no transfer yet) start job at this station
-    if (startJobActiveTab === 'Incoming' && selectedProjectForStartJob && startJobWorkstationId) {
+    if (
+      startJobActiveTab === 'Incoming' &&
+      selectedProjectForStartJob &&
+      startJobWorkstationId
+    ) {
       // Group incoming transfers at THIS station for THIS project
       const incomingForProjectAtStation = startJobIncomingTransfers.filter(
         (transfer: TransferApiResponse) => {
           if (!transfer.project) return false;
           const transferProjectId =
-            typeof transfer.project === 'string' ? transfer.project : transfer.project._id;
+            typeof transfer.project === 'string'
+              ? transfer.project
+              : transfer.project._id;
           return transferProjectId === selectedProjectForStartJob.id;
         }
       );
@@ -82,10 +88,18 @@ export const StartJobPopup = () => {
             ]);
           }
           closeStartJobPopup();
-          openSuccessPopup('Job started successfully. Project moved to In Progress.');
-        } catch (err: any) {
-          console.error('Failed to start job at station:', err);
-          openSuccessPopup('Error', err?.message ?? 'Failed to start job at station');
+          openSuccessPopup(
+            'Job started successfully. Project moved to In Progress.'
+          );
+        } catch (err: unknown) {
+          console.error(
+            'Failed to start job at station:',
+            err instanceof Error ? err.message : String(err)
+          );
+          openSuccessPopup(
+            'Error',
+            err instanceof Error ? err.message : String(err)
+          );
         } finally {
           setIsReceiving(false);
         }
@@ -93,13 +107,15 @@ export const StartJobPopup = () => {
       }
 
       // 2) Look for a receivable transfer (PENDING/IN_TRANSIT/PAUSED) for this project at this station
-      const projectTransfer = incomingForProjectAtStation.find((transfer: TransferApiResponse) => {
-        const isReceivable =
-          transfer.status === 'PENDING' ||
-          transfer.status === 'IN_TRANSIT' ||
-          transfer.status === 'PAUSED';
-        return isReceivable;
-      });
+      const projectTransfer = incomingForProjectAtStation.find(
+        (transfer: TransferApiResponse) => {
+          const isReceivable =
+            transfer.status === 'PENDING' ||
+            transfer.status === 'IN_TRANSIT' ||
+            transfer.status === 'PAUSED';
+          return isReceivable;
+        }
+      );
 
       if (projectTransfer) {
         setIsReceiving(true);
@@ -122,10 +138,18 @@ export const StartJobPopup = () => {
             ]);
           }
           closeStartJobPopup();
-          openSuccessPopup('Transfer received successfully. Project moved to In Progress.');
-        } catch (error: any) {
-          console.error('Failed to receive transfer:', error);
-          openSuccessPopup('Error', error.message || 'Failed to receive transfer');
+          openSuccessPopup(
+            'Transfer received successfully. Project moved to In Progress.'
+          );
+        } catch (error: unknown) {
+          console.error(
+            'Failed to receive transfer:',
+            error instanceof Error ? error.message : String(error)
+          );
+          openSuccessPopup(
+            'Error',
+            error instanceof Error ? error.message : String(error)
+          );
         } finally {
           setIsReceiving(false);
         }
@@ -136,13 +160,19 @@ export const StartJobPopup = () => {
       const anyTransferForProject = incomingForProjectAtStation.length > 0;
       if (anyTransferForProject) {
         closeStartJobPopup();
-        openSuccessPopup('Notice', 'This transfer has already been received or is not in a receivable state.');
+        openSuccessPopup(
+          'Notice',
+          'This transfer has already been received or is not in a receivable state.'
+        );
         return;
       }
 
       // 4) No receivable transfer and no matching transfer at this station
       closeStartJobPopup();
-      openSuccessPopup('Error', 'No incoming transfer found for this project at this workstation.');
+      openSuccessPopup(
+        'Error',
+        'No incoming transfer found for this project at this workstation.'
+      );
       return;
     }
 
@@ -259,12 +289,14 @@ export const StartJobPopup = () => {
           </Text>
         </Box>
 
-        <Meta4ERPButton 
-          onClick={handleStartJob} 
+        <Meta4ERPButton
+          onClick={handleStartJob}
           width="100%"
           loading={isReceiving}
         >
-          {startJobActiveTab === 'Incoming' ? 'Start Job (Receive Transfer)' : 'Start Job'}
+          {startJobActiveTab === 'Incoming'
+            ? 'Start Job (Receive Transfer)'
+            : 'Start Job'}
         </Meta4ERPButton>
       </Box>
     </Portal>

@@ -57,17 +57,17 @@ function buildBreadcrumbs(pathname: string): Crumb[] {
   return segments;
 }
 
-export const Navbar = () => {
+interface NavbarProps {
+  /** Called when the hamburger icon is clicked (e.g. to open sidebar drawer). */
+  onOpenSidebar?: () => void;
+}
+
+export const Navbar = ({ onOpenSidebar }: NavbarProps) => {
   // const { currentUserProfile } = useAuthStore();
   const location = useLocation();
   const navigate = useNavigate();
   const { getProjectById } = useProjectStore();
   const { workstations } = useWorkstationStore();
-
-  // const userName =
-  //   currentUserProfile?.firstName && currentUserProfile?.lastName
-  //     ? `${currentUserProfile.firstName} ${currentUserProfile.lastName}`
-  //     : currentUserProfile?.email || 'User';
 
   const rawBreadcrumbs = buildBreadcrumbs(location.pathname);
 
@@ -107,20 +107,39 @@ export const Navbar = () => {
       w="100%"
       position="fixed"
       top={0}
-      left="280px"
+      left={{ base: 0, md: '280px' }}
       right={0}
       zIndex={1000}
     >
       <Flex justifyContent="space-between" alignItems="center">
         <Box display="flex" alignItems="center" gap={4}>
-          {/* Navigation buttons */}
+          {/* Hamburger (mobile) + navigation buttons (desktop) */}
           <Flex alignItems="center" gap={2}>
+            {/* Hamburger only on mobile */}
+            <Box
+              as="button"
+              display={{ base: 'flex', md: 'none' }}
+              flexDirection="column"
+              justifyContent="center"
+              alignItems="center"
+              mr={2}
+              onClick={onOpenSidebar}
+              aria-label="Open menu"
+              cursor="pointer"
+            >
+              <Box w="18px" h="2px" bg="#4A5565" mb="3px" />
+              <Box w="18px" h="2px" bg="#4A5565" mb="3px" />
+              <Box w="18px" h="2px" bg="#4A5565" />
+            </Box>
+
+            {/* Back/forward only on desktop */}
             <Image
               src={chevronLeftIcon}
               alt="Back"
               cursor="pointer"
               boxSize="24px"
               onClick={() => navigate(-1)}
+              display={{ base: 'none', md: 'block' }}
             />
             <Image
               src={chevronLeftIcon}
@@ -129,11 +148,17 @@ export const Navbar = () => {
               boxSize="24px"
               transform="rotate(180deg)"
               onClick={() => navigate(1)}
+              display={{ base: 'none', md: 'block' }}
             />
           </Flex>
 
-          {/* Breadcrumbs */}
-          <Flex alignItems="center" gap={3} flexWrap="wrap">
+          {/* Breadcrumbs - hide on mobile, show on desktop */}
+          <Flex
+            alignItems="center"
+            gap={3}
+            flexWrap="wrap"
+            display={{ base: 'none', md: 'flex' }}
+          >
             {breadcrumbs.map((crumb, index) => {
               const isLast = index === breadcrumbs.length - 1;
               return (

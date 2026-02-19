@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useState } from 'react';
 import { SideBar } from './SideBar';
 import { Navbar } from './Navbar';
 import { Box, Flex } from '@chakra-ui/react';
@@ -28,11 +29,44 @@ export function Layout({ children }: LayoutProps) {
     isAssignTeamLeadPopupOpen,
   } = usePersonnelStore();
   // Session restoration is now handled by AuthInitializer
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
   return (
     <Flex minH="100vh" className="bg-slate-900">
-      {/* Sidebar */}
-      <SideBar />
+      {/* Desktop Sidebar */}
+      <Box display={{ base: 'none', md: 'block' }}>
+        <SideBar />
+      </Box>
+
+      {/* Mobile Sidebar Drawer */}
+      {/* Backdrop only when open */}
+      {isSidebarOpen && (
+        <Box
+          position="fixed"
+          inset={0}
+          bg="blackAlpha.400"
+          zIndex={1400}
+          display={{ base: 'block', md: 'none' }}
+          onClick={() => setIsSidebarOpen(false)}
+        />
+      )}
+      {/* Sliding panel (always mounted on mobile so we can animate) */}
+      <Box
+        position="fixed"
+        top={0}
+        left={0}
+        h="100vh"
+        w="280px"
+        bg="white"
+        zIndex={1500}
+        boxShadow="lg"
+        display={{ base: 'block', md: 'none' }}
+        transform={isSidebarOpen ? 'translateX(0)' : 'translateX(-100%)'}
+        transition="transform 0.2s ease-out"
+        pointerEvents={isSidebarOpen ? 'auto' : 'none'}
+      >
+        <SideBar isMobile />
+      </Box>
 
       {/* Main Content Area with Navbar */}
       <Box
@@ -40,14 +74,16 @@ export function Layout({ children }: LayoutProps) {
         display="flex"
         flexDirection="column"
         overflow="hidden"
-        ml="280px" // match sidebar width so content doesn't sit under it
+        ml={{ base: 0, md: '280px' }} // match sidebar width so content doesn't sit under it on desktop
       >
         {/* Navbar (fixed in Navbar component) */}
-        <Navbar />
+        <Navbar onOpenSidebar={() => setIsSidebarOpen(true)} />
 
         {/* Main Content (padded down so it doesn't hide under navbar) */}
-        <Box flex={1} overflow="auto" bg="white" pt="72px">
-          <Box px={4} py={6}>{children}</Box>
+        <Box flex={1} overflow="auto" bg="white" pt="24px">
+          <Box px={4} py={6}>
+            {children}
+          </Box>
         </Box>
       </Box>
 

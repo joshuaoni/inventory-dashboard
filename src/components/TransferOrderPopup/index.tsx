@@ -40,8 +40,13 @@ export const TransferOrderPopup = () => {
       setError('Quantity must be a positive number.');
       return;
     }
-    if (selectedProjectForStartJob.quantity != null && qty > selectedProjectForStartJob.quantity) {
-      setError(`Quantity cannot exceed project quantity (${selectedProjectForStartJob.quantity}).`);
+    if (
+      selectedProjectForStartJob.quantity != null &&
+      qty > selectedProjectForStartJob.quantity
+    ) {
+      setError(
+        `Quantity cannot exceed project quantity (${selectedProjectForStartJob.quantity}).`
+      );
       return;
     }
     setError(null);
@@ -69,7 +74,9 @@ export const TransferOrderPopup = () => {
       setToStationId('');
       setReason('');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to create transfer');
+      setError(
+        err instanceof Error ? err.message : 'Failed to create transfer'
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -92,17 +99,20 @@ export const TransferOrderPopup = () => {
       zIndex={1000}
       display="flex"
       justifyContent="center"
-      alignItems="center"
+      alignItems={{ base: 'flex-end', sm: 'center' }}
       onClick={handleBackdropClick}
     >
       <Box
         bg="white"
         color="#111723"
         h="fit-content"
-        w="468px"
+        w={{ base: '100%', sm: '468px' }}
+        maxW={{ base: '100%', sm: '468px' }}
+        mx={{ base: 0, sm: 0 }}
+        mb={{ base: 0, sm: 0 }}
         spaceY={2}
         border="1px solid #D1D5DC"
-        borderRadius="16px"
+        borderRadius={{ base: '16px 16px 0 0', sm: '16px' }}
         position="relative"
         onClick={(e) => e.stopPropagation()}
       >
@@ -114,10 +124,10 @@ export const TransferOrderPopup = () => {
           mb={2}
         >
           <Box p={5}>
-            <Text fontSize="22px" fontWeight={500}>
+            <Text fontSize={{ base: '18px', md: '22px' }} fontWeight={500}>
               Transfer Order Form
             </Text>
-            <Text color="#4A5565">
+            <Text color="#4A5565" fontSize={{ base: '14px', md: '16px' }}>
               This information is required to transfer the project workflow.
             </Text>
           </Box>
@@ -139,10 +149,13 @@ export const TransferOrderPopup = () => {
 
         <Box p={5} spaceY={5}>
           {!selectedProjectForStartJob ? (
-            <Text color="#4A5565">No project selected. Use Start Job from a workstation to create a transfer.</Text>
+            <Text color="#4A5565">
+              No project selected. Use Start Job from a workstation to create a
+              transfer.
+            </Text>
           ) : (
             <>
-              <Box>
+              {/* <Box>
                 <Text color="#111723" fontWeight={500}>
                   Project description
                 </Text>
@@ -150,51 +163,70 @@ export const TransferOrderPopup = () => {
                   {selectedProjectForStartJob.description ||
                     'No description available for this project.'}
                 </Text>
-              </Box>
+              </Box> */}
 
               <Box>
-                <Flex alignItems="center" justifyContent="space-between" gap={2}>
+                <Flex
+                  alignItems="center"
+                  justifyContent="space-between"
+                  gap={2}
+                >
                   <Box>
-                    <Text>Quantity available for transfer</Text>
-                    <Text>{selectedProjectForStartJob.quantity ?? 0}</Text>
+                    <Text
+                      color="#666666"
+                      fontSize={{ base: '14px', md: '16px' }}
+                    >
+                      Quantity available for transfer
+                    </Text>
+                    <Text fontSize={{ base: '14px', md: '16px' }}>
+                      {selectedProjectForStartJob.quantity ?? 0}
+                    </Text>
                   </Box>
                   <Box>
-                    <Text>Date completed</Text>
-                    <Text>
+                    <Text
+                      color="#666666"
+                      fontSize={{ base: '14px', md: '16px' }}
+                    >
+                      Date completed
+                    </Text>
+                    <Text fontSize={{ base: '14px', md: '16px' }}>
                       {selectedProjectForStartJob.createdDate ?? '—'}
                     </Text>
                   </Box>
                 </Flex>
               </Box>
 
-              <Text color="#4A5565" fontSize="14px" fontWeight={500}>
+              <Text color="#666" fontSize="14px" fontWeight={500}>
                 Quantity printed
               </Text>
 
               <Box bg="#F8F8F8" borderRadius="xl" border="1px solid #D1D5DC">
-                <Text
-                  borderTopRadius="xl"
-                  bg="#D6EAF5"
-                  fontWeight={500}
-                  p={2}
-                >
+                <Text borderTopRadius="xl" bg="#D6EAF5" fontWeight={500} p={2}>
                   {selectedProjectForStartJob.name}
                 </Text>
                 <Box p={2}>
                   <Box>
-                    <Text>Edit available quantity for transfer and location</Text>
+                    <Text
+                      color="#666666"
+                      fontSize={{ base: '14px', md: '16px' }}
+                    >
+                      Edit available quantity for transfer and location
+                    </Text>
                   </Box>
                   <Flex gap={4}>
-                    <Meta4ERPInputField
-                      label="Quantity"
-                      type="number"
-                      placeholder="0"
-                      value={quantity}
-                      onChange={(e) => setQuantity(e.target.value)}
-                    />
+                    <Box flex={1}>
+                      <Meta4ERPInputField
+                        label=" "
+                        type="number"
+                        placeholder="0"
+                        value={quantity}
+                        onChange={(e) => setQuantity(e.target.value)}
+                        placeholderColor="#666666"
+                      />
+                    </Box>
                     <Box flex={1}>
                       <Meta4ERPSelect
-                        label="Location"
+                        label=""
                         placeholder={
                           stationOptions.length === 0
                             ? 'No other stations in this project'
@@ -204,7 +236,7 @@ export const TransferOrderPopup = () => {
                         value={toStationId}
                         onChange={(v) =>
                           setToStationId(
-                            typeof v === 'string' ? v : v?.[0] ?? ''
+                            typeof v === 'string' ? v : (v?.[0] ?? '')
                           )
                         }
                         multiple={false}
