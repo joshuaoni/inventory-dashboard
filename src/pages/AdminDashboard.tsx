@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react';
-import { Box, Flex, Grid, Text } from '@chakra-ui/react';
+import { Box, Grid, Text } from '@chakra-ui/react';
 import { useQuery } from '@tanstack/react-query';
 import { useAuthStore } from '../store/authStore';
 import { useWorkstationStore } from '../store/workstationStore';
@@ -293,11 +293,13 @@ interface QuickActionCardProps {
 const QuickActionCard = ({ title, description, href }: QuickActionCardProps) => {
   return (
     <Box
-      as="a"
-      href={href}
       borderWidth="1px"
       borderRadius="12px"
       p={4}
+      cursor="pointer"
+      onClick={() => {
+        window.location.href = href;
+      }}
       _hover={{ bg: '#F5F5F5' }}
     >
       <Text fontSize="15px" fontWeight={500} color="#111723" mb={1}>
