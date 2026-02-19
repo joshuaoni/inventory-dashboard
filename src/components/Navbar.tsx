@@ -14,7 +14,7 @@ interface Crumb {
 function buildBreadcrumbs(pathname: string): Crumb[] {
   const rawSegments = pathname.split('/').filter(Boolean);
   if (rawSegments.length === 0) {
-    return [{ label: 'Dashboard', path: '/dashboard' }];
+    return [{ label: 'Workstations', path: '/workstations' }];
   }
 
   // Special case: workstation detail should read "Workstations / {Station Name}"
