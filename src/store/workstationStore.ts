@@ -10,10 +10,13 @@ import {
 } from '../api/workstations';
 
 function activityItemToData(item: StationActivityItem): StationActivityData {
+  // Normalise station id for activity items - some backends use _id, others id
+  const rawId = (item.station as any)._id ?? (item.station as any).id;
+  const stationId = String(rawId);
   const s = item.summary;
   const a = item.aggregates;
   return {
-    stationId: item.station.id,
+    stationId,
     stationName: item.station.name,
     active: s.activeProjects ?? a.ACTIVE?.count ?? 0,
     inProgress: s.pendingProjects ?? a.PENDING?.count ?? 0,
@@ -50,8 +53,11 @@ const mapApiStationToWorkstation = (
   apiStation: StationApiResponse,
   activityData?: StationActivityData
 ): WorkstationData => {
+  // Normalise station id for base station objects
+  const rawId = (apiStation as any)._id ?? (apiStation as any).id;
+  const stationId = String(rawId);
   return {
-    id: apiStation._id,
+    id: stationId,
     name: apiStation.name,
     status: 'Active', // Default to Active, can be updated based on API data if available
     activeProjects: activityData?.activeProjects ?? activityData?.active ?? 0,
@@ -90,17 +96,18 @@ export const useWorkstationStore = create<WorkstationStore>((set) => ({
     set({ isLoadingWorkstations: true, workstationsError: null });
     try {
       // Fetch workstations, old aggregated activity, and new transfer-based activity in parallel
-      const [workstationsResponse, activityResponse, transfersActivityResponse] = await Promise.all([
-        fetchAllWorkstations(token),
-        fetchStationsActivityAggregated(token).catch((err) => {
-          console.error('Failed to fetch activity data:', err);
-          return null;
-        }), // Don't fail if activity endpoint fails
-        fetchStationsActivityByTransfers(token).catch((err) => {
-          console.error('Failed to fetch transfer-based activity data:', err);
-          return null;
-        }), // Don't fail if transfer activity endpoint fails
-      ]);
+      const [workstationsResponse, activityResponse, transfersActivityResponse] =
+        await Promise.all([
+          fetchAllWorkstations(token),
+          fetchStationsActivityAggregated(token).catch((err) => {
+            console.error('Failed to fetch activity data:', err);
+            return null;
+          }), // Don't fail if activity endpoint fails
+          fetchStationsActivityByTransfers(token).catch((err) => {
+            console.error('Failed to fetch transfer-based activity data:', err);
+            return null;
+          }), // Don't fail if transfer activity endpoint fails
+        ]);
 
       // Build activity map from old aggregated activity (for backward compatibility)
       const activityMap = new Map<string, StationActivityData>();
@@ -121,40 +128,44 @@ export const useWorkstationStore = create<WorkstationStore>((set) => ({
         Array.isArray(transfersActivityResponse.stationsActivity)
       ) {
         for (const item of transfersActivityResponse.stationsActivity) {
-          transfersActivityMap.set(item.station.id, item);
+          const rawId = (item.station as any)._id ?? (item.station as any).id;
+          const stationId = String(rawId);
+          transfersActivityMap.set(stationId, item);
         }
         console.log('Transfer-based activity data:', transfersActivityResponse.stationsActivity);
       } else {
         console.warn('No transfer-based activity data received:', transfersActivityResponse);
       }
 
-      const mappedWorkstations = workstationsResponse.stations.map(
-        (station) => {
-          const activityData = activityMap.get(station._id);
-          const transfersActivity = transfersActivityMap.get(station._id);
-          const workstation = mapApiStationToWorkstation(station, activityData);
-          
-          // Override with transfer-based counts if available
-          if (transfersActivity) {
-            workstation.incoming = transfersActivity.counts.incoming || 0;
-            workstation.inProgress = transfersActivity.counts.inProgress || 0;
-            workstation.completed = transfersActivity.counts.completed || 0;
-            console.log(`Station ${station.name} (${station._id}):`, {
-              incoming: workstation.incoming,
-              inProgress: workstation.inProgress,
-              completed: workstation.completed,
-            });
-          } else {
-            // If no transfer-based data, set to 0
-            workstation.incoming = 0;
-            workstation.inProgress = workstation.inProgress || 0;
-            workstation.completed = workstation.completed || 0;
-            console.warn(`No transfer activity data for station ${station.name} (${station._id})`);
-          }
-          
-          return workstation;
+      const mappedWorkstations = workstationsResponse.stations.map((station) => {
+        const rawId = (station as any)._id ?? (station as any).id;
+        const stationId = String(rawId);
+        const activityData = activityMap.get(stationId);
+        const transfersActivity = transfersActivityMap.get(stationId);
+        const workstation = mapApiStationToWorkstation(station, activityData);
+
+        // Override with transfer-based counts if available
+        if (transfersActivity) {
+          workstation.incoming = transfersActivity.counts.incoming || 0;
+          workstation.inProgress = transfersActivity.counts.inProgress || 0;
+          workstation.completed = transfersActivity.counts.completed || 0;
+          console.log(`Station ${station.name} (${stationId}):`, {
+            incoming: workstation.incoming,
+            inProgress: workstation.inProgress,
+            completed: workstation.completed,
+          });
+        } else {
+          // If no transfer-based data, set to 0
+          workstation.incoming = 0;
+          workstation.inProgress = workstation.inProgress || 0;
+          workstation.completed = workstation.completed || 0;
+          console.warn(
+            `No transfer activity data for station ${station.name} (${stationId})`
+          );
         }
-      );
+
+        return workstation;
+      });
 
       set({
         workstations: mappedWorkstations,

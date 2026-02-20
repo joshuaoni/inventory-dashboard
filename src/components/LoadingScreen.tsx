@@ -4,7 +4,9 @@ interface LoadingScreenProps {
   message?: string;
 }
 
-export const LoadingScreen = ({ message = 'Loading...' }: LoadingScreenProps) => {
+export const LoadingScreen = ({
+  message = 'Loading...',
+}: LoadingScreenProps) => {
   return (
     <Box
       display="flex"

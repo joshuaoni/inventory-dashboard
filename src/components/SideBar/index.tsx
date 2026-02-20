@@ -11,7 +11,12 @@ import projectsIcon from '../../assets/icons/projects.svg';
 import { useRecentItemsStore } from '../../store/recentItemsStore';
 import { useAuthStore } from '../../store/authStore';
 
-export const SideBar = () => {
+interface SideBarProps {
+  /** When true, rendered inside a mobile drawer overlay instead of fixed desktop rail. */
+  isMobile?: boolean;
+}
+
+export const SideBar = ({ isMobile = false }: SideBarProps) => {
   const navigate = useNavigate();
   const location = useLocation();
   const params = useParams<{ projectId?: string; workstationId?: string }>();
@@ -21,8 +26,7 @@ export const SideBar = () => {
   // Check roles and team-lead (STAFF with leadingStations from backend)
   const isStaff = currentUserProfile?.role === 'STAFF';
   const isAdmin = currentUserProfile?.role === 'ADMIN';
-  const isTeamLead =
-    (currentUserProfile?.leadingStations?.length ?? 0) > 0;
+  const isTeamLead = (currentUserProfile?.leadingStations?.length ?? 0) > 0;
 
   // Get assigned workstations for staff
   const assignedWorkstations = isStaff
@@ -41,6 +45,12 @@ export const SideBar = () => {
   const [isProjectsOpen, setIsProjectsOpen] = useState(true);
 
   const handleProjectClick = (projectId: string) => {
+    console.log(
+      '[SideBar] handleProjectClick projectId:',
+      projectId,
+      'type:',
+      typeof projectId
+    );
     if (activeProjectId === projectId) {
       navigate('/projects');
     } else {
@@ -94,9 +104,9 @@ export const SideBar = () => {
 
   return (
     <Box
-      position="fixed"
-      top={0}
-      left={0}
+      position={isMobile ? 'relative' : 'fixed'}
+      top={isMobile ? undefined : 0}
+      left={isMobile ? undefined : 0}
       h="100vh"
       w="280px"
       bg="white"
@@ -114,13 +124,9 @@ export const SideBar = () => {
         overflow="hidden"
       >
         {/* Logo / title */}
-        <Box mb={5}>
-          {/* If you want the logo back visually, uncomment this */}
-          {/* <Image src={meta4logo} alt="Meta4 Logo" mb={3} /> */}
-          <Text fontSize="22px" fontWeight={500}>
-            ERP Management System
-          </Text>
-        </Box>
+        <Text mb={5} fontSize="22px" fontWeight={500}>
+          ERP Management System
+        </Text>
 
         {/* Menus (scrollable if long) */}
         <Box mt={1} spaceY={7} fontWeight={500} flex={1} overflow="auto">
@@ -177,6 +183,27 @@ export const SideBar = () => {
           ) : (
             // Admin/Manager view: Workstations and All projects as expandable submenus
             <>
+              {/* Dashboard (ADMIN only) */}
+              {/* {isAdmin && (
+                <Box mb={5}>
+                  <Flex
+                    gap={3}
+                    alignItems="center"
+                    cursor="pointer"
+                    onClick={() => navigate('/dashboard')}
+                    _hover={{ opacity: 0.7 }}
+                  >
+                    <Image src={projectsIcon} alt="Dashboard" />
+                    <Text
+                      fontWeight={location.pathname === '/dashboard' ? 600 : 500}
+                      color="#4A5565"
+                    >
+                      Dashboard
+                    </Text>
+                  </Flex>
+                </Box>
+              )} */}
+
               {/* Workstations - expandable with workstation subitems */}
               <Box>
                 <Flex
@@ -345,40 +372,40 @@ export const SideBar = () => {
                 </Flex>
               </Box>
 
-                {/* Personnel & Activity Logs (ADMIN only) */}
-                {isAdmin && (
-                  <>
-                    <Box mt={7}>
-                      <Flex
-                        gap={3}
-                        alignItems="center"
-                        cursor="pointer"
-                        onClick={() => navigate('/personnels')}
-                        _hover={{ opacity: 0.7 }}
-                      >
-                        <Image src={personnelIcon} alt="Personnel" />
-                        <Text fontWeight={500} color="#4A5565">
-                          Personnel
-                        </Text>
-                      </Flex>
-                    </Box>
+              {/* Personnel & Activity Logs (ADMIN only) */}
+              {isAdmin && (
+                <>
+                  <Box mt={7}>
+                    <Flex
+                      gap={3}
+                      alignItems="center"
+                      cursor="pointer"
+                      onClick={() => navigate('/personnels')}
+                      _hover={{ opacity: 0.7 }}
+                    >
+                      <Image src={personnelIcon} alt="Personnel" />
+                      <Text fontWeight={500} color="#4A5565">
+                        Personnel
+                      </Text>
+                    </Flex>
+                  </Box>
 
-                    <Box mt={5}>
-                      <Flex
-                        gap={3}
-                        alignItems="center"
-                        cursor="pointer"
-                        onClick={() => navigate('/activity-logs')}
-                        _hover={{ opacity: 0.7 }}
-                      >
-                        <Image src={projectsIcon} alt="Activity Logs" />
-                        <Text fontWeight={500} color="#4A5565">
-                          Activity logs
-                        </Text>
-                      </Flex>
-                    </Box>
-                  </>
-                )}
+                  <Box mt={5}>
+                    <Flex
+                      gap={3}
+                      alignItems="center"
+                      cursor="pointer"
+                      onClick={() => navigate('/activity-logs')}
+                      _hover={{ opacity: 0.7 }}
+                    >
+                      <Image src={projectsIcon} alt="Activity Logs" />
+                      <Text fontWeight={500} color="#4A5565">
+                        Activity logs
+                      </Text>
+                    </Flex>
+                  </Box>
+                </>
+              )}
             </>
           )}
         </Box>
