@@ -1,4 +1,4 @@
-import { Box, Flex, Text } from '@chakra-ui/react';
+import { Box, Flex, Text, useMediaQuery } from '@chakra-ui/react';
 import { useNavigate } from 'react-router-dom';
 import { Meta4ERPTable, type TableColumn } from '../ui/Meta4ERPTable';
 import type { Project } from '../../store/projectStore';
@@ -7,10 +7,18 @@ import { Meta4ERPInputField } from '../ui/Meta4ERPInputField';
 import { Meta4ERPButton } from '../ui/Meta4ERPButton';
 import { useProjectStore } from '../../store';
 import { useAuthStore } from '../../store/authStore';
+import { Checkbox } from '@chakra-ui/react';
 
 interface ProjectsTableProps {
   data: Project[];
 }
+
+const STATUS_COLORS: Record<string, string> = {
+  Active: '#1447E6',
+  'In Progress': '#F59E0B',
+  Completed: '#111723',
+  'On Hold': '#EF4444',
+};
 
 const getColumns = (
   navigate: (path: string) => void
@@ -23,17 +31,7 @@ const getColumns = (
         cursor="pointer"
         color="#111723"
         _hover={{ textDecoration: 'underline' }}
-        onClick={() => {
-          console.log(
-            '[ProjectsTable] name click item:',
-            item,
-            'item.id:',
-            item.id,
-            'type:',
-            typeof item.id
-          );
-          navigate(`/projects/${item.id}`);
-        }}
+        onClick={() => navigate(`/projects/${item.id}`)}
       >
         {item.name}
       </Text>
@@ -73,27 +71,19 @@ const getColumns = (
   {
     key: 'status',
     label: 'Status',
-    render: (item) => {
-      const colors: Record<string, string> = {
-        Active: '#1447E6',
-        'In Progress': '#F59E0B',
-        Completed: '#111723',
-        'On Hold': '#EF4444',
-      };
-      return (
-        <Box
-          as="span"
-          px={2}
-          py={1}
-          borderRadius="full"
-          bg={`${colors[item.status]}20`}
-          color={colors[item.status]}
-          fontSize="sm"
-        >
-          {item.status}
-        </Box>
-      );
-    },
+    render: (item) => (
+      <Box
+        as="span"
+        px={2}
+        py={1}
+        borderRadius="full"
+        bg={`${STATUS_COLORS[item.status]}20`}
+        color={STATUS_COLORS[item.status]}
+        fontSize="sm"
+      >
+        {item.status}
+      </Box>
+    ),
   },
 ];
 
@@ -106,6 +96,7 @@ export const ProjectsTable = ({ data }: ProjectsTableProps) => {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [isEditing, setIsEditing] = useState(false);
   const [editName, setEditName] = useState('');
+  const [isMobile] = useMediaQuery(['(max-width: 768px)']);
 
   const handleSelectionChange = (selectedIds: string[]) => {
     setSelectedIds(selectedIds);
@@ -140,8 +131,10 @@ export const ProjectsTable = ({ data }: ProjectsTableProps) => {
       {selectedIds.length > 0 && (
         <Flex
           mb={4}
-          alignItems="center"
+          flexDirection={isMobile ? 'column' : 'row'}
+          alignItems={isMobile ? 'stretch' : 'center'}
           justifyContent="space-between"
+          gap={3}
           border="1px solid #D1D5DC"
           borderRadius="8px"
           p={3}
@@ -153,14 +146,14 @@ export const ProjectsTable = ({ data }: ProjectsTableProps) => {
               : `${selectedIds.length} projects selected`}
           </Text>
           {isAdmin && (
-            <Flex gap={3}>
+            <Flex gap={3} flexWrap="wrap">
               {selectedIds.length === 1 && selectedProject && (
-                <Meta4ERPButton width="auto" py="8px" onClick={openEdit}>
+                <Meta4ERPButton width={isMobile ? '100%' : 'auto'} py="8px" onClick={openEdit}>
                   Edit project
                 </Meta4ERPButton>
               )}
               <Meta4ERPButton
-                width="auto"
+                width={isMobile ? '100%' : 'auto'}
                 py="8px"
                 bg="#EF4444"
                 _hover={{ bg: '#DC2626' }}
@@ -176,24 +169,89 @@ export const ProjectsTable = ({ data }: ProjectsTableProps) => {
         </Flex>
       )}
 
+      {isMobile ? (
+        <Box display="flex" flexDirection="column" gap={3}>
+          {data.map((item) => (
+            <Box
+              key={item.id}
+              border="1px solid #E4E7EC"
+              borderRadius="xl"
+              p={4}
+              bg="white"
+              cursor="pointer"
+              onClick={() => navigate(`/projects/${item.id}`)}
+              _hover={{ borderColor: '#1447E6', boxShadow: 'sm' }}
+              transition="all 0.2s"
+            >
+              <Flex alignItems="flex-start" gap={3}>
+                <Box mt={1} onClick={(e) => e.stopPropagation()}>
+                  <Checkbox.Root
+                    checked={selectedIds.includes(item.id)}
+                    onCheckedChange={(e) => {
+                      const checked = e.checked === true;
+                      setSelectedIds((prev) =>
+                        checked
+                          ? prev.includes(item.id)
+                            ? prev
+                            : [...prev, item.id]
+                          : prev.filter((s) => s !== item.id)
+                      );
+                    }}
+                  >
+                    <Checkbox.HiddenInput />
+                    <Checkbox.Control borderRadius="4px" />
+                  </Checkbox.Root>
+                </Box>
+                <Box flex={1} minW={0}>
+                  <Text fontSize="16px" fontWeight={600} color="#111723" mb={1}>
+                    {item.name}
+                  </Text>
+                  <Text fontSize="13px" color="#4A5565" mb={2}>
+                    {item.idTag} · Qty {item.quantity}
+                  </Text>
+                  <Flex flexWrap="wrap" gap={2} mb={2}>
+                    {item.workstations.map((ws) => (
+                      <Box
+                        key={ws.name}
+                        as="span"
+                        px={2}
+                        py={1}
+                        bg="#E9EEF9"
+                        color="#101828"
+                        fontSize="xs"
+                        fontWeight={500}
+                        borderRadius="6px"
+                      >
+                        {ws.name} ({ws.quantity})
+                      </Box>
+                    ))}
+                  </Flex>
+                  <Box
+                    as="span"
+                    px={2}
+                    py={0.5}
+                    borderRadius="full"
+                    bg={`${STATUS_COLORS[item.status]}20`}
+                    color={STATUS_COLORS[item.status]}
+                    fontSize="xs"
+                  >
+                    {item.status}
+                  </Box>
+                </Box>
+              </Flex>
+            </Box>
+          ))}
+        </Box>
+      ) : (
       <Meta4ERPTable
         data={data}
         columns={getColumns(navigate)}
         showCheckboxes
         onSelectionChange={handleSelectionChange}
-        onRowClick={(item) => {
-          console.log(
-            '[ProjectsTable] row click item:',
-            item,
-            'item.id:',
-            item.id,
-            'type:',
-            typeof item.id
-          );
-          navigate(`/projects/${item.id}`);
-        }}
+        onRowClick={(item) => navigate(`/projects/${item.id}`)}
         pageSize={25}
       />
+      )}
 
       {isEditing && selectedProject && (
         <Box
@@ -214,7 +272,9 @@ export const ProjectsTable = ({ data }: ProjectsTableProps) => {
             p={5}
             borderRadius="12px"
             border="1px solid #D1D5DC"
-            minW="380px"
+            minW={{ base: '280px', md: '380px' }}
+            maxW={{ base: 'calc(100vw - 32px)', md: 'none' }}
+            mx={4}
             onClick={(e) => e.stopPropagation()}
           >
             <Text fontSize="18px" fontWeight={500} mb={3} color="#111723">

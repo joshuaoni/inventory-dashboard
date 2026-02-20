@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Box, Flex, Text } from '@chakra-ui/react';
+import { Box, Flex, Text, useMediaQuery } from '@chakra-ui/react';
 import { Meta4ERPInputField } from '../ui/Meta4ERPInputField';
 import searchIcon from '../../assets/icons/search.svg';
 import {
@@ -18,7 +18,7 @@ const ThreeDotsIcon = () => (
     as="svg"
     width="20px"
     height="20px"
-    // viewBox="0 0 24 24"
+    viewBox="0 0 24 24"
     fill="none"
     cursor="pointer"
     display="flex"
@@ -111,6 +111,7 @@ export const Personnels = () => {
   const currentUserProfile = useAuthStore((s) => s.currentUserProfile);
   const currentUserId = currentUserProfile?._id;
   const [search, setSearch] = useState('');
+  const [isMobile] = useMediaQuery(['(max-width: 768px)']);
 
   useEffect(() => {
     if (token) fetchPersonnels(token);
@@ -172,18 +173,18 @@ export const Personnels = () => {
 
   return (
     <Box>
-      <Text fontSize="22px" fontWeight={500} color="#111723" mb={2}>
+      <Text fontSize={{ base: '20px', md: '22px' }} fontWeight={500} color="#111723" mb={2}>
         All Personnels
       </Text>
-      <Text color="#4A5565" mb={5}>
+      <Text color="#4A5565" fontSize={{ base: '13px', md: '14px' }} mb={5}>
         Search for personnel
       </Text>
 
       <Flex
         justifyContent="space-between"
-        mb={7}
+        mb={{ base: 5, md: 7 }}
         gap={4}
-        flexDirection={{ base: 'column', md: 'row' }}
+        flexDirection="column"
       >
         <Meta4ERPInputField
           icon={searchIcon}
@@ -191,23 +192,99 @@ export const Personnels = () => {
           placeholder="Search for personnel"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
+          width={isMobile ? '100%' : undefined}
         />
       </Flex>
 
-      <Box>
-        <Meta4ERPTable
-          data={displayPersonnels}
-          columns={getColumns(currentUserId)}
-          showCheckboxes={true}
-          onSelectionChange={handleSelectionChange}
-          actions={actions}
-          pageSize={25}
-          onRowClick={(item) => {
-            // No detail page yet; keep rows selectable but non-navigating
-            // You can later change this to navigate to a personnel detail page
-            console.log('Row clicked:', item);
-          }}
-        />
+      <Box overflowX={isMobile ? undefined : 'auto'}>
+        {isMobile ? (
+          <Flex flexDirection="column" gap={3}>
+            {displayPersonnels.map((item) => {
+              const isYou = !!currentUserId && item.id === currentUserId;
+              const isAdmin = item.role === 'ADMIN';
+              return (
+                <Box
+                  key={item.id}
+                  border="1px solid #E4E7EC"
+                  borderRadius="xl"
+                  p={4}
+                  bg="white"
+                  boxShadow="sm"
+                >
+                  <Flex justifyContent="space-between" alignItems="flex-start" gap={2}>
+                    <Box flex={1} minW={0}>
+                      <Flex alignItems="center" gap={2} flexWrap="wrap" mb={1}>
+                        <Text fontSize="16px" fontWeight={600} color="#111723">
+                          {item.name}
+                        </Text>
+                        {isAdmin && (
+                          <Box
+                            as="span"
+                            px={2}
+                            py={0.5}
+                            borderRadius="999px"
+                            bg="#EEF2FF"
+                            color="#3730A3"
+                            fontSize="11px"
+                            fontWeight={600}
+                            textTransform="uppercase"
+                          >
+                            Admin
+                          </Box>
+                        )}
+                        {isYou && (
+                          <Box
+                            as="span"
+                            px={2}
+                            py={0.5}
+                            borderRadius="999px"
+                            bg="#ECFDF3"
+                            color="#027A48"
+                            fontSize="11px"
+                            fontWeight={600}
+                          >
+                            You
+                          </Box>
+                        )}
+                      </Flex>
+                      <Text fontSize="14px" color="#4A5565" mb={2} noOfLines={1}>
+                        {item.email}
+                      </Text>
+                      <Flex flexWrap="wrap" gap={2}>
+                        {item.workstations.map((ws) => (
+                          <Box
+                            key={ws}
+                            as="span"
+                            px={2}
+                            py={1}
+                            borderRadius="8px"
+                            bg="#E9EEF9"
+                            color="#101828"
+                            fontSize="xs"
+                            fontWeight={500}
+                          >
+                            {ws}
+                          </Box>
+                        ))}
+                      </Flex>
+                    </Box>
+                    <PersonnelActionsMenu personnel={item} trigger={<ThreeDotsIcon />} />
+                  </Flex>
+                </Box>
+              );
+            })}
+          </Flex>
+        ) : (
+          <Meta4ERPTable
+            data={displayPersonnels}
+            columns={getColumns(currentUserId)}
+            showCheckboxes={true}
+            onSelectionChange={handleSelectionChange}
+            actions={actions}
+            pageSize={25}
+            onRowClick={() => {}}
+          />
+        )}
       </Box>
     </Box>
   );

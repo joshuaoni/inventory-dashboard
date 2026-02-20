@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Box, Flex, Text } from '@chakra-ui/react';
+import { Box, Flex, Text, useMediaQuery } from '@chakra-ui/react';
 import { Meta4ERPInputField } from '../ui/Meta4ERPInputField';
 import searchIcon from '../../assets/icons/search.svg';
 import { Meta4ERPButton } from '../ui/Meta4ERPButton';
@@ -19,6 +19,7 @@ export const AllProjects = () => {
   } = useProjectStore();
   const token = useAuthStore((s) => s.token);
   const [search, setSearch] = useState('');
+  const [isMobile] = useMediaQuery(['(max-width: 768px)']);
 
   useEffect(() => {
     fetchProjects(token || undefined);
@@ -59,32 +60,38 @@ export const AllProjects = () => {
 
   return (
     <Box>
-      <Text fontSize="22px" fontWeight={500} color="#111723">
+      <Text fontSize={{ base: '20px', md: '22px' }} fontWeight={500} color="#111723">
         All Projects
       </Text>
-      <Text color="#4A5565">Search for project</Text>
+      <Text color="#4A5565" fontSize={{ base: '13px', md: '14px' }}>Search for project</Text>
 
       <Box pt={5}>
-        <Flex justifyContent={'space-between'}>
+        <Flex
+          flexDirection={isMobile ? 'column' : 'row'}
+          justifyContent="space-between"
+          gap={4}
+        >
           <Meta4ERPInputField
             icon={searchIcon}
             type="text"
             placeholder="Search for project"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
+            width={isMobile ? '100%' : undefined}
           />
 
           <Meta4ERPButton
             icon={plusIcon}
             color="#D6EAF5"
             onClick={openNewProject}
+            width={isMobile ? '100%' : undefined}
           >
             Create Project
           </Meta4ERPButton>
         </Flex>
       </Box>
 
-      <Box mt={7}>
+      <Box mt={{ base: 5, md: 7 }}>
         <ProjectsTable data={filteredProjects} />
       </Box>
     </Box>
