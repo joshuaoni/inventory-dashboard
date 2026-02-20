@@ -1,4 +1,4 @@
-import { Box, Flex, Text } from '@chakra-ui/react';
+import { Box, Flex, Text, useMediaQuery } from '@chakra-ui/react';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Workstation } from './Workstation';
@@ -75,6 +75,7 @@ export const Workstations = () => {
   const [view, setView] = useState<'grid' | 'table'>('grid');
   const [search, setSearch] = useState('');
   const navigate = useNavigate();
+  const [isMobile] = useMediaQuery(['(max-width: 768px)']);
 
   // Redirect staff away from workstations overview page
   useEffect(() => {
@@ -128,17 +129,25 @@ export const Workstations = () => {
           );
         });
 
-  // Group workstations into rows of 4 for zigzag layout
+  // Desktop: group into rows of 4 for zigzag. Mobile: single column (no rows).
   const rowSize = 4;
   const rows: WorkstationData[][] = [];
-  for (let i = 0; i < filteredWorkstations.length; i += rowSize) {
-    rows.push(filteredWorkstations.slice(i, i + rowSize));
+  if (!isMobile) {
+    for (let i = 0; i < filteredWorkstations.length; i += rowSize) {
+      rows.push(filteredWorkstations.slice(i, i + rowSize));
+    }
   }
 
   return (
     <Box maxW="1400px">
       <Box mb={8}>
-        <Flex justifyContent="space-between" alignItems="flex-end" gap={4} mb={4}>
+        <Flex
+          flexDirection={isMobile ? 'column' : 'row'}
+          justifyContent="space-between"
+          alignItems={isMobile ? 'stretch' : 'flex-end'}
+          gap={4}
+          mb={4}
+        >
           <Box>
             <Text fontSize="22px" fontWeight={600} color="#111723" mb={1}>
               All Workstations
@@ -148,18 +157,22 @@ export const Workstations = () => {
             </Text>
           </Box>
           <Meta4ERPButton
-            width="auto"
+            width={isMobile ? '100%' : 'auto'}
             onClick={() => navigate('/workstations/stats')}
           >
             View stats
           </Meta4ERPButton>
         </Flex>
 
-        <Flex justifyContent="space-between" gap={4}>
+        <Flex
+          flexDirection={isMobile ? 'column' : 'row'}
+          justifyContent="space-between"
+          gap={4}
+        >
           <Meta4ERPInputField
             icon={searchIcon}
             type="text"
-            width="340px"
+            width={isMobile ? '100%' : '340px'}
             placeholder="Search for workstation"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -169,13 +182,26 @@ export const Workstations = () => {
             value={view}
             onChange={(v) => setView((v as 'grid' | 'table') || 'grid')}
             placeholder="View"
-            width="140px"
+            width={isMobile ? '100%' : '140px'}
           />
         </Flex>
       </Box>
 
       {filteredWorkstations.length === 0 ? (
         <Text color="#4A5565" mt={8}>No workstations found.</Text>
+      ) : view === 'grid' && isMobile ? (
+        <Box mt={6} display="flex" flexDirection="column" alignItems="center">
+          {filteredWorkstations.map((ws, index) => (
+            <Box key={ws.id} width="100%" display="flex" flexDirection="column" alignItems="center">
+              <Workstation workstation={ws} />
+              {index < filteredWorkstations.length - 1 && (
+                <Text fontSize="24px" color="#A0AEC0" my={3}>
+                  ↓
+                </Text>
+              )}
+            </Box>
+          ))}
+        </Box>
       ) : view === 'grid' ? (
         <Box maxW="1100px" ml={0} mt={6}>
           {rows.map((row, rowIndex) => {
@@ -185,7 +211,6 @@ export const Workstations = () => {
 
             return (
               <Box key={rowIndex} mb={5}>
-                {/* Row of workstations with horizontal arrows */}
                 <Flex justifyContent="space-between" alignItems="center">
                   {orderedRow.map((ws, idx) => (
                     <Flex key={ws.id} alignItems="center">
@@ -206,7 +231,6 @@ export const Workstations = () => {
                   ))}
                 </Flex>
 
-                {/* Down arrow between rows */}
                 {rowIndex < rows.length - 1 && (
                   <Flex
                     justifyContent={isEvenRow ? 'flex-end' : 'flex-start'}
@@ -225,7 +249,7 @@ export const Workstations = () => {
           })}
         </Box>
       ) : (
-        <Box mt={6}>
+        <Box mt={6} overflowX="auto">
           <Meta4ERPTable
             data={filteredWorkstations}
             columns={getColumns(navigate)}

@@ -24,8 +24,9 @@ export const Workstation = ({ workstation }: WorkstationProps) => {
       bg="white"
       px={5}
       py={4}
-      maxW="260px"
-      minW="220px"
+      maxW={{ base: '100%', md: '260px' }}
+      minW={{ base: '0', md: '220px' }}
+      w={{ base: '100%', md: 'auto' }}
       cursor="pointer"
       onClick={() => navigate(`/workstation/${workstation.id}`)}
       _hover={{ borderColor: '#1447E6', boxShadow: 'md', transform: 'translateY(-2px)' }}

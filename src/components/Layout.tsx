@@ -80,7 +80,7 @@ export function Layout({ children }: LayoutProps) {
         <Navbar onOpenSidebar={() => setIsSidebarOpen(true)} />
 
         {/* Main Content (padded down so it doesn't hide under navbar) */}
-        <Box flex={1} overflow="auto" bg="white" pt="24px">
+        <Box flex={1} overflow="auto" bg="white" pt="32px">
           <Box px={4} py={6}>
             {children}
           </Box>

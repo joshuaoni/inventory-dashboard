@@ -56,18 +56,7 @@ export const Login = () => {
       });
 
       await fetchCurrentUser(result.token ?? undefined);
-      const profile = useAuthStore.getState().currentUserProfile;
-      // Admin/manager → workstations; staff → their workstation or no-workstation
-      if (profile?.role === 'STAFF') {
-        const stations = profile.stations || [];
-        if (stations.length > 0) {
-          navigate(`/workstation/${stations[0]._id}`);
-        } else {
-          navigate('/staff/no-workstation');
-        }
-      } else {
-        navigate('/workstations');
-      }
+      navigate('/dashboard');
     } catch (err) {
       console.error('Login error:', err);
     }
