@@ -1,4 +1,4 @@
-import { Box, Button, Flex, Text } from '@chakra-ui/react';
+import { Box, Flex, Text, Button } from '@chakra-ui/react';
 import type {
   TransferApiResponse,
   TransferStationRef,
@@ -115,24 +115,24 @@ export const PendingTransferOrder = ({
           </Text>
         </Flex>
         <Flex gap={5}>
-          <Box
+          <Button
             w="50%"
             px={5}
             py={3}
             bg="#111723"
             color="white"
             borderRadius="8px"
-            loading={isApproving}
             disabled={isRejecting}
             onClick={onApprove}
             _hover={{ bg: '#2d3748' }}
+            loading={isApproving}
           >
-            <Text fontSize="14px" textAlign={'center'}>
+            <Text fontSize="14px" textAlign="center">
               Approve transfer
             </Text>
-          </Box>
+          </Button>
 
-          <Box
+          <Button
             w="50%"
             px={5}
             py={3}
@@ -140,15 +140,15 @@ export const PendingTransferOrder = ({
             color="#111723"
             border="1px solid #111723"
             borderRadius="8px"
-            loading={isRejecting}
             disabled={isApproving}
             onClick={onReject}
             _hover={{ bg: 'gray.50' }}
+            loading={isRejecting}
           >
             <Text fontSize="14px" textAlign="center">
               Reject transfer
             </Text>
-          </Box>
+          </Button>
         </Flex>
       </Box>
     </Box>

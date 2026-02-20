@@ -14,22 +14,17 @@ import { PersonnelActionsMenu } from './PersonnelActionsMenu';
 
 // 3-dots menu icon component
 const ThreeDotsIcon = () => (
-  <Box
-    as="svg"
+  <svg
     width="20px"
     height="20px"
     viewBox="0 0 24 24"
     fill="none"
-    cursor="pointer"
-    display="flex"
-    alignItems="center"
-    justifyContent="center"
-    _hover={{ opacity: 0.7 }}
+    style={{ cursor: 'pointer', display: 'block' }}
   >
     <circle cx="12" cy="5" r="2" fill="#4A5565" />
     <circle cx="12" cy="12" r="2" fill="#4A5565" />
     <circle cx="12" cy="19" r="2" fill="#4A5565" />
-  </Box>
+  </svg>
 );
 
 const getColumns = (currentUserId?: string): TableColumn<Personnel>[] => [
@@ -247,7 +242,7 @@ export const Personnels = () => {
                           </Box>
                         )}
                       </Flex>
-                      <Text fontSize="14px" color="#4A5565" mb={2} noOfLines={1}>
+                      <Text fontSize="14px" color="#4A5565" mb={2} lineClamp={1} title={item.email}>
                         {item.email}
                       </Text>
                       <Flex flexWrap="wrap" gap={2}>

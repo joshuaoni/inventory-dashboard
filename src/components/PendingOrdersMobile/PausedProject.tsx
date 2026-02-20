@@ -1,4 +1,4 @@
-import { Box, Text, Flex } from '@chakra-ui/react';
+import { Box, Text, Flex, Button } from '@chakra-ui/react';
 
 interface PausedProjectProps {
   projectName: string;
@@ -45,24 +45,24 @@ export const PausedProject = ({
         </Text>
 
         <Flex gap={5} mt={4}>
-          <Box
+          <Button
             w="50%"
             px={5}
             py={3}
             bg="#111723"
             color="white"
             borderRadius="8px"
-            loading={isApproving}
             disabled={isRejecting}
             onClick={onApprove}
             _hover={{ bg: '#2d3748' }}
+            loading={isApproving}
           >
             <Text fontSize="14px" textAlign="center">
               Approve pause
             </Text>
-          </Box>
+          </Button>
 
-          <Box
+          <Button
             w="50%"
             px={5}
             py={3}
@@ -70,15 +70,15 @@ export const PausedProject = ({
             color="#111723"
             border="1px solid #111723"
             borderRadius="8px"
-            loading={isRejecting}
             disabled={isApproving}
             onClick={onReject}
             _hover={{ bg: 'gray.50' }}
+            loading={isRejecting}
           >
             <Text fontSize="14px" textAlign="center">
               Reject pause
             </Text>
-          </Box>
+          </Button>
         </Flex>
       </Box>
     </Box>
