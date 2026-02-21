@@ -1,52 +1,54 @@
-import { useState } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Box, Flex, Text, Input, Spinner } from '@chakra-ui/react';
 import { useQuery } from '@tanstack/react-query';
 import { useAuthStore } from '../store/authStore';
-import { fetchActivityLogs, type ActivityLog, type ActivityLogsQuery } from '../api/logs';
+import { useWorkstationStore } from '../store/workstationStore';
+import { fetchAllProjects, type ProjectsApiResponse } from '../api/projects';
+import {
+  fetchActivityLogs,
+  friendlyLogParts,
+  formatLogUserName,
+  type ActivityLog,
+  type ActivityLogsQuery,
+} from '../api/logs';
 import { Meta4ERPTable, type TableColumn } from '../components/ui/Meta4ERPTable';
 import { Meta4ERPSelect } from '../components/ui/Meta4ERPSelect';
 
-const ACTION_OPTIONS = [
-  '',
-  'LOGIN',
-  'LOGOUT',
-  'CREATE',
-  'UPDATE',
-  'DELETE',
-  'VIEW',
-  'START_PROJECT',
-  'TRANSFER',
-  'APPROVE',
-  'RECEIVE',
-  'ASSIGN',
-  'UNASSIGN',
-  'OTHER',
+const ACTION_FILTER_OPTIONS = [
+  { value: 'LOGIN', label: 'Logged in' },
+  { value: 'LOGOUT', label: 'Logged out' },
+  { value: 'CREATE', label: 'Created' },
+  { value: 'UPDATE', label: 'Updated' },
+  { value: 'DELETE', label: 'Deleted' },
+  { value: 'VIEW', label: 'Viewed' },
+  { value: 'START_PROJECT', label: 'Started project' },
+  { value: 'TRANSFER', label: 'Transfer' },
+  { value: 'APPROVE', label: 'Approved' },
+  { value: 'RECEIVE', label: 'Received' },
+  { value: 'ASSIGN', label: 'Assigned' },
+  { value: 'UNASSIGN', label: 'Unassigned' },
 ];
 
-const RESOURCE_OPTIONS = [
-  '',
-  'project',
-  'station',
-  'user',
-  'category',
-  'department',
-  'transfer',
-  'auth',
-  'other',
+const RESOURCE_FILTER_OPTIONS = [
+  { value: 'project', label: 'Projects' },
+  { value: 'station', label: 'Workstations' },
+  { value: 'user', label: 'Users' },
+  { value: 'transfer', label: 'Transfers' },
+  { value: 'auth', label: 'Authentication' },
+  { value: 'category', label: 'Categories' },
+  { value: 'department', label: 'Departments' },
 ];
-
-function formatUser(log: ActivityLog): string {
-  const u = log.user;
-  if (!u) return '—';
-  if (typeof u === 'string') return u;
-  const parts = [u.firstName, u.lastName].filter(Boolean);
-  if (parts.length) return parts.join(' ');
-  return u.email ?? '—';
-}
 
 export const ActivityLogsPage = () => {
   const token = useAuthStore((s) => s.token);
+  const { workstations, isLoadingWorkstations, fetchWorkstations } = useWorkstationStore();
   const [page, setPage] = useState(1);
+
+  useEffect(() => {
+    if (token && workstations.length === 0 && !isLoadingWorkstations) {
+      void fetchWorkstations(token);
+    }
+  }, [token, workstations.length, isLoadingWorkstations, fetchWorkstations]);
   const [search, setSearch] = useState('');
   const [actionFilter, setActionFilter] = useState('');
   const [resourceFilter, setResourceFilter] = useState('');
@@ -66,6 +68,22 @@ export const ActivityLogsPage = () => {
     enabled: !!token,
   });
 
+  const { data: projectsData } = useQuery<ProjectsApiResponse>({
+    queryKey: ['logsPageProjects', token],
+    queryFn: () => fetchAllProjects(token ?? undefined),
+    enabled: !!token,
+  });
+
+  const entityNames = useMemo(() => {
+    const map: Record<string, string> = {};
+    workstations.forEach((ws) => { map[ws.id] = ws.name; });
+    const projects = projectsData
+      ? (Array.isArray(projectsData) ? projectsData : projectsData.projects ?? projectsData.data ?? [])
+      : [];
+    projects.forEach((p: any) => { if (p._id && p.projectName) map[p._id] = p.projectName; });
+    return map;
+  }, [workstations, projectsData]);
+
   const logs = data?.logs ?? [];
   const pagination = data?.pagination;
 
@@ -74,101 +92,79 @@ export const ActivityLogsPage = () => {
       key: 'user',
       label: 'User',
       render: (item) => (
-        <Text fontSize="14px" color="#111723">
-          {formatUser(item)}
+        <Text fontSize="14px" fontWeight={500} color="#111723">
+          {formatLogUserName(item)}
         </Text>
       ),
     },
     {
       key: 'action',
-      label: 'Action',
-      render: (item) => (
-        <Text fontSize="14px" color="#4A5565">
-          {item.action ?? '—'}
-        </Text>
-      ),
-    },
-    {
-      key: 'resource',
-      label: 'Resource',
-      render: (item) => (
-        <Text fontSize="14px" color="#4A5565">
-          {item.resource ?? '—'}
-        </Text>
-      ),
-    },
-    {
-      key: 'method',
-      label: 'Method',
-      render: (item) => (
-        <Text fontSize="14px" color="#4A5565">
-          {item.method ?? '—'}
-        </Text>
-      ),
-    },
-    {
-      key: 'path',
-      label: 'Path',
-      width: '200px',
-      render: (item) => (
-        <Text fontSize="12px" color="#4A5565" title={item.path} css={{ overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2 }}>
-          {item.path ?? '—'}
-        </Text>
-      ),
-    },
-    {
-      key: 'message',
-      label: 'Message',
-      width: '180px',
-      render: (item) => (
-        <Text fontSize="12px" color="#4A5565" title={item.message} css={{ overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2 }}>
-          {item.message ?? '—'}
-        </Text>
-      ),
+      label: 'Activity',
+      width: '360px',
+      render: (item) => {
+        const parts = friendlyLogParts(item, entityNames);
+        return (
+          <Text fontSize="14px" color="#4A5565">
+            {parts.before}
+            {parts.entity && (
+              <Text as="span" fontWeight={600}>{' '}{parts.entity}</Text>
+            )}
+            {parts.after ?? ''}
+          </Text>
+        );
+      },
     },
     {
       key: 'createdAt',
       label: 'Date',
       render: (item) => (
-        <Text fontSize="14px" color="#4A5565">
-          {item.createdAt
-            ? new Date(item.createdAt).toLocaleString('en-GB', {
-                day: '2-digit',
-                month: 'short',
-                year: 'numeric',
-                hour: '2-digit',
-                minute: '2-digit',
-              })
-            : '—'}
-        </Text>
+        <Flex flexDirection="column">
+          <Text fontSize="14px" color="#111723">
+            {item.createdAt
+              ? new Date(item.createdAt).toLocaleDateString('en-GB', {
+                  day: '2-digit',
+                  month: 'short',
+                  year: 'numeric',
+                })
+              : '—'}
+          </Text>
+          <Text fontSize="12px" color="#718096">
+            {item.createdAt
+              ? new Date(item.createdAt).toLocaleTimeString('en-GB', {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                })
+              : ''}
+          </Text>
+        </Flex>
       ),
     },
   ];
 
   return (
-    <Box bg="white" minH="100vh" p={5}>
-      <Text fontSize="22px" fontWeight={600} color="#111723" mb={1}>
+    <Box bg="white" minH="100vh" p={{ base: 4, md: 5 }}>
+      <Text fontSize={{ base: '20px', md: '22px' }} fontWeight={600} color="#111723" mb={1}>
         Activity logs
       </Text>
       <Text fontSize="14px" color="#4A5565" mb={5}>
-        Platform activity from the backend /api/logs. Filter by action, resource, or search path and message.
+        See who did what across the platform.
       </Text>
 
       <Flex gap={3} mb={4} wrap="wrap" alignItems="center">
         <Input
-          placeholder="Search path or message"
+          placeholder="Search..."
           value={search}
           onChange={(e) => {
             setSearch(e.target.value);
             setPage(1);
           }}
-          maxW="240px"
+          maxW={{ base: '100%', md: '240px' }}
           size="sm"
         />
-        <Box width="160px">
+        <Box width={{ base: '100%', md: '160px' }}>
           <Meta4ERPSelect
-            placeholder="Action"
-            options={ACTION_OPTIONS.filter(Boolean).map((a) => ({ value: a, label: a }))}
+            placeholder="All actions"
+            options={ACTION_FILTER_OPTIONS}
             value={actionFilter}
             onChange={(v) => {
               setActionFilter((v as string) ?? '');
@@ -176,10 +172,10 @@ export const ActivityLogsPage = () => {
             }}
           />
         </Box>
-        <Box width="140px">
+        <Box width={{ base: '100%', md: '160px' }}>
           <Meta4ERPSelect
-            placeholder="Resource"
-            options={RESOURCE_OPTIONS.filter(Boolean).map((r) => ({ value: r, label: r }))}
+            placeholder="All areas"
+            options={RESOURCE_FILTER_OPTIONS}
             value={resourceFilter}
             onChange={(v) => {
               setResourceFilter((v as string) ?? '');
@@ -193,7 +189,7 @@ export const ActivityLogsPage = () => {
         <Flex alignItems="center" gap={2} mb={3}>
           <Spinner size="sm" />
           <Text fontSize="14px" color="#4A5565">
-            Loading logs...
+            Loading activity...
           </Text>
         </Flex>
       )}
@@ -220,7 +216,7 @@ export const ActivityLogsPage = () => {
         {logs.length === 0 && !isLoading && (
           <Box py={4}>
             <Text fontSize="14px" color="#4A5565" textAlign="center">
-              No activity logs found.
+              No activity found.
             </Text>
           </Box>
         )}

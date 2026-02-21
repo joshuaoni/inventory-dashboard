@@ -1,6 +1,12 @@
 import { Box, Flex, Spinner, Text, Button } from '@chakra-ui/react';
 import { Meta4ERPTable, type TableColumn, type TableAction } from './ui/Meta4ERPTable';
-import { isTransferAwaitingApproval, type TransferApiResponse, type TransferStationRef } from '../api/transfers';
+import {
+  getTransferStationName,
+  isTransferAwaitingApproval,
+  type TransferApiResponse,
+  type TransferStationRef,
+} from '../api/transfers';
+import { useWorkstationStore } from '../store/workstationStore';
 
 interface TransferOrdersTableProps {
   orders: TransferApiResponse[];
@@ -15,10 +21,29 @@ function projectName(t: TransferApiResponse): string {
   return typeof p === 'string' ? p : '—';
 }
 
-function stationName(s: string | TransferStationRef | undefined): string {
-  if (!s) return '—';
-  if (typeof s === 'object' && s?.name) return s.name;
-  return typeof s === 'string' ? s : '—';
+function normalizeStationId(ref: string | TransferStationRef | undefined): string | undefined {
+  if (!ref) return undefined;
+  if (typeof ref === 'string') return ref.trim() || undefined;
+  const raw = ref._id;
+  if (raw == null) return undefined;
+  if (typeof raw === 'string') return raw.trim() || undefined;
+  if (typeof raw === 'object' && raw !== null && '$oid' in raw) {
+    return String((raw as { $oid: string }).$oid).trim() || undefined;
+  }
+  return String(raw).trim() || undefined;
+}
+
+function resolveStationDisplay(
+  ref: string | TransferStationRef | undefined,
+  workstations: { id: string; name?: string }[]
+): string {
+  if (!ref) return '—';
+  const idStr = normalizeStationId(ref);
+  if (idStr && workstations.length > 0) {
+    const ws = workstations.find((w) => w.id === idStr || w.id.trim() === idStr);
+    if (ws?.name) return ws.name;
+  }
+  return getTransferStationName(ref);
 }
 
 function createdByName(t: TransferApiResponse): string {
@@ -30,6 +55,8 @@ function createdByName(t: TransferApiResponse): string {
 }
 
 export function TransferOrdersTable({ orders, isLoading, onApprove }: TransferOrdersTableProps) {
+  const { workstations } = useWorkstationStore();
+
   if (isLoading) {
     return (
       <Box borderWidth="1px" borderRadius="12px" p={6}>
@@ -65,11 +92,21 @@ export function TransferOrdersTable({ orders, isLoading, onApprove }: TransferOr
     {
       key: 'fromStation',
       label: 'From → To',
-      render: (item) => (
-        <Text fontSize="14px" color="#4A5565">
-          {stationName(item.fromStation)} → {stationName(item.toStation)}
-        </Text>
-      ),
+      render: (item) => {
+        const fromId = normalizeStationId(item.fromStation);
+        const toId = normalizeStationId(item.toStation);
+        const fromName = resolveStationDisplay(item.fromStation, workstations);
+        const toName = resolveStationDisplay(item.toStation, workstations);
+        const text =
+          fromId && toId && fromId === toId
+            ? `${fromName} (start at station)`
+            : `${fromName} → ${toName}`;
+        return (
+          <Text fontSize="14px" color="#4A5565">
+            {text}
+          </Text>
+        );
+      },
     },
     {
       key: 'quantity',

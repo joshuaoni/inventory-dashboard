@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Box, Flex, Text } from '@chakra-ui/react';
+import { useEffect, useMemo, useState } from 'react';
+import { Box, Flex, Text, useMediaQuery } from '@chakra-ui/react';
 import { Meta4ERPInputField } from '../ui/Meta4ERPInputField';
 import searchIcon from '../../assets/icons/search.svg';
 import {
@@ -10,35 +10,47 @@ import {
 import { LoadingScreen } from '../LoadingScreen';
 import { usePersonnelStore, type Personnel } from '../../store/personnelStore';
 import { useAuthStore } from '../../store/authStore';
+import { useWorkstationStore } from '../../store/workstationStore';
 import { PersonnelActionsMenu } from './PersonnelActionsMenu';
 
 // 3-dots menu icon component
 const ThreeDotsIcon = () => (
-  <Box
-    as="svg"
+  <svg
     width="20px"
     height="20px"
-    // viewBox="0 0 24 24"
+    viewBox="0 0 24 24"
     fill="none"
-    cursor="pointer"
-    display="flex"
-    alignItems="center"
-    justifyContent="center"
-    _hover={{ opacity: 0.7 }}
+    style={{ cursor: 'pointer', display: 'block' }}
   >
     <circle cx="12" cy="5" r="2" fill="#4A5565" />
     <circle cx="12" cy="12" r="2" fill="#4A5565" />
     <circle cx="12" cy="19" r="2" fill="#4A5565" />
+  </svg>
+);
+
+const TeamLeadBadge = () => (
+  <Box
+    as="span"
+    px={2}
+    py={0.5}
+    borderRadius="999px"
+    bg="#FEF3C7"
+    color="#92400E"
+    fontSize="12px"
+    fontWeight={600}
+  >
+    Team Lead
   </Box>
 );
 
-const getColumns = (currentUserId?: string): TableColumn<Personnel>[] => [
+const getColumns = (currentUserId?: string, teamLeadIds?: Set<string>): TableColumn<Personnel>[] => [
   {
     key: 'name',
     label: 'Name',
     render: (item) => {
       const isYou = !!currentUserId && item.id === currentUserId;
       const isAdmin = item.role === 'ADMIN';
+      const isTeamLead = teamLeadIds?.has(item.id) ?? false;
       return (
         <Flex alignItems="center" gap={2} flexWrap="wrap">
           <Text>{item.name}</Text>
@@ -57,6 +69,7 @@ const getColumns = (currentUserId?: string): TableColumn<Personnel>[] => [
               Admin
             </Box>
           )}
+          {isTeamLead && <TeamLeadBadge />}
           {isYou && (
             <Box
               as="span"
@@ -110,7 +123,17 @@ export const Personnels = () => {
   const token = useAuthStore((s) => s.token);
   const currentUserProfile = useAuthStore((s) => s.currentUserProfile);
   const currentUserId = currentUserProfile?._id;
+  const { workstations } = useWorkstationStore();
   const [search, setSearch] = useState('');
+  const [isMobile] = useMediaQuery(['(max-width: 768px)']);
+
+  const teamLeadIds = useMemo(() => {
+    const ids = new Set<string>();
+    workstations.forEach((ws) => {
+      if (ws.teamLeadId) ids.add(ws.teamLeadId);
+    });
+    return ids;
+  }, [workstations]);
 
   useEffect(() => {
     if (token) fetchPersonnels(token);
@@ -172,18 +195,18 @@ export const Personnels = () => {
 
   return (
     <Box>
-      <Text fontSize="22px" fontWeight={500} color="#111723" mb={2}>
+      <Text fontSize={{ base: '20px', md: '22px' }} fontWeight={500} color="#111723" mb={2}>
         All Personnels
       </Text>
-      <Text color="#4A5565" mb={5}>
+      <Text color="#4A5565" fontSize={{ base: '13px', md: '14px' }} mb={5}>
         Search for personnel
       </Text>
 
       <Flex
         justifyContent="space-between"
-        mb={7}
+        mb={{ base: 5, md: 7 }}
         gap={4}
-        flexDirection={{ base: 'column', md: 'row' }}
+        flexDirection="column"
       >
         <Meta4ERPInputField
           icon={searchIcon}
@@ -191,23 +214,114 @@ export const Personnels = () => {
           placeholder="Search for personnel"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
+          width={isMobile ? '100%' : undefined}
         />
       </Flex>
 
-      <Box>
-        <Meta4ERPTable
-          data={displayPersonnels}
-          columns={getColumns(currentUserId)}
-          showCheckboxes={true}
-          onSelectionChange={handleSelectionChange}
-          actions={actions}
-          pageSize={25}
-          onRowClick={(item) => {
-            // No detail page yet; keep rows selectable but non-navigating
-            // You can later change this to navigate to a personnel detail page
-            console.log('Row clicked:', item);
-          }}
-        />
+      <Box overflowX={isMobile ? undefined : 'auto'}>
+        {isMobile ? (
+          <Flex flexDirection="column" gap={3}>
+            {displayPersonnels.map((item) => {
+              const isYou = !!currentUserId && item.id === currentUserId;
+              const isAdmin = item.role === 'ADMIN';
+              const isTeamLead = teamLeadIds.has(item.id);
+              return (
+                <Box
+                  key={item.id}
+                  border="1px solid #E4E7EC"
+                  borderRadius="xl"
+                  p={4}
+                  bg="white"
+                  boxShadow="sm"
+                >
+                  <Flex justifyContent="space-between" alignItems="flex-start" gap={2}>
+                    <Box flex={1} minW={0}>
+                      <Flex alignItems="center" gap={2} flexWrap="wrap" mb={1}>
+                        <Text fontSize="16px" fontWeight={600} color="#111723">
+                          {item.name}
+                        </Text>
+                        {isAdmin && (
+                          <Box
+                            as="span"
+                            px={2}
+                            py={0.5}
+                            borderRadius="999px"
+                            bg="#EEF2FF"
+                            color="#3730A3"
+                            fontSize="11px"
+                            fontWeight={600}
+                            textTransform="uppercase"
+                          >
+                            Admin
+                          </Box>
+                        )}
+                        {isTeamLead && (
+                          <Box
+                            as="span"
+                            px={2}
+                            py={0.5}
+                            borderRadius="999px"
+                            bg="#FEF3C7"
+                            color="#92400E"
+                            fontSize="11px"
+                            fontWeight={600}
+                          >
+                            Team Lead
+                          </Box>
+                        )}
+                        {isYou && (
+                          <Box
+                            as="span"
+                            px={2}
+                            py={0.5}
+                            borderRadius="999px"
+                            bg="#ECFDF3"
+                            color="#027A48"
+                            fontSize="11px"
+                            fontWeight={600}
+                          >
+                            You
+                          </Box>
+                        )}
+                      </Flex>
+                      <Text fontSize="14px" color="#4A5565" mb={2} lineClamp={1} title={item.email}>
+                        {item.email}
+                      </Text>
+                      <Flex flexWrap="wrap" gap={2}>
+                        {item.workstations.map((ws) => (
+                          <Box
+                            key={ws}
+                            as="span"
+                            px={2}
+                            py={1}
+                            borderRadius="8px"
+                            bg="#E9EEF9"
+                            color="#101828"
+                            fontSize="xs"
+                            fontWeight={500}
+                          >
+                            {ws}
+                          </Box>
+                        ))}
+                      </Flex>
+                    </Box>
+                    <PersonnelActionsMenu personnel={item} trigger={<ThreeDotsIcon />} />
+                  </Flex>
+                </Box>
+              );
+            })}
+          </Flex>
+        ) : (
+          <Meta4ERPTable
+            data={displayPersonnels}
+            columns={getColumns(currentUserId, teamLeadIds)}
+            showCheckboxes={true}
+            onSelectionChange={handleSelectionChange}
+            actions={actions}
+            pageSize={25}
+            onRowClick={() => {}}
+          />
+        )}
       </Box>
     </Box>
   );

@@ -1,12 +1,17 @@
 import { useEffect, useMemo } from 'react';
-import { Box, Grid, Text } from '@chakra-ui/react';
+import { Box, Grid, Flex, Text } from '@chakra-ui/react';
 import { useQuery } from '@tanstack/react-query';
 import { useAuthStore } from '../store/authStore';
 import { useWorkstationStore } from '../store/workstationStore';
 import { fetchAllProjects } from '../api/projects';
 import { fetchTransfers } from '../api/transfers';
-import type { ProjectsApiResponse } from '../api/projects';
-import type { TransfersListResponse } from '../api/transfers';
+import { fetchAllUsers } from '../api/personnel';
+import { fetchActivityLogs } from '../api/logs';
+import type { ProjectsApiResponse, ProjectApiResponse } from '../api/projects';
+import type { TransfersListResponse, TransferApiResponse } from '../api/transfers';
+import type { UsersApiResponse } from '../api/personnel';
+import type { ActivityLogsResponse, ActivityLog } from '../api/logs';
+import { friendlyLogParts } from '../api/logs';
 import {
   ResponsiveContainer,
   BarChart,
@@ -18,8 +23,29 @@ import {
   CartesianGrid,
   LineChart,
   Line,
+  PieChart,
+  Pie,
+  Cell,
 } from 'recharts';
 import { LoadingScreen } from '../components/LoadingScreen';
+
+const STATUS_COLORS: Record<string, string> = {
+  Pending: '#E8A838',
+  'In Transit': '#6B8DE3',
+  Approved: '#5CB882',
+  Received: '#5BAFA6',
+  Rejected: '#E07070',
+  Paused: '#8B7EC8',
+};
+
+const TRANSFER_STATUS_LABELS: Record<string, string> = {
+  PENDING: 'Pending',
+  IN_TRANSIT: 'In Transit',
+  COMPLETED: 'Approved',
+  RECEIVED: 'Received',
+  REJECTED: 'Rejected',
+  PAUSED: 'Paused',
+};
 
 export const AdminDashboard = () => {
   const token = useAuthStore((s) => s.token);
@@ -31,7 +57,8 @@ export const AdminDashboard = () => {
     fetchWorkstations,
   } = useWorkstationStore();
 
-  // Fetch projects
+  const isAdmin = currentUserProfile?.role === 'ADMIN';
+
   const {
     data: projectsData,
     isLoading: isLoadingProjects,
@@ -39,10 +66,9 @@ export const AdminDashboard = () => {
   } = useQuery<ProjectsApiResponse>({
     queryKey: ['adminDashboardProjects', token],
     queryFn: () => fetchAllProjects(token ?? undefined),
-    enabled: !!token && currentUserProfile?.role === 'ADMIN',
+    enabled: !!token && isAdmin,
   });
 
-  // Fetch transfers (for basic transfer stats)
   const {
     data: transfersData,
     isLoading: isLoadingTransfers,
@@ -50,17 +76,32 @@ export const AdminDashboard = () => {
   } = useQuery<TransfersListResponse>({
     queryKey: ['adminDashboardTransfers', token],
     queryFn: () => fetchTransfers(undefined, token ?? undefined),
-    enabled: !!token && currentUserProfile?.role === 'ADMIN',
+    enabled: !!token && isAdmin,
   });
 
-  // Ensure workstations are loaded
+  const {
+    data: usersData,
+    isLoading: isLoadingUsers,
+  } = useQuery<UsersApiResponse>({
+    queryKey: ['adminDashboardUsers', token],
+    queryFn: () => fetchAllUsers(token ?? undefined),
+    enabled: !!token && isAdmin,
+  });
+
+  const {
+    data: logsData,
+    isLoading: isLoadingLogs,
+  } = useQuery<ActivityLogsResponse>({
+    queryKey: ['adminDashboardLogs', token],
+    queryFn: () => fetchActivityLogs({ limit: 10 }, token ?? undefined),
+    enabled: !!token && isAdmin,
+  });
+
   useEffect(() => {
-    if (currentUserProfile?.role === 'ADMIN' && token) {
-      if (workstations.length === 0 && !isLoadingWorkstations) {
-        void fetchWorkstations(token);
-      }
+    if (isAdmin && token && workstations.length === 0 && !isLoadingWorkstations) {
+      void fetchWorkstations(token);
     }
-  }, [currentUserProfile, token, workstations.length, isLoadingWorkstations, fetchWorkstations]);
+  }, [isAdmin, token, workstations.length, isLoadingWorkstations, fetchWorkstations]);
 
   const allProjects = useMemo(() => {
     if (!projectsData) return [];
@@ -71,33 +112,52 @@ export const AdminDashboard = () => {
   }, [projectsData]);
 
   const transfers = transfersData?.transfers ?? [];
+  const users = usersData?.data ?? [];
+  const logs = logsData?.logs ?? [];
 
-  // Simple KPIs
+  // ── KPI values ──
   const totalProjects = allProjects.length;
-  const activeProjects = allProjects.filter(
-    (p) => (p.status ?? '').toUpperCase() === 'ACTIVE'
-  ).length;
   const completedProjects = allProjects.filter(
     (p) => (p.status ?? '').toUpperCase() === 'COMPLETED'
+  ).length;
+  const pausedProjects = allProjects.filter(
+    (p) => (p.status ?? '').toUpperCase() === 'PAUSED'
   ).length;
   const pendingTransfers = transfers.filter(
     (t) => t.status === 'PENDING' || t.status === 'IN_TRANSIT' || t.status === 'PAUSED'
   ).length;
+  const totalWorkstations = workstations.length;
+  const totalPersonnel = users.length;
 
-  // Projects by status chart data
-  const projectsByStatusData = useMemo(() => {
-    const counters: Record<string, number> = {};
-    allProjects.forEach((p) => {
-      const key = (p.status ?? 'Unknown').toString();
-      counters[key] = (counters[key] ?? 0) + 1;
-    });
-    return Object.entries(counters).map(([name, value]) => ({
-      name,
-      value,
-    }));
+  const totalUnitsInPipeline = useMemo(() => {
+    return allProjects
+      .filter((p) => (p.status ?? '').toUpperCase() !== 'COMPLETED')
+      .reduce((sum, p) => sum + (p.quantity ?? 0), 0);
   }, [allProjects]);
 
-  // Workstation throughput chart data
+  const transferApprovalRate = useMemo(() => {
+    if (transfers.length === 0) return null;
+    const approved = transfers.filter(
+      (t) => t.status === 'COMPLETED' || t.status === 'RECEIVED'
+    );
+    return Math.round((approved.length / transfers.length) * 100);
+  }, [transfers]);
+
+  // ── Chart data ──
+  const pipelineOverviewData = useMemo(() => {
+    let totalIncoming = 0;
+    let totalInProgress = 0;
+    workstations.forEach((ws) => {
+      totalIncoming += ws.incoming ?? 0;
+      totalInProgress += (ws as any).inProgress ?? 0;
+    });
+    return [
+      { name: 'Incoming', value: totalIncoming, fill: '#6B8DE3' },
+      { name: 'In Progress', value: totalInProgress, fill: '#E8A838' },
+      { name: 'Paused', value: pausedProjects, fill: '#E07070' },
+    ];
+  }, [workstations, pausedProjects]);
+
   const workstationChartData = useMemo(
     () =>
       workstations.map((ws) => ({
@@ -109,10 +169,56 @@ export const AdminDashboard = () => {
     [workstations]
   );
 
-  const isLoading =
-    isLoadingProjects || isLoadingTransfers || (isLoadingWorkstations && workstations.length === 0);
+  const workstationUtilizationData = useMemo(() => {
+    return workstations
+      .map((ws) => ({
+        name: ws.name,
+        units:
+          (ws.incoming ?? 0) +
+          ((ws as any).inProgress ?? 0) +
+          ((ws as any).completed ?? 0),
+      }))
+      .sort((a, b) => b.units - a.units);
+  }, [workstations]);
 
-  if (currentUserProfile?.role !== 'ADMIN') {
+  const transferStatusData = useMemo(() => {
+    const counters: Record<string, number> = {};
+    transfers.forEach((t) => {
+      const label = TRANSFER_STATUS_LABELS[t.status] ?? t.status;
+      counters[label] = (counters[label] ?? 0) + 1;
+    });
+    return Object.entries(counters).map(([name, value]) => ({ name, value }));
+  }, [transfers]);
+
+  const projectsTrendData = useMemo(() => {
+    return buildProjectsTrend(allProjects);
+  }, [allProjects]);
+
+  const recentProjects = useMemo(() => {
+    return [...allProjects]
+      .sort((a, b) => {
+        const da = a.createdAt ?? a.startDate ?? '';
+        const db = b.createdAt ?? b.startDate ?? '';
+        return db.localeCompare(da);
+      })
+      .slice(0, 5);
+  }, [allProjects]);
+
+  const entityNames = useMemo(() => {
+    const map: Record<string, string> = {};
+    workstations.forEach((ws) => { map[ws.id] = ws.name; });
+    allProjects.forEach((p) => { map[p._id] = p.projectName; });
+    return map;
+  }, [workstations, allProjects]);
+
+  // ── Loading / error states ──
+  const isLoading =
+    isLoadingProjects ||
+    isLoadingTransfers ||
+    isLoadingUsers ||
+    (isLoadingWorkstations && workstations.length === 0);
+
+  if (!isAdmin) {
     return (
       <Box p={{ base: 4, md: 5 }} bg="white" minH="100vh">
         <Text fontSize="18px" color="#4A5565">
@@ -153,87 +259,197 @@ export const AdminDashboard = () => {
 
   return (
     <Box p={{ base: 4, md: 5 }} bg="white" minH="100vh">
-      <Text fontSize={{ base: '20px', md: '24px' }} fontWeight={600} color="#111723" mb={2}>
-        Admin Dashboard
+      <Text fontSize={{ base: '20px', md: '24px' }} fontWeight={600} color="#111723" mb={1}>
+        Dashboard
       </Text>
       <Text fontSize="14px" color="#4A5565" mb={6}>
         Overview of projects, workstations, and transfers across the system.
       </Text>
 
-      {/* KPI cards */}
+      {/* ── KPI cards ── */}
       <Grid
         templateColumns={{ base: 'repeat(2, minmax(0, 1fr))', md: 'repeat(4, minmax(0, 1fr))' }}
         gap={4}
         mb={8}
       >
         <KpiCard label="Total projects" value={totalProjects} />
-        <KpiCard label="Active projects" value={activeProjects} />
         <KpiCard label="Completed projects" value={completedProjects} />
+        <KpiCard label="Paused projects" value={pausedProjects} />
         <KpiCard label="Pending transfers" value={pendingTransfers} />
+        <KpiCard label="Units in pipeline" value={totalUnitsInPipeline} />
+        <KpiCard label="Workstations" value={totalWorkstations} />
+        <KpiCard label="Personnel" value={totalPersonnel} />
+        <KpiCard
+          label="Transfers approved"
+          value={transferApprovalRate !== null ? `${transferApprovalRate}%` : '—'}
+        />
       </Grid>
 
-      {/* Charts row */}
+      {/* ── Charts row 1: Pipeline overview + Transfer status breakdown ── */}
+      <Grid
+        templateColumns={{ base: '1fr', md: 'repeat(2, minmax(0, 1fr))' }}
+        gap={6}
+        mb={6}
+      >
+        <ChartCard title="Pipeline overview">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={pipelineOverviewData}>
+              <CartesianGrid strokeDasharray="3 3" />
+              <XAxis dataKey="name" fontSize={12} />
+              <YAxis allowDecimals={false} fontSize={12} />
+              <Tooltip />
+              <Bar dataKey="value" radius={[4, 4, 0, 0]}>
+                {pipelineOverviewData.map((entry) => (
+                  <Cell key={entry.name} fill={entry.fill} />
+                ))}
+              </Bar>
+            </BarChart>
+          </ResponsiveContainer>
+        </ChartCard>
+
+        <ChartCard title="Transfer approval breakdown">
+          <ResponsiveContainer width="100%" height="100%">
+            <PieChart>
+              <Pie
+                data={transferStatusData}
+                cx="50%"
+                cy="50%"
+                innerRadius={50}
+                outerRadius={80}
+                dataKey="value"
+                nameKey="name"
+                label={({ name, percent }) =>
+                  `${name} ${((percent ?? 0) * 100).toFixed(0)}%`
+                }
+                labelLine={false}
+                fontSize={11}
+              >
+                {transferStatusData.map((entry) => (
+                  <Cell
+                    key={entry.name}
+                    fill={STATUS_COLORS[entry.name] ?? '#CBD5E1'}
+                  />
+                ))}
+              </Pie>
+              <Tooltip />
+            </PieChart>
+          </ResponsiveContainer>
+        </ChartCard>
+      </Grid>
+
+      {/* ── Charts row 2: Workstation throughput + Workstation utilization ── */}
+      <Grid
+        templateColumns={{ base: '1fr', md: 'repeat(2, minmax(0, 1fr))' }}
+        gap={6}
+        mb={6}
+      >
+        <ChartCard title="Workstation throughput">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={workstationChartData}>
+              <CartesianGrid strokeDasharray="3 3" />
+              <XAxis dataKey="name" fontSize={12} />
+              <YAxis allowDecimals={false} fontSize={12} />
+              <Tooltip />
+              <Legend />
+              <Bar dataKey="Incoming" stackId="status" fill="#6B8DE3" radius={[0, 0, 0, 0]} />
+              <Bar dataKey="In Progress" stackId="status" fill="#E8A838" />
+              <Bar dataKey="Transferred" stackId="status" fill="#5CB882" radius={[4, 4, 0, 0]} />
+            </BarChart>
+          </ResponsiveContainer>
+        </ChartCard>
+
+        <ChartCard title="Workstation utilization (total units)">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={workstationUtilizationData} layout="vertical">
+              <CartesianGrid strokeDasharray="3 3" />
+              <XAxis type="number" allowDecimals={false} fontSize={12} />
+              <YAxis type="category" dataKey="name" fontSize={11} width={100} />
+              <Tooltip />
+              <Bar dataKey="units" fill="#6B8DE3" radius={[0, 4, 4, 0]} />
+            </BarChart>
+          </ResponsiveContainer>
+        </ChartCard>
+      </Grid>
+
+      {/* ── Charts row 3: Transfers over time + Completion trend ── */}
       <Grid
         templateColumns={{ base: '1fr', md: 'repeat(2, minmax(0, 1fr))' }}
         gap={6}
         mb={8}
       >
-        <Box h="280px" borderWidth="1px" borderRadius="12px" p={4}>
-          <Text fontSize="14px" fontWeight={500} color="#111723" mb={2}>
-            Projects by status
-          </Text>
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={projectsByStatusData}>
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="name" />
-              <YAxis allowDecimals={false} />
-              <Tooltip />
-              <Legend />
-              <Bar dataKey="value" fill="#3182CE" />
-            </BarChart>
-          </ResponsiveContainer>
-        </Box>
-
-        <Box h="280px" borderWidth="1px" borderRadius="12px" p={4}>
-          <Text fontSize="14px" fontWeight={500} color="#111723" mb={2}>
-            Workstation throughput
-          </Text>
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={workstationChartData}>
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="name" />
-              <YAxis allowDecimals={false} />
-              <Tooltip />
-              <Legend />
-              <Bar dataKey="Incoming" stackId="status" fill="#3182CE" />
-              <Bar dataKey="In Progress" stackId="status" fill="#38A169" />
-              <Bar dataKey="Transferred" stackId="status" fill="#805AD5" />
-            </BarChart>
-          </ResponsiveContainer>
-        </Box>
-      </Grid>
-
-      {/* Transfers over time (quick approximation by createdAt day) */}
-      <Box borderWidth="1px" borderRadius="12px" p={4} mb={8}>
-        <Text fontSize="14px" fontWeight={500} color="#111723" mb={2}>
-          Transfers created over time
-        </Text>
-        <Box h="260px">
+        <ChartCard title="Transfers created over time">
           <ResponsiveContainer width="100%" height="100%">
             <LineChart
               data={buildTransfersOverTime(transfers)}
               margin={{ top: 10, right: 20, left: 0, bottom: 0 }}
             >
               <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="date" />
-              <YAxis allowDecimals={false} />
+              <XAxis dataKey="date" fontSize={11} />
+              <YAxis allowDecimals={false} fontSize={12} />
               <Tooltip />
-              <Legend />
-              <Line type="monotone" dataKey="count" stroke="#3182CE" strokeWidth={2} />
+              <Line type="monotone" dataKey="count" stroke="#6B8DE3" strokeWidth={2} dot={false} />
             </LineChart>
           </ResponsiveContainer>
+        </ChartCard>
+
+        <ChartCard title="Projects over time">
+          <ResponsiveContainer width="100%" height="100%">
+            <LineChart
+              data={projectsTrendData}
+              margin={{ top: 10, right: 20, left: 0, bottom: 0 }}
+            >
+              <CartesianGrid strokeDasharray="3 3" />
+              <XAxis dataKey="date" fontSize={11} />
+              <YAxis allowDecimals={false} fontSize={12} />
+              <Tooltip />
+              <Legend />
+              <Line type="monotone" dataKey="Created" stroke="#6B8DE3" strokeWidth={2} dot={false} />
+              <Line type="monotone" dataKey="Completed" stroke="#5CB882" strokeWidth={2} dot={false} />
+            </LineChart>
+          </ResponsiveContainer>
+        </ChartCard>
+      </Grid>
+
+      {/* ── Bottom panels: Recent activity + Recent projects + Quick actions ── */}
+      <Grid
+        templateColumns={{ base: '1fr', md: 'repeat(2, minmax(0, 1fr))' }}
+        gap={6}
+        mb={6}
+      >
+        {/* Recent activity */}
+        <Box borderWidth="1px" borderRadius="12px" p={4}>
+          <Text fontSize="14px" fontWeight={600} color="#111723" mb={3}>
+            Recent activity
+          </Text>
+          {isLoadingLogs ? (
+            <Text fontSize="13px" color="#4A5565">Loading...</Text>
+          ) : logs.length === 0 ? (
+            <Text fontSize="13px" color="#4A5565">No recent activity.</Text>
+          ) : (
+            <Flex flexDirection="column" gap={2}>
+              {logs.map((log) => (
+                <ActivityLogRow key={log._id} log={log} entityNames={entityNames} />
+              ))}
+            </Flex>
+          )}
         </Box>
-      </Box>
+
+        {/* Recently created projects */}
+        <Box borderWidth="1px" borderRadius="12px" p={4}>
+          <Text fontSize="14px" fontWeight={600} color="#111723" mb={3}>
+            Recently created projects
+          </Text>
+          {recentProjects.length === 0 ? (
+            <Text fontSize="13px" color="#4A5565">No projects yet.</Text>
+          ) : (
+            <Flex flexDirection="column" gap={2}>
+              {recentProjects.map((p) => (
+                <RecentProjectRow key={p._id} project={p} />
+              ))}
+            </Flex>
+          )}
+        </Box>
+      </Grid>
 
       {/* Quick actions */}
       <Grid
@@ -260,12 +476,15 @@ export const AdminDashboard = () => {
   );
 };
 
+// ── Sub-components ──
+
 interface KpiCardProps {
   label: string;
-  value: number;
+  value: number | string;
+  color?: string;
 }
 
-const KpiCard = ({ label, value }: KpiCardProps) => (
+const KpiCard = ({ label, value, color }: KpiCardProps) => (
   <Box
     borderWidth="1px"
     borderRadius="12px"
@@ -278,9 +497,22 @@ const KpiCard = ({ label, value }: KpiCardProps) => (
     <Text fontSize="13px" color="#4A5565" mb={2}>
       {label}
     </Text>
-    <Text fontSize={{ base: '20px', md: '24px' }} fontWeight={600} color="#111723">
+    <Text
+      fontSize={{ base: '20px', md: '24px' }}
+      fontWeight={600}
+      color={color ?? '#111723'}
+    >
       {value}
     </Text>
+  </Box>
+);
+
+const ChartCard = ({ title, children }: { title: string; children: React.ReactNode }) => (
+  <Box borderWidth="1px" borderRadius="12px" p={4}>
+    <Text fontSize="14px" fontWeight={500} color="#111723" mb={2}>
+      {title}
+    </Text>
+    <Box h="260px">{children}</Box>
   </Box>
 );
 
@@ -290,29 +522,109 @@ interface QuickActionCardProps {
   href: string;
 }
 
-const QuickActionCard = ({ title, description, href }: QuickActionCardProps) => {
+const QuickActionCard = ({ title, description, href }: QuickActionCardProps) => (
+  <Box
+    borderWidth="1px"
+    borderRadius="12px"
+    p={4}
+    cursor="pointer"
+    onClick={() => {
+      window.location.href = href;
+    }}
+    _hover={{ bg: '#F5F5F5' }}
+  >
+    <Text fontSize="15px" fontWeight={500} color="#111723" mb={1}>
+      {title}
+    </Text>
+    <Text fontSize="13px" color="#4A5565">
+      {description}
+    </Text>
+  </Box>
+);
+
+const ActivityLogRow = ({
+  log,
+  entityNames,
+}: {
+  log: ActivityLog;
+  entityNames?: Record<string, string>;
+}) => {
+  const parts = friendlyLogParts(log, entityNames);
+  const timeAgo = formatTimeAgo(log.createdAt);
+
   return (
-    <Box
-      borderWidth="1px"
-      borderRadius="12px"
-      p={4}
-      cursor="pointer"
-      onClick={() => {
-        window.location.href = href;
-      }}
-      _hover={{ bg: '#F5F5F5' }}
+    <Flex
+      justifyContent="space-between"
+      alignItems="flex-start"
+      py={2}
+      borderBottomWidth="1px"
+      borderColor="#F0F0F0"
+      _last={{ borderBottomWidth: 0 }}
     >
-      <Text fontSize="15px" fontWeight={500} color="#111723" mb={1}>
-        {title}
+      <Box flex={1} mr={2}>
+        <Text fontSize="13px" color="#111723" lineClamp={2}>
+          {parts.before}
+          {parts.entity && (
+            <Text as="span" fontWeight={600}>{' '}{parts.entity}</Text>
+          )}
+          {parts.after && <>{parts.after}</>}
+        </Text>
+      </Box>
+      <Text fontSize="11px" color="#A0AEC0" whiteSpace="nowrap" mt="2px">
+        {timeAgo}
       </Text>
-      <Text fontSize="13px" color="#4A5565">
-        {description}
-      </Text>
-    </Box>
+    </Flex>
   );
 };
 
-function buildTransfersOverTime(transfers: TransfersListResponse['transfers']) {
+const RecentProjectRow = ({ project }: { project: ProjectApiResponse }) => {
+  const status: string = project.status ?? 'Unknown';
+  const statusColor =
+    status === 'Active'
+      ? '#6B8DE3'
+      : status === 'In Progress' || status === 'PENDING'
+        ? '#E8A838'
+        : status === 'Completed' || status === 'COMPLETED'
+          ? '#5CB882'
+          : status === 'On Hold' || status === 'PAUSED'
+            ? '#E07070'
+            : '#94A3B8';
+
+  return (
+    <Flex
+      justifyContent="space-between"
+      alignItems="center"
+      py={2}
+      borderBottomWidth="1px"
+      borderColor="#F0F0F0"
+      _last={{ borderBottomWidth: 0 }}
+    >
+      <Box flex={1} mr={2}>
+        <Text fontSize="13px" fontWeight={500} color="#111723" lineClamp={1}>
+          {project.projectName}
+        </Text>
+        <Text fontSize="12px" color="#718096">
+          {project.quantity ?? 0} units · {project.projectCode ?? project._id.slice(-6)}
+        </Text>
+      </Box>
+      <Box
+        px={2}
+        py={0.5}
+        borderRadius="6px"
+        bg={`${statusColor}15`}
+        flexShrink={0}
+      >
+        <Text fontSize="11px" fontWeight={500} color={statusColor}>
+          {status}
+        </Text>
+      </Box>
+    </Flex>
+  );
+};
+
+// ── Helpers ──
+
+function buildTransfersOverTime(transfers: TransferApiResponse[]) {
   const counts: Record<string, number> = {};
   transfers.forEach((t) => {
     const day = t.createdAt ? new Date(t.createdAt).toISOString().slice(0, 10) : 'Unknown';
@@ -323,3 +635,50 @@ function buildTransfersOverTime(transfers: TransfersListResponse['transfers']) {
     .map(([date, count]) => ({ date, count }));
 }
 
+function buildProjectsTrend(projects: ProjectApiResponse[]) {
+  const allDates = new Set<string>();
+  const createdCounts: Record<string, number> = {};
+  const completedCounts: Record<string, number> = {};
+
+  projects.forEach((p) => {
+    const createdDay = (p.createdAt ?? p.startDate)
+      ? new Date((p.createdAt ?? p.startDate)!).toISOString().slice(0, 10)
+      : null;
+    if (createdDay) {
+      createdCounts[createdDay] = (createdCounts[createdDay] ?? 0) + 1;
+      allDates.add(createdDay);
+    }
+
+    if ((p.status ?? '').toUpperCase() === 'COMPLETED') {
+      const completedDay = (p.updatedAt ?? p.createdAt)
+        ? new Date((p.updatedAt ?? p.createdAt)!).toISOString().slice(0, 10)
+        : null;
+      if (completedDay) {
+        completedCounts[completedDay] = (completedCounts[completedDay] ?? 0) + 1;
+        allDates.add(completedDay);
+      }
+    }
+  });
+
+  return [...allDates]
+    .sort()
+    .map((date) => ({
+      date,
+      Created: createdCounts[date] ?? 0,
+      Completed: completedCounts[date] ?? 0,
+    }));
+}
+
+function formatTimeAgo(dateStr: string): string {
+  const now = Date.now();
+  const then = new Date(dateStr).getTime();
+  const diffMs = now - then;
+  const mins = Math.floor(diffMs / 60000);
+  if (mins < 1) return 'just now';
+  if (mins < 60) return `${mins}m ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  if (days < 7) return `${days}d ago`;
+  return new Date(dateStr).toLocaleDateString();
+}

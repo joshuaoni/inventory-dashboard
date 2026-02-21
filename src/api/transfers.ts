@@ -158,6 +158,39 @@ export async function receiveTransfer(
   return response.json();
 }
 
+export interface RejectTransferResponse {
+  success: boolean;
+  transfer: TransferApiResponse;
+}
+
+export async function rejectTransfer(
+  transferId: string,
+  token?: string,
+  reason?: string
+): Promise<RejectTransferResponse> {
+  const headers: HeadersInit = {
+    'Content-Type': 'application/json',
+  };
+  const authToken = token || API_TOKEN;
+  if (authToken) {
+    headers['Authorization'] = `Bearer ${authToken}`;
+  }
+
+  const response = await fetch(`${API_BASE_URL}/api/transfers/${transferId}/reject`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(reason != null && reason !== '' ? { reason } : {}),
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(
+      errorData.error || errorData.message || `Failed to reject transfer: ${response.statusText}`
+    );
+  }
+  return response.json();
+}
+
 export async function fetchTransfersByProject(
   projectId: string,
   token?: string
@@ -207,4 +240,28 @@ export function isTransferAwaitingApproval(transfer: TransferApiResponse): boole
   if (typeof t.isPendingTransfer === 'boolean') return t.isPendingTransfer;
 
   return false;
+}
+
+/** Display name for transfer project */
+export function getTransferProjectName(t: TransferApiResponse): string {
+  const p = t.project;
+  if (typeof p === 'object' && p?.projectName) return p.projectName;
+  if (typeof p === 'object' && p?.projectCode) return p.projectCode;
+  return typeof p === 'string' ? p : '—';
+}
+
+/** Display name for station ref */
+export function getTransferStationName(s: string | TransferStationRef | undefined): string {
+  if (!s) return '—';
+  if (typeof s === 'object' && s?.name) return s.name;
+  return typeof s === 'string' ? s : '—';
+}
+
+/** Display name for transfer creator */
+export function getTransferCreatedByName(t: TransferApiResponse): string {
+  const u = t.createdBy;
+  if (!u) return '—';
+  if (typeof u === 'string') return u;
+  const parts = [u.firstName, u.lastName].filter(Boolean);
+  return parts.length > 0 ? parts.join(' ') : '—';
 }

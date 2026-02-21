@@ -46,6 +46,7 @@ export interface WorkstationData {
   location?: string;
   description?: string;
   category?: string;
+  teamLeadId?: string;
 }
 
 // Map API response to WorkstationData format
@@ -72,6 +73,11 @@ const mapApiStationToWorkstation = (
     location: apiStation.location,
     description: apiStation.description,
     category: apiStation.category,
+    teamLeadId: typeof apiStation.teamLead === 'object' && apiStation.teamLead
+      ? apiStation.teamLead._id
+      : typeof apiStation.teamLead === 'string'
+        ? apiStation.teamLead
+        : undefined,
   };
 };
 
@@ -144,24 +150,16 @@ export const useWorkstationStore = create<WorkstationStore>((set) => ({
         const transfersActivity = transfersActivityMap.get(stationId);
         const workstation = mapApiStationToWorkstation(station, activityData);
 
-        // Override with transfer-based counts if available
+        // Prefer transfer-based counts (matches workstation detail page: Incoming / In Progress / Transferred).
+        // When transfer-based API is missing (e.g. 404 in local dev), fall back to aggregated activity so numbers still show.
         if (transfersActivity) {
-          workstation.incoming = transfersActivity.counts.incoming || 0;
-          workstation.inProgress = transfersActivity.counts.inProgress || 0;
-          workstation.completed = transfersActivity.counts.completed || 0;
-          console.log(`Station ${station.name} (${stationId}):`, {
-            incoming: workstation.incoming,
-            inProgress: workstation.inProgress,
-            completed: workstation.completed,
-          });
+          workstation.incoming = transfersActivity.counts.incoming ?? 0;
+          workstation.inProgress = transfersActivity.counts.inProgress ?? 0;
+          workstation.completed = transfersActivity.counts.completed ?? 0;
         } else {
-          // If no transfer-based data, set to 0
           workstation.incoming = 0;
-          workstation.inProgress = workstation.inProgress || 0;
-          workstation.completed = workstation.completed || 0;
-          console.warn(
-            `No transfer activity data for station ${station.name} (${stationId})`
-          );
+          workstation.inProgress = workstation.inProgress ?? 0;
+          workstation.completed = workstation.completed ?? 0;
         }
 
         return workstation;

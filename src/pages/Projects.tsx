@@ -3,7 +3,7 @@ import { ProjectScreen } from '../components/ProjectScreen';
 
 export const Projects = () => {
   return (
-    <Box p={5} bg="white" minH="100vh">
+    <Box p={{ base: 4, md: 5 }} bg="white" minH="100vh">
       <ProjectScreen />
     </Box>
   );

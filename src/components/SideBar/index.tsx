@@ -184,7 +184,7 @@ export const SideBar = ({ isMobile = false }: SideBarProps) => {
             // Admin/Manager view: Workstations and All projects as expandable submenus
             <>
               {/* Dashboard (ADMIN only) */}
-              {/* {isAdmin && (
+              {isAdmin && (
                 <Box mb={5}>
                   <Flex
                     gap={3}
@@ -196,13 +196,13 @@ export const SideBar = ({ isMobile = false }: SideBarProps) => {
                     <Image src={projectsIcon} alt="Dashboard" />
                     <Text
                       fontWeight={location.pathname === '/dashboard' ? 600 : 500}
-                      color="#4A5565"
+                      color={location.pathname === '/dashboard' ? '#111723' : '#4A5565'}
                     >
                       Dashboard
                     </Text>
                   </Flex>
                 </Box>
-              )} */}
+              )}
 
               {/* Workstations - expandable with workstation subitems */}
               <Box>
