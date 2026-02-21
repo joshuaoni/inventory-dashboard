@@ -98,7 +98,7 @@ export const ActivityLogsPage = () => {
       ),
     },
     {
-      key: 'activity',
+      key: 'action',
       label: 'Activity',
       width: '360px',
       render: (item) => {

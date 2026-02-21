@@ -319,7 +319,7 @@ export const AdminDashboard = () => {
                 dataKey="value"
                 nameKey="name"
                 label={({ name, percent }) =>
-                  `${name} ${(percent * 100).toFixed(0)}%`
+                  `${name} ${((percent ?? 0) * 100).toFixed(0)}%`
                 }
                 labelLine={false}
                 fontSize={11}
@@ -578,7 +578,7 @@ const ActivityLogRow = ({
 };
 
 const RecentProjectRow = ({ project }: { project: ProjectApiResponse }) => {
-  const status = project.status ?? 'Unknown';
+  const status: string = project.status ?? 'Unknown';
   const statusColor =
     status === 'Active'
       ? '#6B8DE3'
