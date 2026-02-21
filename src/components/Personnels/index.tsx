@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Box, Flex, Text, useMediaQuery } from '@chakra-ui/react';
 import { Meta4ERPInputField } from '../ui/Meta4ERPInputField';
 import searchIcon from '../../assets/icons/search.svg';
@@ -10,6 +10,7 @@ import {
 import { LoadingScreen } from '../LoadingScreen';
 import { usePersonnelStore, type Personnel } from '../../store/personnelStore';
 import { useAuthStore } from '../../store/authStore';
+import { useWorkstationStore } from '../../store/workstationStore';
 import { PersonnelActionsMenu } from './PersonnelActionsMenu';
 
 // 3-dots menu icon component
@@ -27,13 +28,29 @@ const ThreeDotsIcon = () => (
   </svg>
 );
 
-const getColumns = (currentUserId?: string): TableColumn<Personnel>[] => [
+const TeamLeadBadge = () => (
+  <Box
+    as="span"
+    px={2}
+    py={0.5}
+    borderRadius="999px"
+    bg="#FEF3C7"
+    color="#92400E"
+    fontSize="12px"
+    fontWeight={600}
+  >
+    Team Lead
+  </Box>
+);
+
+const getColumns = (currentUserId?: string, teamLeadIds?: Set<string>): TableColumn<Personnel>[] => [
   {
     key: 'name',
     label: 'Name',
     render: (item) => {
       const isYou = !!currentUserId && item.id === currentUserId;
       const isAdmin = item.role === 'ADMIN';
+      const isTeamLead = teamLeadIds?.has(item.id) ?? false;
       return (
         <Flex alignItems="center" gap={2} flexWrap="wrap">
           <Text>{item.name}</Text>
@@ -52,6 +69,7 @@ const getColumns = (currentUserId?: string): TableColumn<Personnel>[] => [
               Admin
             </Box>
           )}
+          {isTeamLead && <TeamLeadBadge />}
           {isYou && (
             <Box
               as="span"
@@ -105,8 +123,17 @@ export const Personnels = () => {
   const token = useAuthStore((s) => s.token);
   const currentUserProfile = useAuthStore((s) => s.currentUserProfile);
   const currentUserId = currentUserProfile?._id;
+  const { workstations } = useWorkstationStore();
   const [search, setSearch] = useState('');
   const [isMobile] = useMediaQuery(['(max-width: 768px)']);
+
+  const teamLeadIds = useMemo(() => {
+    const ids = new Set<string>();
+    workstations.forEach((ws) => {
+      if (ws.teamLeadId) ids.add(ws.teamLeadId);
+    });
+    return ids;
+  }, [workstations]);
 
   useEffect(() => {
     if (token) fetchPersonnels(token);
@@ -197,6 +224,7 @@ export const Personnels = () => {
             {displayPersonnels.map((item) => {
               const isYou = !!currentUserId && item.id === currentUserId;
               const isAdmin = item.role === 'ADMIN';
+              const isTeamLead = teamLeadIds.has(item.id);
               return (
                 <Box
                   key={item.id}
@@ -225,6 +253,20 @@ export const Personnels = () => {
                             textTransform="uppercase"
                           >
                             Admin
+                          </Box>
+                        )}
+                        {isTeamLead && (
+                          <Box
+                            as="span"
+                            px={2}
+                            py={0.5}
+                            borderRadius="999px"
+                            bg="#FEF3C7"
+                            color="#92400E"
+                            fontSize="11px"
+                            fontWeight={600}
+                          >
+                            Team Lead
                           </Box>
                         )}
                         {isYou && (
@@ -272,7 +314,7 @@ export const Personnels = () => {
         ) : (
           <Meta4ERPTable
             data={displayPersonnels}
-            columns={getColumns(currentUserId)}
+            columns={getColumns(currentUserId, teamLeadIds)}
             showCheckboxes={true}
             onSelectionChange={handleSelectionChange}
             actions={actions}
