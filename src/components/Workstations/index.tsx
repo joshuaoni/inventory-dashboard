@@ -51,14 +51,9 @@ const getColumns = (navigate: (path: string) => void): TableColumn<WorkstationDa
     render: (item) => item.completed ?? 0,
   },
   {
-    key: 'adminRole',
-    label: 'Admin Role',
-    render: (item) => item.adminRole || 'Station',
-  },
-  {
-    key: 'adminName',
-    label: 'Admin Name',
-    render: (item) => item.adminName || 'N/A',
+    key: 'teamLeadName',
+    label: 'Team Lead',
+    render: (item) => item.teamLeadName || '—',
   },
 ];
 
@@ -254,7 +249,7 @@ export const Workstations = () => {
             data={filteredWorkstations}
             columns={getColumns(navigate)}
             idKey="id"
-            pageSize={25}
+            pageSize={10}
             onRowClick={(item) => navigate(`/workstation/${item.id}`)}
           />
         </Box>

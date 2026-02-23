@@ -39,18 +39,18 @@ function buildOverviewTimeline(
   const firstStationName =
     project.workstations?.[0]?.name ?? 'Starting station';
 
-  if (project.createdDate || project.dateStarted) {
-    const createdAt = project.dateStarted ?? project.createdDate ?? '';
+  const projectCreatedAt = project.rawCreatedAt ?? project.dateStarted ?? project.createdDate ?? '';
+  if (projectCreatedAt) {
     const createdBy = project.createdBy ?? '';
     const title = createdBy
       ? `Project created by ${createdBy}`
       : 'Project created';
     items.push({
       title,
-      time: formatDateWithTime(createdAt),
+      time: formatDateWithTime(projectCreatedAt),
       note: `Project started with ${project.quantity ?? 0} units at ${firstStationName}.`,
       stationNames: [firstStationName],
-      createdAt,
+      createdAt: projectCreatedAt,
     });
   }
 

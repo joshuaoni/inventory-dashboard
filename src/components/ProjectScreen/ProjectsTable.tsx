@@ -249,7 +249,7 @@ export const ProjectsTable = ({ data }: ProjectsTableProps) => {
         showCheckboxes
         onSelectionChange={handleSelectionChange}
         onRowClick={(item) => navigate(`/projects/${item.id}`)}
-        pageSize={25}
+        pageSize={10}
       />
       )}
 

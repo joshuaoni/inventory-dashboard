@@ -47,6 +47,7 @@ export interface WorkstationData {
   description?: string;
   category?: string;
   teamLeadId?: string;
+  teamLeadName?: string;
 }
 
 // Map API response to WorkstationData format
@@ -78,6 +79,9 @@ const mapApiStationToWorkstation = (
       : typeof apiStation.teamLead === 'string'
         ? apiStation.teamLead
         : undefined,
+    teamLeadName: typeof apiStation.teamLead === 'object' && apiStation.teamLead
+      ? `${apiStation.teamLead.firstName ?? ''} ${apiStation.teamLead.lastName ?? ''}`.trim() || undefined
+      : undefined,
   };
 };
 

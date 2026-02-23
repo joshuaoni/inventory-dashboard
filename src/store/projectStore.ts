@@ -31,6 +31,7 @@ export interface Project {
   confirmationDate?: string;
   currentStage?: string;
   createdBy?: string; // Display name of user who created the project
+  rawCreatedAt?: string; // ISO timestamp of actual creation for correct timeline ordering
 }
 
 // Map API response to Project format
@@ -126,6 +127,7 @@ export const mapApiProjectToProject = (apiProject: ProjectApiResponse): Project 
       ? formatDateTimeShort(apiProject.createdAt)
       : undefined,
     currentStage: '1st stage of production', // Default, can be calculated based on stations
+    rawCreatedAt: apiProject.createdAt,
   };
 };
 
@@ -370,7 +372,13 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
         projectsArray = response.data;
       }
 
-      // Map API projects to our Project format
+      // Ensure newest-first ordering before mapping
+      projectsArray.sort((a, b) => {
+        const dateA = new Date(a.createdAt ?? 0).getTime();
+        const dateB = new Date(b.createdAt ?? 0).getTime();
+        return dateB - dateA;
+      });
+
       const mappedProjects = projectsArray.map(mapApiProjectToProject);
 
       set({ projects: mappedProjects, isLoadingProjects: false });

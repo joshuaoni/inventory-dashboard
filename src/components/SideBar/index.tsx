@@ -171,9 +171,16 @@ export const SideBar = ({ isMobile = false }: SideBarProps) => {
                     cursor="pointer"
                     onClick={() => navigate('/transfer-orders')}
                     _hover={{ opacity: 0.7 }}
+                    bg={location.pathname === '/transfer-orders' ? '#F5F5F5' : undefined}
+                    py={2}
+                    px={2}
+                    borderRadius={5}
                   >
                     <Image src={projectsIcon} alt="Pending transfers" />
-                    <Text fontWeight={500} color="#4A5565">
+                    <Text
+                      fontWeight={location.pathname === '/transfer-orders' ? 600 : 500}
+                      color={location.pathname === '/transfer-orders' ? '#111723' : '#4A5565'}
+                    >
                       Pending transfers
                     </Text>
                   </Flex>
@@ -192,6 +199,10 @@ export const SideBar = ({ isMobile = false }: SideBarProps) => {
                     cursor="pointer"
                     onClick={() => navigate('/dashboard')}
                     _hover={{ opacity: 0.7 }}
+                    bg={location.pathname === '/dashboard' ? '#F5F5F5' : undefined}
+                    py={2}
+                    px={2}
+                    borderRadius={5}
                   >
                     <Image src={projectsIcon} alt="Dashboard" />
                     <Text
@@ -221,8 +232,8 @@ export const SideBar = ({ isMobile = false }: SideBarProps) => {
                     pr={2}
                   >
                     <Text
-                      fontWeight={activeWorkstationId ? 600 : 500}
-                      color="#4A5565"
+                      fontWeight={activeWorkstationId || location.pathname === '/workstations' ? 600 : 500}
+                      color={activeWorkstationId || location.pathname === '/workstations' ? '#111723' : '#4A5565'}
                     >
                       Workstations
                     </Text>
@@ -299,8 +310,8 @@ export const SideBar = ({ isMobile = false }: SideBarProps) => {
                     pr={2}
                   >
                     <Text
-                      fontWeight={activeProjectId ? 600 : 500}
-                      color="#4A5565"
+                      fontWeight={activeProjectId || location.pathname === '/projects' ? 600 : 500}
+                      color={activeProjectId || location.pathname === '/projects' ? '#111723' : '#4A5565'}
                     >
                       All projects
                     </Text>
@@ -364,9 +375,16 @@ export const SideBar = ({ isMobile = false }: SideBarProps) => {
                   cursor="pointer"
                   onClick={() => navigate('/transfer-orders')}
                   _hover={{ opacity: 0.7 }}
+                  bg={location.pathname === '/transfer-orders' ? '#F5F5F5' : undefined}
+                  py={2}
+                  px={2}
+                  borderRadius={5}
                 >
                   <Image src={projectsIcon} alt="Pending transfers" />
-                  <Text fontWeight={500} color="#4A5565">
+                  <Text
+                    fontWeight={location.pathname === '/transfer-orders' ? 600 : 500}
+                    color={location.pathname === '/transfer-orders' ? '#111723' : '#4A5565'}
+                  >
                     Pending transfers
                   </Text>
                 </Flex>
@@ -382,9 +400,16 @@ export const SideBar = ({ isMobile = false }: SideBarProps) => {
                       cursor="pointer"
                       onClick={() => navigate('/personnels')}
                       _hover={{ opacity: 0.7 }}
+                      bg={location.pathname === '/personnels' ? '#F5F5F5' : undefined}
+                      py={2}
+                      px={2}
+                      borderRadius={5}
                     >
                       <Image src={personnelIcon} alt="Personnel" />
-                      <Text fontWeight={500} color="#4A5565">
+                      <Text
+                        fontWeight={location.pathname === '/personnels' ? 600 : 500}
+                        color={location.pathname === '/personnels' ? '#111723' : '#4A5565'}
+                      >
                         Personnel
                       </Text>
                     </Flex>
@@ -397,9 +422,16 @@ export const SideBar = ({ isMobile = false }: SideBarProps) => {
                       cursor="pointer"
                       onClick={() => navigate('/activity-logs')}
                       _hover={{ opacity: 0.7 }}
+                      bg={location.pathname === '/activity-logs' ? '#F5F5F5' : undefined}
+                      py={2}
+                      px={2}
+                      borderRadius={5}
                     >
                       <Image src={projectsIcon} alt="Activity Logs" />
-                      <Text fontWeight={500} color="#4A5565">
+                      <Text
+                        fontWeight={location.pathname === '/activity-logs' ? 600 : 500}
+                        color={location.pathname === '/activity-logs' ? '#111723' : '#4A5565'}
+                      >
                         Activity logs
                       </Text>
                     </Flex>
