@@ -25,7 +25,7 @@ export interface Meta4ERPTableProps<T> {
   onSelectionChange?: (selectedIds: string[]) => void;
   idKey?: keyof T;
   onRowClick?: (item: T) => void;
-  /** When set, enables client-side pagination with this page size */
+  /** Client-side pagination page size. Defaults to 10. Set 0 to disable. */
   pageSize?: number;
 }
 
@@ -42,7 +42,7 @@ export function Meta4ERPTable<T extends object>({
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [currentPage, setCurrentPage] = useState(1);
 
-  const pageSize = pageSizeProp ?? 0;
+  const pageSize = pageSizeProp ?? 10;
   const totalItems = data.length;
   const totalPages = pageSize > 0 ? Math.max(1, Math.ceil(totalItems / pageSize)) : 1;
   const safePage = Math.min(Math.max(1, currentPage), totalPages);
@@ -264,36 +264,54 @@ export function Meta4ERPTable<T extends object>({
 
       {pageSize > 0 && totalItems > pageSize && (
         <Flex
-          mt={4}
           justifyContent="space-between"
           alignItems="center"
           flexWrap="wrap"
           gap={3}
-          px={2}
-          py={2}
+          px={4}
+          py={3}
           borderTop="1px solid #E5E5E5"
         >
-          <Text fontSize="14px" color="#4A5565">
+          <Text fontSize="13px" color="#4A5565">
             Showing {(safePage - 1) * pageSize + 1}–
             {Math.min(safePage * pageSize, totalItems)} of {totalItems}
           </Text>
-          <Flex gap={2} alignItems="center">
-            <Text fontSize="14px" color="#4A5565" mr={2}>
-              Page {safePage} of {totalPages}
-            </Text>
+          <Flex gap={1} alignItems="center">
             <Button
-              size="sm"
-              variant="outline"
+              size="xs"
+              variant="ghost"
               disabled={safePage <= 1}
               onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+              color="#4A5565"
+              fontSize="13px"
+              _hover={{ bg: '#F3F4F6' }}
             >
               Previous
             </Button>
+            {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
+              <Button
+                key={page}
+                size="xs"
+                variant={page === safePage ? 'solid' : 'ghost'}
+                onClick={() => setCurrentPage(page)}
+                bg={page === safePage ? '#111723' : 'transparent'}
+                color={page === safePage ? 'white' : '#4A5565'}
+                _hover={{ bg: page === safePage ? '#111723' : '#F3F4F6' }}
+                borderRadius="6px"
+                minW="28px"
+                fontSize="13px"
+              >
+                {page}
+              </Button>
+            ))}
             <Button
-              size="sm"
-              variant="outline"
+              size="xs"
+              variant="ghost"
               disabled={safePage >= totalPages}
               onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+              color="#4A5565"
+              fontSize="13px"
+              _hover={{ bg: '#F3F4F6' }}
             >
               Next
             </Button>

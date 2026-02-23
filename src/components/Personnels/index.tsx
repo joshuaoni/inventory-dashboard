@@ -318,7 +318,7 @@ export const Personnels = () => {
             showCheckboxes={true}
             onSelectionChange={handleSelectionChange}
             actions={actions}
-            pageSize={25}
+            pageSize={10}
             onRowClick={() => {}}
           />
         )}

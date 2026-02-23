@@ -368,7 +368,7 @@ export const WorkstationProjectsTable = ({
         showCheckboxes={!isStaff} // Hide checkboxes for staff
         onSelectionChange={handleSelectionChange}
         actions={actions}
-        pageSize={25}
+        pageSize={10}
         onRowClick={(item) => {
           // For workstation projects, clicking the row should navigate to the project overview
           console.log(

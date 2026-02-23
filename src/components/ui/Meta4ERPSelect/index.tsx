@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import {
   Box,
+  Flex,
   Text,
   Portal,
   Select,
@@ -60,12 +61,25 @@ export const Meta4ERPSelect = ({
     });
   }, [value, multiple, options]);
 
+  const allSelected = multiple && Array.isArray(value) && value.length === options.length;
+
   const handleChange = (details: { value: string[] }) => {
     if (!onChange) return;
     if (multiple) {
       onChange(details.value);
     } else {
       onChange(details.value[0]);
+    }
+  };
+
+  const handleToggleAll = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!onChange) return;
+    if (allSelected) {
+      onChange([]);
+    } else {
+      onChange(options.map((o) => o.value));
     }
   };
 
@@ -101,6 +115,41 @@ export const Meta4ERPSelect = ({
         <Portal>
           <Select.Positioner>
             <Select.Content bg="white" color="#111723">
+              {multiple && options.length > 1 && (
+                <Flex
+                  px={3}
+                  py={2}
+                  cursor="pointer"
+                  _hover={{ bg: '#F3F4F6' }}
+                  borderBottom="1px solid #E5E5E5"
+                  onClick={handleToggleAll}
+                  alignItems="center"
+                  gap={2}
+                  userSelect="none"
+                >
+                  <Box
+                    w="16px"
+                    h="16px"
+                    borderRadius="3px"
+                    border="1.5px solid"
+                    borderColor={allSelected ? '#111723' : '#D1D5DC'}
+                    bg={allSelected ? '#111723' : 'white'}
+                    display="flex"
+                    alignItems="center"
+                    justifyContent="center"
+                    flexShrink={0}
+                  >
+                    {allSelected && (
+                      <Text color="white" fontSize="10px" lineHeight="1" fontWeight={700}>
+                        ✓
+                      </Text>
+                    )}
+                  </Box>
+                  <Text fontSize="sm" fontWeight={500} color="#111723">
+                    {allSelected ? 'Deselect all' : 'Select all'}
+                  </Text>
+                </Flex>
+              )}
               {grouped && categories
                 ? categories.map(([category, items]) => (
                     <Select.ItemGroup key={category}>
