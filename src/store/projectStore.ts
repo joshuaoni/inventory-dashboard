@@ -59,7 +59,7 @@ export const mapApiProjectToProject = (apiProject: ProjectApiResponse): Project 
             quantity,
           };
         })
-        .filter((ws) => ws.name) // Filter out stations without names (shouldn't happen, but safety check)
+        .filter((ws) => ws.name)
     : [];
 
   // Prefer backend-provided project code when available; otherwise fall back

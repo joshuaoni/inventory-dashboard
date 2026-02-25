@@ -1,4 +1,4 @@
-import { Box, Button, Flex, Text } from '@chakra-ui/react';
+import { Box, Button, Flex, Image, Text } from '@chakra-ui/react';
 import { useState } from 'react';
 import type { Project } from '../../store/projectStore';
 import { useProjectStore } from '../../store';
@@ -6,6 +6,7 @@ import { useAuthStore } from '../../store/authStore';
 import { useQueryClient } from '@tanstack/react-query';
 import { startProjectAtStation } from '../../api/projects';
 import { receiveTransfer, type TransferApiResponse } from '../../api/transfers';
+// import startIcon from '../../assets/icons/play-icon.svg';
 
 interface IncomingBoxProps {
   project: Project;
@@ -18,9 +19,7 @@ export const IncomingBox = ({
   workstationId,
   incomingTransfers,
 }: IncomingBoxProps) => {
-  const {
-    openSuccessPopup,
-  } = useProjectStore();
+  const { openSuccessPopup } = useProjectStore();
   const token = useAuthStore((s) => s.token);
   const queryClient = useQueryClient();
   const [isLoading, setIsLoading] = useState(false);
@@ -43,7 +42,11 @@ export const IncomingBox = ({
     // Case 1: No incoming transfers at this station for this project → "start job" without transfer
     if (incomingForProjectAtStation.length === 0) {
       try {
-        await startProjectAtStation(project.id, workstationId, token ?? undefined);
+        await startProjectAtStation(
+          project.id,
+          workstationId,
+          token ?? undefined
+        );
         queryClient.invalidateQueries({ queryKey: ['transfers'] });
         queryClient.invalidateQueries({ queryKey: ['transfersToStation'] });
         queryClient.invalidateQueries({ queryKey: ['transfersFromStation'] });

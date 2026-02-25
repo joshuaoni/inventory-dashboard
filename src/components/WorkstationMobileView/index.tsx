@@ -91,7 +91,7 @@ export const WorkstationMobileView = ({
     }
     if (activeTab === 'In Progress') {
       return filteredInProgress.map((p) => (
-        <InProgressBox key={p.id} project={p} />
+        <InProgressBox key={p.id} project={p} workstationId={workstationId} />
       ));
     }
     return filteredTransferred.map((p) => (

@@ -31,7 +31,6 @@ import { LoadingScreen } from '../components/LoadingScreen';
 
 const STATUS_COLORS: Record<string, string> = {
   Pending: '#E8A838',
-  'In Transit': '#6B8DE3',
   Approved: '#5CB882',
   Received: '#5BAFA6',
   Rejected: '#E07070',
@@ -40,7 +39,6 @@ const STATUS_COLORS: Record<string, string> = {
 
 const TRANSFER_STATUS_LABELS: Record<string, string> = {
   PENDING: 'Pending',
-  IN_TRANSIT: 'In Transit',
   COMPLETED: 'Approved',
   RECEIVED: 'Received',
   REJECTED: 'Rejected',
@@ -123,9 +121,13 @@ export const AdminDashboard = () => {
   const pausedProjects = allProjects.filter(
     (p) => (p.status ?? '').toUpperCase() === 'PAUSED'
   ).length;
-  const pendingTransfers = transfers.filter(
-    (t) => t.status === 'PENDING' || t.status === 'IN_TRANSIT' || t.status === 'PAUSED'
-  ).length;
+  const pendingTransfers = transfers.filter((t) => {
+    if (t.status !== 'PENDING') return false;
+    const fromId = typeof t.fromStation === 'string' ? t.fromStation : t.fromStation?._id;
+    const toId = typeof t.toStation === 'string' ? t.toStation : t.toStation?._id;
+    if (fromId && toId && fromId === toId) return false;
+    return true;
+  }).length;
   const totalWorkstations = workstations.length;
   const totalPersonnel = users.length;
 
@@ -184,7 +186,8 @@ export const AdminDashboard = () => {
   const transferStatusData = useMemo(() => {
     const counters: Record<string, number> = {};
     transfers.forEach((t) => {
-      const label = TRANSFER_STATUS_LABELS[t.status] ?? t.status;
+      const status = t.status === 'IN_TRANSIT' ? 'PENDING' : t.status;
+      const label = TRANSFER_STATUS_LABELS[status] ?? status;
       counters[label] = (counters[label] ?? 0) + 1;
     });
     return Object.entries(counters).map(([name, value]) => ({ name, value }));
