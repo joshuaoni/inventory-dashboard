@@ -31,6 +31,7 @@ export interface Project {
   confirmationDate?: string;
   currentStage?: string;
   createdBy?: string; // Display name of user who created the project
+  rawCreatedAt?: string; // ISO timestamp of actual creation for correct timeline ordering
 }
 
 // Map API response to Project format
@@ -42,11 +43,11 @@ export const mapApiProjectToProject = (apiProject: ProjectApiResponse): Project 
           const stationId =
             typeof station.station === 'string'
               ? station.station
-              : station.station?._id || '';
+              : String(station.station?._id ?? '');
           const stationName =
-            typeof station.station === 'string'
-              ? ''
-              : station.station?.name || '';
+            typeof station.station === 'object' && station.station !== null && 'name' in station.station
+              ? String((station.station as { name?: string }).name ?? '')
+              : '';
           // Use quantity from API if available (backend now calculates it)
           const quantity =
             (station as any).quantity !== undefined
@@ -54,11 +55,11 @@ export const mapApiProjectToProject = (apiProject: ProjectApiResponse): Project 
               : 0;
           return {
             id: stationId,
-            name: stationName,
+            name: stationName || 'Unknown Station',
             quantity,
           };
         })
-        .filter((ws) => ws.name) // Filter out stations without names (shouldn't happen, but safety check)
+        .filter((ws) => ws.id) // Keep all stations with valid id; show "Unknown Station" if name missing
     : [];
 
   // Prefer backend-provided project code when available; otherwise fall back
@@ -126,6 +127,7 @@ export const mapApiProjectToProject = (apiProject: ProjectApiResponse): Project 
       ? formatDateTimeShort(apiProject.createdAt)
       : undefined,
     currentStage: '1st stage of production', // Default, can be calculated based on stations
+    rawCreatedAt: apiProject.createdAt,
   };
 };
 
@@ -370,7 +372,13 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
         projectsArray = response.data;
       }
 
-      // Map API projects to our Project format
+      // Ensure newest-first ordering before mapping
+      projectsArray.sort((a, b) => {
+        const dateA = new Date(a.createdAt ?? 0).getTime();
+        const dateB = new Date(b.createdAt ?? 0).getTime();
+        return dateB - dateA;
+      });
+
       const mappedProjects = projectsArray.map(mapApiProjectToProject);
 
       set({ projects: mappedProjects, isLoadingProjects: false });

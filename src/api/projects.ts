@@ -22,6 +22,12 @@ export interface ProjectApiResponse {
   createdAt?: string;
   updatedAt?: string;
   createdBy?: string | { _id: string; firstName?: string; lastName?: string };
+  pauseRequest?: {
+    requestedBy: { _id: string; firstName?: string; lastName?: string; email?: string } | string;
+    requestedAt: string;
+    stationId?: { _id: string; name?: string } | string;
+    reason?: string;
+  };
 }
 
 export interface ProjectsApiResponse {
@@ -50,7 +56,9 @@ export interface CreateProjectResponse {
   data?: ProjectApiResponse;
 }
 
-export async function fetchAllProjects(token?: string): Promise<ProjectsApiResponse> {
+export async function fetchAllProjects(
+  token?: string
+): Promise<ProjectsApiResponse> {
   const headers: HeadersInit = {
     'Content-Type': 'application/json',
   };
@@ -294,5 +302,104 @@ export async function fetchProjectsByStation(
     );
   }
 
+  return response.json();
+}
+
+// ── Pause project endpoints ──
+
+export interface PauseProjectResponse {
+  success: boolean;
+  message?: string;
+  project?: ProjectApiResponse;
+}
+
+export async function requestPauseProject(
+  projectId: string,
+  stationId: string,
+  reason?: string,
+  token?: string
+): Promise<PauseProjectResponse> {
+  const headers: HeadersInit = { 'Content-Type': 'application/json' };
+  const authToken = token || API_TOKEN;
+  if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+
+  const response = await fetch(
+    `${API_BASE_URL}/api/projects/${projectId}/request-pause`,
+    {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ stationId, reason: reason || undefined }),
+    }
+  );
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(errorData.message || 'Failed to request pause');
+  }
+  return response.json();
+}
+
+export async function approvePauseProject(
+  projectId: string,
+  token?: string
+): Promise<PauseProjectResponse> {
+  const headers: HeadersInit = { 'Content-Type': 'application/json' };
+  const authToken = token || API_TOKEN;
+  if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+
+  const response = await fetch(
+    `${API_BASE_URL}/api/projects/${projectId}/approve-pause`,
+    { method: 'POST', headers }
+  );
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(errorData.message || 'Failed to approve pause');
+  }
+  return response.json();
+}
+
+export async function resumeProject(
+  projectId: string,
+  token?: string
+): Promise<PauseProjectResponse> {
+  const headers: HeadersInit = { 'Content-Type': 'application/json' };
+  const authToken = token || API_TOKEN;
+  if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+
+  const response = await fetch(
+    `${API_BASE_URL}/api/projects/${projectId}/resume`,
+    { method: 'POST', headers }
+  );
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(errorData.message || 'Failed to resume project');
+  }
+  return response.json();
+}
+
+export async function rejectPauseProject(
+  projectId: string,
+  reason?: string,
+  token?: string
+): Promise<PauseProjectResponse> {
+  const headers: HeadersInit = { 'Content-Type': 'application/json' };
+  const authToken = token || API_TOKEN;
+  if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+
+  const response = await fetch(
+    `${API_BASE_URL}/api/projects/${projectId}/reject-pause`,
+    {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ reason: reason || undefined }),
+    }
+  );
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(errorData.message || 'Failed to reject pause');
+  }
   return response.json();
 }

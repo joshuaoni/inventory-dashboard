@@ -273,6 +273,7 @@ export interface StationActivityByTransfersItem {
   counts: {
     incoming: number;
     inProgress: number;
+    paused?: number;
     completed: number;
   };
   totals: {

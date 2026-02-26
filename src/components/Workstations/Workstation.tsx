@@ -9,11 +9,11 @@ interface WorkstationProps {
 export const Workstation = ({ workstation }: WorkstationProps) => {
   const navigate = useNavigate();
 
-  // Use transfer-based counts (incoming, inProgress, completed)
+  // Use transfer-based counts: Incoming, In Progress, Paused (only projects in pipeline at this station)
   const projectCounts = {
     incoming: workstation.incoming ?? 0,
     inProgress: workstation.inProgress ?? 0,
-    transferred: workstation.completed ?? 0,
+    paused: workstation.onHold ?? 0,
   };
 
   return (
@@ -51,22 +51,22 @@ export const Workstation = ({ workstation }: WorkstationProps) => {
             In Progress
           </Text>
           <Text fontSize="14px" color="#111723" mb={1}>
-            Transferred
+            Paused
           </Text>
         </Box>
         <Box color="#4A5565" fontSize="14px">
           <Text mb={1}>{projectCounts.incoming}</Text>
           <Text mb={1}>{projectCounts.inProgress}</Text>
-          <Text mb={1}>{projectCounts.transferred}</Text>
+          <Text mb={1}>{projectCounts.paused}</Text>
         </Box>
       </Flex>
 
       <Box mt={3} pt={3} borderTop="1px solid #E5E5E5">
         <Text fontSize="14px" color="#111723" mb={1}>
-          {workstation.adminRole || 'Station'}
+          Team Lead
         </Text>
         <Text color="#4A5565" fontSize="14px" fontWeight={500}>
-          {workstation.adminName || 'N/A'}
+          {workstation.teamLeadName || '—'}
         </Text>
       </Box>
     </Box>
