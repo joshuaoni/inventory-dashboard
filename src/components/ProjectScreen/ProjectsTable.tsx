@@ -1,17 +1,37 @@
-import { Box, Flex, Text, useMediaQuery } from '@chakra-ui/react';
+import { Box, Flex, Text, useMediaQuery, Button, Textarea, Portal } from '@chakra-ui/react';
 import { useNavigate } from 'react-router-dom';
-import { Meta4ERPTable, type TableColumn } from '../ui/Meta4ERPTable';
+import { useQueryClient } from '@tanstack/react-query';
+import { Meta4ERPTable, type TableColumn, type TableAction } from '../ui/Meta4ERPTable';
 import type { Project } from '../../store/projectStore';
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { Meta4ERPInputField } from '../ui/Meta4ERPInputField';
 import { Meta4ERPButton } from '../ui/Meta4ERPButton';
 import { useProjectStore } from '../../store';
 import { useAuthStore } from '../../store/authStore';
 import { Checkbox } from '@chakra-ui/react';
+import { resumeProject, requestPauseProject } from '../../api/projects';
 
 interface ProjectsTableProps {
   data: Project[];
 }
+
+const ThreeDotsIcon = () => (
+  <Box
+    as="svg"
+    width="20px"
+    height="20px"
+    fill="none"
+    cursor="pointer"
+    display="flex"
+    alignItems="center"
+    justifyContent="center"
+    _hover={{ opacity: 0.7 }}
+  >
+    <circle cx="12" cy="5" r="2" fill="#4A5565" />
+    <circle cx="12" cy="12" r="2" fill="#4A5565" />
+    <circle cx="12" cy="19" r="2" fill="#4A5565" />
+  </Box>
+);
 
 const STATUS_COLORS: Record<string, string> = {
   Active: '#1447E6',
@@ -42,14 +62,17 @@ const getColumns = (
   {
     key: 'workstations',
     label: 'Workstations',
-    render: (item) => (
+    render: (item) => {
+      const workstationsWithQuantity = item.workstations.filter((ws) => (ws.quantity ?? 0) > 0);
+      if (workstationsWithQuantity.length === 0) return null;
+      return (
       <Box
         display="grid"
-        gridTemplateColumns={item.workstations.length > 2 ? '1fr 1fr' : '1fr'}
+        gridTemplateColumns={workstationsWithQuantity.length > 2 ? '1fr 1fr' : '1fr'}
         gap={3}
         maxW="fit-content"
       >
-        {item.workstations.map((ws) => (
+        {workstationsWithQuantity.map((ws) => (
           <Box
             key={ws.name}
             as="span"
@@ -66,7 +89,8 @@ const getColumns = (
           </Box>
         ))}
       </Box>
-    ),
+      );
+    },
   },
   {
     key: 'status',
@@ -87,23 +111,285 @@ const getColumns = (
   },
 ];
 
+// Action menu for project rows – Pause / Resume (admin, manager, team lead for pause; admin/manager for resume)
+const ProjectsActionMenu = ({
+  project,
+  canPause,
+  canResume,
+  isDirectPause,
+  onPause,
+  onResume,
+}: {
+  project: Project;
+  canPause: boolean;
+  canResume: boolean;
+  isDirectPause: boolean;
+  onPause: (project: Project) => void;
+  onResume: (project: Project) => void;
+}) => {
+  const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const triggerRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const handleClick = (e: MouseEvent) => {
+      if (
+        menuRef.current &&
+        !menuRef.current.contains(e.target as Node) &&
+        triggerRef.current &&
+        !triggerRef.current.contains(e.target as Node)
+      ) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClick);
+    return () => document.removeEventListener('mousedown', handleClick);
+  }, [open]);
+
+  const toggle = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!open && triggerRef.current) {
+      const rect = triggerRef.current.getBoundingClientRect();
+      setPos({ top: rect.bottom + 4, left: rect.left - 80 });
+    }
+    setOpen((v) => !v);
+  };
+
+  const hasStations = (project.workstations?.length ?? 0) > 0;
+  const showPause = canPause && hasStations && project.status !== 'On Hold' && project.status !== 'Completed';
+  const showResume = canResume && project.status === 'On Hold';
+  if (!showPause && !showResume) return null;
+
+  return (
+    <>
+      <Box ref={triggerRef} onClick={toggle}>
+        <ThreeDotsIcon />
+      </Box>
+      {open && pos && (
+        <Portal>
+          <Box
+            ref={menuRef}
+            position="fixed"
+            top={`${pos.top}px`}
+            left={`${pos.left}px`}
+            bg="white"
+            border="1px solid #E2E8F0"
+            borderRadius="8px"
+            boxShadow="0 4px 12px rgba(0,0,0,0.1)"
+            zIndex={9999}
+            minW="140px"
+            py={1}
+          >
+            {showPause && (
+              <Box
+                px={3}
+                py={2}
+                cursor="pointer"
+                _hover={{ bg: '#FEF3C7' }}
+                onClick={(e: React.MouseEvent) => {
+                  e.stopPropagation();
+                  setOpen(false);
+                  onPause(project);
+                }}
+              >
+                <Text fontSize="13px" color="#92400E">
+                  {isDirectPause ? 'Pause project' : 'Request pause'}
+                </Text>
+              </Box>
+            )}
+            {showResume && (
+              <Box
+                px={3}
+                py={2}
+                cursor="pointer"
+                _hover={{ bg: '#E8F5E9' }}
+                onClick={(e: React.MouseEvent) => {
+                  e.stopPropagation();
+                  setOpen(false);
+                  onResume(project);
+                }}
+              >
+                <Text fontSize="13px" color="#2E7D32">
+                  Resume project
+                </Text>
+              </Box>
+            )}
+          </Box>
+        </Portal>
+      )}
+    </>
+  );
+};
+
+// Modal for pause reason (projects page – station picker when multiple, else first station)
+const PauseProjectModal = ({
+  project,
+  onClose,
+  onSuccess,
+}: {
+  project: Project;
+  onClose: () => void;
+  onSuccess: () => void;
+}) => {
+  const [reason, setReason] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const { token } = useAuthStore();
+  const stationId = project.workstations?.[0]?.id ?? null;
+
+  const handleSubmit = async () => {
+    if (!stationId) {
+      setError('Project has no stations assigned.');
+      return;
+    }
+    setLoading(true);
+    setError('');
+    try {
+      await requestPauseProject(project.id, stationId, reason || undefined, token ?? undefined);
+      onSuccess();
+      onClose();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to pause project');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <Portal>
+      <Box
+        position="fixed"
+        top={0}
+        left={0}
+        right={0}
+        bottom={0}
+        bg="rgba(0,0,0,0.35)"
+        zIndex={10000}
+        display="flex"
+        alignItems="center"
+        justifyContent="center"
+        onClick={onClose}
+      >
+        <Box
+          bg="white"
+          borderRadius="12px"
+          p={6}
+          maxW="440px"
+          w="90%"
+          boxShadow="0 8px 30px rgba(0,0,0,0.15)"
+          onClick={(e: React.MouseEvent) => e.stopPropagation()}
+        >
+          <Text fontSize="16px" fontWeight={600} color="#111723" mb={1}>
+            Pause project
+          </Text>
+          <Text fontSize="13px" color="#4A5565" mb={4}>
+            This will pause <strong>{project.name}</strong>.
+          </Text>
+          <Text fontSize="13px" fontWeight={500} color="#111723" mb={1}>
+            Reason (optional)
+          </Text>
+          <Textarea
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            placeholder="Why should this project be paused?"
+            fontSize="13px"
+            borderColor="#E2E8F0"
+            _focus={{ borderColor: '#3182CE' }}
+            rows={3}
+            mb={3}
+          />
+          {error && (
+            <Text fontSize="12px" color="red.500" mb={3}>
+              {error}
+            </Text>
+          )}
+          <Flex gap={2} justifyContent="flex-end">
+            <Button variant="ghost" size="sm" onClick={onClose} disabled={loading}>
+              Cancel
+            </Button>
+            <Button
+              size="sm"
+              bg="#E8A838"
+              color="white"
+              _hover={{ bg: '#D09730' }}
+              onClick={handleSubmit}
+              disabled={loading}
+            >
+              {loading ? 'Processing…' : 'Pause project'}
+            </Button>
+          </Flex>
+        </Box>
+      </Box>
+    </Portal>
+  );
+};
+
 export const ProjectsTable = ({ data }: ProjectsTableProps) => {
   const navigate = useNavigate();
   const token = useAuthStore((s) => s.token);
   const currentUser = useAuthStore((s) => s.currentUserProfile);
+  const queryClient = useQueryClient();
   const isAdmin = currentUser?.role === 'ADMIN';
-  const { updateProject, deleteProjects } = useProjectStore();
+  const isAdminOrManager = currentUser?.role === 'ADMIN' || currentUser?.role === 'MANAGER';
+  const isTeamLead = currentUser?.role === 'STAFF' && (currentUser?.leadingStations?.length ?? 0) > 0;
+  const canPause = isAdminOrManager || isTeamLead;
+  const { updateProject, deleteProjects, fetchProjects, openSuccessPopup } = useProjectStore();
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [isEditing, setIsEditing] = useState(false);
   const [editName, setEditName] = useState('');
+  const [isResuming, setIsResuming] = useState(false);
+  const [pauseTarget, setPauseTarget] = useState<Project | null>(null);
   const [isMobile] = useMediaQuery(['(max-width: 768px)']);
+
+  const selectedProject =
+    selectedIds.length === 1 ? data.find((p) => p.id === selectedIds[0]) : undefined;
+  const selectedProjectOnHold = selectedIds.length === 1 && selectedProject?.status === 'On Hold';
+
+  const handleResume = async () => {
+    if (!selectedProject || selectedProject.status !== 'On Hold' || !token) return;
+    await handleResumeProject(selectedProject);
+  };
+
+  const handleResumeProject = async (p: Project) => {
+    if (p.status !== 'On Hold' || !token) return;
+    setIsResuming(true);
+    try {
+      await resumeProject(p.id, token);
+      openSuccessPopup('Project resumed successfully.');
+      queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
+      queryClient.invalidateQueries({ queryKey: ['projects-all'] });
+      fetchProjects(token);
+      setSelectedIds([]);
+    } catch (err) {
+      openSuccessPopup('Error', err instanceof Error ? err.message : 'Failed to resume project');
+    } finally {
+      setIsResuming(false);
+    }
+  };
 
   const handleSelectionChange = (selectedIds: string[]) => {
     setSelectedIds(selectedIds);
   };
 
-  const selectedProject =
-    selectedIds.length === 1 ? data.find((p) => p.id === selectedIds[0]) : undefined;
+  const tableActions: TableAction<Project>[] = (canPause || isAdminOrManager)
+    ? [
+        {
+          tooltip: 'Actions',
+          render: (item) => (
+            <ProjectsActionMenu
+              project={item}
+              canPause={canPause}
+              canResume={isAdminOrManager}
+              isDirectPause={isAdminOrManager}
+              onPause={(p) => setPauseTarget(p)}
+              onResume={handleResumeProject}
+            />
+          ),
+        },
+      ]
+    : [];
 
   const openEdit = () => {
     if (!selectedProject) return;
@@ -145,13 +431,26 @@ export const ProjectsTable = ({ data }: ProjectsTableProps) => {
               ? `1 project selected: ${selectedProject.name}`
               : `${selectedIds.length} projects selected`}
           </Text>
-          {isAdmin && (
+          {(isAdmin || selectedProjectOnHold) && (
             <Flex gap={3} flexWrap="wrap">
-              {selectedIds.length === 1 && selectedProject && (
+              {selectedProjectOnHold && isAdminOrManager && (
+                <Meta4ERPButton
+                  width={isMobile ? '100%' : 'auto'}
+                  py="8px"
+                  bg="#5CB882"
+                  _hover={{ bg: '#4AA872' }}
+                  onClick={handleResume}
+                  loading={isResuming}
+                >
+                  Resume project
+                </Meta4ERPButton>
+              )}
+              {selectedIds.length === 1 && selectedProject && isAdmin && (
                 <Meta4ERPButton width={isMobile ? '100%' : 'auto'} py="8px" onClick={openEdit}>
                   Edit project
                 </Meta4ERPButton>
               )}
+              {isAdmin && (
               <Meta4ERPButton
                 width={isMobile ? '100%' : 'auto'}
                 py="8px"
@@ -164,6 +463,7 @@ export const ProjectsTable = ({ data }: ProjectsTableProps) => {
               >
                 Delete {selectedIds.length > 1 ? 'all' : 'project'}
               </Meta4ERPButton>
+              )}
             </Flex>
           )}
         </Flex>
@@ -246,6 +546,7 @@ export const ProjectsTable = ({ data }: ProjectsTableProps) => {
       <Meta4ERPTable
         data={data}
         columns={getColumns(navigate)}
+        actions={tableActions}
         showCheckboxes
         onSelectionChange={handleSelectionChange}
         onRowClick={(item) => navigate(`/projects/${item.id}`)}
@@ -308,6 +609,24 @@ export const ProjectsTable = ({ data }: ProjectsTableProps) => {
             </Flex>
           </Box>
         </Box>
+      )}
+
+      {pauseTarget && (
+        <PauseProjectModal
+          project={pauseTarget}
+          onClose={() => setPauseTarget(null)}
+          onSuccess={() => {
+            openSuccessPopup(
+              isAdminOrManager
+                ? 'Project paused successfully.'
+                : 'Request sent successfully.'
+            );
+            queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
+            queryClient.invalidateQueries({ queryKey: ['projects-all'] });
+            fetchProjects(token ?? undefined);
+            setPauseTarget(null);
+          }}
+        />
       )}
     </Box>
   );

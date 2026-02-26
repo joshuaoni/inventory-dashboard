@@ -154,16 +154,18 @@ export const useWorkstationStore = create<WorkstationStore>((set) => ({
         const transfersActivity = transfersActivityMap.get(stationId);
         const workstation = mapApiStationToWorkstation(station, activityData);
 
-        // Prefer transfer-based counts (matches workstation detail page: Incoming / In Progress / Transferred).
-        // When transfer-based API is missing (e.g. 404 in local dev), fall back to aggregated activity so numbers still show.
+        // Prefer transfer-based counts (matches workstation detail page: Incoming / In Progress / Paused).
+        // Paused = projects with status PAUSED that have presence at this station (not from aggregated).
         if (transfersActivity) {
           workstation.incoming = transfersActivity.counts.incoming ?? 0;
           workstation.inProgress = transfersActivity.counts.inProgress ?? 0;
           workstation.completed = transfersActivity.counts.completed ?? 0;
+          workstation.onHold = transfersActivity.counts.paused ?? 0;
         } else {
           workstation.incoming = 0;
           workstation.inProgress = workstation.inProgress ?? 0;
           workstation.completed = workstation.completed ?? 0;
+          workstation.onHold = 0;
         }
 
         return workstation;

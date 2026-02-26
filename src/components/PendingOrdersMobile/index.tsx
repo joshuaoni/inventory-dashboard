@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react';
-import { Box, Flex, Spinner, Text } from '@chakra-ui/react';
+import { Box, Flex, Spinner, Text, Button, Textarea, Portal } from '@chakra-ui/react';
 import { Meta4ERPInputField } from '../ui/Meta4ERPInputField';
 import { PendingTransferOrder } from './PendingTransferOrder';
 import type { TransferApiResponse } from '../../api/transfers';
+import type { ProjectApiResponse } from '../../api/projects';
+import { useWorkstationStore } from '../../store/workstationStore';
 
 const TABS = ['Pending transfers', 'Paused projects'] as const;
 type TabId = (typeof TABS)[number];
@@ -15,6 +17,13 @@ interface PendingOrdersMobileProps {
   actingTransferId: string | null;
   isApprovePending: boolean;
   isRejectPending: boolean;
+  pausedProjects?: ProjectApiResponse[];
+  isLoadingPaused?: boolean;
+  onApprovePause?: (projectId: string) => void;
+  onRejectPause?: (projectId: string, reason?: string) => void;
+  actingPauseProjectId?: string | null;
+  isPauseApprovePending?: boolean;
+  isPauseRejectPending?: boolean;
 }
 
 function filterByProjectSearch(
@@ -32,6 +41,212 @@ function filterByProjectSearch(
   });
 }
 
+function getRequesterName(p: ProjectApiResponse): string {
+  const req = p.pauseRequest?.requestedBy;
+  if (!req) return '—';
+  if (typeof req === 'string') return req;
+  const parts = [req.firstName, req.lastName].filter(Boolean);
+  return parts.length > 0 ? parts.join(' ') : req.email ?? '—';
+}
+
+function getStationName(
+  p: ProjectApiResponse,
+  workstations: { id: string; name?: string }[]
+): string {
+  const sid = p.pauseRequest?.stationId;
+  if (!sid) return '—';
+  if (typeof sid === 'object' && sid.name) return sid.name;
+  const id = typeof sid === 'string' ? sid : sid._id;
+  const ws = workstations.find((w) => w.id === id);
+  return ws?.name || '—';
+}
+
+// Mobile reject-with-reason modal
+const MobileRejectModal = ({
+  projectName,
+  onClose,
+  onConfirm,
+}: {
+  projectName: string;
+  onClose: () => void;
+  onConfirm: (reason?: string) => void;
+}) => {
+  const [reason, setReason] = useState('');
+
+  return (
+    <Portal>
+      <Box
+        position="fixed"
+        top={0}
+        left={0}
+        right={0}
+        bottom={0}
+        bg="rgba(0,0,0,0.35)"
+        zIndex={10000}
+        display="flex"
+        alignItems="center"
+        justifyContent="center"
+        onClick={onClose}
+      >
+        <Box
+          bg="white"
+          borderRadius="12px"
+          p={5}
+          maxW="92%"
+          w="100%"
+          boxShadow="0 8px 30px rgba(0,0,0,0.15)"
+          onClick={(e: React.MouseEvent) => e.stopPropagation()}
+        >
+          <Text fontSize="16px" fontWeight={600} color="#111723" mb={1}>
+            Reject pause request
+          </Text>
+          <Text fontSize="13px" color="#4A5565" mb={4}>
+            Reject the pause request for <strong>{projectName}</strong>.
+          </Text>
+          <Text fontSize="13px" fontWeight={500} color="#111723" mb={1}>
+            Reason (optional)
+          </Text>
+          <Textarea
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            placeholder="Why is this request being rejected?"
+            fontSize="13px"
+            borderColor="#E2E8F0"
+            rows={3}
+            mb={3}
+          />
+          <Flex gap={2} justifyContent="flex-end">
+            <Button variant="ghost" size="sm" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button
+              size="sm"
+              bg="#E07070"
+              color="white"
+              _hover={{ bg: '#C55' }}
+              onClick={() => {
+                onConfirm(reason || undefined);
+                onClose();
+              }}
+            >
+              Reject
+            </Button>
+          </Flex>
+        </Box>
+      </Box>
+    </Portal>
+  );
+};
+
+// Mobile card for a paused project
+const PausedProjectCard = ({
+  project,
+  onApprove,
+  onReject,
+  isApproving,
+  isRejecting,
+  workstations,
+}: {
+  project: ProjectApiResponse;
+  onApprove: () => void;
+  onReject: (reason?: string) => void;
+  isApproving: boolean;
+  isRejecting: boolean;
+  workstations: { id: string; name?: string }[];
+}) => {
+  const [showReject, setShowReject] = useState(false);
+
+  return (
+    <>
+      <Box
+        bg="#F8F8F8"
+        border="1px solid #E5E5E5"
+        borderRadius="xl"
+        overflow="hidden"
+        p={0}
+        mb={4}
+        boxShadow="md"
+      >
+        <Box p={4}>
+          <Text fontSize="18px" fontWeight={400} color="#111723">
+            {project.projectName}
+          </Text>
+        </Box>
+        <Box bg="white" p={4} spaceY={3}>
+          <Box>
+            <Text color="#091A23" fontWeight={500} fontSize="14px">
+              Requested by
+            </Text>
+            <Text fontSize="14px" color="#4A5565">
+              {getRequesterName(project)}
+            </Text>
+          </Box>
+          <Box>
+            <Text color="#091A23" fontWeight={500} fontSize="14px">
+              Station
+            </Text>
+            <Text fontSize="14px" color="#4A5565">
+              {getStationName(project, workstations)}
+            </Text>
+          </Box>
+          {project.pauseRequest?.reason && (
+            <Box>
+              <Text color="#091A23" fontWeight={500} fontSize="14px">
+                Reason
+              </Text>
+              <Text fontSize="14px" color="#4A5565">
+                {project.pauseRequest.reason}
+              </Text>
+            </Box>
+          )}
+          <Flex gap={5}>
+            <Button
+              w="50%"
+              px={5}
+              py={3}
+              bg="#111723"
+              color="white"
+              borderRadius="8px"
+              disabled={isRejecting}
+              onClick={onApprove}
+              _hover={{ bg: '#2d3748' }}
+              loading={isApproving}
+            >
+              <Text fontSize="14px" textAlign="center">
+                Approve pause
+              </Text>
+            </Button>
+            <Button
+              w="50%"
+              px={5}
+              py={3}
+              bg="white"
+              color="#111723"
+              border="1px solid #111723"
+              borderRadius="8px"
+              disabled={isApproving}
+              onClick={() => setShowReject(true)}
+              _hover={{ bg: 'gray.50' }}
+              loading={isRejecting}
+            >
+              <Text fontSize="14px" textAlign="center">
+                Reject pause
+              </Text>
+            </Button>
+          </Flex>
+        </Box>
+      </Box>
+      {showReject && (
+        <MobileRejectModal
+          projectName={project.projectName}
+          onClose={() => setShowReject(false)}
+          onConfirm={(reason) => onReject(reason)}
+        />
+      )}
+    </>
+  );
+};
+
 export const PendingOrdersMobile = ({
   orders,
   isLoading = false,
@@ -40,34 +255,50 @@ export const PendingOrdersMobile = ({
   actingTransferId,
   isApprovePending,
   isRejectPending,
+  pausedProjects = [],
+  isLoadingPaused = false,
+  onApprovePause,
+  onRejectPause,
+  actingPauseProjectId,
+  isPauseApprovePending = false,
+  isPauseRejectPending = false,
 }: PendingOrdersMobileProps) => {
   const [search, setSearch] = useState('');
   const [activeTab, setActiveTab] = useState<TabId>('Pending transfers');
+  const { workstations } = useWorkstationStore();
 
   const filteredOrders = useMemo(
     () => filterByProjectSearch(orders, search),
     [orders, search]
   );
 
-  const isTabLoading = activeTab === 'Pending transfers' && isLoading;
+  const filteredPaused = useMemo(() => {
+    if (!search.trim()) return pausedProjects;
+    const q = search.trim().toLowerCase();
+    return pausedProjects.filter((p) =>
+      p.projectName.toLowerCase().includes(q)
+    );
+  }, [pausedProjects, search]);
+
+  const isTabLoading =
+    (activeTab === 'Pending transfers' && isLoading) ||
+    (activeTab === 'Paused projects' && isLoadingPaused);
+
   const showPendingList = activeTab === 'Pending transfers';
-  const emptyMessage =
-    orders.length === 0
-      ? 'No pending transfer orders.'
-      : 'No orders match your search.';
+  const showPausedList = activeTab === 'Paused projects';
 
   return (
     <Box bg="white" minH="100vh">
       <Box py={4} pb={5}>
         <Text fontSize="22px" fontWeight={600} color="#111723" mb={1}>
-          Pending transfer approvals
+          Pending approvals
         </Text>
         <Text fontSize="14px" color="#4A5565" mb={3}>
-          Review and approve or reject transfer requests.
+          Review and approve or reject transfer and pause requests.
         </Text>
 
         <Meta4ERPInputField
-          placeholder="Search pending by project name"
+          placeholder="Search by project name"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
@@ -76,6 +307,8 @@ export const PendingOrdersMobile = ({
       <Flex bg="white" px={4} borderBottom="1px solid #D1D5DC">
         {TABS.map((tab) => {
           const isActive = tab === activeTab;
+          const count =
+            tab === 'Pending transfers' ? orders.length : pausedProjects.length;
           return (
             <Box
               key={tab}
@@ -93,21 +326,14 @@ export const PendingOrdersMobile = ({
                 fontWeight={isActive ? 600 : 400}
                 color={isActive ? '#111723' : '#4A5565'}
               >
-                {tab}
+                {tab} {count > 0 ? `(${count})` : ''}
               </Text>
             </Box>
           );
         })}
       </Flex>
 
-      <Box
-        bg="white"
-        w="100%"
-        // borderRight="1px solid #D1D5DC"
-        // borderLeft="1px solid #D1D5DC"
-        // borderBottom="1px solid #D1D5DC"
-        py={4}
-      >
+      <Box bg="white" w="100%" py={4}>
         {isTabLoading ? (
           <Flex py={8} justifyContent="center" alignItems="center">
             <Spinner size="lg" />
@@ -118,7 +344,9 @@ export const PendingOrdersMobile = ({
         ) : showPendingList && filteredOrders.length === 0 ? (
           <Box py={8}>
             <Text color="#4A5565" textAlign="center">
-              {emptyMessage}
+              {orders.length === 0
+                ? 'No pending transfer orders.'
+                : 'No orders match your search.'}
             </Text>
           </Box>
         ) : showPendingList ? (
@@ -134,19 +362,29 @@ export const PendingOrdersMobile = ({
               />
             ))}
           </Box>
-        ) : (
-          <Box py={10} px={4}>
-            <Text
-              textAlign="center"
-              color="#4A5565"
-              fontSize="15px"
-              fontWeight={500}
-            >
-              This feature is still in development. Pause project requests will
-              be available here soon.
+        ) : showPausedList && filteredPaused.length === 0 ? (
+          <Box py={8}>
+            <Text color="#4A5565" textAlign="center">
+              {pausedProjects.length === 0
+                ? 'No pending pause requests.'
+                : 'No pause requests match your search.'}
             </Text>
           </Box>
-        )}
+        ) : showPausedList ? (
+          <Box mt={2} px={2}>
+            {filteredPaused.map((project) => (
+              <PausedProjectCard
+                key={project._id}
+                project={project}
+                onApprove={() => onApprovePause?.(project._id)}
+                onReject={(reason) => onRejectPause?.(project._id, reason)}
+                isApproving={actingPauseProjectId === project._id && isPauseApprovePending}
+                isRejecting={actingPauseProjectId === project._id && isPauseRejectPending}
+                workstations={workstations}
+              />
+            ))}
+          </Box>
+        ) : null}
       </Box>
     </Box>
   );

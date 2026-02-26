@@ -1,5 +1,7 @@
-import { Box, Text } from '@chakra-ui/react';
+import { useState, useRef, useEffect } from 'react';
+import { Box, Text, Flex, Button, Textarea, Portal } from '@chakra-ui/react';
 import { useNavigate } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   Meta4ERPTable,
   type TableColumn,
@@ -9,6 +11,7 @@ import type { Project } from '../../store/projectStore';
 import { useProjectStore } from '../../store';
 import { useAuthStore } from '../../store/authStore';
 import type { TransferApiResponse } from '../../api/transfers';
+import { requestPauseProject, resumeProject } from '../../api/projects';
 
 interface WorkstationProjectsTableProps {
   data: Project[];
@@ -175,17 +178,7 @@ const getColumns = (
             cursor="pointer"
             color="#111723"
             _hover={{ textDecoration: 'underline' }}
-            onClick={() => {
-              console.log(
-                '[WorkstationProjectsTable] name click item:',
-                item,
-                'item.id:',
-                item.id,
-                'type:',
-                typeof item.id
-              );
-              navigate(`/projects/${item.id}`);
-            }}
+            onClick={() => navigate(`/projects/${item.id}`)}
           >
             {item.name}
           </Text>
@@ -210,12 +203,49 @@ const getColumns = (
     },
   ];
 
-  // Status column: only on All tab
+  // Status column: on All tab (shows Paused/On Hold for paused projects, otherwise workstation state)
   if (activeTab === 'All') {
     columns.splice(2, 0, {
       key: 'status',
       label: 'Status',
-      render: (item) => <Text>{getStatus(item)}</Text>,
+      render: (item) => {
+        if (item.status === 'On Hold') {
+          return (
+            <Box
+              as="span"
+              px={2}
+              py={0.5}
+              fontSize="sm"
+              fontWeight={600}
+              borderRadius="full"
+              bg="#FEF2F2"
+              color="#EF4444"
+            >
+              Paused
+            </Box>
+          );
+        }
+        return <Text>{getStatus(item)}</Text>;
+      },
+    });
+  } else if (activeTab === 'Paused') {
+    columns.splice(2, 0, {
+      key: 'status',
+      label: 'Status',
+      render: () => (
+        <Box
+          as="span"
+          px={2}
+          py={0.5}
+          fontSize="sm"
+          fontWeight={600}
+          borderRadius="full"
+          bg="#FEF2F2"
+          color="#EF4444"
+        >
+          Paused
+        </Box>
+      ),
     });
   }
 
@@ -240,6 +270,347 @@ const getColumns = (
   return columns;
 };
 
+// Action menu for "Incoming" rows – offers Start Job + Pause for admin/manager/team lead
+const IncomingActionMenu = ({
+  project,
+  onStartJob,
+  onPause,
+  canPause,
+  isDirectPause,
+}: {
+  project: Project;
+  onStartJob: (project: Project, triggerEl: HTMLElement | null) => void;
+  onPause: (project: Project) => void;
+  canPause: boolean;
+  isDirectPause: boolean;
+}) => {
+  const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const triggerRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const handleClick = (e: MouseEvent) => {
+      if (
+        menuRef.current &&
+        !menuRef.current.contains(e.target as Node) &&
+        triggerRef.current &&
+        !triggerRef.current.contains(e.target as Node)
+      ) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClick);
+    return () => document.removeEventListener('mousedown', handleClick);
+  }, [open]);
+
+  const toggle = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!open && triggerRef.current) {
+      const rect = triggerRef.current.getBoundingClientRect();
+      setPos({ top: rect.bottom + 4, left: rect.left - 120 });
+    }
+    setOpen((v) => !v);
+  };
+
+  const handleStartJob = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setOpen(false);
+    onStartJob(project, triggerRef.current);
+  };
+
+  return (
+    <>
+      <Box ref={triggerRef} onClick={toggle}>
+        <ThreeDotsIcon />
+      </Box>
+      {open && pos && (
+        <Portal>
+          <Box
+            ref={menuRef}
+            position="fixed"
+            top={`${pos.top}px`}
+            left={`${pos.left}px`}
+            bg="white"
+            border="1px solid #E2E8F0"
+            borderRadius="8px"
+            boxShadow="0 4px 12px rgba(0,0,0,0.1)"
+            zIndex={9999}
+            minW="160px"
+            py={1}
+          >
+            <Box
+              px={3}
+              py={2}
+              cursor="pointer"
+              _hover={{ bg: '#F7F8FA' }}
+              onClick={handleStartJob}
+            >
+              <Text fontSize="13px" color="#111723">Start Job</Text>
+            </Box>
+            {canPause && (
+              <Box
+                px={3}
+                py={2}
+                cursor="pointer"
+                _hover={{ bg: '#FEF3C7' }}
+                onClick={(e: React.MouseEvent) => {
+                  e.stopPropagation();
+                  setOpen(false);
+                  onPause(project);
+                }}
+              >
+                <Text fontSize="13px" color="#92400E">
+                  {isDirectPause ? 'Pause project' : 'Request pause'}
+                </Text>
+              </Box>
+            )}
+          </Box>
+        </Portal>
+      )}
+    </>
+  );
+};
+
+// Action menu for "In Progress" rows – offers Transfer + Pause/Resume for admin/manager/team lead
+const InProgressActionMenu = ({
+  project,
+  onTransfer,
+  canPause,
+  canResume,
+  isDirectPause,
+  onPause,
+  onResume,
+}: {
+  project: Project;
+  onTransfer: () => void;
+  canPause: boolean;
+  canResume: boolean;
+  isDirectPause: boolean;
+  onPause: (project: Project) => void;
+  onResume?: (project: Project) => void;
+}) => {
+  const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const triggerRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const handleClick = (e: MouseEvent) => {
+      if (
+        menuRef.current &&
+        !menuRef.current.contains(e.target as Node) &&
+        triggerRef.current &&
+        !triggerRef.current.contains(e.target as Node)
+      ) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClick);
+    return () => document.removeEventListener('mousedown', handleClick);
+  }, [open]);
+
+  const toggle = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!open && triggerRef.current) {
+      const rect = triggerRef.current.getBoundingClientRect();
+      setPos({ top: rect.bottom + 4, left: rect.left - 120 });
+    }
+    setOpen((v) => !v);
+  };
+
+  if (!canPause) {
+    return (
+      <Box ref={triggerRef} onClick={(e: React.MouseEvent) => { e.stopPropagation(); onTransfer(); }}>
+        <ThreeDotsIcon />
+      </Box>
+    );
+  }
+
+  return (
+    <>
+      <Box ref={triggerRef} onClick={toggle}>
+        <ThreeDotsIcon />
+      </Box>
+      {open && pos && (
+        <Portal>
+          <Box
+            ref={menuRef}
+            position="fixed"
+            top={`${pos.top}px`}
+            left={`${pos.left}px`}
+            bg="white"
+            border="1px solid #E2E8F0"
+            borderRadius="8px"
+            boxShadow="0 4px 12px rgba(0,0,0,0.1)"
+            zIndex={9999}
+            minW="160px"
+            py={1}
+          >
+            <Box
+              px={3}
+              py={2}
+              cursor="pointer"
+              _hover={{ bg: '#F7F8FA' }}
+              onClick={(e: React.MouseEvent) => {
+                e.stopPropagation();
+                setOpen(false);
+                onTransfer();
+              }}
+            >
+              <Text fontSize="13px" color="#111723">Transfer</Text>
+            </Box>
+            {(canResume || (canPause && project.status !== 'On Hold')) && (
+              <Box
+                px={3}
+                py={2}
+                cursor="pointer"
+                _hover={{ bg: canResume ? '#E8F5E9' : '#FEF3C7' }}
+                onClick={(e: React.MouseEvent) => {
+                  e.stopPropagation();
+                  setOpen(false);
+                  if (canResume && onResume) {
+                    onResume(project);
+                  } else {
+                    onPause(project);
+                  }
+                }}
+              >
+                <Text fontSize="13px" color={canResume ? '#2E7D32' : '#92400E'}>
+                  {canResume ? 'Resume Project' : isDirectPause ? 'Pause Project' : 'Request Pause'}
+                </Text>
+              </Box>
+            )}
+          </Box>
+        </Portal>
+      )}
+    </>
+  );
+};
+
+// Modal for pause reason – handles both direct pause (admin/manager) and pause request (team lead)
+const PauseReasonModal = ({
+  project,
+  workstationId,
+  isDirectPause,
+  onClose,
+  onSuccess,
+}: {
+  project: Project;
+  workstationId: string;
+  isDirectPause: boolean;
+  onClose: () => void;
+  onSuccess: () => void;
+}) => {
+  const [reason, setReason] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const { token } = useAuthStore();
+
+  const handleSubmit = async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const t = token ?? undefined;
+      await requestPauseProject(project.id, workstationId, reason || undefined, t);
+      // Backend pauses immediately for admin/manager; no approve-pause needed
+      onSuccess();
+      onClose();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to pause project');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const title = isDirectPause ? 'Pause Project' : 'Request Pause';
+  const description = isDirectPause
+    ? `This will immediately pause <strong>${project.name}</strong>.`
+    : `Request to pause <strong>${project.name}</strong>. An admin or manager must approve before the project is paused.`;
+  const buttonLabel = isDirectPause ? 'Pause Project' : 'Request Pause';
+
+  return (
+    <Portal>
+      <Box
+        position="fixed"
+        top={0}
+        left={0}
+        right={0}
+        bottom={0}
+        bg="rgba(0,0,0,0.35)"
+        zIndex={10000}
+        display="flex"
+        alignItems="center"
+        justifyContent="center"
+        onClick={onClose}
+      >
+        <Box
+          bg="white"
+          borderRadius="12px"
+          p={6}
+          maxW="440px"
+          w="90%"
+          boxShadow="0 8px 30px rgba(0,0,0,0.15)"
+          onClick={(e: React.MouseEvent) => e.stopPropagation()}
+        >
+          <Text fontSize="16px" fontWeight={600} color="#111723" mb={1}>
+            {title}
+          </Text>
+          <Text
+            fontSize="13px"
+            color="#4A5565"
+            mb={4}
+            dangerouslySetInnerHTML={{ __html: description }}
+          />
+
+          <Text fontSize="13px" fontWeight={500} color="#111723" mb={1}>
+            Reason (optional)
+          </Text>
+          <Textarea
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            placeholder="Why should this project be paused?"
+            fontSize="13px"
+            borderColor="#E2E8F0"
+            _focus={{ borderColor: '#3182CE' }}
+            rows={3}
+            mb={3}
+          />
+
+          {error && (
+            <Text fontSize="12px" color="red.500" mb={3}>
+              {error}
+            </Text>
+          )}
+
+          <Flex gap={2} justifyContent="flex-end">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={onClose}
+              disabled={loading}
+            >
+              Cancel
+            </Button>
+            <Button
+              size="sm"
+              bg={isDirectPause ? '#E07070' : '#E8A838'}
+              color="white"
+              _hover={{ bg: isDirectPause ? '#C55' : '#D09730' }}
+              onClick={handleSubmit}
+              disabled={loading}
+            >
+              {loading ? 'Processing…' : buttonLabel}
+            </Button>
+          </Flex>
+        </Box>
+      </Box>
+    </Portal>
+  );
+};
+
 export const WorkstationProjectsTable = ({
   data,
   incomingTransfers = [],
@@ -248,23 +619,27 @@ export const WorkstationProjectsTable = ({
   workstationId,
 }: WorkstationProjectsTableProps) => {
   const navigate = useNavigate();
-  const { openStartJobPopup, openTransferOrder, setProjectForTransfer } = useProjectStore();
-  const { currentUserProfile } = useAuthStore();
+  const queryClient = useQueryClient();
+  const { openStartJobPopup, openTransferOrder, setProjectForTransfer, openSuccessPopup } = useProjectStore();
+  const { currentUserProfile, token } = useAuthStore();
 
   const isStaff = currentUserProfile?.role === 'STAFF';
+  const role = currentUserProfile?.role;
+  const isAdminOrManager = role === 'ADMIN' || role === 'MANAGER';
+  const isTeamLead = isStaff && (currentUserProfile?.leadingStations?.length ?? 0) > 0;
+  const canPause = isAdminOrManager || isTeamLead;
+
+  const [pauseTarget, setPauseTarget] = useState<Project | null>(null);
 
   const handleSelectionChange = (selectedIds: string[]) => {
     console.log('Selected project IDs:', selectedIds);
   };
 
-  // Show "Start Job" in "Incoming" tab (receives transfer)
-  // Show "Transfer" in "In Progress" tab (transfers to another station)
   const shouldShowStartJob = activeTab === 'Incoming';
-  const shouldShowTransfer = activeTab === 'In Progress';
+  const shouldShowTransfer = activeTab === 'In Progress' || activeTab === 'Paused';
 
   const actions: TableAction<Project>[] = [];
 
-  // Helper to derive row status in this table (mirrors getStatus logic)
   const getRowStatus = (project: Project): string => {
     if (!workstationId) return activeTab === 'Transferred' ? 'Transferred' : activeTab || '';
     if (activeTab && activeTab !== 'All') return activeTab;
@@ -304,50 +679,107 @@ export const WorkstationProjectsTable = ({
     return '';
   };
 
-  // Incoming tab: Start Job action
+  const handleIncomingStartJob = (item: Project, triggerEl: HTMLElement | null) => {
+    const syntheticEvent = triggerEl
+      ? { currentTarget: triggerEl } as unknown as React.MouseEvent
+      : undefined;
+    if (syntheticEvent) {
+      openStartJobPopup(item, syntheticEvent, activeTab, incomingTransfers, workstationId);
+    }
+  };
+
   if (shouldShowStartJob) {
     actions.push({
-      icon: <ThreeDotsIcon />,
-      onClick: (item, event?: React.MouseEvent) => {
-        if (event) {
-          openStartJobPopup(item, event, activeTab, incomingTransfers, workstationId);
-        }
-      },
-      tooltip: 'Start job (Receive transfer)',
+      tooltip: 'Actions',
+      render: (item) => (
+        <IncomingActionMenu
+          project={item}
+          onStartJob={handleIncomingStartJob}
+          onPause={(p) => setPauseTarget(p)}
+          canPause={canPause}
+          isDirectPause={isAdminOrManager}
+        />
+      ),
     });
   }
 
-  // In Progress tab: Transfer action
+  const handleTransferOrBlock = (item: Project) => {
+    if (item.status === 'On Hold') {
+      openSuccessPopup('Project currently paused', 'Resume the project first to transfer.');
+      return;
+    }
+    setProjectForTransfer(item);
+    openTransferOrder();
+  };
+
+  const handleResume = async (p: Project) => {
+    try {
+      await resumeProject(p.id, token ?? undefined);
+      openSuccessPopup('Project resumed successfully.');
+      queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
+      queryClient.invalidateQueries({ queryKey: ['projects-all'] });
+    } catch (err: unknown) {
+      openSuccessPopup('Error', err instanceof Error ? err.message : 'Failed to resume project');
+    }
+  };
+
   if (shouldShowTransfer) {
     actions.push({
-      icon: <ThreeDotsIcon />,
-      onClick: (item, event?: React.MouseEvent) => {
-        if (event) {
-          setProjectForTransfer(item);
-          openTransferOrder();
-        }
-      },
-      tooltip: 'Transfer to another station',
+      render: (item) => (
+        <InProgressActionMenu
+          project={item}
+          canPause={canPause}
+          canResume={isAdminOrManager && item.status === 'On Hold'}
+          isDirectPause={isAdminOrManager}
+          onTransfer={() => handleTransferOrBlock(item)}
+          onPause={(p) => setPauseTarget(p)}
+          onResume={handleResume}
+        />
+      ),
+      tooltip: 'Actions',
     });
   }
 
-  // All tab: per-row behavior based on status
   if (activeTab === 'All') {
     actions.push({
-      icon: <ThreeDotsIcon />,
-      onClick: (item, event?: React.MouseEvent) => {
-        if (!event) return;
+      render: (item) => {
         const status = getRowStatus(item);
-
         if (status === 'Incoming') {
-          openStartJobPopup(item, event, 'Incoming', incomingTransfers, workstationId);
-        } else if (status === 'In Progress') {
-          setProjectForTransfer(item);
-          openTransferOrder();
-        } else {
-          // Transferred or unknown: no action
-          return;
+          return (
+            <IncomingActionMenu
+              project={item}
+              onStartJob={handleIncomingStartJob}
+              onPause={(p) => setPauseTarget(p)}
+              canPause={canPause}
+              isDirectPause={isAdminOrManager}
+            />
+          );
         }
+        if (status === 'In Progress' && canPause) {
+          return (
+            <InProgressActionMenu
+              project={item}
+              canPause
+              canResume={isAdminOrManager && item.status === 'On Hold'}
+              isDirectPause={isAdminOrManager}
+              onTransfer={() => handleTransferOrBlock(item)}
+              onPause={(p) => setPauseTarget(p)}
+              onResume={handleResume}
+            />
+          );
+        }
+        return (
+          <Box
+            onClick={(e: React.MouseEvent) => {
+              e.stopPropagation();
+              if (status === 'In Progress') {
+                handleTransferOrBlock(item);
+              }
+            }}
+          >
+            <ThreeDotsIcon />
+          </Box>
+        );
       },
       tooltip: 'Actions',
     });
@@ -365,23 +797,32 @@ export const WorkstationProjectsTable = ({
           workstationId,
           incomingTransfers
         )}
-        showCheckboxes={!isStaff} // Hide checkboxes for staff
+        showCheckboxes={!isStaff}
         onSelectionChange={handleSelectionChange}
         actions={actions}
         pageSize={10}
         onRowClick={(item) => {
-          // For workstation projects, clicking the row should navigate to the project overview
-          console.log(
-            '[WorkstationProjectsTable] row click item:',
-            item,
-            'item.id:',
-            item.id,
-            'type:',
-            typeof item.id
-          );
           navigate(`/projects/${item.id}`);
         }}
       />
+
+      {pauseTarget && workstationId && (
+        <PauseReasonModal
+          project={pauseTarget}
+          workstationId={workstationId}
+          isDirectPause={isAdminOrManager}
+          onClose={() => setPauseTarget(null)}
+          onSuccess={() => {
+            openSuccessPopup(
+              isAdminOrManager
+                ? 'Project paused successfully.'
+                : 'Request sent successfully.'
+            );
+            queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
+            queryClient.invalidateQueries({ queryKey: ['projects-all'] });
+          }}
+        />
+      )}
     </Box>
   );
 };

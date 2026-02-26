@@ -43,11 +43,11 @@ export const mapApiProjectToProject = (apiProject: ProjectApiResponse): Project 
           const stationId =
             typeof station.station === 'string'
               ? station.station
-              : station.station?._id || '';
+              : String(station.station?._id ?? '');
           const stationName =
-            typeof station.station === 'string'
-              ? ''
-              : station.station?.name || '';
+            typeof station.station === 'object' && station.station !== null && 'name' in station.station
+              ? String((station.station as { name?: string }).name ?? '')
+              : '';
           // Use quantity from API if available (backend now calculates it)
           const quantity =
             (station as any).quantity !== undefined
@@ -55,11 +55,11 @@ export const mapApiProjectToProject = (apiProject: ProjectApiResponse): Project 
               : 0;
           return {
             id: stationId,
-            name: stationName,
+            name: stationName || 'Unknown Station',
             quantity,
           };
         })
-        .filter((ws) => ws.name) // Filter out stations without names (shouldn't happen, but safety check)
+        .filter((ws) => ws.id) // Keep all stations with valid id; show "Unknown Station" if name missing
     : [];
 
   // Prefer backend-provided project code when available; otherwise fall back

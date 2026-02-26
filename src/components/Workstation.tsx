@@ -18,7 +18,7 @@ import type { StationApiResponse } from '../api/workstations';
 import { WorkstationMobileView } from './WorkstationMobileView';
 import { useMediaQuery } from '@chakra-ui/react';
 
-const tabs = ['All', 'Incoming', 'In Progress', 'Transferred'];
+const tabs = ['All', 'Incoming', 'In Progress', 'Paused', 'Transferred'];
 
 function mapStationToWorkstationData(api: StationApiResponse): WorkstationData {
   return {
@@ -309,15 +309,20 @@ export const Workstation = () => {
   );
 
   // Tab counts: Transferred = projects that have any real outgoing transfer (sent out, regardless of receipt).
+  // Paused = projects with status On Hold that have presence at this station.
   const tabCounts = useMemo(() => {
     let incoming = 0;
     let inProgress = 0;
+    let paused = 0;
     let transferred = 0;
     allWorkstationProjects.forEach((project) => {
       const state = getProjectState(project.id);
-      if (state === 'Incoming') incoming++;
-      else if (state === 'In Progress') inProgress++;
-      if (projectIdsWithOutgoingTransfers.has(project.id)) transferred++;
+      const hasTransferred = projectIdsWithOutgoingTransfers.has(project.id);
+      const isPaused = project.status === 'On Hold';
+      if (state === 'Incoming' && !isPaused) incoming++;
+      else if (state === 'In Progress' && !isPaused) inProgress++;
+      if (hasTransferred && !isPaused) transferred++;
+      if (isPaused && (state !== null || hasTransferred)) paused++;
     });
     const allVisible = allWorkstationProjects.filter((project) => {
       const state = getProjectState(project.id);
@@ -328,6 +333,7 @@ export const Workstation = () => {
       All: allVisible,
       Incoming: incoming,
       'In Progress': inProgress,
+      Paused: paused,
       Transferred: transferred,
     };
   }, [
@@ -336,8 +342,10 @@ export const Workstation = () => {
     getProjectState,
   ]);
 
-  // Filter projects by active tab
+  // Filter projects by active tab. Paused projects appear only in Paused tab.
   const workstationProjects = useMemo(() => {
+    const isPaused = (p: { status?: string }) => p.status === 'On Hold';
+
     if (activeTab === 'All') {
       return allWorkstationProjects.filter((project) => {
         const state = getProjectState(project.id);
@@ -346,15 +354,27 @@ export const Workstation = () => {
       });
     }
     if (activeTab === 'Transferred') {
-      // Projects that have any real outgoing transfer (show as soon as you transfer, e.g. 200 out of 600)
-      return allWorkstationProjects.filter((project) =>
-        projectIdsWithOutgoingTransfers.has(project.id)
+      return allWorkstationProjects.filter(
+        (project) =>
+          projectIdsWithOutgoingTransfers.has(project.id) && !isPaused(project)
       );
     }
-    return allWorkstationProjects.filter((project) => {
-      const projectState = getProjectState(project.id);
-      return projectState === activeTab;
-    });
+    if (activeTab === 'Paused') {
+      return allWorkstationProjects.filter((project) => {
+        if (!isPaused(project)) return false;
+        const state = getProjectState(project.id);
+        const hasTransferred = projectIdsWithOutgoingTransfers.has(project.id);
+        return state !== null || hasTransferred;
+      });
+    }
+    if (activeTab === 'Incoming' || activeTab === 'In Progress') {
+      return allWorkstationProjects.filter((project) => {
+        if (isPaused(project)) return false;
+        const projectState = getProjectState(project.id);
+        return projectState === activeTab;
+      });
+    }
+    return [];
   }, [
     allWorkstationProjects,
     activeTab,
@@ -399,15 +419,26 @@ export const Workstation = () => {
   }
 
   if (isMobile) {
-    // Derive the same groupings as desktop for consistency
+    // Derive the same groupings as desktop. Paused projects appear only in Paused tab.
     const incomingMobile = allWorkstationProjects.filter(
-      (project) => getProjectState(project.id) === 'Incoming'
+      (project) =>
+        project.status !== 'On Hold' && getProjectState(project.id) === 'Incoming'
     );
     const inProgressMobile = allWorkstationProjects.filter(
-      (project) => getProjectState(project.id) === 'In Progress'
+      (project) =>
+        project.status !== 'On Hold' &&
+        getProjectState(project.id) === 'In Progress'
     );
-    const transferredMobile = allWorkstationProjects.filter((project) =>
-      projectIdsWithOutgoingTransfers.has(project.id)
+    const pausedMobile = allWorkstationProjects.filter((project) => {
+      if (project.status !== 'On Hold') return false;
+      const state = getProjectState(project.id);
+      const hasTransferred = projectIdsWithOutgoingTransfers.has(project.id);
+      return state !== null || hasTransferred;
+    });
+    const transferredMobile = allWorkstationProjects.filter(
+      (project) =>
+        project.status !== 'On Hold' &&
+        projectIdsWithOutgoingTransfers.has(project.id)
     );
 
     const incomingMobileTransfers = (
@@ -419,6 +450,7 @@ export const Workstation = () => {
         <WorkstationMobileView
           incomingProjects={incomingMobile}
           inProgressProjects={inProgressMobile}
+          pausedProjects={pausedMobile}
           transferredProjects={transferredMobile}
           workstationId={workstationId}
           incomingTransfers={incomingMobileTransfers}
@@ -511,9 +543,11 @@ export const Workstation = () => {
               No{' '}
               {activeTab === 'All'
                 ? ''
-                : activeTab === 'Transferred'
-                  ? 'transferred'
-                  : activeTab.toLowerCase()}{' '}
+                : activeTab === 'Paused'
+                  ? 'paused'
+                  : activeTab === 'Transferred'
+                    ? 'transferred'
+                    : activeTab.toLowerCase()}{' '}
               projects found for this workstation.
             </Text>
           </Box>

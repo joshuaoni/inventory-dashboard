@@ -40,7 +40,7 @@ function buildBreadcrumbs(pathname: string): Crumb[] {
     else if (seg === 'workstations') label = 'Workstations';
     else if (seg === 'workstation') label = 'Workstation';
     else if (seg === 'personnels') label = 'Personnels';
-    else if (seg === 'transfer-orders') label = 'Transfer Orders';
+    else if (seg === 'pending-requests') label = 'Pending Requests';
     else if (seg === 'staff') label = 'Staff';
     else if (seg === 'no-workstation') label = 'No Workstation';
     else if (seg === 'flow') label = 'Flow';

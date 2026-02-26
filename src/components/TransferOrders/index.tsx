@@ -7,47 +7,48 @@ import {
   rejectTransfer,
   type TransferApiResponse,
 } from '../../api/transfers';
+import {
+  fetchAllProjects,
+  approvePauseProject,
+  rejectPauseProject,
+  type ProjectApiResponse,
+} from '../../api/projects';
 import { TransferOrdersTable } from '../TransferOrdersTable';
+import { PausedProjectsTable } from '../PausedProjectsTable';
 import { useAuthStore } from '../../store/authStore';
 import { useWorkstationStore } from '../../store/workstationStore';
-import {
-  Box,
-  Text,
-  //  Flex,  Button, Spinner
-} from '@chakra-ui/react';
+import { Box, Flex, Text } from '@chakra-ui/react';
 import { useMediaQuery } from '@chakra-ui/react';
 import { PendingOrdersMobile } from '../PendingOrdersMobile';
+
+const DESKTOP_TABS = ['Pending transfers', 'Paused projects'] as const;
+type DesktopTab = (typeof DESKTOP_TABS)[number];
 
 export function TransferOrders() {
   const token = useAuthStore((s) => s.token);
   const [isMobile] = useMediaQuery(['(max-width: 768px)']);
   const [actingTransferId, setActingTransferId] = useState<string | null>(null);
+  const [desktopTab, setDesktopTab] = useState<DesktopTab>('Pending transfers');
+  const [actingPauseProjectId, setActingPauseProjectId] = useState<
+    string | null
+  >(null);
   const { workstations, fetchWorkstations } = useWorkstationStore();
 
-  // Ensure workstations are loaded so the desktop table can show station names instead of IDs
   useEffect(() => {
     if (token && workstations.length === 0) {
       void fetchWorkstations(token);
     }
   }, [token, workstations.length, fetchWorkstations]);
 
-  const {
-    data,
-    isLoading,
-    refetch,
-    //  isFetching
-  } = useQuery({
+  // ── Transfer orders query ──
+  const { data, isLoading, refetch } = useQuery({
     queryKey: ['transfers-pending', token],
     queryFn: () => fetchTransfers({ status: 'PENDING' }, token ?? undefined),
     enabled: !!token,
   });
 
-  const allOrders = useMemo(
-    () => data?.transfers ?? [],
-    [data?.transfers]
-  );
+  const allOrders = useMemo(() => data?.transfers ?? [], [data?.transfers]);
 
-  // "Pending transfer approvals" = awaiting approval (by backend flag or status PENDING), minus self-transfers
   const pendingApprovalOrders = useMemo(() => {
     const isSelfTransfer = (t: TransferApiResponse): boolean => {
       const fromId =
@@ -64,6 +65,28 @@ export function TransferOrders() {
     });
   }, [allOrders]);
 
+  // ── Projects with pending pause requests ──
+  const {
+    data: projectsData,
+    isLoading: isLoadingProjects,
+    refetch: refetchProjects,
+  } = useQuery({
+    queryKey: ['projects-all', token],
+    queryFn: () => fetchAllProjects(token ?? undefined),
+    enabled: !!token,
+  });
+
+  const pausedProjects = useMemo(() => {
+    const list: ProjectApiResponse[] = [];
+    const raw = projectsData;
+    if (!raw) return list;
+    const arr = Array.isArray(raw) ? raw : (raw.projects ?? raw.data ?? []);
+    return arr.filter(
+      (p: ProjectApiResponse) => p.pauseRequest && p.pauseRequest.requestedBy
+    );
+  }, [projectsData]);
+
+  // ── Transfer mutations ──
   const approveMutation = useMutation({
     mutationFn: async (order: TransferApiResponse) => {
       if (!token) throw new Error('Not authenticated');
@@ -90,41 +113,40 @@ export function TransferOrders() {
     onSettled: () => setActingTransferId(null),
   });
 
+  // ── Pause mutations ──
+  const approvePauseMutation = useMutation({
+    mutationFn: async (projectId: string) => {
+      if (!token) throw new Error('Not authenticated');
+      return approvePauseProject(projectId, token);
+    },
+    onMutate: (id) => setActingPauseProjectId(id),
+    onSuccess: () => void refetchProjects(),
+    onSettled: () => setActingPauseProjectId(null),
+  });
+
+  const rejectPauseMutation = useMutation({
+    mutationFn: async ({
+      projectId,
+      reason,
+    }: {
+      projectId: string;
+      reason?: string;
+    }) => {
+      if (!token) throw new Error('Not authenticated');
+      return rejectPauseProject(projectId, reason, token);
+    },
+    onMutate: ({ projectId }) => setActingPauseProjectId(projectId),
+    onSuccess: () => void refetchProjects(),
+    onSettled: () => setActingPauseProjectId(null),
+  });
+
   const stats = useMemo(() => {
     const totalOrders = pendingApprovalOrders.length;
     const totalQuantity = pendingApprovalOrders.reduce(
       (acc, o) => acc + o.quantity,
       0
     );
-    const fromStations = new Set(
-      pendingApprovalOrders
-        .map((o) =>
-          typeof o.fromStation === 'object' && o.fromStation?.name
-            ? o.fromStation.name
-            : String(o.fromStation ?? '')
-        )
-        .filter(Boolean)
-    ).size;
-    const toStations = new Set(
-      pendingApprovalOrders
-        .map((o) =>
-          typeof o.toStation === 'object' && o.toStation?.name
-            ? o.toStation.name
-            : String(o.toStation ?? '')
-        )
-        .filter(Boolean)
-    ).size;
-    const completedCount = pendingApprovalOrders.filter(
-      (o) => o.status === 'COMPLETED'
-    ).length;
-
-    return {
-      totalOrders,
-      totalQuantity,
-      uniqueFromStations: fromStations,
-      uniqueToStations: toStations,
-      completedCount,
-    };
+    return { totalOrders, totalQuantity };
   }, [pendingApprovalOrders]);
 
   if (isMobile) {
@@ -137,6 +159,15 @@ export function TransferOrders() {
         actingTransferId={actingTransferId}
         isApprovePending={approveMutation.isPending}
         isRejectPending={rejectMutation.isPending}
+        pausedProjects={pausedProjects}
+        isLoadingPaused={isLoadingProjects}
+        onApprovePause={(id) => approvePauseMutation.mutate(id)}
+        onRejectPause={(id, reason) =>
+          rejectPauseMutation.mutate({ projectId: id, reason })
+        }
+        actingPauseProjectId={actingPauseProjectId}
+        isPauseApprovePending={approvePauseMutation.isPending}
+        isPauseRejectPending={rejectPauseMutation.isPending}
       />
     );
   }
@@ -144,19 +175,74 @@ export function TransferOrders() {
   return (
     <Box bg="white" minH="100vh" p={5}>
       <Text fontSize="22px" fontWeight={600} color="#111723" mb={1}>
-        Pending transfer approvals
+        Pending approvals
       </Text>
       <Text fontSize="14px" color="#4A5565" mb={4}>
-        Team leads, managers and admins can review and approve all pending
-        transfer requests. Currently {stats.totalOrders} pending with total
-        quantity {stats.totalQuantity}.
+        Review and approve pending transfer requests and project pause requests.
       </Text>
 
-      <TransferOrdersTable
-        orders={pendingApprovalOrders}
-        isLoading={isLoading || approveMutation.isPending}
-        onApprove={(order) => approveMutation.mutate(order)}
-      />
+      {/* Tabs */}
+      <Flex borderBottom="1px solid #E2E8F0" mb={4}>
+        {DESKTOP_TABS.map((tab) => {
+          const isActive = tab === desktopTab;
+          const count =
+            tab === 'Pending transfers'
+              ? pendingApprovalOrders.length
+              : pausedProjects.length;
+          return (
+            <Box
+              key={tab}
+              py={2}
+              px={4}
+              cursor="pointer"
+              borderBottom={
+                isActive ? '2px solid #1447E6' : '2px solid transparent'
+              }
+              onClick={() => setDesktopTab(tab)}
+              mr={2}
+            >
+              <Text
+                fontSize="14px"
+                fontWeight={isActive ? 600 : 400}
+                color={isActive ? '#111723' : '#4A5565'}
+              >
+                {tab} {count > 0 ? `(${count})` : ''}
+              </Text>
+            </Box>
+          );
+        })}
+      </Flex>
+
+      {desktopTab === 'Pending transfers' && (
+        <>
+          <Text fontSize="13px" color="#4A5565" mb={3}>
+            Currently {stats.totalOrders} pending with total quantity{' '}
+            {stats.totalQuantity}.
+          </Text>
+          <TransferOrdersTable
+            orders={pendingApprovalOrders}
+            isLoading={isLoading || approveMutation.isPending}
+            onApprove={(order) => approveMutation.mutate(order)}
+          />
+        </>
+      )}
+
+      {desktopTab === 'Paused projects' && (
+        <PausedProjectsTable
+          projects={pausedProjects}
+          isLoading={
+            isLoadingProjects ||
+            approvePauseMutation.isPending ||
+            rejectPauseMutation.isPending
+          }
+          onApprove={(id: string) => approvePauseMutation.mutate(id)}
+          onReject={(id: string, reason?: string) =>
+            rejectPauseMutation.mutate({ projectId: id, reason })
+          }
+          actingProjectId={actingPauseProjectId}
+          workstations={workstations}
+        />
+      )}
     </Box>
   );
 }

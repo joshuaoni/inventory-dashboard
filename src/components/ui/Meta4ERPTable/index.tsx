@@ -12,7 +12,7 @@ export interface TableColumn<T> {
 
 export interface TableAction<T> {
   icon?: ReactNode;
-  onClick: (item: T, event?: React.MouseEvent) => void;
+  onClick?: (item: T, event?: React.MouseEvent) => void;
   tooltip?: string;
   render?: (item: T) => ReactNode;
 }
@@ -245,7 +245,7 @@ export function Meta4ERPTable<T extends object>({
                             cursor="pointer"
                             onClick={(e) => {
                               e.stopPropagation();
-                              action.onClick(item, e);
+                              action.onClick?.(item, e);
                             }}
                             title={action.tooltip}
                           >
