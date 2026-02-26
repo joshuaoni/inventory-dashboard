@@ -359,6 +359,26 @@ export async function approvePauseProject(
   return response.json();
 }
 
+export async function resumeProject(
+  projectId: string,
+  token?: string
+): Promise<PauseProjectResponse> {
+  const headers: HeadersInit = { 'Content-Type': 'application/json' };
+  const authToken = token || API_TOKEN;
+  if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+
+  const response = await fetch(
+    `${API_BASE_URL}/api/projects/${projectId}/resume`,
+    { method: 'POST', headers }
+  );
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(errorData.message || 'Failed to resume project');
+  }
+  return response.json();
+}
+
 export async function rejectPauseProject(
   projectId: string,
   reason?: string,

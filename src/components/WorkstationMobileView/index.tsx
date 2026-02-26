@@ -8,12 +8,13 @@ import type { TransferApiResponse } from '../../api/transfers';
 import { Meta4ERPInputField } from '../ui/Meta4ERPInputField';
 import searchIcon from '../../assets/icons/search.svg';
 
-const TABS = ['Incoming', 'In Progress', 'Transferred'] as const;
+const TABS = ['Incoming', 'In Progress', 'Paused', 'Transferred'] as const;
 type TabKey = (typeof TABS)[number];
 
 interface WorkstationMobileViewProps {
   incomingProjects: Project[];
   inProgressProjects: Project[];
+  pausedProjects: Project[];
   transferredProjects: Project[];
   workstationId?: string;
   incomingTransfers?: TransferApiResponse[];
@@ -22,6 +23,7 @@ interface WorkstationMobileViewProps {
 export const WorkstationMobileView = ({
   incomingProjects,
   inProgressProjects,
+  pausedProjects,
   transferredProjects,
   workstationId,
   incomingTransfers,
@@ -65,6 +67,19 @@ export const WorkstationMobileView = ({
     });
   }, [inProgressProjects, search]);
 
+  const filteredPaused = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    if (!term) return pausedProjects;
+    return pausedProjects.filter((p) => {
+      const name = p.name?.toLowerCase() ?? '';
+      const idTag = p.idTag?.toLowerCase() ?? '';
+      return (
+        name.includes(term) ||
+        idTag.includes(term)
+      );
+    });
+  }, [pausedProjects, search]);
+
   const filteredTransferred = useMemo(() => {
     const term = search.trim().toLowerCase();
     if (!term) return transferredProjects;
@@ -91,6 +106,11 @@ export const WorkstationMobileView = ({
     }
     if (activeTab === 'In Progress') {
       return filteredInProgress.map((p) => (
+        <InProgressBox key={p.id} project={p} workstationId={workstationId} />
+      ));
+    }
+    if (activeTab === 'Paused') {
+      return filteredPaused.map((p) => (
         <InProgressBox key={p.id} project={p} workstationId={workstationId} />
       ));
     }

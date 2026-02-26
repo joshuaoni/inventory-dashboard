@@ -1,10 +1,10 @@
-import { Box, Button, Flex, Image, Text } from '@chakra-ui/react';
+import { Box, Button, Flex, Text, Textarea, Portal } from '@chakra-ui/react';
 import { useState } from 'react';
 import type { Project } from '../../store/projectStore';
 import { useProjectStore } from '../../store';
 import { useAuthStore } from '../../store/authStore';
 import { useQueryClient } from '@tanstack/react-query';
-import { startProjectAtStation } from '../../api/projects';
+import { startProjectAtStation, requestPauseProject } from '../../api/projects';
 import { receiveTransfer, type TransferApiResponse } from '../../api/transfers';
 // import startIcon from '../../assets/icons/play-icon.svg';
 
@@ -20,9 +20,47 @@ export const IncomingBox = ({
   incomingTransfers,
 }: IncomingBoxProps) => {
   const { openSuccessPopup } = useProjectStore();
-  const token = useAuthStore((s) => s.token);
+  const { currentUserProfile, token } = useAuthStore();
   const queryClient = useQueryClient();
   const [isLoading, setIsLoading] = useState(false);
+  const [showPauseModal, setShowPauseModal] = useState(false);
+  const [pauseReason, setPauseReason] = useState('');
+  const [isPausing, setIsPausing] = useState(false);
+  const [pauseError, setPauseError] = useState('');
+
+  const role = currentUserProfile?.role;
+  const isAdminOrManager = role === 'ADMIN' || role === 'MANAGER';
+  const isTeamLead = role === 'STAFF' && (currentUserProfile?.leadingStations?.length ?? 0) > 0;
+  const canPause = isAdminOrManager || isTeamLead;
+
+  const handlePause = async () => {
+    if (!workstationId) return;
+    setIsPausing(true);
+    setPauseError('');
+    try {
+      await requestPauseProject(
+        project.id,
+        workstationId,
+        pauseReason || undefined,
+        token ?? undefined
+      );
+      openSuccessPopup(
+        isAdminOrManager
+          ? 'Project paused successfully.'
+          : 'Request sent successfully.'
+      );
+      setShowPauseModal(false);
+      setPauseReason('');
+      queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
+      queryClient.invalidateQueries({ queryKey: ['projects-all'] });
+    } catch (err: unknown) {
+      setPauseError(
+        err instanceof Error ? err.message : 'Failed to pause project'
+      );
+    } finally {
+      setIsPausing(false);
+    }
+  };
 
   const handleStartJobImmediate = async () => {
     if (!workstationId || isLoading) return;
@@ -149,6 +187,7 @@ export const IncomingBox = ({
   };
 
   return (
+    <>
     <Box
       bg="#F8F8F8"
       border="1px solid #E5E5E5"
@@ -173,19 +212,113 @@ export const IncomingBox = ({
         <Text color="#091A23" fontSize="14px">
           Quantity: {project.quantity}
         </Text>
-        <Button
-          w="100%"
-          bg="#111723"
-          borderRadius="8px"
-          loading={isLoading}
-          onClick={handleStartJobImmediate}
-        >
-          <Flex w="100%" gap={3} alignItems="center" justifyContent="center">
-            <Text>Start Job</Text>
-            <Text fontSize="18px">→</Text>
-          </Flex>
-        </Button>
+        <Flex gap={3}>
+          <Button
+            flex={1}
+            bg="#111723"
+            borderRadius="8px"
+            loading={isLoading}
+            onClick={handleStartJobImmediate}
+          >
+            <Flex w="100%" gap={2} alignItems="center" justifyContent="center">
+              <Text>Start Job</Text>
+              <Text fontSize="18px">→</Text>
+            </Flex>
+          </Button>
+          {canPause && (
+            <Button
+              flex={1}
+              bg="white"
+              color="#111723"
+              border="1px solid #111723"
+              borderRadius="8px"
+              _hover={{ bg: '#F8F8F8' }}
+              onClick={() => setShowPauseModal(true)}
+            >
+              {isAdminOrManager ? 'Pause' : 'Request Pause'}
+            </Button>
+          )}
+        </Flex>
       </Box>
     </Box>
+
+    {showPauseModal && (
+      <Portal>
+        <Box
+          position="fixed"
+          top={0}
+          left={0}
+          right={0}
+          bottom={0}
+          bg="rgba(0,0,0,0.35)"
+          zIndex={10000}
+          display="flex"
+          alignItems="center"
+          justifyContent="center"
+          onClick={() => setShowPauseModal(false)}
+        >
+          <Box
+            bg="white"
+            borderRadius="12px"
+            p={5}
+            maxW="92%"
+            w="100%"
+            boxShadow="0 8px 30px rgba(0,0,0,0.15)"
+            onClick={(e: React.MouseEvent) => e.stopPropagation()}
+          >
+            <Text fontSize="16px" fontWeight={600} color="#111723" mb={1}>
+              {isAdminOrManager ? 'Pause Project' : 'Request Pause'}
+            </Text>
+            <Text fontSize="13px" color="#4A5565" mb={4}>
+              {isAdminOrManager
+                ? `This will immediately pause ${project.name}.`
+                : `Request to pause ${project.name}. An admin or manager must approve.`}
+            </Text>
+            <Text fontSize="13px" fontWeight={500} color="#111723" mb={1}>
+              Reason (optional)
+            </Text>
+            <Textarea
+              value={pauseReason}
+              onChange={(e) => setPauseReason(e.target.value)}
+              placeholder="Why should this project be paused?"
+              fontSize="13px"
+              borderColor="#E2E8F0"
+              rows={3}
+              mb={3}
+            />
+            {pauseError && (
+              <Text fontSize="12px" color="red.500" mb={3}>
+                {pauseError}
+              </Text>
+            )}
+            <Flex gap={2} justifyContent="flex-end">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setShowPauseModal(false)}
+                disabled={isPausing}
+              >
+                Cancel
+              </Button>
+              <Button
+                size="sm"
+                bg={isAdminOrManager ? '#E07070' : '#E8A838'}
+                color="white"
+                _hover={{ bg: isAdminOrManager ? '#C55' : '#D09730' }}
+                onClick={handlePause}
+                disabled={isPausing}
+              >
+                {isPausing
+                  ? 'Processing…'
+                  : isAdminOrManager
+                    ? 'Pause Project'
+                    : 'Request Pause'}
+              </Button>
+            </Flex>
+          </Box>
+        </Box>
+      </Portal>
+    )}
+  </>
   );
 };

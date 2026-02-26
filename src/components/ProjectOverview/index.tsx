@@ -1,6 +1,7 @@
 import { Box, Flex, Grid, Image, Text, Spinner } from '@chakra-ui/react';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import reportIcon from '../../assets/icons/report.svg';
 import calendarIcon from '../../assets/icons/calendar.svg';
 import projectsIcon from '../../assets/icons/projects.svg';
@@ -9,7 +10,7 @@ import { useProjectStore } from '../../store';
 import { useRecentItemsStore } from '../../store/recentItemsStore';
 import type { Project } from '../../store/projectStore';
 import { Meta4ERPButton } from '../ui/Meta4ERPButton';
-import { fetchProjectById } from '../../api/projects';
+import { fetchProjectById, resumeProject } from '../../api/projects';
 import { mapApiProjectToProject } from '../../store/projectStore';
 import { useAuthStore } from '../../store/authStore';
 
@@ -20,10 +21,15 @@ interface ProjectOverviewProps {
 export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
   const navigate = useNavigate();
   const token = useAuthStore((s) => s.token);
-  const { getProjectById } = useProjectStore();
+  const currentUser = useAuthStore((s) => s.currentUserProfile);
+  const { getProjectById, fetchProjects, openSuccessPopup } = useProjectStore();
+  const queryClient = useQueryClient();
   const [project, setProject] = useState<Project | null>(null);
   const [isLoading, setIsLoading] = useState(!!projectId);
+  const [isResuming, setIsResuming] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const isAdminOrManager = currentUser?.role === 'ADMIN' || currentUser?.role === 'MANAGER';
 
   useEffect(() => {
     if (!projectId || !token) {
@@ -61,6 +67,25 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
   }, [projectId, token, getProjectById]);
 
   const displayProject = project ?? (projectId ? getProjectById(projectId) : null);
+  const canResume = isAdminOrManager && displayProject?.status === 'On Hold';
+
+  const handleResume = async () => {
+    if (!displayProject?.id || !token) return;
+    setIsResuming(true);
+    try {
+      await resumeProject(displayProject.id, token);
+      openSuccessPopup('Project resumed successfully.');
+      queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
+      queryClient.invalidateQueries({ queryKey: ['projects-all'] });
+      fetchProjects(token);
+      setProject((prev) => prev ? { ...prev, status: 'Active' as const } : null);
+    } catch (err) {
+      openSuccessPopup('Error', err instanceof Error ? err.message : 'Failed to resume project');
+    } finally {
+      setIsResuming(false);
+    }
+  };
+
   const addRecentProject = useRecentItemsStore((s) => s.addRecentProject);
   useEffect(() => {
     if (displayProject?.id && displayProject?.name) {
@@ -118,6 +143,17 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
         >
           View Flow
         </Meta4ERPButton>
+        {canResume && (
+          <Meta4ERPButton
+            onClick={handleResume}
+            width="auto"
+            bg="#5CB882"
+            _hover={{ bg: '#4AA872' }}
+            loading={isResuming}
+          >
+            Resume Project
+          </Meta4ERPButton>
+        )}
       </Flex>
 
       <Box

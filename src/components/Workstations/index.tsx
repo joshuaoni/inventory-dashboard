@@ -46,9 +46,9 @@ const getColumns = (navigate: (path: string) => void): TableColumn<WorkstationDa
     render: (item) => item.inProgress ?? 0,
   },
   {
-    key: 'completed',
-    label: 'Transferred',
-    render: (item) => item.completed ?? 0,
+    key: 'onHold',
+    label: 'Paused',
+    render: (item) => item.onHold ?? 0,
   },
   {
     key: 'teamLeadName',

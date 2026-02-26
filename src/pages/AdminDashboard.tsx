@@ -470,9 +470,9 @@ export const AdminDashboard = () => {
           href="/projects"
         />
         <QuickActionCard
-          title="Pending transfers"
-          description="Review and manage transfer orders."
-          href="/transfer-orders"
+          title="Pending requests"
+          description="Review transfer orders and pause requests."
+          href="/pending-requests"
         />
       </Grid>
     </Box>
