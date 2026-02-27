@@ -30,7 +30,7 @@ export const WorkstationMobileView = ({
 }: WorkstationMobileViewProps) => {
   const [activeTab, setActiveTab] = useState<TabKey>('Incoming');
   const [search, setSearch] = useState('');
-   const [isTabLoading, setIsTabLoading] = useState(false);
+  const [isTabLoading, setIsTabLoading] = useState(false);
 
   // Simulate a short loading state when switching tabs for better feedback
   useEffect(() => {
@@ -47,10 +47,7 @@ export const WorkstationMobileView = ({
     return incomingProjects.filter((p) => {
       const name = p.name?.toLowerCase() ?? '';
       const idTag = p.idTag?.toLowerCase() ?? '';
-      return (
-        name.includes(term) ||
-        idTag.includes(term)
-      );
+      return name.includes(term) || idTag.includes(term);
     });
   }, [incomingProjects, search]);
 
@@ -60,10 +57,7 @@ export const WorkstationMobileView = ({
     return inProgressProjects.filter((p) => {
       const name = p.name?.toLowerCase() ?? '';
       const idTag = p.idTag?.toLowerCase() ?? '';
-      return (
-        name.includes(term) ||
-        idTag.includes(term)
-      );
+      return name.includes(term) || idTag.includes(term);
     });
   }, [inProgressProjects, search]);
 
@@ -73,10 +67,7 @@ export const WorkstationMobileView = ({
     return pausedProjects.filter((p) => {
       const name = p.name?.toLowerCase() ?? '';
       const idTag = p.idTag?.toLowerCase() ?? '';
-      return (
-        name.includes(term) ||
-        idTag.includes(term)
-      );
+      return name.includes(term) || idTag.includes(term);
     });
   }, [pausedProjects, search]);
 
@@ -86,10 +77,7 @@ export const WorkstationMobileView = ({
     return transferredProjects.filter((p) => {
       const name = p.name?.toLowerCase() ?? '';
       const idTag = p.idTag?.toLowerCase() ?? '';
-      return (
-        name.includes(term) ||
-        idTag.includes(term)
-      );
+      return name.includes(term) || idTag.includes(term);
     });
   }, [transferredProjects, search]);
 
@@ -131,11 +119,7 @@ export const WorkstationMobileView = ({
         />
       </Box>
 
-      <Flex
-        bg="white"
-        mb={4}
-        borderBottom="1px solid #D1D5DC"
-      >
+      <Flex bg="white" mb={4} borderBottom="1px solid #D1D5DC">
         {TABS.map((tab) => {
           const isActive = tab === activeTab;
           return (
@@ -145,7 +129,9 @@ export const WorkstationMobileView = ({
               py={2}
               textAlign="center"
               cursor="pointer"
-              borderBottom={isActive ? '2px solid #1447E6' : '2px solid transparent'}
+              borderBottom={
+                isActive ? '2px solid #1447E6' : '2px solid transparent'
+              }
               onClick={() => {
                 setActiveTab(tab);
                 setIsTabLoading(true);
@@ -165,7 +151,12 @@ export const WorkstationMobileView = ({
 
       <Box mt={1}>
         {isTabLoading ? (
-          <Box py={6} display="flex" alignItems="center" justifyContent="center">
+          <Box
+            py={6}
+            display="flex"
+            alignItems="center"
+            justifyContent="center"
+          >
             <Spinner size="sm" color="#111723" mr={2} />
             <Text fontSize="14px" color="#4A5565">
               Loading {activeTab.toLowerCase()}...
