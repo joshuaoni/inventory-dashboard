@@ -96,7 +96,7 @@ export const Meta4ERPSelect = ({
       >
         <Select.HiddenSelect />
         <Select.Control
-          bg="#F8F8F8"
+          bg="#FFFFFF"
           mt={2}
           borderRadius="8px"
           border="1px solid #D1D5DC"

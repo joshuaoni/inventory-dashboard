@@ -8,7 +8,10 @@ import { fetchTransfers } from '../api/transfers';
 import { fetchAllUsers } from '../api/personnel';
 import { fetchActivityLogs } from '../api/logs';
 import type { ProjectsApiResponse, ProjectApiResponse } from '../api/projects';
-import type { TransfersListResponse, TransferApiResponse } from '../api/transfers';
+import type {
+  TransfersListResponse,
+  TransferApiResponse,
+} from '../api/transfers';
 import type { UsersApiResponse } from '../api/personnel';
 import type { ActivityLogsResponse, ActivityLog } from '../api/logs';
 import { friendlyLogParts } from '../api/logs';
@@ -77,29 +80,36 @@ export const AdminDashboard = () => {
     enabled: !!token && isAdmin,
   });
 
-  const {
-    data: usersData,
-    isLoading: isLoadingUsers,
-  } = useQuery<UsersApiResponse>({
-    queryKey: ['adminDashboardUsers', token],
-    queryFn: () => fetchAllUsers(token ?? undefined),
-    enabled: !!token && isAdmin,
-  });
+  const { data: usersData, isLoading: isLoadingUsers } =
+    useQuery<UsersApiResponse>({
+      queryKey: ['adminDashboardUsers', token],
+      queryFn: () => fetchAllUsers(token ?? undefined),
+      enabled: !!token && isAdmin,
+    });
 
-  const {
-    data: logsData,
-    isLoading: isLoadingLogs,
-  } = useQuery<ActivityLogsResponse>({
-    queryKey: ['adminDashboardLogs', token],
-    queryFn: () => fetchActivityLogs({ limit: 10 }, token ?? undefined),
-    enabled: !!token && isAdmin,
-  });
+  const { data: logsData, isLoading: isLoadingLogs } =
+    useQuery<ActivityLogsResponse>({
+      queryKey: ['adminDashboardLogs', token],
+      queryFn: () => fetchActivityLogs({ limit: 10 }, token ?? undefined),
+      enabled: !!token && isAdmin,
+    });
 
   useEffect(() => {
-    if (isAdmin && token && workstations.length === 0 && !isLoadingWorkstations) {
+    if (
+      isAdmin &&
+      token &&
+      workstations.length === 0 &&
+      !isLoadingWorkstations
+    ) {
       void fetchWorkstations(token);
     }
-  }, [isAdmin, token, workstations.length, isLoadingWorkstations, fetchWorkstations]);
+  }, [
+    isAdmin,
+    token,
+    workstations.length,
+    isLoadingWorkstations,
+    fetchWorkstations,
+  ]);
 
   const allProjects = useMemo(() => {
     if (!projectsData) return [];
@@ -123,8 +133,10 @@ export const AdminDashboard = () => {
   ).length;
   const pendingTransfers = transfers.filter((t) => {
     if (t.status !== 'PENDING') return false;
-    const fromId = typeof t.fromStation === 'string' ? t.fromStation : t.fromStation?._id;
-    const toId = typeof t.toStation === 'string' ? t.toStation : t.toStation?._id;
+    const fromId =
+      typeof t.fromStation === 'string' ? t.fromStation : t.fromStation?._id;
+    const toId =
+      typeof t.toStation === 'string' ? t.toStation : t.toStation?._id;
     if (fromId && toId && fromId === toId) return false;
     return true;
   }).length;
@@ -209,8 +221,12 @@ export const AdminDashboard = () => {
 
   const entityNames = useMemo(() => {
     const map: Record<string, string> = {};
-    workstations.forEach((ws) => { map[ws.id] = ws.name; });
-    allProjects.forEach((p) => { map[p._id] = p.projectName; });
+    workstations.forEach((ws) => {
+      map[ws.id] = ws.name;
+    });
+    allProjects.forEach((p) => {
+      map[p._id] = p.projectName;
+    });
     return map;
   }, [workstations, allProjects]);
 
@@ -243,12 +259,18 @@ export const AdminDashboard = () => {
         </Text>
         {projectsError && (
           <Text fontSize="14px" color="#4A5565">
-            Projects: {projectsError instanceof Error ? projectsError.message : String(projectsError)}
+            Projects:{' '}
+            {projectsError instanceof Error
+              ? projectsError.message
+              : String(projectsError)}
           </Text>
         )}
         {transfersError && (
           <Text fontSize="14px" color="#4A5565">
-            Transfers: {transfersError instanceof Error ? transfersError.message : String(transfersError)}
+            Transfers:{' '}
+            {transfersError instanceof Error
+              ? transfersError.message
+              : String(transfersError)}
           </Text>
         )}
         {workstationsError && (
@@ -262,16 +284,34 @@ export const AdminDashboard = () => {
 
   return (
     <Box p={{ base: 4, md: 5 }} bg="white" minH="100vh">
-      <Text fontSize={{ base: '20px', md: '24px' }} fontWeight={600} color="#111723" mb={1}>
-        Dashboard
-      </Text>
-      <Text fontSize="14px" color="#4A5565" mb={6}>
-        Overview of projects, workstations, and transfers across the system.
-      </Text>
+      <Flex
+        flexDirection={{ base: 'column', md: 'row' }}
+        justifyContent="space-between"
+        alignItems={{ base: 'stretch', md: 'flex-end' }}
+        gap={4}
+        mb={6}
+      >
+        <Box>
+          <Text
+            fontSize={{ base: '20px', md: '24px' }}
+            fontWeight={600}
+            color="#111723"
+            mb={1}
+          >
+            Dashboard
+          </Text>
+          <Text fontSize="14px" color="#4A5565">
+            Overview of projects, workstations, and transfers across the system.
+          </Text>
+        </Box>
+      </Flex>
 
       {/* ── KPI cards ── */}
       <Grid
-        templateColumns={{ base: 'repeat(2, minmax(0, 1fr))', md: 'repeat(4, minmax(0, 1fr))' }}
+        templateColumns={{
+          base: 'repeat(2, minmax(0, 1fr))',
+          md: 'repeat(4, minmax(0, 1fr))',
+        }}
         gap={4}
         mb={8}
       >
@@ -284,7 +324,9 @@ export const AdminDashboard = () => {
         <KpiCard label="Personnel" value={totalPersonnel} />
         <KpiCard
           label="Transfers approved"
-          value={transferApprovalRate !== null ? `${transferApprovalRate}%` : '—'}
+          value={
+            transferApprovalRate !== null ? `${transferApprovalRate}%` : '—'
+          }
         />
       </Grid>
 
@@ -354,9 +396,19 @@ export const AdminDashboard = () => {
               <YAxis allowDecimals={false} fontSize={12} />
               <Tooltip />
               <Legend />
-              <Bar dataKey="Incoming" stackId="status" fill="#6B8DE3" radius={[0, 0, 0, 0]} />
+              <Bar
+                dataKey="Incoming"
+                stackId="status"
+                fill="#6B8DE3"
+                radius={[0, 0, 0, 0]}
+              />
               <Bar dataKey="In Progress" stackId="status" fill="#E8A838" />
-              <Bar dataKey="Transferred" stackId="status" fill="#5CB882" radius={[4, 4, 0, 0]} />
+              <Bar
+                dataKey="Transferred"
+                stackId="status"
+                fill="#5CB882"
+                radius={[4, 4, 0, 0]}
+              />
             </BarChart>
           </ResponsiveContainer>
         </ChartCard>
@@ -390,7 +442,13 @@ export const AdminDashboard = () => {
               <XAxis dataKey="date" fontSize={11} />
               <YAxis allowDecimals={false} fontSize={12} />
               <Tooltip />
-              <Line type="monotone" dataKey="count" stroke="#6B8DE3" strokeWidth={2} dot={false} />
+              <Line
+                type="monotone"
+                dataKey="count"
+                stroke="#6B8DE3"
+                strokeWidth={2}
+                dot={false}
+              />
             </LineChart>
           </ResponsiveContainer>
         </ChartCard>
@@ -406,8 +464,20 @@ export const AdminDashboard = () => {
               <YAxis allowDecimals={false} fontSize={12} />
               <Tooltip />
               <Legend />
-              <Line type="monotone" dataKey="Created" stroke="#6B8DE3" strokeWidth={2} dot={false} />
-              <Line type="monotone" dataKey="Completed" stroke="#5CB882" strokeWidth={2} dot={false} />
+              <Line
+                type="monotone"
+                dataKey="Created"
+                stroke="#6B8DE3"
+                strokeWidth={2}
+                dot={false}
+              />
+              <Line
+                type="monotone"
+                dataKey="Completed"
+                stroke="#5CB882"
+                strokeWidth={2}
+                dot={false}
+              />
             </LineChart>
           </ResponsiveContainer>
         </ChartCard>
@@ -425,13 +495,21 @@ export const AdminDashboard = () => {
             Recent activity
           </Text>
           {isLoadingLogs ? (
-            <Text fontSize="13px" color="#4A5565">Loading...</Text>
+            <Text fontSize="13px" color="#4A5565">
+              Loading...
+            </Text>
           ) : logs.length === 0 ? (
-            <Text fontSize="13px" color="#4A5565">No recent activity.</Text>
+            <Text fontSize="13px" color="#4A5565">
+              No recent activity.
+            </Text>
           ) : (
             <Flex flexDirection="column" gap={2}>
               {logs.map((log) => (
-                <ActivityLogRow key={log._id} log={log} entityNames={entityNames} />
+                <ActivityLogRow
+                  key={log._id}
+                  log={log}
+                  entityNames={entityNames}
+                />
               ))}
             </Flex>
           )}
@@ -443,7 +521,9 @@ export const AdminDashboard = () => {
             Recently created projects
           </Text>
           {recentProjects.length === 0 ? (
-            <Text fontSize="13px" color="#4A5565">No projects yet.</Text>
+            <Text fontSize="13px" color="#4A5565">
+              No projects yet.
+            </Text>
           ) : (
             <Flex flexDirection="column" gap={2}>
               {recentProjects.map((p) => (
@@ -510,7 +590,13 @@ const KpiCard = ({ label, value, color }: KpiCardProps) => (
   </Box>
 );
 
-const ChartCard = ({ title, children }: { title: string; children: React.ReactNode }) => (
+const ChartCard = ({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}) => (
   <Box borderWidth="1px" borderRadius="12px" p={4}>
     <Text fontSize="14px" fontWeight={500} color="#111723" mb={2}>
       {title}
@@ -525,7 +611,11 @@ interface QuickActionCardProps {
   href: string;
 }
 
-const QuickActionCard = ({ title, description, href }: QuickActionCardProps) => (
+const QuickActionCard = ({
+  title,
+  description,
+  href,
+}: QuickActionCardProps) => (
   <Box
     borderWidth="1px"
     borderRadius="12px"
@@ -568,7 +658,10 @@ const ActivityLogRow = ({
         <Text fontSize="13px" color="#111723" lineClamp={2}>
           {parts.before}
           {parts.entity && (
-            <Text as="span" fontWeight={600}>{' '}{parts.entity}</Text>
+            <Text as="span" fontWeight={600}>
+              {' '}
+              {parts.entity}
+            </Text>
           )}
           {parts.after && <>{parts.after}</>}
         </Text>
@@ -607,7 +700,8 @@ const RecentProjectRow = ({ project }: { project: ProjectApiResponse }) => {
           {project.projectName}
         </Text>
         <Text fontSize="12px" color="#718096">
-          {project.quantity ?? 0} units · {project.projectCode ?? project._id.slice(-6)}
+          {project.quantity ?? 0} units ·{' '}
+          {project.projectCode ?? project._id.slice(-6)}
         </Text>
       </Box>
       <Box
@@ -630,7 +724,9 @@ const RecentProjectRow = ({ project }: { project: ProjectApiResponse }) => {
 function buildTransfersOverTime(transfers: TransferApiResponse[]) {
   const counts: Record<string, number> = {};
   transfers.forEach((t) => {
-    const day = t.createdAt ? new Date(t.createdAt).toISOString().slice(0, 10) : 'Unknown';
+    const day = t.createdAt
+      ? new Date(t.createdAt).toISOString().slice(0, 10)
+      : 'Unknown';
     counts[day] = (counts[day] ?? 0) + 1;
   });
   return Object.entries(counts)
@@ -644,32 +740,33 @@ function buildProjectsTrend(projects: ProjectApiResponse[]) {
   const completedCounts: Record<string, number> = {};
 
   projects.forEach((p) => {
-    const createdDay = (p.createdAt ?? p.startDate)
-      ? new Date((p.createdAt ?? p.startDate)!).toISOString().slice(0, 10)
-      : null;
+    const createdDay =
+      (p.createdAt ?? p.startDate)
+        ? new Date((p.createdAt ?? p.startDate)!).toISOString().slice(0, 10)
+        : null;
     if (createdDay) {
       createdCounts[createdDay] = (createdCounts[createdDay] ?? 0) + 1;
       allDates.add(createdDay);
     }
 
     if ((p.status ?? '').toUpperCase() === 'COMPLETED') {
-      const completedDay = (p.updatedAt ?? p.createdAt)
-        ? new Date((p.updatedAt ?? p.createdAt)!).toISOString().slice(0, 10)
-        : null;
+      const completedDay =
+        (p.updatedAt ?? p.createdAt)
+          ? new Date((p.updatedAt ?? p.createdAt)!).toISOString().slice(0, 10)
+          : null;
       if (completedDay) {
-        completedCounts[completedDay] = (completedCounts[completedDay] ?? 0) + 1;
+        completedCounts[completedDay] =
+          (completedCounts[completedDay] ?? 0) + 1;
         allDates.add(completedDay);
       }
     }
   });
 
-  return [...allDates]
-    .sort()
-    .map((date) => ({
-      date,
-      Created: createdCounts[date] ?? 0,
-      Completed: completedCounts[date] ?? 0,
-    }));
+  return [...allDates].sort().map((date) => ({
+    date,
+    Created: createdCounts[date] ?? 0,
+    Completed: completedCounts[date] ?? 0,
+  }));
 }
 
 function formatTimeAgo(dateStr: string): string {
