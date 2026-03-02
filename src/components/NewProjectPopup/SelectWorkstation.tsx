@@ -1,9 +1,7 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { Box, Text, Checkbox, Grid } from '@chakra-ui/react';
 import { useWorkstationStore } from '../../store/workstationStore';
 import { useAuthStore } from '../../store/authStore';
-
-import { DESIGN_WORKSTATIONS } from './constants';
 
 interface SelectDesignWorkstationProps {
   selected: Record<string, boolean>;
@@ -11,6 +9,23 @@ interface SelectDesignWorkstationProps {
 }
 
 export const SelectDesignWorkstation = ({ selected, onSelectedChange }: SelectDesignWorkstationProps) => {
+  const { workstations, fetchWorkstations } = useWorkstationStore();
+  const token = useAuthStore((s) => s.token);
+
+  useEffect(() => {
+    if (token && workstations.length === 0) {
+      fetchWorkstations(token);
+    }
+  }, [fetchWorkstations, token, workstations.length]);
+
+  const designWorkstations = useMemo(
+    () =>
+      workstations.filter(
+        (ws) => ws.category && ws.category.toLowerCase().includes('design')
+      ),
+    [workstations]
+  );
+
   return (
     <Box>
       <Text mb={3} fontSize="16px" fontWeight={600} color="#111723">
@@ -18,18 +33,18 @@ export const SelectDesignWorkstation = ({ selected, onSelectedChange }: SelectDe
       </Text>
 
       <Grid templateColumns="repeat(2, 1fr)" gap={3}>
-        {DESIGN_WORKSTATIONS.map((name) => (
+        {designWorkstations.map((ws) => (
           <Checkbox.Root
-            key={name}
-            checked={selected[name] ?? false}
+            key={ws.id}
+            checked={selected[ws.id] ?? false}
             onCheckedChange={(e) =>
-              onSelectedChange({ ...selected, [name]: e.checked === true })
+              onSelectedChange({ ...selected, [ws.id]: e.checked === true })
             }
           >
             <Checkbox.HiddenInput />
             <Checkbox.Control borderRadius="4px" />
             <Checkbox.Label fontSize="14px" color="#111723">
-              {name}
+              {ws.name}
             </Checkbox.Label>
           </Checkbox.Root>
         ))}

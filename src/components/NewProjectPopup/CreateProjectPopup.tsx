@@ -2,13 +2,13 @@ import { useState, useMemo } from 'react';
 import { Box, Flex, Text } from '@chakra-ui/react';
 import { TransferOrderTest } from './TransferOrderTest';
 import { SelectDesignWorkstation, SelectProductionWorkstation } from './SelectWorkstation';
-import { DESIGN_WORKSTATIONS } from './constants';
 import { SelectDate } from './SelectDate';
 import { Stepper } from './Stepper';
 import { Meta4ERPButton } from '../ui/Meta4ERPButton';
 import { useProjectStore } from '../../store';
 import { useAuthStore } from '../../store/authStore';
 import { useWorkstationStore } from '../../store/workstationStore';
+import { assignStaffToStation } from '../../api/workstations';
 
 const STEPS = [
   { label: 'Project details' },
@@ -34,6 +34,7 @@ export const CreateProjectPopup = ({ onClose }: CreateProjectPopupProps) => {
   const [endDate, setEndDate] = useState('');
   const [selectedDesign, setSelectedDesign] = useState<Record<string, boolean>>({});
   const [selectedProduction, setSelectedProduction] = useState<Record<string, boolean>>({});
+  const [assignedStaff, setAssignedStaff] = useState<Record<string, string>>({});
 
   const isStep1Valid =
     projectType &&
@@ -59,12 +60,19 @@ export const CreateProjectPopup = ({ onClose }: CreateProjectPopupProps) => {
     return false;
   }, [startPoint, hasDesignSelected, hasProductionSelected]);
 
+  const designWorkstations = useMemo(
+    () =>
+      workstations.filter(
+        (ws) => ws.category && ws.category.toLowerCase().includes('design')
+      ),
+    [workstations]
+  );
+
   const selectedWorkstations = useMemo(() => {
     if (startPoint === 'design') {
-      return DESIGN_WORKSTATIONS.filter((name) => selectedDesign[name]).map((name) => ({
-        id: name,
-        name,
-      }));
+      return designWorkstations
+        .filter((ws) => selectedDesign[ws.id])
+        .map((ws) => ({ id: ws.id, name: ws.name }));
     }
     if (startPoint === 'production') {
       return workstations
@@ -72,7 +80,15 @@ export const CreateProjectPopup = ({ onClose }: CreateProjectPopupProps) => {
         .map((ws) => ({ id: ws.id, name: ws.name }));
     }
     return [];
-  }, [startPoint, selectedDesign, selectedProduction, workstations]);
+  }, [startPoint, selectedDesign, selectedProduction, designWorkstations, workstations]);
+
+  /** Step 3: every selected workstation must have assigned staff */
+  const isStep3Valid = useMemo(
+    () =>
+      selectedWorkstations.length > 0 &&
+      selectedWorkstations.every((ws) => (assignedStaff[ws.id] ?? '').trim().length > 0),
+    [selectedWorkstations, assignedStaff]
+  );
 
   const handleBackdropClick = (e: React.MouseEvent<HTMLDivElement>) => {
     if (e.target === e.currentTarget) {
@@ -92,9 +108,17 @@ export const CreateProjectPopup = ({ onClose }: CreateProjectPopupProps) => {
 
   const handleSubmit = async () => {
     if (!isStep1Valid) return;
-    if (startPoint === 'production' && !isStep2Valid) return;
+    if (!isStep2Valid) return;
+    if (!isStep3Valid) return;
 
-    // For production, derive ordered station IDs based on global workstation order
+    const backendProjectType =
+      projectType === 'internal'
+        ? 'INTERNAL'
+        : projectType === 'external'
+          ? 'CLIENT'
+          : undefined;
+
+    // Build stations: for design use selected design workstations (in order); for production use selected production workstations (in global order)
     let stations:
       | Array<{
           station: string;
@@ -102,11 +126,20 @@ export const CreateProjectPopup = ({ onClose }: CreateProjectPopupProps) => {
         }>
       | undefined;
 
-    if (startPoint === 'production') {
+    if (startPoint === 'design') {
+      const orderedDesignIds = designWorkstations
+        .filter((ws) => selectedDesign[ws.id])
+        .map((ws) => ws.id);
+      if (orderedDesignIds.length > 0) {
+        stations = orderedDesignIds.map((stationId, index) => ({
+          station: stationId,
+          index,
+        }));
+      }
+    } else if (startPoint === 'production') {
       const orderedSelectedIds = workstations
         .map((ws) => ws.id)
         .filter((id) => selectedProduction[id]);
-
       if (orderedSelectedIds.length > 0) {
         stations = orderedSelectedIds.map((stationId, index) => ({
           station: stationId,
@@ -124,11 +157,25 @@ export const CreateProjectPopup = ({ onClose }: CreateProjectPopupProps) => {
           stations,
           startDate: startDate || undefined,
           deadline: endDate || undefined,
+          projectType: backendProjectType,
         },
         token || undefined
       );
 
-      // Close the local popup as well
+      // Assign staff to each selected workstation (backend: POST /api/stations/:stationId/assign-staff)
+      const assignResults = await Promise.allSettled(
+        selectedWorkstations
+          .filter((ws) => (assignedStaff[ws.id] ?? '').trim())
+          .map((ws) =>
+            assignStaffToStation(ws.id, assignedStaff[ws.id].trim(), token ?? undefined)
+          )
+      );
+      const failed = assignResults.filter((r) => r.status === 'rejected');
+      if (failed.length > 0) {
+        console.warn('Some staff assignments failed:', failed);
+        // Still close; project was created. Optionally show a partial-success message.
+      }
+
       onClose();
     } catch {
       // Error already captured in store (createProjectError)
@@ -220,7 +267,13 @@ export const CreateProjectPopup = ({ onClose }: CreateProjectPopupProps) => {
               )}
             </Box>
           )}
-          {currentStep === 2 && <SelectDate selectedWorkstations={selectedWorkstations} />}
+          {currentStep === 2 && (
+            <SelectDate
+              selectedWorkstations={selectedWorkstations}
+              assignedStaff={assignedStaff}
+              onAssignedStaffChange={setAssignedStaff}
+            />
+          )}
 
           <Flex gap={3} mt={6}>
             {currentStep > 0 ? (
@@ -242,7 +295,8 @@ export const CreateProjectPopup = ({ onClose }: CreateProjectPopupProps) => {
               disabled={
                 isCreatingProject ||
                 (currentStep === 0 && !isStep1Valid) ||
-                (currentStep === 1 && !isStep2Valid)
+                (currentStep === 1 && !isStep2Valid) ||
+                (currentStep === 2 && !isStep3Valid)
               }
             >
               {currentStep < STEPS.length - 1

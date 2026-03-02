@@ -1,7 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Box, Flex, Text } from '@chakra-ui/react';
 import { Meta4ERPInputField } from '../ui/Meta4ERPInputField';
 import { Meta4ERPSelect } from '../ui/Meta4ERPSelect';
+import { usePersonnelStore } from '../../store/personnelStore';
+import { useAuthStore } from '../../store/authStore';
 
 export interface SelectedWorkstation {
   id: string;
@@ -10,25 +12,35 @@ export interface SelectedWorkstation {
 
 interface SelectDateProps {
   selectedWorkstations: SelectedWorkstation[];
+  /** Controlled: workstation id -> assigned staff (user) id. Required for each workstation. */
+  assignedStaff: Record<string, string>;
+  onAssignedStaffChange: (assignedStaff: Record<string, string>) => void;
 }
 
-export const SelectDate = ({ selectedWorkstations }: SelectDateProps) => {
-  const [dates, setDates] = useState<Record<string, { start: string; end: string }>>({});
+export const SelectDate = ({
+  selectedWorkstations,
+  assignedStaff,
+  onAssignedStaffChange,
+}: SelectDateProps) => {
   const [open, setOpen] = useState<Record<string, boolean>>({});
 
-  const handleDateChange = (
-    wsId: string,
-    field: 'start' | 'end',
-    value: string
-  ) => {
-    setDates((prev) => ({
-      ...prev,
-      [wsId]: {
-        ...prev[wsId],
-        [field]: value,
-      },
-    }));
-  };
+  const { personnels, fetchPersonnels } = usePersonnelStore();
+  const token = useAuthStore((s) => s.token);
+
+  useEffect(() => {
+    if (token && personnels.length === 0) {
+      void fetchPersonnels(token);
+    }
+  }, [fetchPersonnels, token, personnels.length]);
+
+  const personnelOptions = useMemo(
+    () =>
+      personnels.map((p) => ({
+        label: p.name,
+        value: p.id,
+      })),
+    [personnels]
+  );
 
   if (selectedWorkstations.length === 0) {
     return (
@@ -72,41 +84,51 @@ export const SelectDate = ({ selectedWorkstations }: SelectDateProps) => {
           </Flex>
           {open[ws.id] && (
             <Box pt={3} pb={4} px={2}>
-              <Flex gap={4} flexWrap="wrap">
-                <Box flex="1" minW="140px">
+              {/* Per-workstation start/end date not yet supported by backend — disabled until supported */}
+              <Flex gap={4} flexWrap="wrap" mb={4}>
+                <Box flex="1" minW="140px" opacity={0.6}>
                   <Text fontSize="12px" color="#2C3747" mb={1}>
                     Select Start Date
                   </Text>
                   <Meta4ERPInputField
                     type="date"
-                    value={dates[ws.id]?.start ?? ''}
-                    onChange={(e) =>
-                      handleDateChange(ws.id, 'start', e.target.value)
-                    }
+                    value=""
+                    onChange={() => {}}
+                    disabled
                   />
                 </Box>
-                <Box flex="1" minW="140px">
+                <Box flex="1" minW="140px" opacity={0.6}>
                   <Text fontSize="12px" color="#2C3747" mb={1}>
                     Select End Date
                   </Text>
                   <Meta4ERPInputField
                     type="date"
-                    value={dates[ws.id]?.end ?? ''}
-                    onChange={(e) =>
-                      handleDateChange(ws.id, 'end', e.target.value)
-                    }
+                    value=""
+                    onChange={() => {}}
+                    disabled
                   />
                 </Box>
               </Flex>
+              <Text fontSize="11px" color="#718096" mb={3}>
+                Start and end date per workstation will be available when supported by the backend.
+              </Text>
 
               <Box mt={4}>
                 <Meta4ERPSelect
-                  label="Asigned Staff"
+                  label="Assigned Staff"
                   placeholder="Select one"
-                  options={[]}
-                  value=""
-                  onChange={() => {}}
+                  options={personnelOptions}
+                  value={assignedStaff[ws.id] ?? ''}
+                  onChange={(v) =>
+                    onAssignedStaffChange({
+                      ...assignedStaff,
+                      [ws.id]: Array.isArray(v) ? String(v[0] ?? '') : String(v ?? ''),
+                    })
+                  }
                 />
+                <Text fontSize="11px" color="#718096" mt={1}>
+                  Required. Assigns this staff to the workstation.
+                </Text>
               </Box>
             </Box>
           )}

@@ -47,6 +47,8 @@ export interface CreateProjectRequest {
   }>;
   startDate?: string;
   deadline?: string;
+  /** Backend expects INTERNAL or CLIENT */
+  projectType?: 'INTERNAL' | 'CLIENT';
 }
 
 export interface CreateProjectResponse {

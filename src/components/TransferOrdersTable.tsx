@@ -12,6 +12,7 @@ interface TransferOrdersTableProps {
   orders: TransferApiResponse[];
   isLoading?: boolean;
   onApprove?: (order: TransferApiResponse) => void;
+  onReject?: (order: TransferApiResponse) => void;
 }
 
 function projectName(t: TransferApiResponse): string {
@@ -54,7 +55,12 @@ function createdByName(t: TransferApiResponse): string {
   return parts.length > 0 ? parts.join(' ') : '—';
 }
 
-export function TransferOrdersTable({ orders, isLoading, onApprove }: TransferOrdersTableProps) {
+export function TransferOrdersTable({
+  orders,
+  isLoading,
+  onApprove,
+  onReject,
+}: TransferOrdersTableProps) {
   const { workstations } = useWorkstationStore();
 
   if (isLoading) {
@@ -145,28 +151,47 @@ export function TransferOrdersTable({ orders, isLoading, onApprove }: TransferOr
     },
   ];
 
-  const actions: TableAction<TransferApiResponse>[] =
-    onApprove != null
-      ? [
-          {
-            render: (item) => (
-              <Button
-                size="xs"
-                variant="outline"
-                colorScheme="green"
-                disabled={item.status !== 'PENDING'}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onApprove(item);
-                }}
-              >
-                Approve
-              </Button>
-            ),
-            onClick: () => {},
-          },
-        ]
-      : [];
+  const actions: TableAction<TransferApiResponse>[] = [];
+
+  if (onApprove) {
+    actions.push({
+      render: (item) => (
+        <Button
+          size="xs"
+          variant="outline"
+          colorScheme="green"
+          disabled={item.status !== 'PENDING'}
+          onClick={(e) => {
+            e.stopPropagation();
+            onApprove(item);
+          }}
+        >
+          Approve
+        </Button>
+      ),
+      onClick: () => {},
+    });
+  }
+
+  if (onReject) {
+    actions.push({
+      render: (item) => (
+        <Button
+          size="xs"
+          variant="outline"
+          colorScheme="red"
+          disabled={item.status !== 'PENDING'}
+          onClick={(e) => {
+            e.stopPropagation();
+            onReject(item);
+          }}
+        >
+          Reject
+        </Button>
+      ),
+      onClick: () => {},
+    });
+  }
 
   return (
     <Box borderWidth="1px" borderRadius="12px" overflow="hidden">
