@@ -3,16 +3,19 @@ import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Meta4ERPTable, type TableColumn, type TableAction } from '../ui/Meta4ERPTable';
 import type { Project } from '../../store/projectStore';
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useMemo } from 'react';
 import { Meta4ERPInputField } from '../ui/Meta4ERPInputField';
 import { Meta4ERPButton } from '../ui/Meta4ERPButton';
 import { useProjectStore } from '../../store';
 import { useAuthStore } from '../../store/authStore';
 import { Checkbox } from '@chakra-ui/react';
-import { resumeProject, requestPauseProject } from '../../api/projects';
+import { resumeProject, requestPauseProject, updateProject as updateProjectApi } from '../../api/projects';
+import { useWorkstationStore } from '../../store/workstationStore';
 
 interface ProjectsTableProps {
   data: Project[];
+  /** When true, design projects (only design workstations) show "Ready for production" in the action menu. */
+  showReadyForProduction?: boolean;
 }
 
 const ThreeDotsIcon = () => (
@@ -111,21 +114,25 @@ const getColumns = (
   },
 ];
 
-// Action menu for project rows – Pause / Resume (admin, manager, team lead for pause; admin/manager for resume)
+// Action menu for project rows – Pause / Resume / Ready for production (design projects only when showReadyForProduction)
 const ProjectsActionMenu = ({
   project,
   canPause,
   canResume,
   isDirectPause,
+  isDesignProject,
   onPause,
   onResume,
+  onReadyForProduction,
 }: {
   project: Project;
   canPause: boolean;
   canResume: boolean;
   isDirectPause: boolean;
+  isDesignProject?: boolean;
   onPause: (project: Project) => void;
   onResume: (project: Project) => void;
+  onReadyForProduction?: (project: Project) => void;
 }) => {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
@@ -160,7 +167,8 @@ const ProjectsActionMenu = ({
   const hasStations = (project.workstations?.length ?? 0) > 0;
   const showPause = canPause && hasStations && project.status !== 'On Hold' && project.status !== 'Completed';
   const showResume = canResume && project.status === 'On Hold';
-  if (!showPause && !showResume) return null;
+  const showReadyForProduction = Boolean(isDesignProject && onReadyForProduction);
+  if (!showPause && !showResume && !showReadyForProduction) return null;
 
   return (
     <>
@@ -216,10 +224,158 @@ const ProjectsActionMenu = ({
                 </Text>
               </Box>
             )}
+            {showReadyForProduction && (
+              <Box
+                px={3}
+                py={2}
+                cursor="pointer"
+                _hover={{ bg: '#E3F2FD' }}
+                onClick={(e: React.MouseEvent) => {
+                  e.stopPropagation();
+                  setOpen(false);
+                  onReadyForProduction?.(project);
+                }}
+              >
+                <Text fontSize="13px" color="#1447E6">
+                  Ready for production
+                </Text>
+              </Box>
+            )}
           </Box>
         </Portal>
       )}
     </>
+  );
+};
+
+// Modal: select production workstations to add to a design project (backend: PUT /api/projects/:id with { stations })
+const ReadyForProductionModal = ({
+  project,
+  designStationIds,
+  onClose,
+  onSuccess,
+}: {
+  project: Project;
+  designStationIds: Set<string>;
+  onClose: () => void;
+  onSuccess: () => void;
+}) => {
+  const [selected, setSelected] = useState<Record<string, boolean>>({});
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const token = useAuthStore((s) => s.token);
+  const { workstations, fetchWorkstations } = useWorkstationStore();
+  const { fetchProjects, openSuccessPopup } = useProjectStore();
+
+  const productionWorkstations = useMemo(
+    () => workstations.filter((ws) => !designStationIds.has(ws.id)),
+    [workstations, designStationIds]
+  );
+
+  useEffect(() => {
+    if (token && workstations.length === 0) fetchWorkstations(token);
+  }, [token, workstations.length, fetchWorkstations]);
+
+  const handleSubmit = async () => {
+    const selectedIds = productionWorkstations.filter((ws) => selected[ws.id]).map((ws) => ws.id);
+    if (selectedIds.length === 0) {
+      setError('Select at least one production workstation.');
+      return;
+    }
+    setLoading(true);
+    setError('');
+    try {
+      const existingStations = project.workstations.map((ws, i) => ({ station: ws.id, index: i }));
+      const newProductionStations = selectedIds.map((id, i) => ({
+        station: id,
+        index: existingStations.length + i,
+      }));
+      await updateProjectApi(project.id, { stations: [...existingStations, ...newProductionStations] }, token ?? undefined);
+      await fetchProjects(token ?? undefined);
+      openSuccessPopup('Project is now ready for production.');
+      onSuccess();
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to update project');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <Portal>
+      <Box
+        position="fixed"
+        top={0}
+        left={0}
+        right={0}
+        bottom={0}
+        bg="rgba(0,0,0,0.35)"
+        zIndex={10000}
+        display="flex"
+        alignItems="center"
+        justifyContent="center"
+        onClick={onClose}
+      >
+        <Box
+          bg="white"
+          borderRadius="12px"
+          p={6}
+          maxW="440px"
+          w="90%"
+          maxH="85vh"
+          overflowY="auto"
+          boxShadow="0 8px 30px rgba(0,0,0,0.15)"
+          onClick={(e: React.MouseEvent) => e.stopPropagation()}
+        >
+          <Text fontSize="16px" fontWeight={600} color="#111723" mb={1}>
+            Ready for production
+          </Text>
+          <Text fontSize="13px" color="#4A5565" mb={4}>
+            Add production workstations to <strong>{project.name}</strong>. The project will appear under the Production ready tab.
+          </Text>
+          <Text fontSize="13px" fontWeight={500} color="#111723" mb={2}>
+            Select production workstations
+          </Text>
+          <Box display="grid" gridTemplateColumns="repeat(2, 1fr)" gap={2} mb={4}>
+            {productionWorkstations.map((ws) => (
+              <Checkbox.Root
+                key={ws.id}
+                checked={selected[ws.id] ?? false}
+                onCheckedChange={(e) => setSelected((prev) => ({ ...prev, [ws.id]: e.checked === true }))}
+              >
+                <Checkbox.HiddenInput />
+                <Checkbox.Control borderRadius="4px" />
+                <Checkbox.Label fontSize="13px" color="#111723">{ws.name}</Checkbox.Label>
+              </Checkbox.Root>
+            ))}
+          </Box>
+          {productionWorkstations.length === 0 && (
+            <Text fontSize="13px" color="#4A5565" mb={4}>
+              No production workstations found. Ensure workstations are loaded.
+            </Text>
+          )}
+          {error && (
+            <Text fontSize="12px" color="red.500" mb={3}>
+              {error}
+            </Text>
+          )}
+          <Flex gap={2} justifyContent="flex-end">
+            <Button variant="ghost" size="sm" onClick={onClose} disabled={loading}>
+              Cancel
+            </Button>
+            <Meta4ERPButton
+              width="auto"
+              py="8px"
+              onClick={handleSubmit}
+              disabled={loading || productionWorkstations.length === 0}
+            >
+              {loading ? 'Updating…' : 'Add and mark ready'}
+            </Meta4ERPButton>
+          </Flex>
+        </Box>
+      </Box>
+    </Portal>
   );
 };
 
@@ -326,7 +482,7 @@ const PauseProjectModal = ({
   );
 };
 
-export const ProjectsTable = ({ data }: ProjectsTableProps) => {
+export const ProjectsTable = ({ data, showReadyForProduction = false }: ProjectsTableProps) => {
   const navigate = useNavigate();
   const token = useAuthStore((s) => s.token);
   const currentUser = useAuthStore((s) => s.currentUserProfile);
@@ -336,12 +492,29 @@ export const ProjectsTable = ({ data }: ProjectsTableProps) => {
   const isTeamLead = currentUser?.role === 'STAFF' && (currentUser?.leadingStations?.length ?? 0) > 0;
   const canPause = isAdminOrManager || isTeamLead;
   const { updateProject, deleteProjects, fetchProjects, openSuccessPopup } = useProjectStore();
+  const { workstations, fetchWorkstations } = useWorkstationStore();
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [isEditing, setIsEditing] = useState(false);
   const [editName, setEditName] = useState('');
   const [isResuming, setIsResuming] = useState(false);
   const [pauseTarget, setPauseTarget] = useState<Project | null>(null);
+  const [readyForProductionTarget, setReadyForProductionTarget] = useState<Project | null>(null);
   const [isMobile] = useMediaQuery(['(max-width: 768px)']);
+
+  const designStationIds = useMemo(() => {
+    if (!showReadyForProduction) return new Set<string>();
+    return new Set(
+      workstations
+        .filter((ws) => ws.category?.toLowerCase().includes('design'))
+        .map((ws) => ws.id)
+    );
+  }, [showReadyForProduction, workstations]);
+
+  useEffect(() => {
+    if (showReadyForProduction && token && workstations.length === 0) {
+      fetchWorkstations(token);
+    }
+  }, [showReadyForProduction, token, workstations.length, fetchWorkstations]);
 
   const selectedProject =
     selectedIds.length === 1 ? data.find((p) => p.id === selectedIds[0]) : undefined;
@@ -373,23 +546,32 @@ export const ProjectsTable = ({ data }: ProjectsTableProps) => {
     setSelectedIds(selectedIds);
   };
 
-  const tableActions: TableAction<Project>[] = (canPause || isAdminOrManager)
-    ? [
-        {
-          tooltip: 'Actions',
-          render: (item) => (
-            <ProjectsActionMenu
-              project={item}
-              canPause={canPause}
-              canResume={isAdminOrManager}
-              isDirectPause={isAdminOrManager}
-              onPause={(p) => setPauseTarget(p)}
-              onResume={handleResumeProject}
-            />
-          ),
-        },
-      ]
-    : [];
+  const tableActions: TableAction<Project>[] =
+    canPause || isAdminOrManager || showReadyForProduction
+      ? [
+          {
+            tooltip: 'Actions',
+            render: (item) => {
+              const isDesignProject =
+                showReadyForProduction &&
+                item.workstations.length > 0 &&
+                item.workstations.every((ws) => designStationIds.has(ws.id));
+              return (
+                <ProjectsActionMenu
+                  project={item}
+                  canPause={canPause}
+                  canResume={isAdminOrManager}
+                  isDirectPause={isAdminOrManager}
+                  isDesignProject={isDesignProject}
+                  onPause={(p) => setPauseTarget(p)}
+                  onResume={handleResumeProject}
+                  onReadyForProduction={setReadyForProductionTarget}
+                />
+              );
+            },
+          },
+        ]
+      : [];
 
   const openEdit = () => {
     if (!selectedProject) return;
@@ -625,6 +807,20 @@ export const ProjectsTable = ({ data }: ProjectsTableProps) => {
             queryClient.invalidateQueries({ queryKey: ['projects-all'] });
             fetchProjects(token ?? undefined);
             setPauseTarget(null);
+          }}
+        />
+      )}
+
+      {readyForProductionTarget && (
+        <ReadyForProductionModal
+          project={readyForProductionTarget}
+          designStationIds={designStationIds}
+          onClose={() => setReadyForProductionTarget(null)}
+          onSuccess={() => {
+            queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
+            queryClient.invalidateQueries({ queryKey: ['projects-all'] });
+            fetchProjects(token ?? undefined);
+            setReadyForProductionTarget(null);
           }}
         />
       )}

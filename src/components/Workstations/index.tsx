@@ -12,29 +12,18 @@ import { Meta4ERPButton } from '../ui/Meta4ERPButton';
 import searchIcon from '../../assets/icons/search.svg';
 import { LoadingScreen } from '../LoadingScreen';
 
-// 5 hardcoded design workstations prepended to the list (no stats, "Design" tag only)
-const DESIGN_WORKSTATIONS: {
+type DesignWorkstationListItem = {
   id: string;
   name: string;
   isDesign: true;
-  incoming?: never;
-  inProgress?: never;
-  onHold?: never;
-  teamLeadName?: never;
-}[] = [
-  { id: 'design-1', name: 'Illustration', isDesign: true },
-  { id: 'design-2', name: 'Design for manufacture', isDesign: true },
-  { id: 'design-3', name: 'Sticker/box design', isDesign: true },
-  { id: 'design-4', name: 'Prototyping', isDesign: true },
-  { id: 'design-5', name: '3D modelling/visualization', isDesign: true },
-];
+};
 
 const VIEW_OPTIONS = [
   { value: 'grid', label: 'Grid' },
   { value: 'table', label: 'Table' },
 ];
 
-type WorkstationListItem = WorkstationData | (typeof DESIGN_WORKSTATIONS)[number];
+type WorkstationListItem = WorkstationData | DesignWorkstationListItem;
 
 const getColumns = (navigate: (path: string) => void): TableColumn<WorkstationListItem>[] => [
   {
@@ -73,22 +62,22 @@ const getColumns = (navigate: (path: string) => void): TableColumn<WorkstationLi
       ),
   },
   {
-    key: 'incoming',
+    key: 'incoming' as keyof WorkstationListItem,
     label: 'Incoming',
     render: (item) => ('isDesign' in item && item.isDesign ? '—' : (item as WorkstationData).incoming ?? 0),
   },
   {
-    key: 'inProgress',
+    key: 'inProgress' as keyof WorkstationListItem,
     label: 'In Progress',
     render: (item) => ('isDesign' in item && item.isDesign ? '—' : (item as WorkstationData).inProgress ?? 0),
   },
   {
-    key: 'onHold',
+    key: 'onHold' as keyof WorkstationListItem,
     label: 'Paused',
     render: (item) => ('isDesign' in item && item.isDesign ? '—' : (item as WorkstationData).onHold ?? 0),
   },
   {
-    key: 'teamLeadName',
+    key: 'teamLeadName' as keyof WorkstationListItem,
     label: 'Team Lead',
     render: (item) => ('isDesign' in item && item.isDesign ? '—' : (item as WorkstationData).teamLeadName || '—'),
   },
@@ -147,10 +136,17 @@ export const Workstations = () => {
   }
 
   const normalizedSearch = search.trim().toLowerCase();
-  const filteredWorkstations =
+
+  const isDesignCategory = (category?: string) =>
+    !!category && category.toLowerCase().includes('design');
+
+  const designStations = workstations.filter((ws) => isDesignCategory(ws.category));
+  const productionStations = workstations.filter((ws) => !isDesignCategory(ws.category));
+
+  const applySearch = (list: WorkstationData[]): WorkstationData[] =>
     normalizedSearch.length === 0
-      ? workstations
-      : workstations.filter((ws) => {
+      ? list
+      : list.filter((ws) => {
           const name = ws.name?.toLowerCase() ?? '';
           const adminName = ws.adminName?.toLowerCase() ?? '';
           const adminRole = ws.adminRole?.toLowerCase() ?? '';
@@ -161,8 +157,21 @@ export const Workstations = () => {
           );
         });
 
-  // Prepend 5 hardcoded design workstations to the list
-  const allWorkstations = [...DESIGN_WORKSTATIONS, ...filteredWorkstations];
+  const filteredDesignStations = applySearch(designStations);
+  const filteredProductionStations = applySearch(productionStations);
+
+  const designWorkstations: DesignWorkstationListItem[] = filteredDesignStations.map(
+    (ws) => ({
+      id: ws.id,
+      name: ws.name,
+      isDesign: true,
+    })
+  );
+
+  const allWorkstations: WorkstationListItem[] = [
+    ...designWorkstations,
+    ...filteredProductionStations,
+  ];
 
   // Desktop: group into rows of 4 for zigzag. Mobile: single column (no rows).
   const rowSize = 4;

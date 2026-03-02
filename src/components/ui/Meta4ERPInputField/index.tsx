@@ -14,6 +14,7 @@ interface Meta4ERPInputFieldProps {
   maxWidth?: BoxProps['maxWidth'];
   minWidth?: BoxProps['minWidth'];
   placeholderColor?: string;
+  disabled?: boolean;
 }
 
 export const Meta4ERPInputField = ({
@@ -28,6 +29,7 @@ export const Meta4ERPInputField = ({
   maxWidth,
   minWidth,
   placeholderColor = '#4A5565',
+  disabled = false,
 }: Meta4ERPInputFieldProps) => {
   const [showPassword, setShowPassword] = useState(false);
   const isPassword = type === 'password';
@@ -71,6 +73,7 @@ export const Meta4ERPInputField = ({
           onChange={onChange}
           color="#111723"
           _placeholder={{ color: placeholderColor }}
+          disabled={disabled}
         />
       </InputGroup>
     </Box>

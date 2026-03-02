@@ -92,7 +92,7 @@ export const AllProjects = () => {
       </Box>
 
       <Box mt={{ base: 5, md: 7 }}>
-        <ProjectsTable data={filteredProjects} />
+        <ProjectsTable data={filteredProjects} showReadyForProduction />
       </Box>
     </Box>
   );
