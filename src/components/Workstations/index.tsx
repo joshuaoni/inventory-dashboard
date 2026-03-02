@@ -2,6 +2,7 @@ import { Box, Flex, Text, useMediaQuery } from '@chakra-ui/react';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Workstation } from './Workstation';
+import { DesignWorkstation } from './DesignWorkstation';
 import { useWorkstationStore, useProjectStore, useAuthStore } from '../../store';
 import type { WorkstationData } from '../../store/workstationStore';
 import { Meta4ERPInputField } from '../ui/Meta4ERPInputField';
@@ -11,49 +12,74 @@ import { Meta4ERPButton } from '../ui/Meta4ERPButton';
 import searchIcon from '../../assets/icons/search.svg';
 import { LoadingScreen } from '../LoadingScreen';
 
+type DesignWorkstationListItem = {
+  id: string;
+  name: string;
+  isDesign: true;
+};
+
 const VIEW_OPTIONS = [
   { value: 'grid', label: 'Grid' },
   { value: 'table', label: 'Table' },
 ];
 
-const getColumns = (navigate: (path: string) => void): TableColumn<WorkstationData>[] => [
+type WorkstationListItem = WorkstationData | DesignWorkstationListItem;
+
+const getColumns = (navigate: (path: string) => void): TableColumn<WorkstationListItem>[] => [
   {
     key: 'name',
     label: 'Station Name',
-    render: (item) => (
-      <Text
-        as="button"
-        color="#1447E6"
-        fontWeight={500}
-        _hover={{ textDecoration: 'underline' }}
-        onClick={(e) => {
-          e.stopPropagation();
-          navigate(`/workstation/${item.id}`);
-        }}
-      >
-        {item.name}
-      </Text>
-    ),
+    render: (item) =>
+      'isDesign' in item && item.isDesign ? (
+        <Flex alignItems="center" gap={2}>
+          <Text color="#111723">{item.name}</Text>
+          <Box
+            as="span"
+            px={2}
+            py={0.5}
+            fontSize="xs"
+            fontWeight={600}
+            borderRadius="full"
+            bg="#E9EEF9"
+            color="#4A5565"
+          >
+            Design
+          </Box>
+        </Flex>
+      ) : (
+        <Text
+          as="button"
+          color="#1447E6"
+          fontWeight={500}
+          _hover={{ textDecoration: 'underline' }}
+          onClick={(e) => {
+            e.stopPropagation();
+            navigate(`/workstation/${item.id}`);
+          }}
+        >
+          {item.name}
+        </Text>
+      ),
   },
   {
-    key: 'incoming',
+    key: 'incoming' as keyof WorkstationListItem,
     label: 'Incoming',
-    render: (item) => item.incoming ?? 0,
+    render: (item) => ('isDesign' in item && item.isDesign ? '—' : (item as WorkstationData).incoming ?? 0),
   },
   {
-    key: 'inProgress',
+    key: 'inProgress' as keyof WorkstationListItem,
     label: 'In Progress',
-    render: (item) => item.inProgress ?? 0,
+    render: (item) => ('isDesign' in item && item.isDesign ? '—' : (item as WorkstationData).inProgress ?? 0),
   },
   {
-    key: 'onHold',
+    key: 'onHold' as keyof WorkstationListItem,
     label: 'Paused',
-    render: (item) => item.onHold ?? 0,
+    render: (item) => ('isDesign' in item && item.isDesign ? '—' : (item as WorkstationData).onHold ?? 0),
   },
   {
-    key: 'teamLeadName',
+    key: 'teamLeadName' as keyof WorkstationListItem,
     label: 'Team Lead',
-    render: (item) => item.teamLeadName || '—',
+    render: (item) => ('isDesign' in item && item.isDesign ? '—' : (item as WorkstationData).teamLeadName || '—'),
   },
 ];
 
@@ -110,10 +136,17 @@ export const Workstations = () => {
   }
 
   const normalizedSearch = search.trim().toLowerCase();
-  const filteredWorkstations =
+
+  const isDesignCategory = (category?: string) =>
+    !!category && category.toLowerCase().includes('design');
+
+  const designStations = workstations.filter((ws) => isDesignCategory(ws.category));
+  const productionStations = workstations.filter((ws) => !isDesignCategory(ws.category));
+
+  const applySearch = (list: WorkstationData[]): WorkstationData[] =>
     normalizedSearch.length === 0
-      ? workstations
-      : workstations.filter((ws) => {
+      ? list
+      : list.filter((ws) => {
           const name = ws.name?.toLowerCase() ?? '';
           const adminName = ws.adminName?.toLowerCase() ?? '';
           const adminRole = ws.adminRole?.toLowerCase() ?? '';
@@ -124,12 +157,28 @@ export const Workstations = () => {
           );
         });
 
+  const filteredDesignStations = applySearch(designStations);
+  const filteredProductionStations = applySearch(productionStations);
+
+  const designWorkstations: DesignWorkstationListItem[] = filteredDesignStations.map(
+    (ws) => ({
+      id: ws.id,
+      name: ws.name,
+      isDesign: true,
+    })
+  );
+
+  const allWorkstations: WorkstationListItem[] = [
+    ...designWorkstations,
+    ...filteredProductionStations,
+  ];
+
   // Desktop: group into rows of 4 for zigzag. Mobile: single column (no rows).
   const rowSize = 4;
-  const rows: WorkstationData[][] = [];
+  const rows: (typeof allWorkstations)[] = [];
   if (!isMobile) {
-    for (let i = 0; i < filteredWorkstations.length; i += rowSize) {
-      rows.push(filteredWorkstations.slice(i, i + rowSize));
+    for (let i = 0; i < allWorkstations.length; i += rowSize) {
+      rows.push(allWorkstations.slice(i, i + rowSize));
     }
   }
 
@@ -182,14 +231,18 @@ export const Workstations = () => {
         </Flex>
       </Box>
 
-      {filteredWorkstations.length === 0 ? (
+      {allWorkstations.length === 0 ? (
         <Text color="#4A5565" mt={8}>No workstations found.</Text>
       ) : view === 'grid' && isMobile ? (
         <Box mt={6} display="flex" flexDirection="column" alignItems="center">
-          {filteredWorkstations.map((ws, index) => (
+          {allWorkstations.map((ws, index) => (
             <Box key={ws.id} width="100%" display="flex" flexDirection="column" alignItems="center">
-              <Workstation workstation={ws} />
-              {index < filteredWorkstations.length - 1 && (
+              {'isDesign' in ws && ws.isDesign ? (
+                <DesignWorkstation name={ws.name} />
+              ) : (
+                <Workstation workstation={ws as WorkstationData} />
+              )}
+              {index < allWorkstations.length - 1 && (
                 <Text fontSize="24px" color="#A0AEC0" my={3}>
                   ↓
                 </Text>
@@ -209,14 +262,13 @@ export const Workstations = () => {
                 <Flex justifyContent="space-between" alignItems="center">
                   {orderedRow.map((ws, idx) => (
                     <Flex key={ws.id} alignItems="center">
-                      <Workstation workstation={ws} />
+                      {'isDesign' in ws && ws.isDesign ? (
+                        <DesignWorkstation name={ws.name} />
+                      ) : (
+                        <Workstation workstation={ws as WorkstationData} />
+                      )}
                       {idx < orderedRow.length - 1 && (
-                        <Flex
-                          alignItems="center"
-                          justifyContent="center"
-                          mx={6}
-                          minW="48px"
-                        >
+                        <Flex alignItems="center" justifyContent="center" mx={6} minW="48px">
                           <Text fontSize="24px" color="#A0AEC0">
                             {horizontalArrow}
                           </Text>
@@ -246,11 +298,14 @@ export const Workstations = () => {
       ) : (
         <Box mt={6} overflowX="auto">
           <Meta4ERPTable
-            data={filteredWorkstations}
+            data={allWorkstations}
             columns={getColumns(navigate)}
             idKey="id"
             pageSize={10}
-            onRowClick={(item) => navigate(`/workstation/${item.id}`)}
+            onRowClick={(item) => {
+              if ('isDesign' in item && item.isDesign) return;
+              navigate(`/workstation/${item.id}`);
+            }}
           />
         </Box>
       )}

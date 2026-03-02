@@ -25,11 +25,8 @@ export const InProgressBox = ({
   project,
   workstationId,
 }: InProgressBoxProps) => {
-  const {
-    setProjectForTransfer,
-    openTransferOrder,
-    openSuccessPopup,
-  } = useProjectStore();
+  const { setProjectForTransfer, openTransferOrder, openSuccessPopup } =
+    useProjectStore();
   const { currentUserProfile, token } = useAuthStore();
   const queryClient = useQueryClient();
 
@@ -115,7 +112,12 @@ export const InProgressBox = ({
         boxShadow="md"
       >
         <Box p={4}>
-          <Flex justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={2}>
+          <Flex
+            justifyContent="space-between"
+            alignItems="center"
+            flexWrap="wrap"
+            gap={2}
+          >
             <Text fontSize="18px" fontWeight={400} color="#111723">
               {project.name}
             </Text>
@@ -138,7 +140,9 @@ export const InProgressBox = ({
         </Box>
         <Box bg="white" p={4} spaceY={3}>
           <Text fontSize="14px" color="#0F2A39">
-            {isPaused ? 'On hold at this workstation' : 'In progress at this workstation'}
+            {isPaused
+              ? 'On hold at this workstation'
+              : 'In progress at this workstation'}
           </Text>
           <Text color="#808080" fontSize="14px">
             Project ID: {project.idTag}
@@ -170,7 +174,11 @@ export const InProgressBox = ({
                   isPaused ? setShowResumeModal(true) : setShowPauseModal(true)
                 }
               >
-                {isPaused ? 'Resume' : isAdminOrManager ? 'Pause' : 'Request Pause'}
+                {isPaused
+                  ? 'Resume'
+                  : isAdminOrManager
+                    ? 'Pause'
+                    : 'Request Pause'}
               </Button>
             )}
           </Flex>

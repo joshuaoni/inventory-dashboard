@@ -17,6 +17,7 @@ import { TransferOrdersTable } from '../TransferOrdersTable';
 import { PausedProjectsTable } from '../PausedProjectsTable';
 import { useAuthStore } from '../../store/authStore';
 import { useWorkstationStore } from '../../store/workstationStore';
+import { useProjectStore } from '../../store';
 import { Box, Flex, Text } from '@chakra-ui/react';
 import { useMediaQuery } from '@chakra-ui/react';
 import { PendingOrdersMobile } from '../PendingOrdersMobile';
@@ -26,6 +27,7 @@ type DesktopTab = (typeof DESKTOP_TABS)[number];
 
 export function TransferOrders() {
   const token = useAuthStore((s) => s.token);
+  const { openSuccessPopup } = useProjectStore();
   const [isMobile] = useMediaQuery(['(max-width: 768px)']);
   const [actingTransferId, setActingTransferId] = useState<string | null>(null);
   const [desktopTab, setDesktopTab] = useState<DesktopTab>('Pending transfers');
@@ -93,7 +95,13 @@ export function TransferOrders() {
       return receiveTransfer(order._id, token);
     },
     onMutate: (order) => setActingTransferId(order._id),
-    onSuccess: () => void refetch(),
+    onSuccess: () => {
+      void refetch();
+      openSuccessPopup(
+        'Transfer approved',
+        'The transfer order has been approved successfully.'
+      );
+    },
     onSettled: () => setActingTransferId(null),
   });
 
@@ -109,7 +117,13 @@ export function TransferOrders() {
       return rejectTransfer(order._id, token, reason);
     },
     onMutate: ({ order }) => setActingTransferId(order._id),
-    onSuccess: () => void refetch(),
+    onSuccess: () => {
+      void refetch();
+      openSuccessPopup(
+        'Transfer rejected',
+        'The transfer order has been rejected.'
+      );
+    },
     onSettled: () => setActingTransferId(null),
   });
 
@@ -120,7 +134,13 @@ export function TransferOrders() {
       return approvePauseProject(projectId, token);
     },
     onMutate: (id) => setActingPauseProjectId(id),
-    onSuccess: () => void refetchProjects(),
+    onSuccess: () => {
+      void refetchProjects();
+      openSuccessPopup(
+        'Pause request approved',
+        'The project pause request has been approved.'
+      );
+    },
     onSettled: () => setActingPauseProjectId(null),
   });
 
@@ -136,7 +156,13 @@ export function TransferOrders() {
       return rejectPauseProject(projectId, reason, token);
     },
     onMutate: ({ projectId }) => setActingPauseProjectId(projectId),
-    onSuccess: () => void refetchProjects(),
+    onSuccess: () => {
+      void refetchProjects();
+      openSuccessPopup(
+        'Pause request rejected',
+        'The project pause request has been rejected.'
+      );
+    },
     onSettled: () => setActingPauseProjectId(null),
   });
 
@@ -221,8 +247,11 @@ export function TransferOrders() {
           </Text>
           <TransferOrdersTable
             orders={pendingApprovalOrders}
-            isLoading={isLoading || approveMutation.isPending}
+            isLoading={
+              isLoading || approveMutation.isPending || rejectMutation.isPending
+            }
             onApprove={(order) => approveMutation.mutate(order)}
+            onReject={(order) => rejectMutation.mutate({ order })}
           />
         </>
       )}
