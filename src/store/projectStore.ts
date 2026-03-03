@@ -23,7 +23,7 @@ export interface Project {
   quantity: number;
   dateStarted: string;
   workstations: Workstation[];
-  status: 'Active' | 'In Progress' | 'Completed' | 'On Hold';
+  status: 'Active' | 'In Progress' | 'Completed' | 'On Hold' | 'Delivered' | 'Archived';
   // Additional fields for project overview
   description?: string;
   lineOperator?: string;
@@ -78,17 +78,21 @@ export const mapApiProjectToProject = (apiProject: ProjectApiResponse): Project 
     return `PRJ-${initials || 'PRO'}${num}`;
   };
 
-  // Map backend status (ACTIVE, PENDING, PAUSED, COMPLETED) to display status
+  // Map backend status (ACTIVE, PENDING, PAUSED, COMPLETED, DELIVERED, ARCHIVED) to display status
   const determineStatus = ():
     | 'Active'
     | 'In Progress'
     | 'Completed'
-    | 'On Hold' => {
+    | 'On Hold'
+    | 'Delivered'
+    | 'Archived' => {
     const raw = (apiProject.status ?? '').toUpperCase();
     if (raw === 'ACTIVE') return 'Active';
     if (raw === 'COMPLETED') return 'Completed';
     if (raw === 'PAUSED') return 'On Hold';
-    if (raw === 'PENDING') return 'In Progress'; // backend default PENDING = in progress
+    if (raw === 'PENDING') return 'In Progress';
+    if (raw === 'DELIVERED') return 'Delivered';
+    if (raw === 'ARCHIVED') return 'Archived';
     return 'Active';
   };
 

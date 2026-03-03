@@ -8,7 +8,6 @@ import { Meta4ERPButton } from '../ui/Meta4ERPButton';
 import { useProjectStore } from '../../store';
 import { useAuthStore } from '../../store/authStore';
 import { useWorkstationStore } from '../../store/workstationStore';
-import { assignStaffToStation } from '../../api/workstations';
 
 const STEPS = [
   { label: 'Project details' },
@@ -118,11 +117,12 @@ export const CreateProjectPopup = ({ onClose }: CreateProjectPopupProps) => {
           ? 'CLIENT'
           : undefined;
 
-    // Build stations: for design use selected design workstations (in order); for production use selected production workstations (in global order)
+    // Build stations with optional assignedTo (backend stores per-station personnel for this project)
     let stations:
       | Array<{
           station: string;
           index: number;
+          assignedTo?: string[];
         }>
       | undefined;
 
@@ -131,20 +131,28 @@ export const CreateProjectPopup = ({ onClose }: CreateProjectPopupProps) => {
         .filter((ws) => selectedDesign[ws.id])
         .map((ws) => ws.id);
       if (orderedDesignIds.length > 0) {
-        stations = orderedDesignIds.map((stationId, index) => ({
-          station: stationId,
-          index,
-        }));
+        stations = orderedDesignIds.map((stationId, index) => {
+          const userId = (assignedStaff[stationId] ?? '').trim();
+          return {
+            station: stationId,
+            index,
+            ...(userId ? { assignedTo: [userId] } : {}),
+          };
+        });
       }
     } else if (startPoint === 'production') {
       const orderedSelectedIds = workstations
         .map((ws) => ws.id)
         .filter((id) => selectedProduction[id]);
       if (orderedSelectedIds.length > 0) {
-        stations = orderedSelectedIds.map((stationId, index) => ({
-          station: stationId,
-          index,
-        }));
+        stations = orderedSelectedIds.map((stationId, index) => {
+          const userId = (assignedStaff[stationId] ?? '').trim();
+          return {
+            station: stationId,
+            index,
+            ...(userId ? { assignedTo: [userId] } : {}),
+          };
+        });
       }
     }
 
@@ -161,20 +169,6 @@ export const CreateProjectPopup = ({ onClose }: CreateProjectPopupProps) => {
         },
         token || undefined
       );
-
-      // Assign staff to each selected workstation (backend: POST /api/stations/:stationId/assign-staff)
-      const assignResults = await Promise.allSettled(
-        selectedWorkstations
-          .filter((ws) => (assignedStaff[ws.id] ?? '').trim())
-          .map((ws) =>
-            assignStaffToStation(ws.id, assignedStaff[ws.id].trim(), token ?? undefined)
-          )
-      );
-      const failed = assignResults.filter((r) => r.status === 'rejected');
-      if (failed.length > 0) {
-        console.warn('Some staff assignments failed:', failed);
-        // Still close; project was created. Optionally show a partial-success message.
-      }
 
       onClose();
     } catch {

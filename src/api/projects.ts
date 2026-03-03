@@ -18,7 +18,7 @@ export interface ProjectApiResponse {
   processes?: string[];
   startDate?: string;
   deadline?: string;
-  status?: 'Active' | 'In Progress' | 'Completed' | 'On Hold';
+  status?: 'Active' | 'In Progress' | 'Completed' | 'On Hold' | 'Delivered' | 'Archived';
   createdAt?: string;
   updatedAt?: string;
   createdBy?: string | { _id: string; firstName?: string; lastName?: string };
@@ -44,6 +44,10 @@ export interface CreateProjectRequest {
   stations?: Array<{
     station: string;
     index: number;
+    dueDate?: string;
+    startDate?: string;
+    estimatedDays?: number;
+    assignedTo?: string | string[];
   }>;
   startDate?: string;
   deadline?: string;
@@ -156,6 +160,10 @@ export interface UpdateProjectRequest {
   stations?: Array<{
     station: string;
     index: number;
+    dueDate?: string;
+    startDate?: string;
+    estimatedDays?: number;
+    assignedTo?: string | string[];
   }>;
 }
 
@@ -402,6 +410,76 @@ export async function rejectPauseProject(
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
     throw new Error(errorData.message || 'Failed to reject pause');
+  }
+  return response.json();
+}
+
+// ── Deliver & Archive (project lifecycle) ──
+
+export async function deliverProject(
+  projectId: string,
+  token?: string
+): Promise<PauseProjectResponse> {
+  const headers: HeadersInit = { 'Content-Type': 'application/json' };
+  const authToken = token || API_TOKEN;
+  if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+
+  const response = await fetch(
+    `${API_BASE_URL}/api/projects/${projectId}/deliver`,
+    { method: 'POST', headers }
+  );
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(errorData.message || 'Failed to mark project as delivered');
+  }
+  return response.json();
+}
+
+export async function archiveProject(
+  projectId: string,
+  token?: string
+): Promise<PauseProjectResponse> {
+  const headers: HeadersInit = { 'Content-Type': 'application/json' };
+  const authToken = token || API_TOKEN;
+  if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+
+  const response = await fetch(
+    `${API_BASE_URL}/api/projects/${projectId}/archive`,
+    { method: 'POST', headers }
+  );
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(errorData.message || 'Failed to archive project');
+  }
+  return response.json();
+}
+
+/** Add production workstations to a design project (Ready for production). PATCH add-production-stations. */
+export async function addProductionStationsToProject(
+  projectId: string,
+  stationIds: string[],
+  token?: string
+): Promise<UpdateProjectResponse> {
+  const headers: HeadersInit = { 'Content-Type': 'application/json' };
+  const authToken = token || API_TOKEN;
+  if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+
+  const response = await fetch(
+    `${API_BASE_URL}/api/projects/${projectId}/add-production-stations`,
+    {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify({ stations: stationIds }),
+    }
+  );
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(
+      errorData.message || 'Failed to add production stations to project'
+    );
   }
   return response.json();
 }
