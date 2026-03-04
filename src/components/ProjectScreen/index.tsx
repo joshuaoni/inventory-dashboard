@@ -1,6 +1,5 @@
 import { useEffect, useState, useMemo } from 'react';
 import { Box, Flex, Text, useMediaQuery } from '@chakra-ui/react';
-import { AllProjects } from './AllProjects';
 import { Meta4ERPInputField } from '../ui/Meta4ERPInputField';
 import searchIcon from '../../assets/icons/search.svg';
 import { Meta4ERPButton } from '../ui/Meta4ERPButton';
@@ -11,10 +10,132 @@ import { useProjectStore } from '../../store';
 import { useAuthStore } from '../../store/authStore';
 import { useWorkstationStore } from '../../store/workstationStore';
 
-const TABS = ['All projects', 'Production ready'] as const;
+const TABS = ['Design', 'Production'] as const;
 type TabKey = (typeof TABS)[number];
 
-const ProductionReadyProjects = () => {
+/** Design tab: projects that only have design workstations (or none). Assigning production workstations moves them to Production tab. */
+const DesignProjects = () => {
+  const {
+    openNewProject,
+    projects,
+    fetchProjects,
+    isLoadingProjects,
+    projectsError,
+  } = useProjectStore();
+  const { workstations, fetchWorkstations } = useWorkstationStore();
+  const token = useAuthStore((s) => s.token);
+  const [search, setSearch] = useState('');
+  const [isMobile] = useMediaQuery(['(max-width: 768px)']);
+
+  useEffect(() => {
+    fetchProjects(token || undefined);
+  }, [fetchProjects, token]);
+
+  useEffect(() => {
+    if (token && workstations.length === 0) {
+      fetchWorkstations(token);
+    }
+  }, [token, workstations.length, fetchWorkstations]);
+
+  const normalizedSearch = search.trim().toLowerCase();
+  const filteredProjects = useMemo(
+    () =>
+      normalizedSearch.length === 0
+        ? projects
+        : projects.filter((p) => {
+            const name = p.name?.toLowerCase() ?? '';
+            const idTag = p.idTag?.toLowerCase() ?? '';
+            const status = p.status?.toLowerCase() ?? '';
+            const workstationNames = p.workstations
+              .map((ws) => ws.name.toLowerCase())
+              .join(' ');
+            return (
+              name.includes(normalizedSearch) ||
+              idTag.includes(normalizedSearch) ||
+              status.includes(normalizedSearch) ||
+              workstationNames.includes(normalizedSearch)
+            );
+          }),
+    [projects, normalizedSearch]
+  );
+
+  const designStationIds = useMemo(
+    () =>
+      new Set(
+        workstations
+          .filter((ws) => ws.category?.toLowerCase().includes('design'))
+          .map((ws) => ws.id)
+      ),
+    [workstations]
+  );
+
+  const designProjects = useMemo(
+    () =>
+      filteredProjects.filter(
+        (p) =>
+          p.workstations.length === 0 ||
+          p.workstations.every((ws) => designStationIds.has(ws.id))
+      ),
+    [filteredProjects, designStationIds]
+  );
+
+  if (isLoadingProjects) {
+    return <LoadingScreen message="Loading projects..." />;
+  }
+
+  if (projectsError) {
+    return (
+      <Box>
+        <Text color="red.500" mb={4}>
+          Error: {projectsError}
+        </Text>
+      </Box>
+    );
+  }
+
+  return (
+    <Box>
+      <Text fontSize={{ base: '20px', md: '22px' }} fontWeight={500} color="#111723">
+        Design
+      </Text>
+      <Text color="#4A5565" fontSize={{ base: '13px', md: '14px' }}>
+        Design projects. Assign production workstations to move a project to Production.
+      </Text>
+
+      <Box pt={5}>
+        <Flex
+          flexDirection={isMobile ? 'column' : 'row'}
+          justifyContent="space-between"
+          gap={4}
+        >
+          <Meta4ERPInputField
+            icon={searchIcon}
+            type="text"
+            placeholder="Search for project"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            width={isMobile ? '100%' : undefined}
+          />
+
+          <Meta4ERPButton
+            icon={plusIcon}
+            color="#D6EAF5"
+            onClick={openNewProject}
+            width={isMobile ? '100%' : undefined}
+          >
+            Create Project
+          </Meta4ERPButton>
+        </Flex>
+      </Box>
+
+      <Box mt={{ base: 5, md: 7 }}>
+        <ProjectsTable data={designProjects} showReadyForProduction hideQuantityColumn />
+      </Box>
+    </Box>
+  );
+};
+
+const ProductionProjects = () => {
   const {
     openNewProject,
     projects,
@@ -96,10 +217,10 @@ const ProductionReadyProjects = () => {
   return (
     <Box>
       <Text fontSize={{ base: '20px', md: '22px' }} fontWeight={500} color="#111723">
-        Production ready
+        Production
       </Text>
       <Text color="#4A5565" fontSize={{ base: '13px', md: '14px' }}>
-        Search for production-ready projects
+        Projects with production workstations assigned.
       </Text>
 
       <Box pt={5}>
@@ -129,14 +250,18 @@ const ProductionReadyProjects = () => {
       </Box>
 
       <Box mt={{ base: 5, md: 7 }}>
-        <ProjectsTable data={productionReadyProjects} />
+        <ProjectsTable
+          data={productionReadyProjects}
+          designStationIds={designStationIds}
+          showOnlyProductionWorkstations
+        />
       </Box>
     </Box>
   );
 };
 
 export const ProjectScreen = () => {
-  const [activeTab, setActiveTab] = useState<TabKey>('All projects');
+  const [activeTab, setActiveTab] = useState<TabKey>('Design');
 
   return (
     <Box>
@@ -165,8 +290,8 @@ export const ProjectScreen = () => {
         })}
       </Flex>
 
-      {activeTab === 'All projects' && <AllProjects />}
-      {activeTab === 'Production ready' && <ProductionReadyProjects />}
+      {activeTab === 'Design' && <DesignProjects />}
+      {activeTab === 'Production' && <ProductionProjects />}
     </Box>
   );
 };

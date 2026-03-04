@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import { Box, Grid, Flex, Text } from '@chakra-ui/react';
+import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useAuthStore } from '../store/authStore';
 import { useWorkstationStore } from '../store/workstationStore';
@@ -31,6 +32,7 @@ import {
   Cell,
 } from 'recharts';
 import { LoadingScreen } from '../components/LoadingScreen';
+import { formatDateTimeShort } from '../utils/dateFormat';
 
 const STATUS_COLORS: Record<string, string> = {
   Pending: '#E8A838',
@@ -148,6 +150,21 @@ export const AdminDashboard = () => {
       .filter((p) => (p.status ?? '').toUpperCase() !== 'COMPLETED')
       .reduce((sum, p) => sum + (p.quantity ?? 0), 0);
   }, [allProjects]);
+
+  const overdueProjects = useMemo(() => {
+    const now = new Date();
+    const done = ['COMPLETED', 'DELIVERED', 'ARCHIVED'];
+    return allProjects.filter((p) => {
+      const status = (p.status ?? '').toUpperCase();
+      if (done.includes(status)) return false;
+      const dl = p.deadline;
+      if (!dl || typeof dl !== 'string') return false;
+      const d = new Date(dl);
+      return !isNaN(d.getTime()) && d < now;
+    });
+  }, [allProjects]);
+
+  const overdueCount = overdueProjects.length;
 
   const transferApprovalRate = useMemo(() => {
     if (transfers.length === 0) return null;
@@ -316,6 +333,11 @@ export const AdminDashboard = () => {
         mb={8}
       >
         <KpiCard label="Total projects" value={totalProjects} />
+        <KpiCard
+          label="Overdue projects"
+          value={overdueCount}
+          color={overdueCount > 0 ? '#E53E3E' : undefined}
+        />
         <KpiCard label="Completed projects" value={completedProjects} />
         <KpiCard label="Paused projects" value={pausedProjects} />
         <KpiCard label="Pending transfers" value={pendingTransfers} />
@@ -515,6 +537,31 @@ export const AdminDashboard = () => {
           )}
         </Box>
 
+        {/* Overdue projects */}
+        <Box borderWidth="1px" borderRadius="12px" p={4}>
+          <Text fontSize="14px" fontWeight={600} color="#111723" mb={3}>
+            Overdue projects
+          </Text>
+          {overdueProjects.length === 0 ? (
+            <Text fontSize="13px" color="#4A5565">
+              No overdue projects.
+            </Text>
+          ) : (
+            <Flex flexDirection="column" gap={2}>
+              {overdueProjects.slice(0, 5).map((p) => (
+                <OverdueProjectRow key={p._id} project={p} />
+              ))}
+              {overdueProjects.length > 5 && (
+                <Text fontSize="12px" color="#718096" mt={1}>
+                  <Link to="/projects" style={{ color: '#1447E6', fontWeight: 500 }}>
+                    View all projects →
+                  </Link>
+                </Text>
+              )}
+            </Flex>
+          )}
+        </Box>
+
         {/* Recently created projects */}
         <Box borderWidth="1px" borderRadius="12px" p={4}>
           <Text fontSize="14px" fontWeight={600} color="#111723" mb={3}>
@@ -668,6 +715,38 @@ const ActivityLogRow = ({
       </Box>
       <Text fontSize="11px" color="#A0AEC0" whiteSpace="nowrap" mt="2px">
         {timeAgo}
+      </Text>
+    </Flex>
+  );
+};
+
+const OverdueProjectRow = ({ project }: { project: ProjectApiResponse }) => {
+  const navigate = useNavigate();
+  const dueDisplay = project.deadline
+    ? formatDateTimeShort(project.deadline)
+    : '—';
+  return (
+    <Flex
+      justifyContent="space-between"
+      alignItems="center"
+      py={2}
+      borderBottomWidth="1px"
+      borderColor="#F0F0F0"
+      _last={{ borderBottomWidth: 0 }}
+      _hover={{ bg: 'gray.50' }}
+      cursor="pointer"
+      onClick={() => navigate(`/projects/${project._id}`)}
+    >
+      <Box flex={1} mr={2}>
+        <Text fontSize="13px" fontWeight={500} color="#111723" lineClamp={1}>
+          {project.projectName}
+        </Text>
+        <Text fontSize="12px" color="#E53E3E">
+          Due {dueDisplay}
+        </Text>
+      </Box>
+      <Text fontSize="12px" color="#718096">
+        View →
       </Text>
     </Flex>
   );

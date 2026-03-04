@@ -23,7 +23,11 @@ export interface Project {
   quantity: number;
   dateStarted: string;
   workstations: Workstation[];
-  status: 'Active' | 'In Progress' | 'Completed' | 'On Hold';
+  status: 'Active' | 'In Progress' | 'Completed' | 'On Hold' | 'Delivered' | 'Archived';
+  /** Project deadline / end date (display). */
+  deadline?: string;
+  /** ISO deadline for comparison (e.g. past-due styling). */
+  rawDeadline?: string;
   // Additional fields for project overview
   description?: string;
   lineOperator?: string;
@@ -78,17 +82,21 @@ export const mapApiProjectToProject = (apiProject: ProjectApiResponse): Project 
     return `PRJ-${initials || 'PRO'}${num}`;
   };
 
-  // Map backend status (ACTIVE, PENDING, PAUSED, COMPLETED) to display status
+  // Map backend status (ACTIVE, PENDING, PAUSED, COMPLETED, DELIVERED, ARCHIVED) to display status
   const determineStatus = ():
     | 'Active'
     | 'In Progress'
     | 'Completed'
-    | 'On Hold' => {
+    | 'On Hold'
+    | 'Delivered'
+    | 'Archived' => {
     const raw = (apiProject.status ?? '').toUpperCase();
     if (raw === 'ACTIVE') return 'Active';
     if (raw === 'COMPLETED') return 'Completed';
     if (raw === 'PAUSED') return 'On Hold';
-    if (raw === 'PENDING') return 'In Progress'; // backend default PENDING = in progress
+    if (raw === 'PENDING') return 'In Progress';
+    if (raw === 'DELIVERED') return 'Delivered';
+    if (raw === 'ARCHIVED') return 'Archived';
     return 'Active';
   };
 
@@ -117,6 +125,11 @@ export const mapApiProjectToProject = (apiProject: ProjectApiResponse): Project 
     dateStarted,
     workstations,
     status: determineStatus(),
+    deadline: apiProject.deadline
+      ? formatDateTimeShort(apiProject.deadline)
+      : undefined,
+    rawDeadline:
+      typeof apiProject.deadline === 'string' ? apiProject.deadline : undefined,
     description: apiProject.description,
     lineOperator: undefined, // Can be fetched separately if available
     createdBy: createdByName || undefined,
