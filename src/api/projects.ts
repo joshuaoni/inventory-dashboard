@@ -466,12 +466,14 @@ export async function addProductionStationsToProject(
   const authToken = token || API_TOKEN;
   if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
 
+  const stations = stationIds.map((id, index) => ({ station: id, index }));
+
   const response = await fetch(
     `${API_BASE_URL}/api/projects/${projectId}/add-production-stations`,
     {
       method: 'PATCH',
       headers,
-      body: JSON.stringify({ stations: stationIds }),
+      body: JSON.stringify({ stations }),
     }
   );
 

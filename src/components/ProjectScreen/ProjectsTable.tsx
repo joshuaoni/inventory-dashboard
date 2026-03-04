@@ -27,13 +27,20 @@ import {
   deliverProject,
   archiveProject,
   addProductionStationsToProject,
+  updateProject,
 } from '../../api/projects';
 import { useWorkstationStore } from '../../store/workstationStore';
 
 interface ProjectsTableProps {
   data: Project[];
-  /** When true, design projects (only design workstations) show "Ready for production" in the action menu. */
+  /** When true, design projects show "Mark as production ready" in the action menu. */
   showReadyForProduction?: boolean;
+  /** When set with showOnlyProductionWorkstations, workstations column shows only production (non-design) stations. */
+  designStationIds?: Set<string>;
+  /** When true and designStationIds is set, filter displayed workstations to production only (e.g. on Production tab). */
+  showOnlyProductionWorkstations?: boolean;
+  /** When true, hide the Quantity column (e.g. for Design tab where quantity is not used). */
+  hideQuantityColumn?: boolean;
 }
 
 const ThreeDotsIcon = () => (
@@ -64,8 +71,18 @@ const STATUS_COLORS: Record<string, string> = {
 };
 
 const getColumns = (
-  navigate: (path: string) => void
-): TableColumn<Project>[] => [
+  navigate: (path: string) => void,
+  options: {
+    designStationIds?: Set<string>;
+    showOnlyProductionWorkstations?: boolean;
+    hideQuantityColumn?: boolean;
+  } = {}
+): TableColumn<Project>[] => {
+  const { designStationIds, showOnlyProductionWorkstations, hideQuantityColumn } = options;
+  const filterToProduction =
+    Boolean(showOnlyProductionWorkstations && designStationIds);
+
+  const columns: TableColumn<Project>[] = [
   {
     key: 'name',
     label: 'Project Name',
@@ -81,27 +98,30 @@ const getColumns = (
     ),
   },
   { key: 'idTag', label: 'ID' },
-  { key: 'quantity', label: 'Quantity' },
+  ...(hideQuantityColumn ? [] : [{ key: 'quantity' as const, label: 'Quantity' }]),
   {
     key: 'workstations',
     label: 'Workstations',
     render: (item) => {
-      const workstationsWithQuantity = item.workstations.filter(
-        (ws) => (ws.quantity ?? 0) > 0
-      );
-      if (workstationsWithQuantity.length === 0) return null;
+      const rawList = item.workstations?.length ? item.workstations : [];
+      let list = filterToProduction && designStationIds
+        ? rawList.filter((ws) => !designStationIds.has(ws.id))
+        : rawList;
+      // On Production tab, only show workstations that have quantity in their pipeline
+      if (filterToProduction) {
+        list = list.filter((ws) => (ws.quantity ?? 0) > 0);
+      }
+      if (list.length === 0) return null;
       return (
         <Box
           display="grid"
-          gridTemplateColumns={
-            workstationsWithQuantity.length > 2 ? '1fr 1fr' : '1fr'
-          }
+          gridTemplateColumns={list.length > 2 ? '1fr 1fr' : '1fr'}
           gap={3}
           maxW="fit-content"
         >
-          {workstationsWithQuantity.map((ws) => (
+          {list.map((ws) => (
             <Box
-              key={ws.name}
+              key={ws.id}
               as="span"
               px={3}
               py={1.5}
@@ -112,10 +132,27 @@ const getColumns = (
               textAlign="center"
               borderRadius="8px"
             >
-              {ws.name} ({ws.quantity})
+              {ws.name}{hideQuantityColumn ? '' : ` (${ws.quantity ?? 0})`}
             </Box>
           ))}
         </Box>
+      );
+    },
+  },
+  {
+    key: 'deadline',
+    label: 'Due date',
+    render: (item) => {
+      const isOverdue =
+        item.rawDeadline && new Date(item.rawDeadline) < new Date();
+      return (
+        <Text
+          color={isOverdue ? 'red.500' : '#111723'}
+          fontSize="sm"
+          fontWeight={isOverdue ? 600 : undefined}
+        >
+          {item.deadline ?? '—'}
+        </Text>
       );
     },
   },
@@ -137,8 +174,10 @@ const getColumns = (
     ),
   },
 ];
+  return columns;
+};
 
-// Action menu for project rows – Pause / Resume / Deliver / Archive / Ready for production
+// Action menu for project rows – Pause / Resume / Archive / Mark as production ready
 const ProjectsActionMenu = ({
   project,
   canPause,
@@ -148,7 +187,7 @@ const ProjectsActionMenu = ({
   canDeliverOrArchive,
   onPause,
   onResume,
-  onDeliver,
+  onDeliver: _onDeliver,
   onArchive,
   onReadyForProduction,
 }: {
@@ -203,10 +242,7 @@ const ProjectsActionMenu = ({
     project.status !== 'Delivered' &&
     project.status !== 'Archived';
   const showResume = canResume && project.status === 'On Hold';
-  const showDeliver =
-    canDeliverOrArchive &&
-    (project.status === 'Active' || project.status === 'In Progress') &&
-    onDeliver;
+  const showDeliver = false; // feature removed for now
   const showArchive =
     canDeliverOrArchive && project.status === 'Delivered' && onArchive;
   const showReadyForProduction = Boolean(
@@ -288,24 +324,7 @@ const ProjectsActionMenu = ({
                 }}
               >
                 <Text fontSize="13px" color="#1447E6">
-                  Ready for production
-                </Text>
-              </Box>
-            )}
-            {showDeliver && (
-              <Box
-                px={3}
-                py={2}
-                cursor="pointer"
-                _hover={{ bg: '#D1FAE5' }}
-                onClick={(e: React.MouseEvent) => {
-                  e.stopPropagation();
-                  setOpen(false);
-                  onDeliver?.(project);
-                }}
-              >
-                <Text fontSize="13px" color="#059669">
-                  Mark as completed
+                  Mark as production ready
                 </Text>
               </Box>
             )}
@@ -346,12 +365,18 @@ const ReadyForProductionModal = ({
   onSuccess: () => void;
 }) => {
   const [selected, setSelected] = useState<Record<string, boolean>>({});
+  const [quantityInput, setQuantityInput] = useState(
+    project.quantity != null && project.quantity > 0
+      ? String(project.quantity)
+      : ''
+  );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const token = useAuthStore((s) => s.token);
   const { workstations, fetchWorkstations } = useWorkstationStore();
   const { fetchProjects, openSuccessPopup } = useProjectStore();
 
+  // Always require quantity when moving to production (design projects don't have quantity yet).
   const productionWorkstations = useMemo(
     () => workstations.filter((ws) => !designStationIds.has(ws.id)),
     [workstations, designStationIds]
@@ -369,9 +394,15 @@ const ReadyForProductionModal = ({
       setError('Select at least one production workstation.');
       return;
     }
+    const qty = quantityInput.trim() ? parseInt(quantityInput.trim(), 10) : NaN;
+    if (!Number.isInteger(qty) || qty <= 0) {
+      setError('Enter a valid quantity before adding production workstations.');
+      return;
+    }
     setLoading(true);
     setError('');
     try {
+      await updateProject(project.id, { quantity: qty }, token ?? undefined);
       await addProductionStationsToProject(
         project.id,
         selectedIds,
@@ -417,12 +448,23 @@ const ReadyForProductionModal = ({
           onClick={(e: React.MouseEvent) => e.stopPropagation()}
         >
           <Text fontSize="16px" fontWeight={600} color="#111723" mb={1}>
-            Ready for production
+            Mark as production ready
           </Text>
           <Text fontSize="13px" color="#4A5565" mb={4}>
             Add production workstations to <strong>{project.name}</strong>. The
-            project will appear under the Production ready tab.
+            project will appear under the Production tab. Enter quantity, then select workstations.
           </Text>
+          <Box mb={4}>
+            <Text fontSize="13px" fontWeight={500} color="#111723" mb={2}>
+              Quantity (required for production)
+            </Text>
+            <Meta4ERPInputField
+              type="number"
+              value={quantityInput}
+              onChange={(e) => setQuantityInput(e.target.value)}
+              placeholder="Enter quantity"
+            />
+          </Box>
           <Text fontSize="13px" fontWeight={500} color="#111723" mb={2}>
             Select production workstations
           </Text>
@@ -601,6 +643,9 @@ const PauseProjectModal = ({
 export const ProjectsTable = ({
   data,
   showReadyForProduction = false,
+  designStationIds: designStationIdsProp,
+  showOnlyProductionWorkstations = false,
+  hideQuantityColumn = false,
 }: ProjectsTableProps) => {
   const navigate = useNavigate();
   const token = useAuthStore((s) => s.token);
@@ -626,13 +671,14 @@ export const ProjectsTable = ({
   const [isMobile] = useMediaQuery(['(max-width: 768px)']);
 
   const designStationIds = useMemo(() => {
+    if (designStationIdsProp) return designStationIdsProp;
     if (!showReadyForProduction) return new Set<string>();
     return new Set(
       workstations
         .filter((ws) => ws.category?.toLowerCase().includes('design'))
         .map((ws) => ws.id)
     );
-  }, [showReadyForProduction, workstations]);
+  }, [designStationIdsProp, showReadyForProduction, workstations]);
 
   useEffect(() => {
     if (showReadyForProduction && token && workstations.length === 0) {
@@ -674,7 +720,7 @@ export const ProjectsTable = ({
   };
 
   const handleDeliverProject = async (p: Project) => {
-    if ((p.status !== 'Active' && p.status !== 'In Progress') || !token) return;
+    if (p.status !== 'Active' || !token) return;
     try {
       await deliverProject(p.id, token);
       openSuccessPopup('Project marked as delivered.');
@@ -861,12 +907,37 @@ export const ProjectsTable = ({
                     {item.name}
                   </Text>
                   <Text fontSize="13px" color="#4A5565" mb={2}>
-                    {item.idTag} · Qty {item.quantity}
+                    {item.idTag}{hideQuantityColumn ? '' : ` · Qty ${item.quantity}`}
+                    {item.deadline ? (
+                      <Text
+                        as="span"
+                        ml={1}
+                        color={
+                          item.rawDeadline &&
+                          new Date(item.rawDeadline) < new Date()
+                            ? 'red.500'
+                            : 'inherit'
+                        }
+                        fontWeight={
+                          item.rawDeadline &&
+                          new Date(item.rawDeadline) < new Date()
+                            ? 600
+                            : undefined
+                        }
+                      >
+                        · Due {item.deadline}
+                      </Text>
+                    ) : null}
                   </Text>
                   <Flex flexWrap="wrap" gap={2} mb={2}>
-                    {item.workstations.map((ws) => (
+                    {(showOnlyProductionWorkstations && designStationIds
+                      ? (item.workstations ?? [])
+                          .filter((ws) => !designStationIds.has(ws.id))
+                          .filter((ws) => (ws.quantity ?? 0) > 0)
+                      : item.workstations ?? []
+                    ).map((ws) => (
                       <Box
-                        key={ws.name}
+                        key={ws.id}
                         as="span"
                         px={2}
                         py={1}
@@ -876,7 +947,7 @@ export const ProjectsTable = ({
                         fontWeight={500}
                         borderRadius="6px"
                       >
-                        {ws.name} ({ws.quantity})
+                        {ws.name}{hideQuantityColumn ? '' : ` (${ws.quantity ?? 0})`}
                       </Box>
                     ))}
                   </Flex>
@@ -899,7 +970,11 @@ export const ProjectsTable = ({
       ) : (
         <Meta4ERPTable
           data={data}
-          columns={getColumns(navigate)}
+          columns={getColumns(navigate, {
+            designStationIds: showOnlyProductionWorkstations ? designStationIds : undefined,
+            showOnlyProductionWorkstations,
+            hideQuantityColumn,
+          })}
           actions={tableActions}
           showCheckboxes
           onSelectionChange={handleSelectionChange}

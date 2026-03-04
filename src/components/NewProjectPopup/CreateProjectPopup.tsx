@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Box, Flex, Text } from '@chakra-ui/react';
 import { TransferOrderTest } from './TransferOrderTest';
 import { SelectDesignWorkstation, SelectProductionWorkstation } from './SelectWorkstation';
@@ -8,11 +8,13 @@ import { Meta4ERPButton } from '../ui/Meta4ERPButton';
 import { useProjectStore } from '../../store';
 import { useAuthStore } from '../../store/authStore';
 import { useWorkstationStore } from '../../store/workstationStore';
+import { usePersonnelStore } from '../../store/personnelStore';
+import { assignStaffToStation } from '../../api/workstations';
 
 const STEPS = [
   { label: 'Project details' },
   { label: 'Workflow setup' },
-  { label: 'Timeline setup' },
+  { label: 'Assign staff' },
 ];
 
 interface CreateProjectPopupProps {
@@ -22,6 +24,7 @@ interface CreateProjectPopupProps {
 export const CreateProjectPopup = ({ onClose }: CreateProjectPopupProps) => {
   const workstations = useWorkstationStore((s) => s.workstations);
   const { createNewProject, isCreatingProject } = useProjectStore();
+  const { fetchPersonnels } = usePersonnelStore();
   const token = useAuthStore((s) => s.token);
   const [currentStep, setCurrentStep] = useState(0);
   const [projectType, setProjectType] = useState('');
@@ -34,14 +37,33 @@ export const CreateProjectPopup = ({ onClose }: CreateProjectPopupProps) => {
   const [selectedDesign, setSelectedDesign] = useState<Record<string, boolean>>({});
   const [selectedProduction, setSelectedProduction] = useState<Record<string, boolean>>({});
   const [assignedStaff, setAssignedStaff] = useState<Record<string, string>>({});
+  const [workstationDates, setWorkstationDates] = useState<
+    Record<string, { startDate: string; endDate: string }>
+  >({});
+  const [attemptedStep, setAttemptedStep] = useState<number | null>(null);
 
+  // Backend: design-only projects do not require quantity; production projects do.
   const isStep1Valid =
     projectType &&
     startPoint &&
     projectName.trim() &&
-    quantity.trim() &&
+    (startPoint === 'design' || quantity.trim()) &&
     startDate &&
-    endDate;
+    endDate &&
+    endDate >= startDate;
+
+  const step1ErrorMessage = useMemo(() => {
+    if (isStep1Valid) return null;
+    const parts: string[] = [];
+    if (!projectType) parts.push('Project type');
+    if (!startPoint) parts.push('Project start point');
+    if (!projectName.trim()) parts.push('Project name');
+    if (startPoint === 'production' && !quantity.trim()) parts.push('Quantity');
+    if (!startDate) parts.push('Start date');
+    if (!endDate) parts.push('End date');
+    if (startDate && endDate && endDate < startDate) parts.push('End date must be on or after start date');
+    return parts.length > 0 ? `Complete all required fields: ${parts.join(', ')}.` : null;
+  }, [isStep1Valid, projectType, startPoint, projectName, quantity, startDate, endDate]);
 
   const hasDesignSelected = useMemo(
     () => Object.values(selectedDesign).some(Boolean),
@@ -58,6 +80,11 @@ export const CreateProjectPopup = ({ onClose }: CreateProjectPopupProps) => {
     if (startPoint === 'production') return hasProductionSelected;
     return false;
   }, [startPoint, hasDesignSelected, hasProductionSelected]);
+
+  const step2ErrorMessage = useMemo(() => {
+    if (isStep2Valid) return null;
+    return 'Select at least one workstation to continue.';
+  }, [isStep2Valid]);
 
   const designWorkstations = useMemo(
     () =>
@@ -81,13 +108,60 @@ export const CreateProjectPopup = ({ onClose }: CreateProjectPopupProps) => {
     return [];
   }, [startPoint, selectedDesign, selectedProduction, designWorkstations, workstations]);
 
-  /** Step 3: every selected workstation must have assigned staff */
+  /** Step 3: every selected workstation must have assigned staff; dates must be valid (end >= start) and within project range. */
+  const workstationDatesValid = useMemo(() => {
+    return selectedWorkstations.every((ws) => {
+      const d = workstationDates[ws.id];
+      if (!d?.startDate && !d?.endDate) return true;
+      if (!d.startDate || !d.endDate) return true;
+      if (d.endDate < d.startDate) return false;
+      if (startDate && d.startDate < startDate) return false;
+      if (endDate && d.endDate > endDate) return false;
+      return true;
+    });
+  }, [selectedWorkstations, workstationDates, startDate, endDate]);
+
   const isStep3Valid = useMemo(
     () =>
       selectedWorkstations.length > 0 &&
-      selectedWorkstations.every((ws) => (assignedStaff[ws.id] ?? '').trim().length > 0),
-    [selectedWorkstations, assignedStaff]
+      selectedWorkstations.every((ws) => (assignedStaff[ws.id] ?? '').trim().length > 0) &&
+      workstationDatesValid,
+    [selectedWorkstations, assignedStaff, workstationDatesValid]
   );
+
+  useEffect(() => {
+    if (currentStep === 0 && isStep1Valid) setAttemptedStep((a) => (a === 0 ? null : a));
+    if (currentStep === 1 && isStep2Valid) setAttemptedStep((a) => (a === 1 ? null : a));
+    if (currentStep === 2 && isStep3Valid) setAttemptedStep((a) => (a === 2 ? null : a));
+  }, [currentStep, isStep1Valid, isStep2Valid, isStep3Valid]);
+
+  const step3ErrorMessage = useMemo(() => {
+    if (selectedWorkstations.length === 0) return null;
+    const missingStaff = selectedWorkstations.filter(
+      (ws) => !(assignedStaff[ws.id] ?? '').trim()
+    );
+    if (missingStaff.length > 0) {
+      return `Assign staff to every workstation: ${missingStaff.map((ws) => ws.name).join(', ')}.`;
+    }
+    const dateIssues: string[] = [];
+    selectedWorkstations.forEach((ws) => {
+      const d = workstationDates[ws.id];
+      if (!d?.startDate || !d?.endDate) return;
+      if (d.endDate < d.startDate) {
+        dateIssues.push(`${ws.name}: end date must be on or after start date. `);
+        return;
+      }
+      if (startDate && d.startDate < startDate) {
+        dateIssues.push(`${ws.name}: dates must be within project range (${startDate} to ${endDate}). `);
+        return;
+      }
+      if (endDate && d.endDate > endDate) {
+        dateIssues.push(`${ws.name}: dates must be within project range (${startDate} to ${endDate}). `);
+      }
+    });
+    if (dateIssues.length > 0) return dateIssues.join(' ');
+    return null;
+  }, [selectedWorkstations, assignedStaff, workstationDates, startDate, endDate]);
 
   const handleBackdropClick = (e: React.MouseEvent<HTMLDivElement>) => {
     if (e.target === e.currentTarget) {
@@ -96,19 +170,40 @@ export const CreateProjectPopup = ({ onClose }: CreateProjectPopupProps) => {
   };
 
   const handleNext = () => {
-    if (currentStep === 0 && !isStep1Valid) return;
-    if (currentStep === 1 && !isStep2Valid) return;
-    if (currentStep < STEPS.length - 1) setCurrentStep((s) => s + 1);
+    if (currentStep === 0) {
+      if (!isStep1Valid) {
+        setAttemptedStep(0);
+        return;
+      }
+      setAttemptedStep(null);
+      setCurrentStep((s) => s + 1);
+      return;
+    }
+    if (currentStep === 1) {
+      if (!isStep2Valid) {
+        setAttemptedStep(1);
+        return;
+      }
+      setAttemptedStep(null);
+      setCurrentStep((s) => s + 1);
+      return;
+    }
+    setCurrentStep((s) => s + 1);
   };
 
   const handleBack = () => {
+    setAttemptedStep(null);
     if (currentStep > 0) setCurrentStep((s) => s - 1);
   };
 
   const handleSubmit = async () => {
     if (!isStep1Valid) return;
     if (!isStep2Valid) return;
-    if (!isStep3Valid) return;
+    if (!isStep3Valid) {
+      setAttemptedStep(2);
+      return;
+    }
+    setAttemptedStep(null);
 
     const backendProjectType =
       projectType === 'internal'
@@ -117,12 +212,14 @@ export const CreateProjectPopup = ({ onClose }: CreateProjectPopupProps) => {
           ? 'CLIENT'
           : undefined;
 
-    // Build stations with optional assignedTo (backend stores per-station personnel for this project)
+    // Build stations with optional assignedTo, startDate, dueDate (backend stores per-station)
     let stations:
       | Array<{
           station: string;
           index: number;
           assignedTo?: string[];
+          startDate?: string;
+          dueDate?: string;
         }>
       | undefined;
 
@@ -133,10 +230,13 @@ export const CreateProjectPopup = ({ onClose }: CreateProjectPopupProps) => {
       if (orderedDesignIds.length > 0) {
         stations = orderedDesignIds.map((stationId, index) => {
           const userId = (assignedStaff[stationId] ?? '').trim();
+          const dates = workstationDates[stationId];
           return {
             station: stationId,
             index,
             ...(userId ? { assignedTo: [userId] } : {}),
+            ...(dates?.startDate ? { startDate: dates.startDate } : {}),
+            ...(dates?.endDate ? { dueDate: dates.endDate } : {}),
           };
         });
       }
@@ -147,10 +247,13 @@ export const CreateProjectPopup = ({ onClose }: CreateProjectPopupProps) => {
       if (orderedSelectedIds.length > 0) {
         stations = orderedSelectedIds.map((stationId, index) => {
           const userId = (assignedStaff[stationId] ?? '').trim();
+          const dates = workstationDates[stationId];
           return {
             station: stationId,
             index,
             ...(userId ? { assignedTo: [userId] } : {}),
+            ...(dates?.startDate ? { startDate: dates.startDate } : {}),
+            ...(dates?.endDate ? { dueDate: dates.endDate } : {}),
           };
         });
       }
@@ -169,6 +272,26 @@ export const CreateProjectPopup = ({ onClose }: CreateProjectPopupProps) => {
         },
         token || undefined
       );
+
+      // Sync staff assignments to Personnel page: assign each user to their stations
+      // so that Personnel workstations list reflects project-creation assignments
+      if (token && stations?.length) {
+        const assignPromises: Promise<unknown>[] = [];
+        for (const entry of stations) {
+          const userIds = entry.assignedTo ?? [];
+          for (const userId of userIds) {
+            if (userId) {
+              assignPromises.push(
+                assignStaffToStation(entry.station, userId, token).catch(() => {
+                  // Ignore errors (e.g. already assigned); Personnel will still refresh
+                })
+              );
+            }
+          }
+        }
+        await Promise.all(assignPromises);
+        await fetchPersonnels(token);
+      }
 
       onClose();
     } catch {
@@ -266,7 +389,36 @@ export const CreateProjectPopup = ({ onClose }: CreateProjectPopupProps) => {
               selectedWorkstations={selectedWorkstations}
               assignedStaff={assignedStaff}
               onAssignedStaffChange={setAssignedStaff}
+              workstationDates={workstationDates}
+              onWorkstationDatesChange={setWorkstationDates}
+              projectStartDate={startDate}
+              projectEndDate={endDate}
             />
+          )}
+
+          {currentStep === 0 && !isStep1Valid && step1ErrorMessage && attemptedStep === 0 && (
+            <Box px={3} py={2} borderRadius="8px" bg="red.50" borderWidth="1px" borderColor="red.200">
+              <Text fontSize="13px" color="red.700">{step1ErrorMessage}</Text>
+            </Box>
+          )}
+          {currentStep === 1 && !isStep2Valid && step2ErrorMessage && attemptedStep === 1 && (
+            <Box px={3} py={2} borderRadius="8px" bg="red.50" borderWidth="1px" borderColor="red.200">
+              <Text fontSize="13px" color="red.700">{step2ErrorMessage}</Text>
+            </Box>
+          )}
+          {currentStep === 2 && !isStep3Valid && step3ErrorMessage && attemptedStep === 2 && (
+            <Box
+              px={3}
+              py={2}
+              borderRadius="8px"
+              bg="red.50"
+              borderWidth="1px"
+              borderColor="red.200"
+            >
+              <Text fontSize="13px" color="red.700">
+                {step3ErrorMessage}
+              </Text>
+            </Box>
           )}
 
           <Flex gap={3} mt={6}>
@@ -286,12 +438,7 @@ export const CreateProjectPopup = ({ onClose }: CreateProjectPopupProps) => {
                 currentStep < STEPS.length - 1 ? handleNext : handleSubmit
               }
               flex={1}
-              disabled={
-                isCreatingProject ||
-                (currentStep === 0 && !isStep1Valid) ||
-                (currentStep === 1 && !isStep2Valid) ||
-                (currentStep === 2 && !isStep3Valid)
-              }
+              disabled={isCreatingProject}
             >
               {currentStep < STEPS.length - 1
                 ? 'Next'

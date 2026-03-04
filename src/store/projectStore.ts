@@ -24,6 +24,10 @@ export interface Project {
   dateStarted: string;
   workstations: Workstation[];
   status: 'Active' | 'In Progress' | 'Completed' | 'On Hold' | 'Delivered' | 'Archived';
+  /** Project deadline / end date (display). */
+  deadline?: string;
+  /** ISO deadline for comparison (e.g. past-due styling). */
+  rawDeadline?: string;
   // Additional fields for project overview
   description?: string;
   lineOperator?: string;
@@ -121,6 +125,11 @@ export const mapApiProjectToProject = (apiProject: ProjectApiResponse): Project 
     dateStarted,
     workstations,
     status: determineStatus(),
+    deadline: apiProject.deadline
+      ? formatDateTimeShort(apiProject.deadline)
+      : undefined,
+    rawDeadline:
+      typeof apiProject.deadline === 'string' ? apiProject.deadline : undefined,
     description: apiProject.description,
     lineOperator: undefined, // Can be fetched separately if available
     createdBy: createdByName || undefined,
