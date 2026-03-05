@@ -34,9 +34,9 @@ export const SubmitDesign = ({
   const token = useAuthStore((s) => s.token);
   const [designLink, setDesignLink] = useState('');
   const [comment, setComment] = useState('');
-  const [selectedProjectId, setSelectedProjectId] = useState<string | undefined>(
-    initialProjectId
-  );
+  const [selectedProjectId, setSelectedProjectId] = useState<
+    string | undefined
+  >(initialProjectId);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -131,7 +131,9 @@ export const SubmitDesign = ({
               placeholder="Select project"
               options={selectOptions}
               value={selectedProjectId}
-              onChange={(v) => setSelectedProjectId(typeof v === 'string' ? v : v?.[0])}
+              onChange={(v) =>
+                setSelectedProjectId(typeof v === 'string' ? v : v?.[0])
+              }
             />
           </Box>
         )}
@@ -164,7 +166,16 @@ export const SubmitDesign = ({
           </Text>
         )}
 
-        <Flex alignItems="center" gap={2} mb={6} p={3} bg="orange.50" borderRadius="8px" borderWidth="1px" borderColor="orange.200">
+        <Flex
+          alignItems="center"
+          gap={2}
+          mb={6}
+          p={3}
+          bg="orange.50"
+          borderRadius="8px"
+          borderWidth="1px"
+          borderColor="orange.200"
+        >
           <Image src={cautionIcon} alt="Caution" w={4} h={4} flexShrink={0} />
           <Text fontSize="13px" color="orange.800">
             This action cannot be undone.

@@ -109,7 +109,13 @@ export const AdminDashboard = () => {
 
   const { data: waitTimeData, isLoading: isLoadingWaitTime } =
     useQuery<WaitTimeStatsResponse>({
-      queryKey: ['waitTimeStats', token, waitTimeFrom, waitTimeTo, waitTimeProjectId],
+      queryKey: [
+        'waitTimeStats',
+        token,
+        waitTimeFrom,
+        waitTimeTo,
+        waitTimeProjectId,
+      ],
       queryFn: () =>
         fetchWaitTimeStats(
           {
@@ -593,7 +599,9 @@ export const AdminDashboard = () => {
             </Flex>
           </Flex>
           <Text fontSize="12px" color="#4A5565" mb={2}>
-            Each bar is a receiving station. Stations are sorted A–Z by name on the x-axis. Wait time = time from when the transfer was ready until the station started the job.
+            Each bar is a receiving station. Stations are sorted A–Z by name on
+            the x-axis. Wait time = time from when the transfer was ready until
+            the station started the job.
           </Text>
           <Box h="280px">
             {isLoadingWaitTime ? (
@@ -603,7 +611,8 @@ export const AdminDashboard = () => {
             ) : !waitTimeData?.byStation?.length ? (
               <Flex h="100%" align="center" justify="center">
                 <Text color="#4A5565">
-                  No wait time data for the selected filters (date range and project).
+                  No wait time data for the selected filters (date range and
+                  project).
                 </Text>
               </Flex>
             ) : (
@@ -704,7 +713,10 @@ export const AdminDashboard = () => {
               ))}
               {overdueProjects.length > 5 && (
                 <Text fontSize="12px" color="#718096" mt={1}>
-                  <Link to="/projects" style={{ color: '#1447E6', fontWeight: 500 }}>
+                  <Link
+                    to="/projects"
+                    style={{ color: '#1447E6', fontWeight: 500 }}
+                  >
                     View all projects →
                   </Link>
                 </Text>

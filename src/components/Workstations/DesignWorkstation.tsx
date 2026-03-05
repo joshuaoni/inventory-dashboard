@@ -1,13 +1,20 @@
-import { Box, Text } from '@chakra-ui/react';
+import { Box, Text, Flex } from '@chakra-ui/react';
 import { useNavigate } from 'react-router-dom';
+import type { WorkstationData } from '../../store/workstationStore';
 
 interface DesignWorkstationProps {
-  id: string;
-  name: string;
+  workstation: WorkstationData;
 }
 
-export const DesignWorkstation = ({ id, name }: DesignWorkstationProps) => {
+export const DesignWorkstation = ({ workstation }: DesignWorkstationProps) => {
   const navigate = useNavigate();
+
+  const projectCounts = {
+    incoming: workstation.incoming ?? 0,
+    inProgress: workstation.inProgress ?? 0,
+    paused: workstation.onHold ?? 0,
+  };
+
   return (
     <Box
       border="1px solid #E4E7EC"
@@ -21,31 +28,53 @@ export const DesignWorkstation = ({ id, name }: DesignWorkstationProps) => {
       w={{ base: '100%', md: '260px' }}
       minH="176px"
       cursor="pointer"
-      onClick={() => navigate(`/workstation/${id}`)}
+      onClick={() => navigate(`/workstation/${workstation.id}`)}
       _hover={{ borderColor: '#1447E6', boxShadow: 'md', transform: 'translateY(-2px)' }}
       transition="all 0.2s"
     >
-      <Text
-        fontSize="14px"
-        fontWeight={600}
-        mb={2}
-        color="#111723"
-        pb={2}
-        borderBottom="0.903px solid rgba(214, 234, 245, 0.50)"
-      >
-        {name}
-      </Text>
-      <Box
-        as="span"
-        px={2}
-        py={0.5}
-        fontSize="xs"
-        fontWeight={600}
-        borderRadius="full"
-        bg="#E9EEF9"
-        color="#4A5565"
-      >
-        Design
+      <Flex alignItems="center" gap={2} mb={2} pb={2} borderBottom="0.903px solid rgba(214, 234, 245, 0.50)">
+        <Text fontSize="14px" fontWeight={600} color="#111723">
+          {workstation.name}
+        </Text>
+        <Box
+          as="span"
+          px={2}
+          py={0.5}
+          fontSize="xs"
+          fontWeight={600}
+          borderRadius="full"
+          bg="#E9EEF9"
+          color="#4A5565"
+        >
+          Design
+        </Box>
+      </Flex>
+      <Flex justifyContent="space-between">
+        <Box>
+          <Text fontSize="14px" color="#111723" mb={1}>
+            Incoming
+          </Text>
+          <Text fontSize="14px" color="#111723" mb={1}>
+            In Progress
+          </Text>
+          <Text fontSize="14px" color="#111723" mb={1}>
+            Paused
+          </Text>
+        </Box>
+        <Box color="#4A5565" fontSize="14px">
+          <Text mb={1}>{projectCounts.incoming}</Text>
+          <Text mb={1}>{projectCounts.inProgress}</Text>
+          <Text mb={1}>{projectCounts.paused}</Text>
+        </Box>
+      </Flex>
+
+      <Box mt={3} pt={3} borderTop="1px solid #E5E5E5">
+        <Text fontSize="14px" color="#111723" mb={1}>
+          Team Lead
+        </Text>
+        <Text color="#4A5565" fontSize="14px" fontWeight={500}>
+          {workstation.teamLeadName || '—'}
+        </Text>
       </Box>
     </Box>
   );

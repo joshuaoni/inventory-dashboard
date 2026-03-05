@@ -12,11 +12,7 @@ import { Meta4ERPButton } from '../ui/Meta4ERPButton';
 import searchIcon from '../../assets/icons/search.svg';
 import { LoadingScreen } from '../LoadingScreen';
 
-type DesignWorkstationListItem = {
-  id: string;
-  name: string;
-  isDesign: true;
-};
+type DesignWorkstationListItem = WorkstationData & { isDesign: true };
 
 const VIEW_OPTIONS = [
   { value: 'grid', label: 'Grid' },
@@ -75,22 +71,22 @@ const getColumns = (navigate: (path: string) => void): TableColumn<WorkstationLi
   {
     key: 'incoming' as keyof WorkstationListItem,
     label: 'Incoming',
-    render: (item) => ('isDesign' in item && item.isDesign ? '—' : (item as WorkstationData).incoming ?? 0),
+    render: (item) => (item as WorkstationData).incoming ?? 0,
   },
   {
     key: 'inProgress' as keyof WorkstationListItem,
     label: 'In Progress',
-    render: (item) => ('isDesign' in item && item.isDesign ? '—' : (item as WorkstationData).inProgress ?? 0),
+    render: (item) => (item as WorkstationData).inProgress ?? 0,
   },
   {
     key: 'onHold' as keyof WorkstationListItem,
     label: 'Paused',
-    render: (item) => ('isDesign' in item && item.isDesign ? '—' : (item as WorkstationData).onHold ?? 0),
+    render: (item) => (item as WorkstationData).onHold ?? 0,
   },
   {
     key: 'teamLeadName' as keyof WorkstationListItem,
     label: 'Team Lead',
-    render: (item) => ('isDesign' in item && item.isDesign ? '—' : (item as WorkstationData).teamLeadName || '—'),
+    render: (item) => (item as WorkstationData).teamLeadName || '—',
   },
 ];
 
@@ -171,11 +167,10 @@ export const Workstations = () => {
   const filteredDesignStations = applySearch(designStations);
   const filteredProductionStations = applySearch(productionStations);
 
-  const designWorkstations: DesignWorkstationListItem[] = filteredDesignStations.map(
+  const designWorkstations: (WorkstationData & { isDesign: true })[] = filteredDesignStations.map(
     (ws) => ({
-      id: ws.id,
-      name: ws.name,
-      isDesign: true,
+      ...ws,
+      isDesign: true as const,
     })
   );
 
@@ -249,7 +244,7 @@ export const Workstations = () => {
           {allWorkstations.map((ws, index) => (
             <Box key={ws.id} width="100%" display="flex" flexDirection="column" alignItems="center">
               {'isDesign' in ws && ws.isDesign ? (
-                <DesignWorkstation id={ws.id} name={ws.name} />
+                <DesignWorkstation workstation={ws as WorkstationData & { isDesign: true }} />
               ) : (
                 <Workstation workstation={ws as WorkstationData} />
               )}
@@ -274,7 +269,7 @@ export const Workstations = () => {
                   {orderedRow.map((ws, idx) => (
                     <Flex key={ws.id} alignItems="center">
                       {'isDesign' in ws && ws.isDesign ? (
-                        <DesignWorkstation id={ws.id} name={ws.name} />
+                        <DesignWorkstation workstation={ws as WorkstationData & { isDesign: true }} />
                       ) : (
                         <Workstation workstation={ws as WorkstationData} />
                       )}
