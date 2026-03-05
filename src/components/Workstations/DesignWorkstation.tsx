@@ -1,10 +1,13 @@
 import { Box, Text } from '@chakra-ui/react';
+import { useNavigate } from 'react-router-dom';
 
 interface DesignWorkstationProps {
+  id: string;
   name: string;
 }
 
-export const DesignWorkstation = ({ name }: DesignWorkstationProps) => {
+export const DesignWorkstation = ({ id, name }: DesignWorkstationProps) => {
+  const navigate = useNavigate();
   return (
     <Box
       border="1px solid #E4E7EC"
@@ -17,7 +20,10 @@ export const DesignWorkstation = ({ name }: DesignWorkstationProps) => {
       minW={{ base: '0', md: '220px' }}
       w={{ base: '100%', md: '260px' }}
       minH="176px"
-      cursor="default"
+      cursor="pointer"
+      onClick={() => navigate(`/workstation/${id}`)}
+      _hover={{ borderColor: '#1447E6', boxShadow: 'md', transform: 'translateY(-2px)' }}
+      transition="all 0.2s"
     >
       <Text
         fontSize="14px"

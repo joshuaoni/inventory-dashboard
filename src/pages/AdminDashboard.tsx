@@ -1,17 +1,18 @@
-import { useEffect, useMemo } from 'react';
-import { Box, Grid, Flex, Text } from '@chakra-ui/react';
+import { useEffect, useMemo, useState } from 'react';
+import { Box, Grid, Flex, Text, Input } from '@chakra-ui/react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useAuthStore } from '../store/authStore';
 import { useWorkstationStore } from '../store/workstationStore';
 import { fetchAllProjects } from '../api/projects';
-import { fetchTransfers } from '../api/transfers';
+import { fetchTransfers, fetchWaitTimeStats } from '../api/transfers';
 import { fetchAllUsers } from '../api/personnel';
 import { fetchActivityLogs } from '../api/logs';
 import type { ProjectsApiResponse, ProjectApiResponse } from '../api/projects';
 import type {
   TransfersListResponse,
   TransferApiResponse,
+  WaitTimeStatsResponse,
 } from '../api/transfers';
 import type { UsersApiResponse } from '../api/personnel';
 import type { ActivityLogsResponse, ActivityLog } from '../api/logs';
@@ -62,6 +63,16 @@ export const AdminDashboard = () => {
 
   const isAdmin = currentUserProfile?.role === 'ADMIN';
 
+  const [waitTimeFrom, setWaitTimeFrom] = useState(() => {
+    const d = new Date();
+    d.setDate(d.getDate() - 30);
+    return d.toISOString().slice(0, 10);
+  });
+  const [waitTimeTo, setWaitTimeTo] = useState(() =>
+    new Date().toISOString().slice(0, 10)
+  );
+  const [waitTimeProjectId, setWaitTimeProjectId] = useState<string>('');
+
   const {
     data: projectsData,
     isLoading: isLoadingProjects,
@@ -93,6 +104,21 @@ export const AdminDashboard = () => {
     useQuery<ActivityLogsResponse>({
       queryKey: ['adminDashboardLogs', token],
       queryFn: () => fetchActivityLogs({ limit: 10 }, token ?? undefined),
+      enabled: !!token && isAdmin,
+    });
+
+  const { data: waitTimeData, isLoading: isLoadingWaitTime } =
+    useQuery<WaitTimeStatsResponse>({
+      queryKey: ['waitTimeStats', token, waitTimeFrom, waitTimeTo, waitTimeProjectId],
+      queryFn: () =>
+        fetchWaitTimeStats(
+          {
+            from: waitTimeFrom,
+            to: waitTimeTo,
+            ...(waitTimeProjectId ? { projectId: waitTimeProjectId } : {}),
+          },
+          token ?? undefined
+        ),
       enabled: !!token && isAdmin,
     });
 
@@ -503,6 +529,131 @@ export const AdminDashboard = () => {
             </LineChart>
           </ResponsiveContainer>
         </ChartCard>
+      </Grid>
+
+      {/* ── Wait time by receiving station (date range + project filter) ── */}
+      <Grid templateColumns={{ base: '1fr', md: '1fr' }} gap={6} mb={8}>
+        <Box borderWidth="1px" borderRadius="12px" p={4}>
+          <Flex
+            justifyContent="space-between"
+            alignItems="center"
+            flexWrap="wrap"
+            gap={2}
+            mb={1}
+          >
+            <Text fontSize="14px" fontWeight={500} color="#111723">
+              Wait time by receiving station (hours)
+            </Text>
+            <Flex gap={3} alignItems="center" flexWrap="wrap">
+              <Text fontSize="12px" color="#4A5565" whiteSpace="nowrap">
+                Project
+              </Text>
+              <select
+                value={waitTimeProjectId}
+                onChange={(e) => setWaitTimeProjectId(e.target.value)}
+                style={{
+                  width: '200px',
+                  height: '32px',
+                  padding: '0 8px',
+                  fontSize: '14px',
+                  border: '1px solid #E2E8F0',
+                  borderRadius: '6px',
+                  backgroundColor: 'white',
+                }}
+              >
+                <option value="">All projects</option>
+                {allProjects.map((p) => (
+                  <option key={p._id} value={p._id}>
+                    {p.projectName ?? p.projectCode ?? p._id}
+                  </option>
+                ))}
+              </select>
+              <Text fontSize="12px" color="#4A5565" whiteSpace="nowrap">
+                From
+              </Text>
+              <Input
+                type="date"
+                size="sm"
+                width="140px"
+                value={waitTimeFrom}
+                onChange={(e) => setWaitTimeFrom(e.target.value)}
+                borderColor="#E2E8F0"
+              />
+              <Text fontSize="12px" color="#4A5565" whiteSpace="nowrap">
+                To
+              </Text>
+              <Input
+                type="date"
+                size="sm"
+                width="140px"
+                value={waitTimeTo}
+                onChange={(e) => setWaitTimeTo(e.target.value)}
+                borderColor="#E2E8F0"
+              />
+            </Flex>
+          </Flex>
+          <Text fontSize="12px" color="#4A5565" mb={2}>
+            Each bar is a receiving station. Stations are sorted A–Z by name on the x-axis. Wait time = time from when the transfer was ready until the station started the job.
+          </Text>
+          <Box h="280px">
+            {isLoadingWaitTime ? (
+              <Flex h="100%" align="center" justify="center">
+                <Text color="#4A5565">Loading...</Text>
+              </Flex>
+            ) : !waitTimeData?.byStation?.length ? (
+              <Flex h="100%" align="center" justify="center">
+                <Text color="#4A5565">
+                  No wait time data for the selected filters (date range and project).
+                </Text>
+              </Flex>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={waitTimeData.byStation.map((s) => ({
+                    name: s.stationName,
+                    hours: s.averageWaitTimeHours,
+                    count: s.totalTransfers,
+                  }))}
+                  margin={{ top: 10, right: 20, left: 0, bottom: 60 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis
+                    dataKey="name"
+                    fontSize={11}
+                    angle={-35}
+                    textAnchor="end"
+                    height={60}
+                  />
+                  <YAxis
+                    fontSize={12}
+                    label={{
+                      value: 'Avg hours',
+                      angle: -90,
+                      position: 'insideLeft',
+                    }}
+                  />
+                  <Tooltip
+                    formatter={(value: number | undefined) => [
+                      `${Number(value ?? 0).toFixed(2)} hrs`,
+                      'Avg wait time',
+                    ]}
+                    labelFormatter={(label, payload) =>
+                      payload?.[0]?.payload?.count != null
+                        ? `${label} (${payload[0].payload.count} transfers)`
+                        : label
+                    }
+                  />
+                  <Bar
+                    dataKey="hours"
+                    fill="#5BAFA6"
+                    radius={[4, 4, 0, 0]}
+                    name="Avg wait (hrs)"
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            )}
+          </Box>
+        </Box>
       </Grid>
 
       {/* ── Bottom panels: Recent activity + Recent projects + Quick actions ── */}

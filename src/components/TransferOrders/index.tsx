@@ -22,7 +22,7 @@ import { Box, Flex, Text } from '@chakra-ui/react';
 import { useMediaQuery } from '@chakra-ui/react';
 import { PendingOrdersMobile } from '../PendingOrdersMobile';
 
-const DESKTOP_TABS = ['Pending transfers', 'Paused projects'] as const;
+const DESKTOP_TABS = ['Pending transfers', 'Paused projects', 'Pending designs'] as const;
 type DesktopTab = (typeof DESKTOP_TABS)[number];
 
 export function TransferOrders() {
@@ -214,7 +214,9 @@ export function TransferOrders() {
           const count =
             tab === 'Pending transfers'
               ? pendingApprovalOrders.length
-              : pausedProjects.length;
+              : tab === 'Paused projects'
+                ? pausedProjects.length
+                : 0;
           return (
             <Box
               key={tab}
@@ -251,7 +253,7 @@ export function TransferOrders() {
               isLoading || approveMutation.isPending || rejectMutation.isPending
             }
             onApprove={(order) => approveMutation.mutate(order)}
-            onReject={(order) => rejectMutation.mutate({ order })}
+            onReject={(order, reason) => rejectMutation.mutate({ order, reason })}
           />
         </>
       )}
@@ -271,6 +273,14 @@ export function TransferOrders() {
           actingProjectId={actingPauseProjectId}
           workstations={workstations}
         />
+      )}
+
+      {desktopTab === 'Pending designs' && (
+        <Box py={6}>
+          <Text fontSize="14px" color="#4A5565">
+            Designs submitted from design workstations will appear here for admin approval or rejection. None pending.
+          </Text>
+        </Box>
       )}
     </Box>
   );

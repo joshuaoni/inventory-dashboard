@@ -78,102 +78,111 @@ const getColumns = (
     hideQuantityColumn?: boolean;
   } = {}
 ): TableColumn<Project>[] => {
-  const { designStationIds, showOnlyProductionWorkstations, hideQuantityColumn } = options;
-  const filterToProduction =
-    Boolean(showOnlyProductionWorkstations && designStationIds);
+  const {
+    designStationIds,
+    showOnlyProductionWorkstations,
+    hideQuantityColumn,
+  } = options;
+  const filterToProduction = Boolean(
+    showOnlyProductionWorkstations && designStationIds
+  );
 
   const columns: TableColumn<Project>[] = [
-  {
-    key: 'name',
-    label: 'Project Name',
-    render: (item) => (
-      <Text
-        cursor="pointer"
-        color="#111723"
-        _hover={{ textDecoration: 'underline' }}
-        onClick={() => navigate(`/projects/${item.id}`)}
-      >
-        {item.name}
-      </Text>
-    ),
-  },
-  { key: 'idTag', label: 'ID' },
-  ...(hideQuantityColumn ? [] : [{ key: 'quantity' as const, label: 'Quantity' }]),
-  {
-    key: 'workstations',
-    label: 'Workstations',
-    render: (item) => {
-      const rawList = item.workstations?.length ? item.workstations : [];
-      let list = filterToProduction && designStationIds
-        ? rawList.filter((ws) => !designStationIds.has(ws.id))
-        : rawList;
-      // On Production tab, only show workstations that have quantity in their pipeline
-      if (filterToProduction) {
-        list = list.filter((ws) => (ws.quantity ?? 0) > 0);
-      }
-      if (list.length === 0) return null;
-      return (
-        <Box
-          display="grid"
-          gridTemplateColumns={list.length > 2 ? '1fr 1fr' : '1fr'}
-          gap={3}
-          maxW="fit-content"
-        >
-          {list.map((ws) => (
-            <Box
-              key={ws.id}
-              as="span"
-              px={3}
-              py={1.5}
-              bg="#E9EEF9"
-              color="#101828"
-              fontSize="sm"
-              fontWeight={500}
-              textAlign="center"
-              borderRadius="8px"
-            >
-              {ws.name}{hideQuantityColumn ? '' : ` (${ws.quantity ?? 0})`}
-            </Box>
-          ))}
-        </Box>
-      );
-    },
-  },
-  {
-    key: 'deadline',
-    label: 'Due date',
-    render: (item) => {
-      const isOverdue =
-        item.rawDeadline && new Date(item.rawDeadline) < new Date();
-      return (
+    {
+      key: 'name',
+      label: 'Project Name',
+      render: (item) => (
         <Text
-          color={isOverdue ? 'red.500' : '#111723'}
-          fontSize="sm"
-          fontWeight={isOverdue ? 600 : undefined}
+          cursor="pointer"
+          color="#111723"
+          _hover={{ textDecoration: 'underline' }}
+          onClick={() => navigate(`/projects/${item.id}`)}
         >
-          {item.deadline ?? '—'}
+          {item.name}
         </Text>
-      );
+      ),
     },
-  },
-  {
-    key: 'status',
-    label: 'Status',
-    render: (item) => (
-      <Box
-        as="span"
-        px={2}
-        py={1}
-        borderRadius="full"
-        bg={`${STATUS_COLORS[item.status]}20`}
-        color={STATUS_COLORS[item.status]}
-        fontSize="sm"
-      >
-        {item.status}
-      </Box>
-    ),
-  },
-];
+    { key: 'idTag', label: 'ID' },
+    ...(hideQuantityColumn
+      ? []
+      : [{ key: 'quantity' as const, label: 'Quantity' }]),
+    {
+      key: 'workstations',
+      label: 'Workstations',
+      render: (item) => {
+        const rawList = item.workstations?.length ? item.workstations : [];
+        let list =
+          filterToProduction && designStationIds
+            ? rawList.filter((ws) => !designStationIds.has(ws.id))
+            : rawList;
+        // On Production tab, only show workstations that have quantity in their pipeline
+        if (filterToProduction) {
+          list = list.filter((ws) => (ws.quantity ?? 0) > 0);
+        }
+        if (list.length === 0) return null;
+        return (
+          <Box
+            display="grid"
+            gridTemplateColumns={list.length > 2 ? '1fr 1fr' : '1fr'}
+            gap={3}
+            maxW="fit-content"
+          >
+            {list.map((ws) => (
+              <Box
+                key={ws.id}
+                as="span"
+                px={3}
+                py={1.5}
+                bg="#E9EEF9"
+                color="#101828"
+                fontSize="sm"
+                fontWeight={500}
+                textAlign="center"
+                borderRadius="8px"
+              >
+                {ws.name}
+                {hideQuantityColumn ? '' : ` (${ws.quantity ?? 0})`}
+              </Box>
+            ))}
+          </Box>
+        );
+      },
+    },
+    {
+      key: 'deadline',
+      label: 'Due date',
+      render: (item) => {
+        const isOverdue =
+          item.rawDeadline && new Date(item.rawDeadline) < new Date();
+        return (
+          <Text
+            color={isOverdue ? 'red.500' : '#111723'}
+            fontSize="sm"
+            fontWeight={isOverdue ? 600 : undefined}
+          >
+            {item.deadline ?? '—'}
+          </Text>
+        );
+      },
+    },
+    {
+      key: 'status',
+      label: 'Status',
+      render: (item) => (
+        <Box
+          as="span"
+          px={2}
+          py={1}
+          borderRadius="full"
+          bg={`${STATUS_COLORS[item.status]}20`}
+          color={STATUS_COLORS[item.status]}
+          fontSize="sm"
+        >
+          {item.status}
+        </Box>
+      ),
+    },
+  ];
   return columns;
 };
 
@@ -187,7 +196,7 @@ const ProjectsActionMenu = ({
   canDeliverOrArchive,
   onPause,
   onResume,
-  onDeliver: _onDeliver,
+  // onDeliver: _onDeliver,
   onArchive,
   onReadyForProduction,
 }: {
@@ -452,7 +461,8 @@ const ReadyForProductionModal = ({
           </Text>
           <Text fontSize="13px" color="#4A5565" mb={4}>
             Add production workstations to <strong>{project.name}</strong>. The
-            project will appear under the Production tab. Enter quantity, then select workstations.
+            project will appear under the Production tab. Enter quantity, then
+            select workstations.
           </Text>
           <Box mb={4}>
             <Text fontSize="13px" fontWeight={500} color="#111723" mb={2}>
@@ -907,7 +917,8 @@ export const ProjectsTable = ({
                     {item.name}
                   </Text>
                   <Text fontSize="13px" color="#4A5565" mb={2}>
-                    {item.idTag}{hideQuantityColumn ? '' : ` · Qty ${item.quantity}`}
+                    {item.idTag}
+                    {hideQuantityColumn ? '' : ` · Qty ${item.quantity}`}
                     {item.deadline ? (
                       <Text
                         as="span"
@@ -934,7 +945,7 @@ export const ProjectsTable = ({
                       ? (item.workstations ?? [])
                           .filter((ws) => !designStationIds.has(ws.id))
                           .filter((ws) => (ws.quantity ?? 0) > 0)
-                      : item.workstations ?? []
+                      : (item.workstations ?? [])
                     ).map((ws) => (
                       <Box
                         key={ws.id}
@@ -947,7 +958,8 @@ export const ProjectsTable = ({
                         fontWeight={500}
                         borderRadius="6px"
                       >
-                        {ws.name}{hideQuantityColumn ? '' : ` (${ws.quantity ?? 0})`}
+                        {ws.name}
+                        {hideQuantityColumn ? '' : ` (${ws.quantity ?? 0})`}
                       </Box>
                     ))}
                   </Flex>
@@ -971,7 +983,9 @@ export const ProjectsTable = ({
         <Meta4ERPTable
           data={data}
           columns={getColumns(navigate, {
-            designStationIds: showOnlyProductionWorkstations ? designStationIds : undefined,
+            designStationIds: showOnlyProductionWorkstations
+              ? designStationIds
+              : undefined,
             showOnlyProductionWorkstations,
             hideQuantityColumn,
           })}

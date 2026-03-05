@@ -31,21 +31,32 @@ const getColumns = (navigate: (path: string) => void): TableColumn<WorkstationLi
     label: 'Station Name',
     render: (item) =>
       'isDesign' in item && item.isDesign ? (
-        <Flex alignItems="center" gap={2}>
-          <Text color="#111723">{item.name}</Text>
-          <Box
-            as="span"
-            px={2}
-            py={0.5}
-            fontSize="xs"
-            fontWeight={600}
-            borderRadius="full"
-            bg="#E9EEF9"
-            color="#4A5565"
-          >
-            Design
-          </Box>
-        </Flex>
+        <Text
+          as="button"
+          color="#1447E6"
+          fontWeight={500}
+          _hover={{ textDecoration: 'underline' }}
+          onClick={(e) => {
+            e.stopPropagation();
+            navigate(`/workstation/${item.id}`);
+          }}
+        >
+          <Flex alignItems="center" gap={2} as="span">
+            {item.name}
+            <Box
+              as="span"
+              px={2}
+              py={0.5}
+              fontSize="xs"
+              fontWeight={600}
+              borderRadius="full"
+              bg="#E9EEF9"
+              color="#4A5565"
+            >
+              Design
+            </Box>
+          </Flex>
+        </Text>
       ) : (
         <Text
           as="button"
@@ -238,7 +249,7 @@ export const Workstations = () => {
           {allWorkstations.map((ws, index) => (
             <Box key={ws.id} width="100%" display="flex" flexDirection="column" alignItems="center">
               {'isDesign' in ws && ws.isDesign ? (
-                <DesignWorkstation name={ws.name} />
+                <DesignWorkstation id={ws.id} name={ws.name} />
               ) : (
                 <Workstation workstation={ws as WorkstationData} />
               )}
@@ -263,7 +274,7 @@ export const Workstations = () => {
                   {orderedRow.map((ws, idx) => (
                     <Flex key={ws.id} alignItems="center">
                       {'isDesign' in ws && ws.isDesign ? (
-                        <DesignWorkstation name={ws.name} />
+                        <DesignWorkstation id={ws.id} name={ws.name} />
                       ) : (
                         <Workstation workstation={ws as WorkstationData} />
                       )}
@@ -303,7 +314,6 @@ export const Workstations = () => {
             idKey="id"
             pageSize={10}
             onRowClick={(item) => {
-              if ('isDesign' in item && item.isDesign) return;
               navigate(`/workstation/${item.id}`);
             }}
           />

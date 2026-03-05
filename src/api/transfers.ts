@@ -265,3 +265,47 @@ export function getTransferCreatedByName(t: TransferApiResponse): string {
   const parts = [u.firstName, u.lastName].filter(Boolean);
   return parts.length > 0 ? parts.join(' ') : '—';
 }
+
+/** Wait time stats by receiving station (for dashboard chart) */
+export interface WaitTimeStationRow {
+  stationId: string;
+  stationName: string;
+  averageWaitTimeHours: number;
+  totalTransfers: number;
+}
+
+export interface WaitTimeStatsResponse {
+  success: boolean;
+  byStation: WaitTimeStationRow[];
+  from: string | null;
+  to: string | null;
+}
+
+export async function fetchWaitTimeStats(
+  params: { from?: string; to?: string; projectId?: string },
+  token?: string
+): Promise<WaitTimeStatsResponse> {
+  const headers: HeadersInit = {
+    'Content-Type': 'application/json',
+  };
+  const authToken = token || API_TOKEN;
+  if (authToken) {
+    headers['Authorization'] = `Bearer ${authToken}`;
+  }
+  const searchParams = new URLSearchParams();
+  if (params.from) searchParams.set('from', params.from);
+  if (params.to) searchParams.set('to', params.to);
+  if (params.projectId) searchParams.set('projectId', params.projectId);
+  const query = searchParams.toString();
+  const response = await fetch(
+    `${API_BASE_URL}/api/transfers/wait-time-stats${query ? `?${query}` : ''}`,
+    { method: 'GET', headers }
+  );
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(
+      errorData.message || `Failed to fetch wait time stats: ${response.statusText}`
+    );
+  }
+  return response.json();
+}
