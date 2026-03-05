@@ -19,6 +19,10 @@ interface WorkstationProjectsTableProps {
   outgoingTransfers?: TransferApiResponse[];
   activeTab?: string;
   workstationId?: string;
+  /** When true, In Progress rows show a "Submit design" action that calls onOpenSubmitDesign(projectId) */
+  isDesignWorkstation?: boolean;
+  /** Open submit design popup with the given project (from row action). */
+  onOpenSubmitDesign?: (projectId: string) => void;
 }
 
 // 3-dots menu icon component
@@ -132,7 +136,20 @@ const getColumns = (
     // 3) In Progress: quantity > 0 here (already started) and no incoming
     if (quantityAtStation > 0) return 'In Progress';
 
-    // 4) Transferred: no quantity here and at least one real outgoing transfer
+    // 4) Design (or any) project assigned to this station with 0 quantity and no transfers
+    const isAssignedToThisStation =
+      project.workstations?.some((ws) => ws.id === workstationId) ?? false;
+    if (
+      isAssignedToThisStation &&
+      quantityAtStation === 0 &&
+      !hasIncomingPending &&
+      !hasRealOutgoing &&
+      !hasReceived
+    ) {
+      return 'In Progress';
+    }
+
+    // 5) Transferred: no quantity here and at least one real outgoing transfer
     if (hasRealOutgoing || hasReceived) return 'Transferred';
 
     return '';
@@ -373,7 +390,7 @@ const IncomingActionMenu = ({
   );
 };
 
-// Action menu for "In Progress" rows – offers Transfer + Pause/Resume for admin/manager/team lead
+// Action menu for "In Progress" rows – offers Transfer (unless design station) + Pause/Resume; optionally Submit design on design workstations
 const InProgressActionMenu = ({
   project,
   onTransfer,
@@ -382,6 +399,8 @@ const InProgressActionMenu = ({
   isDirectPause,
   onPause,
   onResume,
+  onSubmitDesign,
+  showTransfer = true,
 }: {
   project: Project;
   onTransfer: () => void;
@@ -390,6 +409,9 @@ const InProgressActionMenu = ({
   isDirectPause: boolean;
   onPause: (project: Project) => void;
   onResume?: (project: Project) => void;
+  onSubmitDesign?: (projectId: string) => void;
+  /** When false, Transfer option is hidden (e.g. for design workstations) */
+  showTransfer?: boolean;
 }) => {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
@@ -421,11 +443,52 @@ const InProgressActionMenu = ({
     setOpen((v) => !v);
   };
 
-  if (!canPause) {
+  if (!canPause && !onSubmitDesign) {
     return (
       <Box ref={triggerRef} onClick={(e: React.MouseEvent) => { e.stopPropagation(); onTransfer(); }}>
         <ThreeDotsIcon />
       </Box>
+    );
+  }
+
+  if (!showTransfer && !canPause && !canResume && onSubmitDesign) {
+    return (
+      <>
+        <Box ref={triggerRef} onClick={toggle}>
+          <ThreeDotsIcon />
+        </Box>
+        {open && pos && (
+          <Portal>
+            <Box
+              ref={menuRef}
+              position="fixed"
+              top={`${pos.top}px`}
+              left={`${pos.left}px`}
+              bg="white"
+              border="1px solid #E2E8F0"
+              borderRadius="8px"
+              boxShadow="0 4px 12px rgba(0,0,0,0.1)"
+              zIndex={9999}
+              minW="160px"
+              py={1}
+            >
+              <Box
+                px={3}
+                py={2}
+                cursor="pointer"
+                _hover={{ bg: '#F7F8FA' }}
+                onClick={(e: React.MouseEvent) => {
+                  e.stopPropagation();
+                  setOpen(false);
+                  onSubmitDesign(project.id);
+                }}
+              >
+                <Text fontSize="13px" color="#111723">Submit design</Text>
+              </Box>
+            </Box>
+          </Portal>
+        )}
+      </>
     );
   }
 
@@ -449,6 +512,7 @@ const InProgressActionMenu = ({
             minW="160px"
             py={1}
           >
+            {showTransfer && (
             <Box
               px={3}
               py={2}
@@ -462,6 +526,22 @@ const InProgressActionMenu = ({
             >
               <Text fontSize="13px" color="#111723">Transfer</Text>
             </Box>
+            )}
+            {onSubmitDesign && (
+              <Box
+                px={3}
+                py={2}
+                cursor="pointer"
+                _hover={{ bg: '#F7F8FA' }}
+                onClick={(e: React.MouseEvent) => {
+                  e.stopPropagation();
+                  setOpen(false);
+                  onSubmitDesign(project.id);
+                }}
+              >
+                <Text fontSize="13px" color="#111723">Submit design</Text>
+              </Box>
+            )}
             {(canResume || (canPause && project.status !== 'On Hold')) && (
               <Box
                 px={3}
@@ -617,6 +697,8 @@ export const WorkstationProjectsTable = ({
   outgoingTransfers = [],
   activeTab = 'All',
   workstationId,
+  isDesignWorkstation = false,
+  onOpenSubmitDesign,
 }: WorkstationProjectsTableProps) => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -675,6 +757,19 @@ export const WorkstationProjectsTable = ({
     if (hasIncomingPending) return 'Incoming';
     if (!hasReceived && quantityAtStation > 0 && !hasRealOutgoing) return 'Incoming';
     if (quantityAtStation > 0) return 'In Progress';
+
+    const isAssignedToThisStation =
+      project.workstations?.some((ws) => ws.id === workstationId) ?? false;
+    if (
+      isAssignedToThisStation &&
+      quantityAtStation === 0 &&
+      !hasIncomingPending &&
+      !hasRealOutgoing &&
+      !hasReceived
+    ) {
+      return 'In Progress';
+    }
+
     if (hasRealOutgoing || hasReceived) return 'Transferred';
     return '';
   };
@@ -734,6 +829,8 @@ export const WorkstationProjectsTable = ({
           onTransfer={() => handleTransferOrBlock(item)}
           onPause={(p) => setPauseTarget(p)}
           onResume={handleResume}
+          onSubmitDesign={isDesignWorkstation ? onOpenSubmitDesign : undefined}
+          showTransfer={!isDesignWorkstation}
         />
       ),
       tooltip: 'Actions',
@@ -755,16 +852,18 @@ export const WorkstationProjectsTable = ({
             />
           );
         }
-        if (status === 'In Progress' && canPause) {
+        if (status === 'In Progress' && (canPause || isDesignWorkstation)) {
           return (
             <InProgressActionMenu
               project={item}
-              canPause
+              canPause={canPause}
               canResume={isAdminOrManager && item.status === 'On Hold'}
               isDirectPause={isAdminOrManager}
               onTransfer={() => handleTransferOrBlock(item)}
               onPause={(p) => setPauseTarget(p)}
               onResume={handleResume}
+              onSubmitDesign={isDesignWorkstation ? onOpenSubmitDesign : undefined}
+              showTransfer={!isDesignWorkstation}
             />
           );
         }

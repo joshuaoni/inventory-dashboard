@@ -1,7 +1,25 @@
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { Box, Button, Flex, Portal, Spinner, Text, Textarea } from '@chakra-ui/react';
-import { Meta4ERPTable, type TableColumn } from './ui/Meta4ERPTable';
+import { Meta4ERPTable, type TableColumn, type TableAction } from './ui/Meta4ERPTable';
 import type { ProjectApiResponse } from '../api/projects';
+
+const ThreeDotsIcon = () => (
+  <Box
+    as="svg"
+    width="20px"
+    height="20px"
+    fill="none"
+    cursor="pointer"
+    display="flex"
+    alignItems="center"
+    justifyContent="center"
+    _hover={{ opacity: 0.7 }}
+  >
+    <circle cx="12" cy="5" r="2" fill="#4A5565" />
+    <circle cx="12" cy="12" r="2" fill="#4A5565" />
+    <circle cx="12" cy="19" r="2" fill="#4A5565" />
+  </Box>
+);
 
 interface PausedProjectsTableProps {
   projects: ProjectApiResponse[];
@@ -130,6 +148,27 @@ export function PausedProjectsTable({
   workstations,
 }: PausedProjectsTableProps) {
   const [rejectTarget, setRejectTarget] = useState<ProjectApiResponse | null>(null);
+  const [menuOpenForId, setMenuOpenForId] = useState<string | null>(null);
+  const [menuPos, setMenuPos] = useState<{ top: number; left: number } | null>(null);
+  const triggerRefMap = useRef<Record<string, HTMLDivElement | null>>({});
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!menuOpenForId) return;
+    const handleClick = (e: MouseEvent) => {
+      if (
+        menuRef.current &&
+        !menuRef.current.contains(e.target as Node) &&
+        triggerRefMap.current[menuOpenForId] &&
+        !triggerRefMap.current[menuOpenForId]!.contains(e.target as Node)
+      ) {
+        setMenuOpenForId(null);
+        setMenuPos(null);
+      }
+    };
+    document.addEventListener('mousedown', handleClick);
+    return () => document.removeEventListener('mousedown', handleClick);
+  }, [menuOpenForId]);
 
   if (isLoading) {
     return (
@@ -190,43 +229,92 @@ export function PausedProjectsTable({
         </Text>
       ),
     },
+  ];
+
+  const actions: TableAction<ProjectApiResponse>[] = [
     {
-      key: '_id',
-      label: 'Actions',
       render: (item) => {
-        const isActing = actingProjectId === item._id;
+        const id = item._id;
+        const isActing = actingProjectId === id;
+        const open = menuOpenForId === id;
+
+        const toggle = (e: React.MouseEvent) => {
+          e.stopPropagation();
+          if (isActing) return;
+          if (!open && triggerRefMap.current[id]) {
+            const rect = triggerRefMap.current[id]!.getBoundingClientRect();
+            setMenuPos({ top: rect.bottom + 4, left: rect.left });
+          }
+          setMenuOpenForId(open ? null : id);
+        };
+
         return (
-          <Flex gap={2}>
-            <Button
-              size="xs"
-              bg="#5CB882"
-              color="white"
-              _hover={{ bg: '#4AA872' }}
-              disabled={isActing}
-              onClick={(e) => {
-                e.stopPropagation();
-                onApprove(item._id);
+          <Box position="relative" display="inline-block">
+            <Box
+              ref={(el: HTMLDivElement | null) => {
+                triggerRefMap.current[id] = el;
               }}
+              onClick={toggle}
+              display="inline-block"
+              opacity={isActing ? 0.5 : 1}
+              cursor={isActing ? 'default' : 'pointer'}
             >
-              Approve
-            </Button>
-            <Button
-              size="xs"
-              variant="outline"
-              borderColor="#E07070"
-              color="#E07070"
-              _hover={{ bg: '#FEF2F2' }}
-              disabled={isActing}
-              onClick={(e) => {
-                e.stopPropagation();
-                setRejectTarget(item);
-              }}
-            >
-              Reject
-            </Button>
-          </Flex>
+              <ThreeDotsIcon />
+            </Box>
+            {open && menuPos && (
+              <Portal>
+                <Box
+                  ref={menuRef}
+                  position="fixed"
+                  top={`${menuPos.top}px`}
+                  left={`${menuPos.left}px`}
+                  bg="white"
+                  border="1px solid #E2E8F0"
+                  borderRadius="8px"
+                  boxShadow="0 4px 12px rgba(0,0,0,0.1)"
+                  zIndex={9999}
+                  minW="120px"
+                  py={1}
+                >
+                  <Box
+                    px={3}
+                    py={2}
+                    cursor="pointer"
+                    _hover={{ bg: '#F0FDF4' }}
+                    onClick={(e: React.MouseEvent) => {
+                      e.stopPropagation();
+                      setMenuOpenForId(null);
+                      setMenuPos(null);
+                      onApprove(id);
+                    }}
+                  >
+                    <Text fontSize="13px" color="#059669">
+                      Accept
+                    </Text>
+                  </Box>
+                  <Box
+                    px={3}
+                    py={2}
+                    cursor="pointer"
+                    _hover={{ bg: '#FEF2F2' }}
+                    onClick={(e: React.MouseEvent) => {
+                      e.stopPropagation();
+                      setMenuOpenForId(null);
+                      setMenuPos(null);
+                      setRejectTarget(item);
+                    }}
+                  >
+                    <Text fontSize="13px" color="#E07070">
+                      Reject
+                    </Text>
+                  </Box>
+                </Box>
+              </Portal>
+            )}
+          </Box>
         );
       },
+      onClick: () => {},
     },
   ];
 
@@ -236,6 +324,7 @@ export function PausedProjectsTable({
         <Meta4ERPTable<ProjectApiResponse>
           data={projects}
           columns={columns}
+          actions={actions}
           showCheckboxes={false}
           idKey="_id"
         />

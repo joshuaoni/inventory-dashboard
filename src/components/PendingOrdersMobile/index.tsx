@@ -6,7 +6,7 @@ import type { TransferApiResponse } from '../../api/transfers';
 import type { ProjectApiResponse } from '../../api/projects';
 import { useWorkstationStore } from '../../store/workstationStore';
 
-const TABS = ['Pending transfers', 'Paused projects'] as const;
+const TABS = ['Pending transfers', 'Paused projects', 'Pending designs'] as const;
 type TabId = (typeof TABS)[number];
 
 interface PendingOrdersMobileProps {
@@ -286,6 +286,7 @@ export const PendingOrdersMobile = ({
 
   const showPendingList = activeTab === 'Pending transfers';
   const showPausedList = activeTab === 'Paused projects';
+  const showPendingDesignsList = activeTab === 'Pending designs';
 
   return (
     <Box bg="white" minH="100vh">
@@ -308,7 +309,11 @@ export const PendingOrdersMobile = ({
         {TABS.map((tab) => {
           const isActive = tab === activeTab;
           const count =
-            tab === 'Pending transfers' ? orders.length : pausedProjects.length;
+            tab === 'Pending transfers'
+              ? orders.length
+              : tab === 'Paused projects'
+                ? pausedProjects.length
+                : 0;
           return (
             <Box
               key={tab}
@@ -383,6 +388,12 @@ export const PendingOrdersMobile = ({
                 workstations={workstations}
               />
             ))}
+          </Box>
+        ) : showPendingDesignsList ? (
+          <Box py={8} px={4}>
+            <Text color="#4A5565" textAlign="center">
+              Designs submitted from design workstations will appear here for admin approval or rejection. None pending.
+            </Text>
           </Box>
         ) : null}
       </Box>
