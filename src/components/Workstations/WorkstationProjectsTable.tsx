@@ -50,7 +50,8 @@ const getColumns = (
   activeTab?: string,
   outgoingTransfers?: TransferApiResponse[],
   workstationId?: string,
-  incomingTransfers?: TransferApiResponse[]
+  incomingTransfers?: TransferApiResponse[],
+  hideQuantityColumn?: boolean
 ): TableColumn<Project>[] => {
   // Exclude "start at station" self-transfers (fromStation === toStation) - they are not real transfers out
   const isRealOutgoingTransfer = (t: TransferApiResponse): boolean => {
@@ -202,22 +203,26 @@ const getColumns = (
         ),
     },
     { key: 'idTag', label: 'ID Tag' },
-    {
-      key: 'quantity',
-      label:
-        activeTab === 'Transferred'
-          ? 'Transferred'
-          : activeTab === 'Incoming'
-          ? 'Incoming'
-          : 'Quantity',
-      render: (item) => (
-        <Text>
-          {activeTab === 'Transferred'
-            ? getTransferredQuantity(item.id)
-            : getIncomingQuantity(item)}
-        </Text>
-      ),
-    },
+    ...(hideQuantityColumn
+      ? []
+      : [
+          {
+            key: 'quantity' as const,
+            label:
+              activeTab === 'Transferred'
+                ? 'Transferred'
+                : activeTab === 'Incoming'
+                ? 'Incoming'
+                : 'Quantity',
+            render: (item: Project) => (
+              <Text>
+                {activeTab === 'Transferred'
+                  ? getTransferredQuantity(item.id)
+                  : getIncomingQuantity(item)}
+              </Text>
+            ),
+          },
+        ]),
   ];
 
   // Status column: on All tab (shows Paused/On Hold for paused projects, otherwise workstation state)
@@ -779,7 +784,9 @@ export const WorkstationProjectsTable = ({
       ? { currentTarget: triggerEl } as unknown as React.MouseEvent
       : undefined;
     if (syntheticEvent) {
-      openStartJobPopup(item, syntheticEvent, activeTab, incomingTransfers, workstationId);
+      // Always pass 'Incoming' so Start Job does receive/start at station, not open Transfer Order
+      // (on "All" tab activeTab is 'All', which would wrongly open the transfer form)
+      openStartJobPopup(item, syntheticEvent, 'Incoming', incomingTransfers, workstationId);
     }
   };
 
@@ -894,7 +901,8 @@ export const WorkstationProjectsTable = ({
           activeTab,
           outgoingTransfers,
           workstationId,
-          incomingTransfers
+          incomingTransfers,
+          isDesignWorkstation
         )}
         showCheckboxes={!isStaff}
         onSelectionChange={handleSelectionChange}

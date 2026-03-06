@@ -13,8 +13,14 @@ import {
   rejectPauseProject,
   type ProjectApiResponse,
 } from '../../api/projects';
+import {
+  fetchDesignReviews,
+  updateDesignReviewStatus,
+  type DesignReviewApiResponse,
+} from '../../api/designReviews';
 import { TransferOrdersTable } from '../TransferOrdersTable';
 import { PausedProjectsTable } from '../PausedProjectsTable';
+import { PendingDesignsTable } from '../PendingDesignsTable';
 import { useAuthStore } from '../../store/authStore';
 import { useWorkstationStore } from '../../store/workstationStore';
 import { useProjectStore } from '../../store';
@@ -27,6 +33,7 @@ type DesktopTab = (typeof DESKTOP_TABS)[number];
 
 export function TransferOrders() {
   const token = useAuthStore((s) => s.token);
+  const currentUserProfile = useAuthStore((s) => s.currentUserProfile);
   const { openSuccessPopup } = useProjectStore();
   const [isMobile] = useMediaQuery(['(max-width: 768px)']);
   const [actingTransferId, setActingTransferId] = useState<string | null>(null);
@@ -34,7 +41,11 @@ export function TransferOrders() {
   const [actingPauseProjectId, setActingPauseProjectId] = useState<
     string | null
   >(null);
+  const [actingDesignReviewId, setActingDesignReviewId] = useState<string | null>(null);
   const { workstations, fetchWorkstations } = useWorkstationStore();
+
+  const canSeePendingDesigns =
+    currentUserProfile?.role === 'MANAGER' || currentUserProfile?.role === 'ADMIN';
 
   useEffect(() => {
     if (token && workstations.length === 0) {
@@ -87,6 +98,22 @@ export function TransferOrders() {
       (p: ProjectApiResponse) => p.pauseRequest && p.pauseRequest.requestedBy
     );
   }, [projectsData]);
+
+  // ── Pending design reviews (Manager/Admin only) ──
+  const {
+    data: designReviewsData,
+    isLoading: isLoadingDesignReviews,
+    refetch: refetchDesignReviews,
+  } = useQuery({
+    queryKey: ['design-reviews-pending', token],
+    queryFn: () => fetchDesignReviews({ status: 'IN_REVIEW' }, token!),
+    enabled: !!token && canSeePendingDesigns,
+  });
+
+  const pendingDesignReviews = useMemo(
+    () => designReviewsData?.reviews ?? [],
+    [designReviewsData?.reviews]
+  );
 
   // ── Transfer mutations ──
   const approveMutation = useMutation({
@@ -166,6 +193,59 @@ export function TransferOrders() {
     onSettled: () => setActingPauseProjectId(null),
   });
 
+  // ── Design review mutations ──
+  const approveDesignMutation = useMutation({
+    mutationFn: async ({
+      review,
+      toStationId,
+    }: {
+      review: DesignReviewApiResponse;
+      toStationId?: string;
+    }) => {
+      if (!token) throw new Error('Not authenticated');
+      return updateDesignReviewStatus(
+        review._id,
+        { status: 'ACCEPTED', ...(toStationId && { toStationId }) },
+        token
+      );
+    },
+    onMutate: ({ review }) => setActingDesignReviewId(review._id),
+    onSuccess: () => {
+      void refetchDesignReviews();
+      openSuccessPopup(
+        'Design approved',
+        'The design has been approved and a transfer has been created.'
+      );
+    },
+    onSettled: () => setActingDesignReviewId(null),
+  });
+
+  const rejectDesignMutation = useMutation({
+    mutationFn: async ({
+      review,
+      reason,
+    }: {
+      review: DesignReviewApiResponse;
+      reason?: string;
+    }) => {
+      if (!token) throw new Error('Not authenticated');
+      return updateDesignReviewStatus(
+        review._id,
+        { status: 'REJECTED', reviewComment: reason },
+        token
+      );
+    },
+    onMutate: ({ review }) => setActingDesignReviewId(review._id),
+    onSuccess: () => {
+      void refetchDesignReviews();
+      openSuccessPopup(
+        'Design rejected',
+        'The design review has been rejected.'
+      );
+    },
+    onSettled: () => setActingDesignReviewId(null),
+  });
+
   const stats = useMemo(() => {
     const totalOrders = pendingApprovalOrders.length;
     const totalQuantity = pendingApprovalOrders.reduce(
@@ -194,6 +274,13 @@ export function TransferOrders() {
         actingPauseProjectId={actingPauseProjectId}
         isPauseApprovePending={approvePauseMutation.isPending}
         isPauseRejectPending={rejectPauseMutation.isPending}
+        pendingDesignReviews={pendingDesignReviews}
+        isLoadingDesignReviews={isLoadingDesignReviews}
+        onApproveDesign={(review) => approveDesignMutation.mutate({ review })}
+        onRejectDesign={(review, reason) =>
+          rejectDesignMutation.mutate({ review, reason })
+        }
+        actingDesignReviewId={actingDesignReviewId}
       />
     );
   }
@@ -216,7 +303,9 @@ export function TransferOrders() {
               ? pendingApprovalOrders.length
               : tab === 'Paused projects'
                 ? pausedProjects.length
-                : 0;
+                : tab === 'Pending designs'
+                  ? pendingDesignReviews.length
+                  : 0;
           return (
             <Box
               key={tab}
@@ -276,11 +365,18 @@ export function TransferOrders() {
       )}
 
       {desktopTab === 'Pending designs' && (
-        <Box py={6}>
-          <Text fontSize="14px" color="#4A5565">
-            Designs submitted from design workstations will appear here for admin approval or rejection. None pending.
-          </Text>
-        </Box>
+        <PendingDesignsTable
+          reviews={pendingDesignReviews}
+          isLoading={isLoadingDesignReviews}
+          onApprove={(review, toStationId) => {
+            approveDesignMutation.mutate({ review, toStationId });
+          }}
+          onReject={(review, reason) =>
+            rejectDesignMutation.mutate({ review, reason })
+          }
+          actingReviewId={actingDesignReviewId}
+          workstations={workstations.map((ws) => ({ id: ws.id, name: ws.name ?? ws.id }))}
+        />
       )}
     </Box>
   );
