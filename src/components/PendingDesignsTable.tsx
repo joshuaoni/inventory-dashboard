@@ -222,14 +222,15 @@ const AcceptDesignModal = ({
           <Text fontSize="13px" fontWeight={500} color="#111723" mb={2}>
             Send to station <Text as="span" color="red.500">*</Text>
           </Text>
-          <Meta4ERPSelect
-            placeholder="Select station"
-            options={stationOptions}
-            value={selectedToStationId}
-            onChange={(v) => setSelectedToStationId(typeof v === 'string' ? v : v?.[0] ?? '')}
-            zIndex={10001}
-            mb={4}
-          />
+          <Box mb={4}>
+            <Meta4ERPSelect
+              placeholder="Select station"
+              options={stationOptions}
+              value={selectedToStationId}
+              onChange={(v) => setSelectedToStationId(typeof v === 'string' ? v : v?.[0] ?? '')}
+              zIndex={10001}
+            />
+          </Box>
 
           <Flex gap={2} justifyContent="flex-end">
             <Meta4ERPButton variant="outline" onClick={onClose} disabled={isSubmitting}>
@@ -335,20 +336,22 @@ export function PendingDesignsTable({
       key: 'link',
       label: 'Design link',
       render: (item) => (
-        <Text
-          fontSize="14px"
-          color="#1447E6"
-          _hover={{ textDecoration: 'underline' }}
-          as="a"
+        <Link
           href={item.link}
           target="_blank"
           rel="noopener noreferrer"
+          fontSize="14px"
+          color="#1447E6"
+          _hover={{ textDecoration: 'underline' }}
           maxW="180px"
-          noOfLines={1}
           title={item.link}
+          overflow="hidden"
+          textOverflow="ellipsis"
+          whiteSpace="nowrap"
+          display="block"
         >
           {item.link}
-        </Text>
+        </Link>
       ),
     },
     {

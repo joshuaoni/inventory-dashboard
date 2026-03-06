@@ -26,6 +26,7 @@ interface Meta4ERPSelectProps {
   multiple?: boolean;
   /** Use when inside a modal so the dropdown list appears above the modal (e.g. 10001 if modal is 10000). */
   zIndex?: number;
+  disabled?: boolean;
 }
 
 export const Meta4ERPSelect = ({
@@ -38,6 +39,7 @@ export const Meta4ERPSelect = ({
   grouped = false,
   multiple = false,
   zIndex,
+  disabled = false,
 }: Meta4ERPSelectProps) => {
   const collection = useMemo(
     () => createListCollection({ items: options }),
@@ -96,6 +98,7 @@ export const Meta4ERPSelect = ({
         multiple={multiple}
         value={selectedValue}
         onValueChange={handleChange}
+        disabled={disabled}
       >
         <Select.HiddenSelect />
         <Select.Control
