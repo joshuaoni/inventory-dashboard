@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
-import { Box, Flex, Spinner, Text, Button, Textarea, Portal } from '@chakra-ui/react';
+import { Box, Flex, Spinner, Text, Button, Textarea, Portal, Link } from '@chakra-ui/react';
 import { Meta4ERPInputField } from '../ui/Meta4ERPInputField';
 import { PendingTransferOrder } from './PendingTransferOrder';
 import type { TransferApiResponse } from '../../api/transfers';
 import type { ProjectApiResponse } from '../../api/projects';
+import type { DesignReviewApiResponse } from '../../api/designReviews';
 import { useWorkstationStore } from '../../store/workstationStore';
 
 const TABS = ['Pending transfers', 'Paused projects', 'Pending designs'] as const;
@@ -24,6 +25,11 @@ interface PendingOrdersMobileProps {
   actingPauseProjectId?: string | null;
   isPauseApprovePending?: boolean;
   isPauseRejectPending?: boolean;
+  pendingDesignReviews?: DesignReviewApiResponse[];
+  isLoadingDesignReviews?: boolean;
+  onApproveDesign?: (review: DesignReviewApiResponse) => void;
+  onRejectDesign?: (review: DesignReviewApiResponse, reason?: string) => void;
+  actingDesignReviewId?: string | null;
 }
 
 function filterByProjectSearch(
@@ -66,10 +72,14 @@ const MobileRejectModal = ({
   projectName,
   onClose,
   onConfirm,
+  title = 'Reject pause request',
+  description = 'Reject the pause request for',
 }: {
   projectName: string;
   onClose: () => void;
   onConfirm: (reason?: string) => void;
+  title?: string;
+  description?: string;
 }) => {
   const [reason, setReason] = useState('');
 
@@ -98,10 +108,10 @@ const MobileRejectModal = ({
           onClick={(e: React.MouseEvent) => e.stopPropagation()}
         >
           <Text fontSize="16px" fontWeight={600} color="#111723" mb={1}>
-            Reject pause request
+            {title}
           </Text>
           <Text fontSize="13px" color="#4A5565" mb={4}>
-            Reject the pause request for <strong>{projectName}</strong>.
+            {description} <strong>{projectName}</strong>.
           </Text>
           <Text fontSize="13px" fontWeight={500} color="#111723" mb={1}>
             Reason (optional)
@@ -247,6 +257,161 @@ const PausedProjectCard = ({
   );
 };
 
+function getDesignProjectName(r: DesignReviewApiResponse): string {
+  const p = r.project;
+  if (typeof p === 'object' && p?.projectName) return p.projectName;
+  if (typeof p === 'object' && p?.projectCode) return p.projectCode;
+  return typeof p === 'string' ? p : '—';
+}
+
+function getDesignStationName(station: DesignReviewApiResponse['station'] | undefined): string {
+  if (!station) return '—';
+  if (typeof station === 'object' && station?.name) return station.name;
+  return typeof station === 'string' ? station : '—';
+}
+
+function getDesignSubmittedByName(r: DesignReviewApiResponse): string {
+  const u = r.submittedBy;
+  if (!u || typeof u === 'string') return '—';
+  const parts = [u.firstName, u.lastName].filter(Boolean);
+  return parts.length > 0 ? parts.join(' ') : u.email ?? '—';
+}
+
+// Mobile card for a pending design review
+const PendingDesignCard = ({
+  review,
+  onApprove,
+  onReject,
+  isApproving,
+  isRejecting,
+}: {
+  review: DesignReviewApiResponse;
+  onApprove: () => void;
+  onReject: (reason?: string) => void;
+  isApproving: boolean;
+  isRejecting: boolean;
+}) => {
+  const [showReject, setShowReject] = useState(false);
+
+  return (
+    <>
+      <Box
+        bg="#F8F8F8"
+        border="1px solid #E5E5E5"
+        borderRadius="xl"
+        overflow="hidden"
+        p={0}
+        mb={4}
+        boxShadow="md"
+      >
+        <Box p={4}>
+          <Text fontSize="18px" fontWeight={400} color="#111723">
+            {getDesignProjectName(review)}
+          </Text>
+        </Box>
+        <Box bg="white" p={4} spaceY={3}>
+          <Box>
+            <Text color="#091A23" fontWeight={500} fontSize="14px">
+              Station
+            </Text>
+            <Text fontSize="14px" color="#4A5565">
+              {getDesignStationName(review.station)}
+            </Text>
+          </Box>
+          <Box>
+            <Text color="#091A23" fontWeight={500} fontSize="14px">
+              Submitted by
+            </Text>
+            <Text fontSize="14px" color="#4A5565">
+              {getDesignSubmittedByName(review)}
+            </Text>
+          </Box>
+          <Box>
+            <Text color="#091A23" fontWeight={500} fontSize="14px">
+              Send to
+            </Text>
+            <Text fontSize="14px" color="#4A5565">
+              {getDesignStationName(review.requestedToStation)}
+            </Text>
+          </Box>
+          <Box>
+            <Text color="#091A23" fontWeight={500} fontSize="14px">
+              Design link
+            </Text>
+            <Link
+              href={review.link}
+              target="_blank"
+              rel="noopener noreferrer"
+              fontSize="14px"
+              color="#1447E6"
+              _hover={{ textDecoration: 'underline' }}
+            >
+              Open design
+            </Link>
+          </Box>
+          {review.comment && (
+            <Box>
+              <Text color="#091A23" fontWeight={500} fontSize="14px">
+                Comment
+              </Text>
+              <Text fontSize="14px" color="#4A5565">
+                {review.comment}
+              </Text>
+            </Box>
+          )}
+          <Flex gap={5}>
+            <Button
+              w="50%"
+              px={5}
+              py={3}
+              bg="#111723"
+              color="white"
+              borderRadius="8px"
+              disabled={isRejecting}
+              onClick={onApprove}
+              _hover={{ bg: '#2d3748' }}
+              loading={isApproving}
+            >
+              <Text fontSize="14px" textAlign="center">
+                Accept
+              </Text>
+            </Button>
+            <Button
+              w="50%"
+              px={5}
+              py={3}
+              bg="white"
+              color="#111723"
+              border="1px solid #111723"
+              borderRadius="8px"
+              disabled={isApproving}
+              onClick={() => setShowReject(true)}
+              _hover={{ bg: 'gray.50' }}
+              loading={isRejecting}
+            >
+              <Text fontSize="14px" textAlign="center">
+                Reject
+              </Text>
+            </Button>
+          </Flex>
+        </Box>
+      </Box>
+      {showReject && (
+        <MobileRejectModal
+          projectName={getDesignProjectName(review)}
+          title="Reject design review"
+          description="Reject the design for"
+          onClose={() => setShowReject(false)}
+          onConfirm={(reason) => {
+            onReject(reason);
+            setShowReject(false);
+          }}
+        />
+      )}
+    </>
+  );
+};
+
 export const PendingOrdersMobile = ({
   orders,
   isLoading = false,
@@ -262,6 +427,11 @@ export const PendingOrdersMobile = ({
   actingPauseProjectId,
   isPauseApprovePending = false,
   isPauseRejectPending = false,
+  pendingDesignReviews = [],
+  isLoadingDesignReviews = false,
+  onApproveDesign,
+  onRejectDesign,
+  actingDesignReviewId = null,
 }: PendingOrdersMobileProps) => {
   const [search, setSearch] = useState('');
   const [activeTab, setActiveTab] = useState<TabId>('Pending transfers');
@@ -282,7 +452,8 @@ export const PendingOrdersMobile = ({
 
   const isTabLoading =
     (activeTab === 'Pending transfers' && isLoading) ||
-    (activeTab === 'Paused projects' && isLoadingPaused);
+    (activeTab === 'Paused projects' && isLoadingPaused) ||
+    (activeTab === 'Pending designs' && isLoadingDesignReviews);
 
   const showPendingList = activeTab === 'Pending transfers';
   const showPausedList = activeTab === 'Paused projects';
@@ -313,7 +484,9 @@ export const PendingOrdersMobile = ({
               ? orders.length
               : tab === 'Paused projects'
                 ? pausedProjects.length
-                : 0;
+                : tab === 'Pending designs'
+                  ? pendingDesignReviews.length
+                  : 0;
           return (
             <Box
               key={tab}
@@ -390,11 +563,33 @@ export const PendingOrdersMobile = ({
             ))}
           </Box>
         ) : showPendingDesignsList ? (
-          <Box py={8} px={4}>
-            <Text color="#4A5565" textAlign="center">
-              Designs submitted from design workstations will appear here for admin approval or rejection. None pending.
-            </Text>
-          </Box>
+          isLoadingDesignReviews ? (
+            <Flex py={8} justifyContent="center" alignItems="center">
+              <Spinner size="lg" />
+              <Text ml={3} color="#4A5565">
+                Loading...
+              </Text>
+            </Flex>
+          ) : pendingDesignReviews.length === 0 ? (
+            <Box py={8} px={4}>
+              <Text color="#4A5565" textAlign="center">
+                No pending design reviews.
+              </Text>
+            </Box>
+          ) : (
+            <Box mt={2} px={2}>
+              {pendingDesignReviews.map((review) => (
+                <PendingDesignCard
+                  key={review._id}
+                  review={review}
+                  onApprove={() => onApproveDesign?.(review)}
+                  onReject={(reason) => onRejectDesign?.(review, reason)}
+                  isApproving={actingDesignReviewId === review._id}
+                  isRejecting={actingDesignReviewId === review._id}
+                />
+              ))}
+            </Box>
+          )
         ) : null}
       </Box>
     </Box>

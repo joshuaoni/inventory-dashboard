@@ -1,0 +1,494 @@
+import { useState, useRef, useEffect } from 'react';
+import { Box, Button, Flex, Portal, Spinner, Text, Textarea, Link } from '@chakra-ui/react';
+import { Meta4ERPTable, type TableColumn, type TableAction } from './ui/Meta4ERPTable';
+import { Meta4ERPSelect } from './ui/Meta4ERPSelect';
+import { Meta4ERPButton } from './ui/Meta4ERPButton';
+import type { DesignReviewApiResponse } from '../api/designReviews';
+
+const ThreeDotsIcon = () => (
+  <Box
+    as="svg"
+    width="20px"
+    height="20px"
+    fill="none"
+    cursor="pointer"
+    display="flex"
+    alignItems="center"
+    justifyContent="center"
+    _hover={{ opacity: 0.7 }}
+  >
+    <circle cx="12" cy="5" r="2" fill="#4A5565" />
+    <circle cx="12" cy="12" r="2" fill="#4A5565" />
+    <circle cx="12" cy="19" r="2" fill="#4A5565" />
+  </Box>
+);
+
+interface PendingDesignsTableProps {
+  reviews: DesignReviewApiResponse[];
+  isLoading?: boolean;
+  onApprove: (review: DesignReviewApiResponse, toStationId?: string) => void;
+  onReject: (review: DesignReviewApiResponse, reason?: string) => void;
+  actingReviewId: string | null;
+  workstations: { id: string; name: string }[];
+}
+
+function getProjectName(r: DesignReviewApiResponse): string {
+  const p = r.project;
+  if (typeof p === 'object' && p?.projectName) return p.projectName;
+  if (typeof p === 'object' && p?.projectCode) return p.projectCode;
+  return typeof p === 'string' ? p : '—';
+}
+
+function getStationName(station: DesignReviewApiResponse['station'] | undefined): string {
+  if (!station) return '—';
+  if (typeof station === 'object') {
+    const s = station as { name?: string; _id?: string };
+    if (s?.name) return s.name;
+    if (s?._id) return s._id;
+    return '—';
+  }
+  return typeof station === 'string' ? station : '—';
+}
+
+function getStationId(station: DesignReviewApiResponse['station'] | DesignReviewApiResponse['requestedToStation'] | undefined): string | undefined {
+  if (!station) return undefined;
+  if (typeof station === 'string') return station;
+  const s = station as { _id?: string };
+  return s?._id;
+}
+
+function getSubmittedByName(r: DesignReviewApiResponse): string {
+  const u = r.submittedBy;
+  if (!u || typeof u === 'string') return '—';
+  const parts = [u.firstName, u.lastName].filter(Boolean);
+  return parts.length > 0 ? parts.join(' ') : u.email ?? '—';
+}
+
+function formatDate(iso?: string): string {
+  if (!iso) return '—';
+  return new Date(iso).toLocaleDateString('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+}
+
+const RejectReasonModal = ({
+  projectName,
+  onClose,
+  onConfirm,
+}: {
+  projectName: string;
+  onClose: () => void;
+  onConfirm: (reason?: string) => void;
+}) => {
+  const [reason, setReason] = useState('');
+
+  return (
+    <Portal>
+      <Box
+        position="fixed"
+        top={0}
+        left={0}
+        right={0}
+        bottom={0}
+        bg="rgba(0,0,0,0.35)"
+        zIndex={10000}
+        display="flex"
+        alignItems="center"
+        justifyContent="center"
+        onClick={onClose}
+      >
+        <Box
+          bg="white"
+          borderRadius="12px"
+          p={6}
+          maxW="420px"
+          w="90%"
+          boxShadow="0 8px 30px rgba(0,0,0,0.15)"
+          onClick={(e: React.MouseEvent) => e.stopPropagation()}
+        >
+          <Text fontSize="16px" fontWeight={600} color="#111723" mb={1}>
+            Reject design review
+          </Text>
+          <Text fontSize="13px" color="#4A5565" mb={4}>
+            Reject the design for <strong>{projectName}</strong>.
+          </Text>
+
+          <Text fontSize="13px" fontWeight={500} color="#111723" mb={1}>
+            Comment (optional)
+          </Text>
+          <Textarea
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            placeholder="Why is this design being rejected?"
+            fontSize="13px"
+            borderColor="#E2E8F0"
+            _focus={{ borderColor: '#3182CE' }}
+            rows={3}
+            mb={3}
+          />
+
+          <Flex gap={2} justifyContent="flex-end">
+            <Button variant="ghost" size="sm" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button
+              size="sm"
+              bg="#E07070"
+              color="white"
+              _hover={{ bg: '#C55' }}
+              onClick={() => {
+                onConfirm(reason || undefined);
+                onClose();
+              }}
+            >
+              Reject
+            </Button>
+          </Flex>
+        </Box>
+      </Box>
+    </Portal>
+  );
+};
+
+/** Accept design review: show link, optional reassign workstation, then confirm. */
+const AcceptDesignModal = ({
+  review,
+  workstations,
+  onClose,
+  onAccept,
+  isSubmitting,
+}: {
+  review: DesignReviewApiResponse;
+  workstations: { id: string; name: string }[];
+  onClose: () => void;
+  onAccept: (toStationId: string) => void;
+  isSubmitting: boolean;
+}) => {
+  const defaultId = getStationId(review.requestedToStation);
+  const [selectedToStationId, setSelectedToStationId] = useState(defaultId ?? '');
+
+  const stationOptions = workstations.map((ws) => ({ label: ws.name, value: ws.id }));
+  const canAccept = selectedToStationId.trim() !== '';
+
+  return (
+    <Portal>
+      <Box
+        position="fixed"
+        top={0}
+        left={0}
+        right={0}
+        bottom={0}
+        bg="rgba(0,0,0,0.35)"
+        zIndex={10000}
+        display="flex"
+        alignItems="center"
+        justifyContent="center"
+        onClick={onClose}
+      >
+        <Box
+          bg="white"
+          borderRadius="12px"
+          p={6}
+          maxW="440px"
+          w="90%"
+          boxShadow="0 8px 30px rgba(0,0,0,0.15)"
+          onClick={(e: React.MouseEvent) => e.stopPropagation()}
+        >
+          <Text fontSize="18px" fontWeight={600} color="#111723" mb={1}>
+            Accept design review
+          </Text>
+          <Text fontSize="14px" color="#4A5565" mb={4}>
+            Review the design and choose the destination station. Click Accept to approve and create the transfer.
+          </Text>
+
+          <Text fontSize="13px" fontWeight={500} color="#111723" mb={1}>
+            Design link
+          </Text>
+          <Link
+            href={review.link}
+            target="_blank"
+            rel="noopener noreferrer"
+            fontSize="14px"
+            color="#1447E6"
+            _hover={{ textDecoration: 'underline' }}
+            display="block"
+            mb={4}
+          >
+            {review.link}
+          </Link>
+
+          <Text fontSize="13px" fontWeight={500} color="#111723" mb={2}>
+            Send to station <Text as="span" color="red.500">*</Text>
+          </Text>
+          <Meta4ERPSelect
+            placeholder="Select station"
+            options={stationOptions}
+            value={selectedToStationId}
+            onChange={(v) => setSelectedToStationId(typeof v === 'string' ? v : v?.[0] ?? '')}
+            zIndex={10001}
+            mb={4}
+          />
+
+          <Flex gap={2} justifyContent="flex-end">
+            <Meta4ERPButton variant="outline" onClick={onClose} disabled={isSubmitting}>
+              Cancel
+            </Meta4ERPButton>
+            <Meta4ERPButton
+              onClick={() => onAccept(selectedToStationId)}
+              loading={isSubmitting}
+              disabled={!canAccept || isSubmitting}
+            >
+              Accept
+            </Meta4ERPButton>
+          </Flex>
+        </Box>
+      </Box>
+    </Portal>
+  );
+};
+
+export function PendingDesignsTable({
+  reviews,
+  isLoading,
+  onApprove,
+  onReject,
+  actingReviewId,
+  workstations,
+}: PendingDesignsTableProps) {
+  const [rejectTarget, setRejectTarget] = useState<DesignReviewApiResponse | null>(null);
+  const [acceptTarget, setAcceptTarget] = useState<DesignReviewApiResponse | null>(null);
+  const [menuOpenForId, setMenuOpenForId] = useState<string | null>(null);
+  const [menuPos, setMenuPos] = useState<{ top: number; left: number } | null>(null);
+  const triggerRefMap = useRef<Record<string, HTMLDivElement | null>>({});
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!menuOpenForId) return;
+    const handleClick = (e: MouseEvent) => {
+      if (
+        menuRef.current &&
+        !menuRef.current.contains(e.target as Node) &&
+        triggerRefMap.current[menuOpenForId] &&
+        !triggerRefMap.current[menuOpenForId]!.contains(e.target as Node)
+      ) {
+        setMenuOpenForId(null);
+        setMenuPos(null);
+      }
+    };
+    document.addEventListener('mousedown', handleClick);
+    return () => document.removeEventListener('mousedown', handleClick);
+  }, [menuOpenForId]);
+
+  if (isLoading) {
+    return (
+      <Box borderWidth="1px" borderRadius="12px" p={6}>
+        <Flex alignItems="center" justifyContent="center" gap={3}>
+          <Spinner size="sm" />
+          <Text fontSize="14px" color="#4A5565">
+            Loading pending designs...
+          </Text>
+        </Flex>
+      </Box>
+    );
+  }
+
+  const columns: TableColumn<DesignReviewApiResponse>[] = [
+    {
+      key: 'project',
+      label: 'Project',
+      render: (item) => (
+        <Text fontSize="14px" fontWeight={500} color="#111723">
+          {getProjectName(item)}
+        </Text>
+      ),
+    },
+    {
+      key: 'station',
+      label: 'Station',
+      render: (item) => (
+        <Text fontSize="14px" color="#4A5565">
+          {getStationName(item.station)}
+        </Text>
+      ),
+    },
+    {
+      key: 'submittedBy',
+      label: 'Submitted by',
+      render: (item) => (
+        <Text fontSize="14px" color="#4A5565">
+          {getSubmittedByName(item)}
+        </Text>
+      ),
+    },
+    {
+      key: 'requestedToStation',
+      label: 'Send to',
+      render: (item) => (
+        <Text fontSize="14px" color="#4A5565">
+          {getStationName(item.requestedToStation)}
+        </Text>
+      ),
+    },
+    {
+      key: 'link',
+      label: 'Design link',
+      render: (item) => (
+        <Text
+          fontSize="14px"
+          color="#1447E6"
+          _hover={{ textDecoration: 'underline' }}
+          as="a"
+          href={item.link}
+          target="_blank"
+          rel="noopener noreferrer"
+          maxW="180px"
+          noOfLines={1}
+          title={item.link}
+        >
+          {item.link}
+        </Text>
+      ),
+    },
+    {
+      key: 'submittedAt',
+      label: 'Submitted',
+      render: (item) => (
+        <Text fontSize="14px" color="#4A5565">
+          {formatDate(item.submittedAt)}
+        </Text>
+      ),
+    },
+  ];
+
+  const actions: TableAction<DesignReviewApiResponse>[] = [
+    {
+      render: (item) => {
+        const id = item._id;
+        const isActing = actingReviewId === id;
+        const open = menuOpenForId === id;
+
+        const toggle = (e: React.MouseEvent) => {
+          e.stopPropagation();
+          if (isActing) return;
+          if (!open && triggerRefMap.current[id]) {
+            const rect = triggerRefMap.current[id]!.getBoundingClientRect();
+            setMenuPos({ top: rect.bottom + 4, left: rect.left });
+          }
+          setMenuOpenForId(open ? null : id);
+        };
+
+        return (
+          <Box position="relative" display="inline-block">
+            <Box
+              ref={(el: HTMLDivElement | null) => {
+                triggerRefMap.current[id] = el;
+              }}
+              onClick={toggle}
+              display="inline-block"
+              opacity={isActing ? 0.5 : 1}
+              cursor={isActing ? 'default' : 'pointer'}
+            >
+              <ThreeDotsIcon />
+            </Box>
+            {open && menuPos && (
+              <Portal>
+                <Box
+                  ref={menuRef}
+                  position="fixed"
+                  top={`${menuPos.top}px`}
+                  left={`${menuPos.left}px`}
+                  bg="white"
+                  border="1px solid #E2E8F0"
+                  borderRadius="8px"
+                  boxShadow="0 4px 12px rgba(0,0,0,0.1)"
+                  zIndex={9999}
+                  minW="120px"
+                  py={1}
+                >
+                  <Box
+                    px={3}
+                    py={2}
+                    cursor="pointer"
+                    _hover={{ bg: '#F0FDF4' }}
+                    onClick={(e: React.MouseEvent) => {
+                      e.stopPropagation();
+                      setMenuOpenForId(null);
+                      setMenuPos(null);
+                      setAcceptTarget(item);
+                    }}
+                  >
+                    <Text fontSize="13px" color="#059669">
+                      Accept
+                    </Text>
+                  </Box>
+                  <Box
+                    px={3}
+                    py={2}
+                    cursor="pointer"
+                    _hover={{ bg: '#FEF2F2' }}
+                    onClick={(e: React.MouseEvent) => {
+                      e.stopPropagation();
+                      setMenuOpenForId(null);
+                      setMenuPos(null);
+                      setRejectTarget(item);
+                    }}
+                  >
+                    <Text fontSize="13px" color="#E07070">
+                      Reject
+                    </Text>
+                  </Box>
+                </Box>
+              </Portal>
+            )}
+          </Box>
+        );
+      },
+      onClick: () => {},
+    },
+  ];
+
+  return (
+    <>
+      <Box borderWidth="1px" borderRadius="12px" overflow="hidden">
+        <Meta4ERPTable<DesignReviewApiResponse>
+          data={reviews}
+          columns={columns}
+          actions={actions}
+          showCheckboxes={false}
+          idKey="_id"
+        />
+        {reviews.length === 0 && (
+          <Box py={4}>
+            <Text fontSize="14px" color="#4A5565" textAlign="center">
+              No pending design reviews.
+            </Text>
+          </Box>
+        )}
+      </Box>
+
+      {rejectTarget && (
+        <RejectReasonModal
+          projectName={getProjectName(rejectTarget)}
+          onClose={() => setRejectTarget(null)}
+          onConfirm={(reason) => onReject(rejectTarget, reason)}
+        />
+      )}
+
+      {acceptTarget && (
+        <AcceptDesignModal
+          key={acceptTarget._id}
+          review={acceptTarget}
+          workstations={workstations}
+          onClose={() => setAcceptTarget(null)}
+          onAccept={(toStationId) => {
+            onApprove(acceptTarget, toStationId);
+            setAcceptTarget(null);
+          }}
+          isSubmitting={!!actingReviewId}
+        />
+      )}
+    </>
+  );
+}

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Box, Flex, Image, Text } from '@chakra-ui/react';
 import { Meta4ERPInputField } from '../ui/Meta4ERPInputField';
 import { Meta4ERPButton } from '../ui/Meta4ERPButton';
@@ -6,6 +6,8 @@ import { Meta4ERPSelect } from '../ui/Meta4ERPSelect';
 import cautionIcon from '../../assets/icons/caution-icon.svg';
 import { useAuthStore } from '../../store/authStore';
 import { submitDesignReview } from '../../api/designReviews';
+import { fetchProjectById } from '../../api/projects';
+import type { ProjectApiResponse } from '../../api/projects';
 
 export interface SubmitDesignProjectOption {
   id: string;
@@ -37,11 +39,55 @@ export const SubmitDesign = ({
   const [selectedProjectId, setSelectedProjectId] = useState<
     string | undefined
   >(initialProjectId);
+  const [selectedToStationId, setSelectedToStationId] = useState<string>('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [project, setProject] = useState<ProjectApiResponse | null>(null);
+  const [projectLoading, setProjectLoading] = useState(false);
 
   const showProjectDropdown = !initialProjectId && projectOptions.length > 0;
   const effectiveProjectId = initialProjectId ?? selectedProjectId;
+
+  // Fetch project when we have a selected project so we can show "Send to" stations
+  useEffect(() => {
+    if (!effectiveProjectId || !token) {
+      setProject(null);
+      setSelectedToStationId('');
+      return;
+    }
+    let cancelled = false;
+    setProjectLoading(true);
+    setProject(null);
+    setSelectedToStationId('');
+    fetchProjectById(effectiveProjectId, token)
+      .then((res) => {
+        if (cancelled) return;
+        const p = res.project ?? (res as { data?: ProjectApiResponse }).data;
+        setProject(p ?? null);
+      })
+      .catch(() => {
+        if (!cancelled) setProject(null);
+      })
+      .finally(() => {
+        if (!cancelled) setProjectLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [effectiveProjectId, token]);
+
+  // Build "Send to" options: project stations excluding current station
+  const sendToOptions = (() => {
+    if (!project?.stations?.length || !stationId) return [];
+    return project.stations
+      .map((s) => {
+        const st = s.station;
+        const id = typeof st === 'string' ? st : st?._id;
+        const name = typeof st === 'string' ? st : (st as { name?: string })?.name ?? id;
+        return { value: id, label: name ?? id };
+      })
+      .filter((o) => o.value && o.value !== stationId);
+  })();
 
   const handleBackdropClick = (e: React.MouseEvent<HTMLDivElement>) => {
     if (e.target === e.currentTarget) onClose();
@@ -55,6 +101,10 @@ export const SubmitDesign = ({
     }
     if (!effectiveProjectId) {
       setError('Please select a project.');
+      return;
+    }
+    if (!selectedToStationId) {
+      setError('Please select a station to send the design to.');
       return;
     }
     if (!token) {
@@ -71,6 +121,7 @@ export const SubmitDesign = ({
           stationId,
           link,
           comment: comment.trim() || undefined,
+          toStationId: selectedToStationId,
         },
         token
       );
@@ -119,7 +170,7 @@ export const SubmitDesign = ({
           Submit Design
         </Text>
         <Text fontSize="14px" color="#4A5565" mb={4}>
-          Enter the design link and optional comment for review.
+          Enter the design link, choose where to send it after approval, and add an optional comment.
         </Text>
 
         {showProjectDropdown && (
@@ -134,6 +185,29 @@ export const SubmitDesign = ({
               onChange={(v) =>
                 setSelectedProjectId(typeof v === 'string' ? v : v?.[0])
               }
+            />
+          </Box>
+        )}
+
+        {effectiveProjectId && (
+          <Box mb={4}>
+            <Text fontSize="13px" fontWeight={500} color="#111723" mb={2}>
+              Send to <Text as="span" color="red.500">*</Text>
+            </Text>
+            <Meta4ERPSelect
+              placeholder={
+                projectLoading
+                  ? 'Loading stations…'
+                  : sendToOptions.length === 0
+                    ? 'No other stations in project'
+                    : 'Select station to send design to'
+              }
+              options={sendToOptions}
+              value={selectedToStationId}
+              onChange={(v) =>
+                setSelectedToStationId(typeof v === 'string' ? v : v?.[0] ?? '')
+              }
+              isDisabled={projectLoading || sendToOptions.length === 0}
             />
           </Box>
         )}
@@ -193,7 +267,12 @@ export const SubmitDesign = ({
           >
             Cancel
           </Meta4ERPButton>
-          <Meta4ERPButton flex={1} onClick={handleSubmit} loading={loading}>
+          <Meta4ERPButton
+            flex={1}
+            onClick={handleSubmit}
+            loading={loading}
+            disabled={loading || (!!effectiveProjectId && sendToOptions.length === 0)}
+          >
             {loading ? 'Submitting…' : 'Submit for approval'}
           </Meta4ERPButton>
         </Flex>

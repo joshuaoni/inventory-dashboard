@@ -23,10 +23,3 @@ if (import.meta.env.DEV) {
 
 export const API_BASE_URL = BASE_URL;
 export const API_TOKEN = import.meta.env.VITE_API_TOKEN as string | undefined;
-
-/** Base URL for inventory/design-reviews API (e.g. staging). Override with VITE_INVENTORY_API_BASE_URL. */
-const inventoryEnvUrl = (
-  import.meta.env.VITE_INVENTORY_API_BASE_URL as string | undefined
-)?.trim();
-export const INVENTORY_API_BASE_URL =
-  inventoryEnvUrl || 'https://inventory.createyourmeta-iv.com';
