@@ -207,7 +207,7 @@ export const SubmitDesign = ({
               onChange={(v) =>
                 setSelectedToStationId(typeof v === 'string' ? v : v?.[0] ?? '')
               }
-              isDisabled={projectLoading || sendToOptions.length === 0}
+              disabled={projectLoading || sendToOptions.length === 0}
             />
           </Box>
         )}
