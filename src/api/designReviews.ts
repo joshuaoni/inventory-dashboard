@@ -90,6 +90,36 @@ export async function updateDesignReviewStatus(
   return data as UpdateDesignReviewStatusResponse;
 }
 
+/**
+ * Reassign a design review to another staff member (separate endpoint).
+ * Call this before or when accepting so the assigned staff sees the review.
+ */
+export async function assignDesignReviewToUser(
+  reviewId: string,
+  userId: string,
+  token: string
+): Promise<{ success: boolean; review?: unknown }> {
+  const response = await fetch(
+    `${API_BASE_URL}/api/design-reviews/${reviewId}/assign`,
+    {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ userId }),
+    }
+  );
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const msg =
+      (data as { message?: string }).message ||
+      `Assign design review failed: ${response.statusText}`;
+    throw new Error(msg);
+  }
+  return data as { success: boolean; review?: unknown };
+}
+
 export interface SubmitDesignReviewRequest {
   projectId: string;
   stationId: string;

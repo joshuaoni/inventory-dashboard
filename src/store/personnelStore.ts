@@ -7,6 +7,8 @@ export interface Personnel {
   name: string;
   email: string;
   workstations: string[];
+  /** Station IDs this person is assigned to (for filtering by workstation). */
+  workstationIds: string[];
   role?: 'STAFF' | 'MANAGER' | 'ADMIN';
   department?: string;
   isActive?: boolean;
@@ -14,24 +16,33 @@ export interface Personnel {
 
 // Map API response to Personnel format
 const mapApiUserToPersonnel = (apiUser: UserApiResponse): Personnel => {
-  // Extract workstation names from API response
-  const workstations: string[] = apiUser.stations
-    ? apiUser.stations.map((station) => {
-        if (typeof station === 'string') {
-          return station;
-        }
-        return station.name || '';
-      })
-    : [];
+  // Extract workstation names and IDs from API response
+  const workstations: string[] = [];
+  const workstationIds: string[] = [];
+  if (apiUser.stations) {
+    for (const station of apiUser.stations) {
+      if (typeof station === 'string') {
+        workstationIds.push(station);
+        workstations.push(station);
+      } else if (station && typeof station === 'object') {
+        const s = station as { _id?: string; name?: string };
+        if (s._id) workstationIds.push(s._id);
+        workstations.push(s.name || s._id || '');
+      }
+    }
+  }
 
   // Combine firstName and lastName into name
-  const fullName = `${apiUser.firstName || ''} ${apiUser.lastName || ''}`.trim() || apiUser.email;
+  const fullName =
+    `${apiUser.firstName || ''} ${apiUser.lastName || ''}`.trim() ||
+    apiUser.email;
 
   return {
     id: apiUser._id,
     name: fullName,
     email: apiUser.email,
     workstations,
+    workstationIds,
     role: apiUser.role,
     department:
       typeof apiUser.department === 'string'
@@ -98,28 +109,51 @@ export const usePersonnelStore = create<PersonnelStore>((set) => ({
     set({ isDeletePopupOpen: false, selectedPersonnelForDelete: null });
   },
   openUpdateRolePopup: (personnel: Personnel) => {
-    set({ isUpdateRolePopupOpen: true, selectedPersonnelForUpdateRole: personnel });
+    set({
+      isUpdateRolePopupOpen: true,
+      selectedPersonnelForUpdateRole: personnel,
+    });
   },
   closeUpdateRolePopup: () => {
     set({ isUpdateRolePopupOpen: false, selectedPersonnelForUpdateRole: null });
   },
   openAssignWorkstationPopup: (personnel: Personnel) => {
-    set({ isAssignWorkstationPopupOpen: true, selectedPersonnelForAssignWorkstation: personnel });
+    set({
+      isAssignWorkstationPopupOpen: true,
+      selectedPersonnelForAssignWorkstation: personnel,
+    });
   },
   closeAssignWorkstationPopup: () => {
-    set({ isAssignWorkstationPopupOpen: false, selectedPersonnelForAssignWorkstation: null });
+    set({
+      isAssignWorkstationPopupOpen: false,
+      selectedPersonnelForAssignWorkstation: null,
+    });
   },
   openAssignTeamLeadPopup: (personnel: Personnel) => {
-    set({ isAssignTeamLeadPopupOpen: true, selectedPersonnelForAssignTeamLead: personnel });
+    set({
+      isAssignTeamLeadPopupOpen: true,
+      selectedPersonnelForAssignTeamLead: personnel,
+    });
   },
   closeAssignTeamLeadPopup: () => {
-    set({ isAssignTeamLeadPopupOpen: false, selectedPersonnelForAssignTeamLead: null });
+    set({
+      isAssignTeamLeadPopupOpen: false,
+      selectedPersonnelForAssignTeamLead: null,
+    });
   },
   openSuccessPopup: (title: string, description?: string) => {
-    set({ isSuccessPopupOpen: true, successPopupTitle: title, successPopupDescription: description || null });
+    set({
+      isSuccessPopupOpen: true,
+      successPopupTitle: title,
+      successPopupDescription: description || null,
+    });
   },
   closeSuccessPopup: () => {
-    set({ isSuccessPopupOpen: false, successPopupTitle: '', successPopupDescription: null });
+    set({
+      isSuccessPopupOpen: false,
+      successPopupTitle: '',
+      successPopupDescription: null,
+    });
   },
   fetchPersonnels: async (token?: string) => {
     set({ isLoadingPersonnels: true, personnelsError: null });
@@ -134,9 +168,7 @@ export const usePersonnelStore = create<PersonnelStore>((set) => ({
     } catch (error) {
       set({
         personnelsError:
-          error instanceof Error
-            ? error.message
-            : 'Failed to fetch personnels',
+          error instanceof Error ? error.message : 'Failed to fetch personnels',
         isLoadingPersonnels: false,
       });
       // Keep initial data on error
