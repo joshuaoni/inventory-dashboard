@@ -26,10 +26,12 @@ const ThreeDotsIcon = () => (
 interface PendingDesignsTableProps {
   reviews: DesignReviewApiResponse[];
   isLoading?: boolean;
-  onApprove: (review: DesignReviewApiResponse, toStationId?: string) => void;
-  onReject: (review: DesignReviewApiResponse, reason?: string) => void;
+  onApprove: (review: DesignReviewApiResponse, toStationId?: string, reassignToUserId?: string) => void;
+  onReject: (review: DesignReviewApiResponse, reason?: string, reassignToUserId?: string) => void;
   actingReviewId: string | null;
   workstations: { id: string; name: string }[];
+  /** Staff list for optional "Reassign to" (id, name, workstationIds for filtering by station). */
+  personnels?: { id: string; name: string; workstationIds?: string[] }[];
 }
 
 function getProjectName(r: DesignReviewApiResponse): string {
@@ -75,14 +77,27 @@ function formatDate(iso?: string): string {
 
 const RejectReasonModal = ({
   projectName,
+  workstations = [],
+  personnels = [],
   onClose,
   onConfirm,
 }: {
   projectName: string;
+  workstations?: { id: string; name: string }[];
+  personnels?: { id: string; name: string; workstationIds?: string[] }[];
   onClose: () => void;
-  onConfirm: (reason?: string) => void;
+  onConfirm: (reason?: string, reassignToUserId?: string) => void;
 }) => {
   const [reason, setReason] = useState('');
+  const [reassignToWorkstationId, setReassignToWorkstationId] = useState('');
+  const [reassignToUserId, setReassignToUserId] = useState('');
+
+  const workstationOptions = workstations.map((ws) => ({ label: ws.name, value: ws.id }));
+  const staffInStation = reassignToWorkstationId
+    ? personnels.filter((p) => p.workstationIds?.includes(reassignToWorkstationId))
+    : [];
+  const staffOptions = staffInStation.map((p) => ({ label: p.name, value: p.id }));
+  const showStaffSelect = workstationOptions.length > 0 && personnels.length > 0;
 
   return (
     <Portal>
@@ -129,6 +144,47 @@ const RejectReasonModal = ({
             mb={3}
           />
 
+          {showStaffSelect && (
+            <>
+              <Text fontSize="13px" fontWeight={500} color="#111723" mb={2}>
+                Reassign to workstation (optional)
+              </Text>
+              <Box mb={2}>
+                <Meta4ERPSelect
+                  placeholder="Select workstation"
+                  options={[{ label: '— No reassignment —', value: '' }, ...workstationOptions]}
+                  value={reassignToWorkstationId}
+                  onChange={(v) => {
+                    const id = typeof v === 'string' ? v : v?.[0] ?? '';
+                    setReassignToWorkstationId(id);
+                    setReassignToUserId('');
+                  }}
+                  zIndex={10001}
+                />
+              </Box>
+              {reassignToWorkstationId && (
+                <>
+                  <Text fontSize="13px" fontWeight={500} color="#111723" mb={2}>
+                    Reassign to staff
+                  </Text>
+                  <Box mb={4}>
+                    <Meta4ERPSelect
+                      placeholder={
+                        staffOptions.length === 0
+                          ? 'No staff in this workstation'
+                          : 'Select staff'
+                      }
+                      options={[{ label: '— No reassignment —', value: '' }, ...staffOptions]}
+                      value={reassignToUserId}
+                      onChange={(v) => setReassignToUserId(typeof v === 'string' ? v : v?.[0] ?? '')}
+                      zIndex={10001}
+                    />
+                  </Box>
+                </>
+              )}
+            </>
+          )}
+
           <Flex gap={2} justifyContent="flex-end">
             <Button variant="ghost" size="sm" onClick={onClose}>
               Cancel
@@ -139,7 +195,7 @@ const RejectReasonModal = ({
               color="white"
               _hover={{ bg: '#C55' }}
               onClick={() => {
-                onConfirm(reason || undefined);
+                onConfirm(reason || undefined, reassignToUserId.trim() || undefined);
                 onClose();
               }}
             >
@@ -152,24 +208,34 @@ const RejectReasonModal = ({
   );
 };
 
-/** Accept design review: show link, optional reassign workstation, then confirm. */
+/** Accept design review: show link, send-to station, optional reassign to workstation then staff, then confirm. */
 const AcceptDesignModal = ({
   review,
   workstations,
+  personnels = [],
   onClose,
   onAccept,
   isSubmitting,
 }: {
   review: DesignReviewApiResponse;
   workstations: { id: string; name: string }[];
+  personnels?: { id: string; name: string; workstationIds?: string[] }[];
   onClose: () => void;
-  onAccept: (toStationId: string) => void;
+  onAccept: (toStationId: string, reassignToUserId?: string) => void;
   isSubmitting: boolean;
 }) => {
   const defaultId = getStationId(review.requestedToStation);
   const [selectedToStationId, setSelectedToStationId] = useState(defaultId ?? '');
+  const [reassignToWorkstationId, setReassignToWorkstationId] = useState('');
+  const [reassignToUserId, setReassignToUserId] = useState('');
 
   const stationOptions = workstations.map((ws) => ({ label: ws.name, value: ws.id }));
+  const workstationOptionsReassign = workstations.map((ws) => ({ label: ws.name, value: ws.id }));
+  const staffInStation = reassignToWorkstationId
+    ? personnels.filter((p) => p.workstationIds?.includes(reassignToWorkstationId))
+    : [];
+  const staffOptions = staffInStation.map((p) => ({ label: p.name, value: p.id }));
+  const showReassignSection = workstationOptionsReassign.length > 0 && personnels.length > 0;
   const canAccept = selectedToStationId.trim() !== '';
 
   return (
@@ -232,12 +298,53 @@ const AcceptDesignModal = ({
             />
           </Box>
 
+          {showReassignSection && (
+            <>
+              <Text fontSize="13px" fontWeight={500} color="#111723" mb={2}>
+                Reassign to workstation (optional)
+              </Text>
+              <Box mb={2}>
+                <Meta4ERPSelect
+                  placeholder="Select workstation"
+                  options={[{ label: '— No reassignment —', value: '' }, ...workstationOptionsReassign]}
+                  value={reassignToWorkstationId}
+                  onChange={(v) => {
+                    const id = typeof v === 'string' ? v : v?.[0] ?? '';
+                    setReassignToWorkstationId(id);
+                    setReassignToUserId('');
+                  }}
+                  zIndex={10001}
+                />
+              </Box>
+              {reassignToWorkstationId && (
+                <>
+                  <Text fontSize="13px" fontWeight={500} color="#111723" mb={2}>
+                    Reassign to staff
+                  </Text>
+                  <Box mb={4}>
+                    <Meta4ERPSelect
+                      placeholder={
+                        staffOptions.length === 0
+                          ? 'No staff in this workstation'
+                          : 'Select staff'
+                      }
+                      options={[{ label: '— No reassignment —', value: '' }, ...staffOptions]}
+                      value={reassignToUserId}
+                      onChange={(v) => setReassignToUserId(typeof v === 'string' ? v : v?.[0] ?? '')}
+                      zIndex={10001}
+                    />
+                  </Box>
+                </>
+              )}
+            </>
+          )}
+
           <Flex gap={2} justifyContent="flex-end">
             <Meta4ERPButton variant="outline" onClick={onClose} disabled={isSubmitting}>
               Cancel
             </Meta4ERPButton>
             <Meta4ERPButton
-              onClick={() => onAccept(selectedToStationId)}
+              onClick={() => onAccept(selectedToStationId, reassignToUserId.trim() || undefined)}
               loading={isSubmitting}
               disabled={!canAccept || isSubmitting}
             >
@@ -257,6 +364,7 @@ export function PendingDesignsTable({
   onReject,
   actingReviewId,
   workstations,
+  personnels = [],
 }: PendingDesignsTableProps) {
   const [rejectTarget, setRejectTarget] = useState<DesignReviewApiResponse | null>(null);
   const [acceptTarget, setAcceptTarget] = useState<DesignReviewApiResponse | null>(null);
@@ -474,8 +582,10 @@ export function PendingDesignsTable({
       {rejectTarget && (
         <RejectReasonModal
           projectName={getProjectName(rejectTarget)}
+          workstations={workstations}
+          personnels={personnels}
           onClose={() => setRejectTarget(null)}
-          onConfirm={(reason) => onReject(rejectTarget, reason)}
+          onConfirm={(reason, reassignToUserId) => onReject(rejectTarget, reason, reassignToUserId)}
         />
       )}
 
@@ -484,9 +594,10 @@ export function PendingDesignsTable({
           key={acceptTarget._id}
           review={acceptTarget}
           workstations={workstations}
+          personnels={personnels}
           onClose={() => setAcceptTarget(null)}
-          onAccept={(toStationId) => {
-            onApprove(acceptTarget, toStationId);
+          onAccept={(toStationId, reassignToUserId) => {
+            onApprove(acceptTarget, toStationId, reassignToUserId);
             setAcceptTarget(null);
           }}
           isSubmitting={!!actingReviewId}

@@ -84,6 +84,31 @@ export interface CurrentUserData {
     category?: string;
     code?: string;
   }>;
+  /**
+   * Projects where this user is in project.stations[].assignedTo (per-station assignment).
+   * Returned by login and GET /me when the user is assigned to at least one project station.
+   * Each project's stations array is filtered to only stations where this user is in assignedTo.
+   */
+  assignedProjects?: Array<{
+    _id: string;
+    projectCode?: string;
+    projectName: string;
+    description?: string;
+    projectType?: string;
+    quantity?: number;
+    categories?: Array<{ _id: string; name?: string }>;
+    stations: Array<{
+      station: { _id: string; name: string };
+      index: number;
+      assignedTo?: Array<{ _id: string; firstName?: string; lastName?: string; email?: string }>;
+    }>;
+    startDate?: string;
+    deadline?: string;
+    status?: string;
+    createdBy?: { _id: string; firstName?: string; lastName?: string };
+    createdAt?: string;
+    updatedAt?: string;
+  }>;
   departments?: Array<{
     _id: string;
     name: string;

@@ -16,6 +16,7 @@ import {
 import {
   fetchDesignReviews,
   updateDesignReviewStatus,
+  assignDesignReviewToUser,
   type DesignReviewApiResponse,
 } from '../../api/designReviews';
 import { TransferOrdersTable } from '../TransferOrdersTable';
@@ -23,6 +24,7 @@ import { PausedProjectsTable } from '../PausedProjectsTable';
 import { PendingDesignsTable } from '../PendingDesignsTable';
 import { useAuthStore } from '../../store/authStore';
 import { useWorkstationStore } from '../../store/workstationStore';
+import { usePersonnelStore } from '../../store/personnelStore';
 import { useProjectStore } from '../../store';
 import { Box, Flex, Text } from '@chakra-ui/react';
 import { useMediaQuery } from '@chakra-ui/react';
@@ -43,6 +45,7 @@ export function TransferOrders() {
   >(null);
   const [actingDesignReviewId, setActingDesignReviewId] = useState<string | null>(null);
   const { workstations, fetchWorkstations } = useWorkstationStore();
+  const { personnels, fetchPersonnels } = usePersonnelStore();
 
   const canSeePendingDesigns =
     currentUserProfile?.role === 'MANAGER' || currentUserProfile?.role === 'ADMIN';
@@ -52,6 +55,12 @@ export function TransferOrders() {
       void fetchWorkstations(token);
     }
   }, [token, workstations.length, fetchWorkstations]);
+
+  useEffect(() => {
+    if (token && canSeePendingDesigns && personnels.length === 0) {
+      void fetchPersonnels(token);
+    }
+  }, [token, canSeePendingDesigns, personnels.length, fetchPersonnels]);
 
   // ── Transfer orders query ──
   const { data, isLoading, refetch } = useQuery({
@@ -198,11 +207,16 @@ export function TransferOrders() {
     mutationFn: async ({
       review,
       toStationId,
+      reassignToUserId,
     }: {
       review: DesignReviewApiResponse;
       toStationId?: string;
+      reassignToUserId?: string;
     }) => {
       if (!token) throw new Error('Not authenticated');
+      if (reassignToUserId) {
+        await assignDesignReviewToUser(review._id, reassignToUserId, token);
+      }
       return updateDesignReviewStatus(
         review._id,
         { status: 'ACCEPTED', ...(toStationId && { toStationId }) },
@@ -224,11 +238,16 @@ export function TransferOrders() {
     mutationFn: async ({
       review,
       reason,
+      reassignToUserId,
     }: {
       review: DesignReviewApiResponse;
       reason?: string;
+      reassignToUserId?: string;
     }) => {
       if (!token) throw new Error('Not authenticated');
+      if (reassignToUserId) {
+        await assignDesignReviewToUser(review._id, reassignToUserId, token);
+      }
       return updateDesignReviewStatus(
         review._id,
         { status: 'REJECTED', reviewComment: reason },
@@ -368,14 +387,15 @@ export function TransferOrders() {
         <PendingDesignsTable
           reviews={pendingDesignReviews}
           isLoading={isLoadingDesignReviews}
-          onApprove={(review, toStationId) => {
-            approveDesignMutation.mutate({ review, toStationId });
+          onApprove={(review, toStationId, reassignToUserId) => {
+            approveDesignMutation.mutate({ review, toStationId, reassignToUserId });
           }}
-          onReject={(review, reason) =>
-            rejectDesignMutation.mutate({ review, reason })
+          onReject={(review, reason, reassignToUserId) =>
+            rejectDesignMutation.mutate({ review, reason, reassignToUserId })
           }
           actingReviewId={actingDesignReviewId}
           workstations={workstations.map((ws) => ({ id: ws.id, name: ws.name ?? ws.id }))}
+          personnels={personnels.map((p) => ({ id: p.id, name: p.name, workstationIds: p.workstationIds ?? [] }))}
         />
       )}
     </Box>

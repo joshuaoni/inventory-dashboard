@@ -23,9 +23,34 @@ const DesignProjects = () => {
     projectsError,
   } = useProjectStore();
   const { workstations, fetchWorkstations } = useWorkstationStore();
-  const token = useAuthStore((s) => s.token);
+  const { token, currentUserProfile } = useAuthStore();
   const [search, setSearch] = useState('');
   const [isMobile] = useMediaQuery(['(max-width: 768px)']);
+
+  const designStationIds = useMemo(
+    () =>
+      new Set(
+        workstations
+          .filter((ws) => ws.category?.toLowerCase().includes('design'))
+          .map((ws) => ws.id)
+      ),
+    [workstations]
+  );
+
+  // Only design staff (STAFF with at least one design station) see just their assigned projects
+  const isDesignStaff = Boolean(
+    currentUserProfile?.role === 'STAFF' &&
+      currentUserProfile?.stations?.some((s) =>
+        designStationIds.has((s as { _id?: string })._id ?? (s as { id?: string }).id ?? '')
+      )
+  );
+  const assignedProjectIds = useMemo(
+    () =>
+      isDesignStaff && currentUserProfile?.assignedProjects?.length
+        ? new Set(currentUserProfile.assignedProjects.map((p) => p._id))
+        : null,
+    [isDesignStaff, currentUserProfile?.assignedProjects]
+  );
 
   useEffect(() => {
     fetchProjects(token || undefined);
@@ -38,36 +63,28 @@ const DesignProjects = () => {
   }, [token, workstations.length, fetchWorkstations]);
 
   const normalizedSearch = search.trim().toLowerCase();
-  const filteredProjects = useMemo(
-    () =>
-      normalizedSearch.length === 0
-        ? projects
-        : projects.filter((p) => {
-            const name = p.name?.toLowerCase() ?? '';
-            const idTag = p.idTag?.toLowerCase() ?? '';
-            const status = p.status?.toLowerCase() ?? '';
-            const workstationNames = p.workstations
-              .map((ws) => ws.name.toLowerCase())
-              .join(' ');
-            return (
-              name.includes(normalizedSearch) ||
-              idTag.includes(normalizedSearch) ||
-              status.includes(normalizedSearch) ||
-              workstationNames.includes(normalizedSearch)
-            );
-          }),
-    [projects, normalizedSearch]
-  );
-
-  const designStationIds = useMemo(
-    () =>
-      new Set(
-        workstations
-          .filter((ws) => ws.category?.toLowerCase().includes('design'))
-          .map((ws) => ws.id)
-      ),
-    [workstations]
-  );
+  const filteredProjects = useMemo(() => {
+    // Design staff only: restrict to assigned projects
+    const baseList =
+      assignedProjectIds !== null
+        ? projects.filter((p) => assignedProjectIds.has(p.id))
+        : projects;
+    if (normalizedSearch.length === 0) return baseList;
+    return baseList.filter((p) => {
+      const name = p.name?.toLowerCase() ?? '';
+      const idTag = p.idTag?.toLowerCase() ?? '';
+      const status = p.status?.toLowerCase() ?? '';
+      const workstationNames = p.workstations
+        .map((ws) => ws.name.toLowerCase())
+        .join(' ');
+      return (
+        name.includes(normalizedSearch) ||
+        idTag.includes(normalizedSearch) ||
+        status.includes(normalizedSearch) ||
+        workstationNames.includes(normalizedSearch)
+      );
+    });
+  }, [projects, normalizedSearch, assignedProjectIds]);
 
   const designProjects = useMemo(
     () =>
@@ -144,9 +161,34 @@ const ProductionProjects = () => {
     projectsError,
   } = useProjectStore();
   const { workstations, fetchWorkstations } = useWorkstationStore();
-  const token = useAuthStore((s) => s.token);
+  const { token, currentUserProfile } = useAuthStore();
   const [search, setSearch] = useState('');
   const [isMobile] = useMediaQuery(['(max-width: 768px)']);
+
+  const designStationIds = useMemo(
+    () =>
+      new Set(
+        workstations
+          .filter((ws) => ws.category?.toLowerCase().includes('design'))
+          .map((ws) => ws.id)
+      ),
+    [workstations]
+  );
+
+  // Only design staff (STAFF with at least one design station) see just their assigned projects
+  const isDesignStaff = Boolean(
+    currentUserProfile?.role === 'STAFF' &&
+      currentUserProfile?.stations?.some((s) =>
+        designStationIds.has((s as { _id?: string })._id ?? (s as { id?: string }).id ?? '')
+      )
+  );
+  const assignedProjectIds = useMemo(
+    () =>
+      isDesignStaff && currentUserProfile?.assignedProjects?.length
+        ? new Set(currentUserProfile.assignedProjects.map((p) => p._id))
+        : null,
+    [isDesignStaff, currentUserProfile?.assignedProjects]
+  );
 
   useEffect(() => {
     fetchProjects(token || undefined);
@@ -159,36 +201,28 @@ const ProductionProjects = () => {
   }, [token, workstations.length, fetchWorkstations]);
 
   const normalizedSearch = search.trim().toLowerCase();
-  const filteredProjects = useMemo(
-    () =>
-      normalizedSearch.length === 0
-        ? projects
-        : projects.filter((p) => {
-            const name = p.name?.toLowerCase() ?? '';
-            const idTag = p.idTag?.toLowerCase() ?? '';
-            const status = p.status?.toLowerCase() ?? '';
-            const workstationNames = p.workstations
-              .map((ws) => ws.name.toLowerCase())
-              .join(' ');
-            return (
-              name.includes(normalizedSearch) ||
-              idTag.includes(normalizedSearch) ||
-              status.includes(normalizedSearch) ||
-              workstationNames.includes(normalizedSearch)
-            );
-          }),
-    [projects, normalizedSearch]
-  );
-
-  const designStationIds = useMemo(
-    () =>
-      new Set(
-        workstations
-          .filter((ws) => ws.category?.toLowerCase().includes('design'))
-          .map((ws) => ws.id)
-      ),
-    [workstations]
-  );
+  const filteredProjects = useMemo(() => {
+    // Design staff only: restrict to assigned projects
+    const baseList =
+      assignedProjectIds !== null
+        ? projects.filter((p) => assignedProjectIds.has(p.id))
+        : projects;
+    if (normalizedSearch.length === 0) return baseList;
+    return baseList.filter((p) => {
+      const name = p.name?.toLowerCase() ?? '';
+      const idTag = p.idTag?.toLowerCase() ?? '';
+      const status = p.status?.toLowerCase() ?? '';
+      const workstationNames = p.workstations
+        .map((ws) => ws.name.toLowerCase())
+        .join(' ');
+      return (
+        name.includes(normalizedSearch) ||
+        idTag.includes(normalizedSearch) ||
+        status.includes(normalizedSearch) ||
+        workstationNames.includes(normalizedSearch)
+      );
+    });
+  }, [projects, normalizedSearch, assignedProjectIds]);
 
   const productionReadyProjects = useMemo(
     () =>
