@@ -14,6 +14,10 @@ export interface ProjectApiResponse {
     station: string | { _id: string; name: string };
     index: number;
     quantity?: number; // Quantity at this station (calculated from transfers)
+    assignedTo?: Array<{ _id: string; firstName?: string; lastName?: string; email?: string }>;
+    dueDate?: string; // ISO date (workstation end date)
+    startDate?: string;
+    estimatedDays?: number;
   }>;
   processes?: string[];
   startDate?: string;

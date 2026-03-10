@@ -208,7 +208,7 @@ const RejectReasonModal = ({
   );
 };
 
-/** Accept design review: show link, send-to station, optional reassign to workstation then staff, then confirm. */
+/** Accept design review: show link, send-to station, optional reassign to staff (filtered by that station), then confirm. */
 const AcceptDesignModal = ({
   review,
   workstations,
@@ -226,16 +226,16 @@ const AcceptDesignModal = ({
 }) => {
   const defaultId = getStationId(review.requestedToStation);
   const [selectedToStationId, setSelectedToStationId] = useState(defaultId ?? '');
-  const [reassignToWorkstationId, setReassignToWorkstationId] = useState('');
   const [reassignToUserId, setReassignToUserId] = useState('');
 
   const stationOptions = workstations.map((ws) => ({ label: ws.name, value: ws.id }));
-  const workstationOptionsReassign = workstations.map((ws) => ({ label: ws.name, value: ws.id }));
-  const staffInStation = reassignToWorkstationId
-    ? personnels.filter((p) => p.workstationIds?.includes(reassignToWorkstationId))
+  // Filter staff by the selected "Send to station" so we only need one workstation dropdown
+  const staffInSelectedStation = selectedToStationId
+    ? personnels.filter((p) => p.workstationIds?.includes(selectedToStationId))
     : [];
-  const staffOptions = staffInStation.map((p) => ({ label: p.name, value: p.id }));
-  const showReassignSection = workstationOptionsReassign.length > 0 && personnels.length > 0;
+  const staffOptions = staffInSelectedStation.map((p) => ({ label: p.name, value: p.id }));
+  const showReassignStaff =
+    selectedToStationId && personnels.length > 0;
   const canAccept = selectedToStationId.trim() !== '';
 
   return (
@@ -293,49 +293,33 @@ const AcceptDesignModal = ({
               placeholder="Select station"
               options={stationOptions}
               value={selectedToStationId}
-              onChange={(v) => setSelectedToStationId(typeof v === 'string' ? v : v?.[0] ?? '')}
+              onChange={(v) => {
+                const id = typeof v === 'string' ? v : v?.[0] ?? '';
+                setSelectedToStationId(id);
+                setReassignToUserId('');
+              }}
               zIndex={10001}
             />
           </Box>
 
-          {showReassignSection && (
+          {showReassignStaff && (
             <>
               <Text fontSize="13px" fontWeight={500} color="#111723" mb={2}>
-                Reassign to workstation (optional)
+                Reassign to staff (optional)
               </Text>
-              <Box mb={2}>
+              <Box mb={4}>
                 <Meta4ERPSelect
-                  placeholder="Select workstation"
-                  options={[{ label: '— No reassignment —', value: '' }, ...workstationOptionsReassign]}
-                  value={reassignToWorkstationId}
-                  onChange={(v) => {
-                    const id = typeof v === 'string' ? v : v?.[0] ?? '';
-                    setReassignToWorkstationId(id);
-                    setReassignToUserId('');
-                  }}
+                  placeholder={
+                    staffOptions.length === 0
+                      ? 'No staff at this station'
+                      : 'Select staff'
+                  }
+                  options={[{ label: '— No reassignment —', value: '' }, ...staffOptions]}
+                  value={reassignToUserId}
+                  onChange={(v) => setReassignToUserId(typeof v === 'string' ? v : v?.[0] ?? '')}
                   zIndex={10001}
                 />
               </Box>
-              {reassignToWorkstationId && (
-                <>
-                  <Text fontSize="13px" fontWeight={500} color="#111723" mb={2}>
-                    Reassign to staff
-                  </Text>
-                  <Box mb={4}>
-                    <Meta4ERPSelect
-                      placeholder={
-                        staffOptions.length === 0
-                          ? 'No staff in this workstation'
-                          : 'Select staff'
-                      }
-                      options={[{ label: '— No reassignment —', value: '' }, ...staffOptions]}
-                      value={reassignToUserId}
-                      onChange={(v) => setReassignToUserId(typeof v === 'string' ? v : v?.[0] ?? '')}
-                      zIndex={10001}
-                    />
-                  </Box>
-                </>
-              )}
             </>
           )}
 
