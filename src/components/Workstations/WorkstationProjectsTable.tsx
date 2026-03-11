@@ -51,7 +51,8 @@ const getColumns = (
   outgoingTransfers?: TransferApiResponse[],
   workstationId?: string,
   incomingTransfers?: TransferApiResponse[],
-  hideQuantityColumn?: boolean
+  hideQuantityColumn?: boolean,
+  isDesignWorkstation?: boolean
 ): TableColumn<Project>[] => {
   // Exclude "start at station" self-transfers (fromStation === toStation) - they are not real transfers out
   const isRealOutgoingTransfer = (t: TransferApiResponse): boolean => {
@@ -223,6 +224,20 @@ const getColumns = (
             ),
           },
         ]),
+    ...(isDesignWorkstation
+      ? [
+          {
+            key: 'id',
+            label: 'Assigned to',
+            render: (item) => {
+              if (!workstationId) return <Text color="#4A5565">—</Text>;
+              const ws = item.workstations?.find((w) => w.id === workstationId);
+              const names = ws?.assignedTo?.length ? ws.assignedTo.join(', ') : null;
+              return <Text color="#4A5565" fontSize="sm">{names ?? '—'}</Text>;
+            },
+          },
+        ]
+      : []),
   ];
 
   // Status column: on All tab (shows Paused/On Hold for paused projects, otherwise workstation state)
@@ -902,6 +917,7 @@ export const WorkstationProjectsTable = ({
           outgoingTransfers,
           workstationId,
           incomingTransfers,
+          isDesignWorkstation,
           isDesignWorkstation
         )}
         showCheckboxes={!isStaff}
