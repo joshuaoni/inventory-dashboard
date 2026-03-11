@@ -14,6 +14,12 @@ export interface Workstation {
   id: string;
   name: string;
   quantity: number;
+  /** Assigned staff (e.g. for design projects). Display names. */
+  assignedTo?: string[];
+  /** Workstation end/due date (display). */
+  dueDate?: string;
+  startDate?: string;
+  estimatedDays?: number;
 }
 
 export interface Project {
@@ -23,7 +29,11 @@ export interface Project {
   quantity: number;
   dateStarted: string;
   workstations: Workstation[];
-  status: 'Active' | 'In Progress' | 'Completed' | 'On Hold';
+  status: 'Active' | 'In Progress' | 'Completed' | 'On Hold' | 'Delivered' | 'Archived';
+  /** Project deadline / end date (display). */
+  deadline?: string;
+  /** ISO deadline for comparison (e.g. past-due styling). */
+  rawDeadline?: string;
   // Additional fields for project overview
   description?: string;
   lineOperator?: string;
@@ -48,18 +58,41 @@ export const mapApiProjectToProject = (apiProject: ProjectApiResponse): Project 
             typeof station.station === 'object' && station.station !== null && 'name' in station.station
               ? String((station.station as { name?: string }).name ?? '')
               : '';
-          // Use quantity from API if available (backend now calculates it)
           const quantity =
             (station as any).quantity !== undefined
               ? (station as any).quantity
               : 0;
+          const assignedToRaw = (station as any).assignedTo;
+          const assignedTo: string[] = Array.isArray(assignedToRaw)
+            ? assignedToRaw.map((u: any) => {
+                if (typeof u === 'string') return u;
+                const first = u?.firstName ?? '';
+                const last = u?.lastName ?? '';
+                const name = `${first} ${last}`.trim();
+                return name || (u?.email ?? '');
+              }).filter(Boolean)
+            : [];
+          const dueDate = (station as any).dueDate != null
+            ? (typeof (station as any).dueDate === 'string'
+                ? (station as any).dueDate
+                : (station as any).dueDate?.toISOString?.() ?? '')
+            : undefined;
+          const startDate = (station as any).startDate != null
+            ? (typeof (station as any).startDate === 'string'
+                ? (station as any).startDate
+                : (station as any).startDate?.toISOString?.() ?? '')
+            : undefined;
           return {
             id: stationId,
             name: stationName || 'Unknown Station',
             quantity,
+            ...(assignedTo.length > 0 && { assignedTo }),
+            ...(dueDate && { dueDate }),
+            ...(startDate && { startDate }),
+            ...((station as any).estimatedDays != null && { estimatedDays: (station as any).estimatedDays }),
           };
         })
-        .filter((ws) => ws.id) // Keep all stations with valid id; show "Unknown Station" if name missing
+        .filter((ws) => ws.id)
     : [];
 
   // Prefer backend-provided project code when available; otherwise fall back
@@ -78,17 +111,21 @@ export const mapApiProjectToProject = (apiProject: ProjectApiResponse): Project 
     return `PRJ-${initials || 'PRO'}${num}`;
   };
 
-  // Map backend status (ACTIVE, PENDING, PAUSED, COMPLETED) to display status
+  // Map backend status (ACTIVE, PENDING, PAUSED, COMPLETED, DELIVERED, ARCHIVED) to display status
   const determineStatus = ():
     | 'Active'
     | 'In Progress'
     | 'Completed'
-    | 'On Hold' => {
+    | 'On Hold'
+    | 'Delivered'
+    | 'Archived' => {
     const raw = (apiProject.status ?? '').toUpperCase();
     if (raw === 'ACTIVE') return 'Active';
     if (raw === 'COMPLETED') return 'Completed';
     if (raw === 'PAUSED') return 'On Hold';
-    if (raw === 'PENDING') return 'In Progress'; // backend default PENDING = in progress
+    if (raw === 'PENDING') return 'In Progress';
+    if (raw === 'DELIVERED') return 'Delivered';
+    if (raw === 'ARCHIVED') return 'Archived';
     return 'Active';
   };
 
@@ -117,6 +154,11 @@ export const mapApiProjectToProject = (apiProject: ProjectApiResponse): Project 
     dateStarted,
     workstations,
     status: determineStatus(),
+    deadline: apiProject.deadline
+      ? formatDateTimeShort(apiProject.deadline)
+      : undefined,
+    rawDeadline:
+      typeof apiProject.deadline === 'string' ? apiProject.deadline : undefined,
     description: apiProject.description,
     lineOperator: undefined, // Can be fetched separately if available
     createdBy: createdByName || undefined,

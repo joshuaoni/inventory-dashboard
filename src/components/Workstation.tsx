@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect, useCallback } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Box, Flex, Text } from '@chakra-ui/react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useWorkstationStore } from '../store/workstationStore';
@@ -10,6 +10,7 @@ import { WorkstationProjectsTable } from '../components/Workstations/Workstation
 import { LoadingScreen } from '../components/LoadingScreen';
 import searchIcon from '../assets/icons/search.svg';
 import { Meta4ERPInputField } from '../components/ui/Meta4ERPInputField';
+import { SubmitDesign } from '../components/SubmitDesign';
 import { fetchStationById } from '../api/workstations';
 import { fetchProjectsByStation } from '../api/projects';
 import { fetchTransfers, isTransferAwaitingApproval } from '../api/transfers';
@@ -37,12 +38,16 @@ function mapStationToWorkstationData(api: StationApiResponse): WorkstationData {
 
 export const Workstation = () => {
   const { workstationId } = useParams<{ workstationId: string }>();
+  const queryClient = useQueryClient();
   const [isMobile] = useMediaQuery(['(max-width: 768px)']);
   const navigate = useNavigate();
   const { workstations } = useWorkstationStore();
   const { currentUserProfile } = useAuthStore();
   const token = useAuthStore((s) => s.token);
   const [activeTab, setActiveTab] = useState('All');
+  const [submitDesignOpen, setSubmitDesignOpen] = useState(false);
+  /** When set, open submit design for this project (from row action). When undefined, open without project (header) and show project dropdown. */
+  const [submitDesignProjectId, setSubmitDesignProjectId] = useState<string | undefined>(undefined);
 
   const workstationFromStore = workstations.find(
     (ws) => ws.id === workstationId
@@ -185,11 +190,16 @@ export const Workstation = () => {
   }, [outgoingTransfersResponse?.transfers]);
 
   // Determine project state for Incoming / In Progress (Transferred is separate: any project with outgoing transfer)
-  // Initially assigned (starting station) shows as Incoming so staff can "Start Job"
+  // If a project has a real outgoing transfer from this station, show it only in Transferred (return null here).
   const getProjectState = useCallback(
     (projectId: string): 'Incoming' | 'In Progress' | null => {
       const project = allWorkstationProjects.find((p) => p.id === projectId);
       if (!project) return null;
+
+      // Project has been transferred out from this station — show only in Transferred tab
+      if (projectIdsWithOutgoingTransfers.has(projectId)) {
+        return null;
+      }
 
       const incomingTransfers =
         incomingTransfersResponse?.transfers?.filter((transfer) => {
@@ -221,11 +231,16 @@ export const Workstation = () => {
         projectIdsWithAnyOutgoingFromThisStation.has(projectId);
 
       // If no relation and no quantity at this station, project is not here
+      // Exception: projects returned by the API for this station with 0 quantity and no transfers
+      // (e.g. design projects at a design workstation) should still show as In Progress
+      const isAssignedToThisStation =
+        project.workstations?.some((ws) => ws.id === workstation?.id) ?? false;
       if (
         !hasIncoming &&
         quantityAtStation === 0 &&
         !hasAnyOutgoingFromThisStation &&
-        !hasReceived
+        !hasReceived &&
+        !isAssignedToThisStation
       ) {
         console.log('[WorkstationPage] getProjectState -> null', {
           projectId,
@@ -276,6 +291,17 @@ export const Workstation = () => {
         return 'Incoming';
       }
 
+      // 2b) Design (or any) project assigned to this station with 0 quantity and no transfers — show as In Progress
+      if (
+        isAssignedToThisStation &&
+        quantityAtStation === 0 &&
+        !hasIncoming &&
+        !hasAnyOutgoingFromThisStation &&
+        !hasReceived
+      ) {
+        return 'In Progress';
+      }
+
       // 3) In Progress: there is actual quantity at this station and no incoming (partial transfer leaves remainder in progress)
       if (quantityAtStation > 0) {
         console.log('[WorkstationPage] getProjectState -> In Progress', {
@@ -303,6 +329,7 @@ export const Workstation = () => {
     [
       allWorkstationProjects,
       incomingTransfersResponse,
+      projectIdsWithOutgoingTransfers,
       projectIdsWithAnyOutgoingFromThisStation,
       workstation?.id,
     ]
@@ -418,6 +445,10 @@ export const Workstation = () => {
     );
   }
 
+  const isDesignWorkstation =
+    (!!workstation.category && String(workstation.category).toLowerCase().includes('design')) ||
+    (!!workstation.name && String(workstation.name).toLowerCase().includes('design'));
+
   if (isMobile) {
     // Derive the same groupings as desktop. Paused projects appear only in Paused tab.
     const incomingMobile = allWorkstationProjects.filter(
@@ -447,6 +478,27 @@ export const Workstation = () => {
 
     return (
       <Box bg="white" minH="100vh" p={4}>
+        {isDesignWorkstation && (
+          <Flex mb={3} alignItems="center" gap={2}>
+            <Box
+              as="span"
+              px={2}
+              py={0.5}
+              fontSize="xs"
+              fontWeight={600}
+              borderRadius="full"
+              bg="#E9EEF9"
+              color="#4A5565"
+            >
+              Design
+            </Box>
+          </Flex>
+        )}
+        {isDesignWorkstation && currentUserProfile?.role === 'STAFF' && (
+          <Text fontSize="13px" color="#4A5565" mb={3}>
+            Projects assigned to you at this station (or unassigned)
+          </Text>
+        )}
         <WorkstationMobileView
           incomingProjects={incomingMobile}
           inProgressProjects={inProgressMobile}
@@ -455,12 +507,67 @@ export const Workstation = () => {
           workstationId={workstationId}
           incomingTransfers={incomingMobileTransfers}
         />
+        {submitDesignOpen && (
+          <SubmitDesign
+            stationId={workstationId!}
+            projectId={submitDesignProjectId}
+            projectOptions={workstationProjects
+              .filter((p) => getProjectState(p.id) === 'In Progress')
+              .map((p) => ({ id: p.id, name: p.name }))}
+            onClose={() => {
+              setSubmitDesignOpen(false);
+              setSubmitDesignProjectId(undefined);
+            }}
+            onSuccess={() => {
+              void queryClient.invalidateQueries({ queryKey: ['projectsByStation', workstationId] });
+            }}
+          />
+        )}
       </Box>
     );
   }
 
   return (
     <Box bg="white" minH="100vh">
+      <Flex
+        px={{ base: 4, md: 5 }}
+        pt={4}
+        pb={3}
+        borderLeft="1px solid #D1D5DC"
+        borderRight="1px solid #D1D5DC"
+        borderTop="1px solid #D1D5DC"
+        justifyContent="space-between"
+        alignItems="center"
+        flexWrap="wrap"
+        gap={3}
+      >
+        <Box>
+          <Flex alignItems="center" gap={2}>
+            <Text fontSize="18px" fontWeight={600} color="#111723">
+              {workstation.name}
+            </Text>
+            {isDesignWorkstation && (
+              <Box
+                as="span"
+                px={2}
+                py={0.5}
+                fontSize="xs"
+                fontWeight={600}
+                borderRadius="full"
+                bg="#E9EEF9"
+                color="#4A5565"
+              >
+                Design
+              </Box>
+            )}
+          </Flex>
+          {isDesignWorkstation && currentUserProfile?.role === 'STAFF' && (
+            <Text fontSize="13px" color="#4A5565" mt={1}>
+              Projects assigned to you at this station (or unassigned)
+            </Text>
+          )}
+        </Box>
+      </Flex>
       <Box>
         <Flex
           bg="#F8F8F8"
@@ -536,6 +643,11 @@ export const Workstation = () => {
             outgoingTransfers={outgoingTransfersResponse?.transfers || []}
             activeTab={activeTab}
             workstationId={workstationId}
+            isDesignWorkstation={isDesignWorkstation}
+            onOpenSubmitDesign={(projectId) => {
+              setSubmitDesignProjectId(projectId);
+              setSubmitDesignOpen(true);
+            }}
           />
         ) : (
           <Box mt={8}>
@@ -553,6 +665,22 @@ export const Workstation = () => {
           </Box>
         )}
       </Box>
+      {submitDesignOpen && (
+        <SubmitDesign
+          stationId={workstationId!}
+          projectId={submitDesignProjectId}
+          projectOptions={workstationProjects
+            .filter((p) => getProjectState(p.id) === 'In Progress')
+            .map((p) => ({ id: p.id, name: p.name }))}
+          onClose={() => {
+            setSubmitDesignOpen(false);
+            setSubmitDesignProjectId(undefined);
+          }}
+          onSuccess={() => {
+            void queryClient.invalidateQueries({ queryKey: ['projectsByStation', workstationId] });
+          }}
+        />
+      )}
     </Box>
   );
 };

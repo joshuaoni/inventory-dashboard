@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Box, Flex, Text } from '@chakra-ui/react';
 import { Meta4ERPInputField } from '../ui/Meta4ERPInputField';
 import { Meta4ERPSelect } from '../ui/Meta4ERPSelect';
@@ -15,12 +15,23 @@ interface SelectDateProps {
   /** Controlled: workstation id -> assigned staff (user) id. Required for each workstation. */
   assignedStaff: Record<string, string>;
   onAssignedStaffChange: (assignedStaff: Record<string, string>) => void;
+  /** Per-workstation start and end (due) dates. Key = workstation id. */
+  workstationDates: Record<string, { startDate: string; endDate: string }>;
+  onWorkstationDatesChange: (
+    dates: Record<string, { startDate: string; endDate: string }>
+  ) => void;
+  projectStartDate: string;
+  projectEndDate: string;
 }
 
 export const SelectDate = ({
   selectedWorkstations,
   assignedStaff,
   onAssignedStaffChange,
+  workstationDates,
+  onWorkstationDatesChange,
+  projectStartDate,
+  projectEndDate,
 }: SelectDateProps) => {
   const [open, setOpen] = useState<Record<string, boolean>>({});
 
@@ -33,14 +44,15 @@ export const SelectDate = ({
     }
   }, [fetchPersonnels, token, personnels.length]);
 
-  const personnelOptions = useMemo(
-    () =>
-      personnels.map((p) => ({
-        label: p.name,
-        value: p.id,
-      })),
-    [personnels]
-  );
+  /** Staff already assigned to this workstation in Personnel page. */
+  const getPersonnelOptionsForWorkstation = (workstationName: string) =>
+    personnels
+      .filter((p) =>
+        (p.workstations ?? []).some(
+          (w) => w.trim().toLowerCase() === workstationName.trim().toLowerCase()
+        )
+      )
+      .map((p) => ({ label: p.name, value: p.id }));
 
   if (selectedWorkstations.length === 0) {
     return (
@@ -84,40 +96,62 @@ export const SelectDate = ({
           </Flex>
           {open[ws.id] && (
             <Box pt={3} pb={4} px={2}>
-              {/* Per-workstation start/end date not yet supported by backend — disabled until supported */}
               <Flex gap={4} flexWrap="wrap" mb={4}>
-                <Box flex="1" minW="140px" opacity={0.6}>
+                <Box flex="1" minW="140px">
                   <Text fontSize="12px" color="#2C3747" mb={1}>
                     Select Start Date
                   </Text>
                   <Meta4ERPInputField
                     type="date"
-                    value=""
-                    onChange={() => {}}
-                    disabled
+                    value={workstationDates[ws.id]?.startDate ?? ''}
+                    min={projectStartDate || undefined}
+                    max={projectEndDate || undefined}
+                    onChange={(e) =>
+                      onWorkstationDatesChange({
+                        ...workstationDates,
+                        [ws.id]: {
+                          startDate: e.target.value,
+                          endDate: workstationDates[ws.id]?.endDate ?? '',
+                        },
+                      })
+                    }
                   />
                 </Box>
-                <Box flex="1" minW="140px" opacity={0.6}>
+                <Box flex="1" minW="140px">
                   <Text fontSize="12px" color="#2C3747" mb={1}>
                     Select End Date
                   </Text>
                   <Meta4ERPInputField
                     type="date"
-                    value=""
-                    onChange={() => {}}
-                    disabled
+                    value={workstationDates[ws.id]?.endDate ?? ''}
+                    min={
+                      (() => {
+                        const wsStart = workstationDates[ws.id]?.startDate;
+                        if (!projectStartDate && !wsStart) return undefined;
+                        if (!wsStart) return projectStartDate || undefined;
+                        if (!projectStartDate) return wsStart;
+                        return wsStart > projectStartDate ? wsStart : projectStartDate;
+                      })()
+                    }
+                    max={projectEndDate || undefined}
+                    onChange={(e) =>
+                      onWorkstationDatesChange({
+                        ...workstationDates,
+                        [ws.id]: {
+                          startDate: workstationDates[ws.id]?.startDate ?? '',
+                          endDate: e.target.value,
+                        },
+                      })
+                    }
                   />
                 </Box>
               </Flex>
-              <Text fontSize="11px" color="#718096" mb={3}>
-                Start and end date per workstation will be available when supported by the backend.
-              </Text>
 
               <Box mt={4}>
                 <Meta4ERPSelect
                   label="Assigned Staff"
                   placeholder="Select one"
-                  options={personnelOptions}
+                  options={getPersonnelOptionsForWorkstation(ws.name)}
                   value={assignedStaff[ws.id] ?? ''}
                   onChange={(v) =>
                     onAssignedStaffChange({
@@ -126,9 +160,15 @@ export const SelectDate = ({
                     })
                   }
                 />
-                <Text fontSize="11px" color="#718096" mt={1}>
-                  Required. Assigns this staff to the workstation.
-                </Text>
+                {getPersonnelOptionsForWorkstation(ws.name).length === 0 ? (
+                  <Text fontSize="11px" color="orange.600" mt={1}>
+                    No staff assigned to this workstation yet. Assign staff in Personnel first.
+                  </Text>
+                ) : (
+                  <Text fontSize="11px" color="#718096" mt={1}>
+                    Only staff assigned to this workstation (in Personnel) are shown.
+                  </Text>
+                )}
               </Box>
             </Box>
           )}

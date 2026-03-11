@@ -57,11 +57,32 @@ export const TransferOrderTest = ({
       </Box>
 
       <Box mt={4}>
+        <Text color="#111723">Project Start point</Text>
+        <Meta4ERPSelect
+          options={START_POINT_OPTIONS}
+          value={startPoint}
+          onChange={(v) => onStartPointChange(String(v))}
+        />
+      </Box>
+
+      <Box mt={4}>
         <Text color="#111723">Project Name</Text>
         <Meta4ERPInputField
           type="text"
           value={projectName}
           onChange={(e) => onProjectNameChange(e.target.value)}
+        />
+      </Box>
+
+      <Box mt={4}>
+        <Text color="#111723">
+          Quantity of products{startPoint === 'design' ? ' (optional for design)' : ''}
+        </Text>
+        <Meta4ERPInputField
+          type="number"
+          value={quantity}
+          placeholder={startPoint === 'design' ? 'Optional' : undefined}
+          onChange={(e) => onQuantityChange(e.target.value)}
         />
       </Box>
 
@@ -76,21 +97,13 @@ export const TransferOrderTest = ({
         />
       </Box>
 
-      <Box mt={4}>
-        <Text color="#111723">Quantity of products</Text>
-        <Meta4ERPInputField
-          type="number"
-          value={quantity}
-          onChange={(e) => onQuantityChange(e.target.value)}
-        />
-      </Box>
-
       <Flex mt={4} gap={4}>
         <Box flex={1}>
           <Text color="#111723">Select Start Date</Text>
           <Meta4ERPInputField
             type="date"
             value={startDate}
+            min={new Date().toISOString().slice(0, 10)}
             onChange={(e) => onStartDateChange(e.target.value)}
           />
         </Box>
@@ -100,19 +113,11 @@ export const TransferOrderTest = ({
           <Meta4ERPInputField
             type="date"
             value={endDate}
+            min={startDate || undefined}
             onChange={(e) => onEndDateChange(e.target.value)}
           />
         </Box>
       </Flex>
-
-      <Box mt={4}>
-        <Text color="#111723">Project Start point</Text>
-        <Meta4ERPSelect
-          options={START_POINT_OPTIONS}
-          value={startPoint}
-          onChange={(v) => onStartPointChange(String(v))}
-        />
-      </Box>
     </Box>
   );
 };
