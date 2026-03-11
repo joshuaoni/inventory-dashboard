@@ -14,6 +14,12 @@ export interface Workstation {
   id: string;
   name: string;
   quantity: number;
+  /** Assigned staff (e.g. for design projects). Display names. */
+  assignedTo?: string[];
+  /** Workstation end/due date (display). */
+  dueDate?: string;
+  startDate?: string;
+  estimatedDays?: number;
 }
 
 export interface Project {
@@ -52,18 +58,41 @@ export const mapApiProjectToProject = (apiProject: ProjectApiResponse): Project 
             typeof station.station === 'object' && station.station !== null && 'name' in station.station
               ? String((station.station as { name?: string }).name ?? '')
               : '';
-          // Use quantity from API if available (backend now calculates it)
           const quantity =
             (station as any).quantity !== undefined
               ? (station as any).quantity
               : 0;
+          const assignedToRaw = (station as any).assignedTo;
+          const assignedTo: string[] = Array.isArray(assignedToRaw)
+            ? assignedToRaw.map((u: any) => {
+                if (typeof u === 'string') return u;
+                const first = u?.firstName ?? '';
+                const last = u?.lastName ?? '';
+                const name = `${first} ${last}`.trim();
+                return name || (u?.email ?? '');
+              }).filter(Boolean)
+            : [];
+          const dueDate = (station as any).dueDate != null
+            ? (typeof (station as any).dueDate === 'string'
+                ? (station as any).dueDate
+                : (station as any).dueDate?.toISOString?.() ?? '')
+            : undefined;
+          const startDate = (station as any).startDate != null
+            ? (typeof (station as any).startDate === 'string'
+                ? (station as any).startDate
+                : (station as any).startDate?.toISOString?.() ?? '')
+            : undefined;
           return {
             id: stationId,
             name: stationName || 'Unknown Station',
             quantity,
+            ...(assignedTo.length > 0 && { assignedTo }),
+            ...(dueDate && { dueDate }),
+            ...(startDate && { startDate }),
+            ...((station as any).estimatedDays != null && { estimatedDays: (station as any).estimatedDays }),
           };
         })
-        .filter((ws) => ws.id) // Keep all stations with valid id; show "Unknown Station" if name missing
+        .filter((ws) => ws.id)
     : [];
 
   // Prefer backend-provided project code when available; otherwise fall back

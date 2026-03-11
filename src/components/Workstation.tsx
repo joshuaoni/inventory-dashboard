@@ -10,7 +10,6 @@ import { WorkstationProjectsTable } from '../components/Workstations/Workstation
 import { LoadingScreen } from '../components/LoadingScreen';
 import searchIcon from '../assets/icons/search.svg';
 import { Meta4ERPInputField } from '../components/ui/Meta4ERPInputField';
-import { Meta4ERPButton } from '../components/ui/Meta4ERPButton';
 import { SubmitDesign } from '../components/SubmitDesign';
 import { fetchStationById } from '../api/workstations';
 import { fetchProjectsByStation } from '../api/projects';
@@ -191,11 +190,16 @@ export const Workstation = () => {
   }, [outgoingTransfersResponse?.transfers]);
 
   // Determine project state for Incoming / In Progress (Transferred is separate: any project with outgoing transfer)
-  // Initially assigned (starting station) shows as Incoming so staff can "Start Job"
+  // If a project has a real outgoing transfer from this station, show it only in Transferred (return null here).
   const getProjectState = useCallback(
     (projectId: string): 'Incoming' | 'In Progress' | null => {
       const project = allWorkstationProjects.find((p) => p.id === projectId);
       if (!project) return null;
+
+      // Project has been transferred out from this station — show only in Transferred tab
+      if (projectIdsWithOutgoingTransfers.has(projectId)) {
+        return null;
+      }
 
       const incomingTransfers =
         incomingTransfersResponse?.transfers?.filter((transfer) => {
@@ -325,6 +329,7 @@ export const Workstation = () => {
     [
       allWorkstationProjects,
       incomingTransfersResponse,
+      projectIdsWithOutgoingTransfers,
       projectIdsWithAnyOutgoingFromThisStation,
       workstation?.id,
     ]
@@ -474,13 +479,7 @@ export const Workstation = () => {
     return (
       <Box bg="white" minH="100vh" p={4}>
         {isDesignWorkstation && (
-          <Flex
-            mb={3}
-            justifyContent="space-between"
-            alignItems="center"
-            flexWrap="wrap"
-            gap={2}
-          >
+          <Flex mb={3} alignItems="center" gap={2}>
             <Box
               as="span"
               px={2}
@@ -493,10 +492,12 @@ export const Workstation = () => {
             >
               Design
             </Box>
-            <Meta4ERPButton size="sm" onClick={() => { setSubmitDesignProjectId(undefined); setSubmitDesignOpen(true); }}>
-              Submit design
-            </Meta4ERPButton>
           </Flex>
+        )}
+        {isDesignWorkstation && currentUserProfile?.role === 'STAFF' && (
+          <Text fontSize="13px" color="#4A5565" mb={3}>
+            Projects assigned to you at this station (or unassigned)
+          </Text>
         )}
         <WorkstationMobileView
           incomingProjects={incomingMobile}
@@ -540,30 +541,32 @@ export const Workstation = () => {
         flexWrap="wrap"
         gap={3}
       >
-        <Flex alignItems="center" gap={2}>
-          <Text fontSize="18px" fontWeight={600} color="#111723">
-            {workstation.name}
-          </Text>
-          {isDesignWorkstation && (
-            <Box
-              as="span"
-              px={2}
-              py={0.5}
-              fontSize="xs"
-              fontWeight={600}
-              borderRadius="full"
-              bg="#E9EEF9"
-              color="#4A5565"
-            >
-              Design
-            </Box>
+        <Box>
+          <Flex alignItems="center" gap={2}>
+            <Text fontSize="18px" fontWeight={600} color="#111723">
+              {workstation.name}
+            </Text>
+            {isDesignWorkstation && (
+              <Box
+                as="span"
+                px={2}
+                py={0.5}
+                fontSize="xs"
+                fontWeight={600}
+                borderRadius="full"
+                bg="#E9EEF9"
+                color="#4A5565"
+              >
+                Design
+              </Box>
+            )}
+          </Flex>
+          {isDesignWorkstation && currentUserProfile?.role === 'STAFF' && (
+            <Text fontSize="13px" color="#4A5565" mt={1}>
+              Projects assigned to you at this station (or unassigned)
+            </Text>
           )}
-        </Flex>
-        {isDesignWorkstation && (
-          <Meta4ERPButton onClick={() => { setSubmitDesignProjectId(undefined); setSubmitDesignOpen(true); }}>
-            Submit design
-          </Meta4ERPButton>
-        )}
+        </Box>
       </Flex>
       <Box>
         <Flex

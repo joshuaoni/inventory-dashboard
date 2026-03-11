@@ -167,15 +167,25 @@ export const SideBar = ({ isMobile = false }: SideBarProps) => {
                     cursor="pointer"
                     onClick={() => navigate('/pending-requests')}
                     _hover={{ opacity: 0.7 }}
-                    bg={location.pathname === '/pending-requests' ? '#F5F5F5' : undefined}
+                    bg={
+                      location.pathname === '/pending-requests'
+                        ? '#F5F5F5'
+                        : undefined
+                    }
                     py={2}
                     px={2}
                     borderRadius={5}
                   >
                     <Image src={projectsIcon} alt="Pending requests" />
                     <Text
-                      fontWeight={location.pathname === '/pending-requests' ? 600 : 500}
-                      color={location.pathname === '/pending-requests' ? '#111723' : '#4A5565'}
+                      fontWeight={
+                        location.pathname === '/pending-requests' ? 600 : 500
+                      }
+                      color={
+                        location.pathname === '/pending-requests'
+                          ? '#111723'
+                          : '#4A5565'
+                      }
                     >
                       Pending requests
                     </Text>
@@ -195,15 +205,23 @@ export const SideBar = ({ isMobile = false }: SideBarProps) => {
                     cursor="pointer"
                     onClick={() => navigate('/dashboard')}
                     _hover={{ opacity: 0.7 }}
-                    bg={location.pathname === '/dashboard' ? '#F5F5F5' : undefined}
+                    bg={
+                      location.pathname === '/dashboard' ? '#F5F5F5' : undefined
+                    }
                     py={2}
                     px={2}
                     borderRadius={5}
                   >
                     <Image src={projectsIcon} alt="Dashboard" />
                     <Text
-                      fontWeight={location.pathname === '/dashboard' ? 600 : 500}
-                      color={location.pathname === '/dashboard' ? '#111723' : '#4A5565'}
+                      fontWeight={
+                        location.pathname === '/dashboard' ? 600 : 500
+                      }
+                      color={
+                        location.pathname === '/dashboard'
+                          ? '#111723'
+                          : '#4A5565'
+                      }
                     >
                       Dashboard
                     </Text>
@@ -228,8 +246,18 @@ export const SideBar = ({ isMobile = false }: SideBarProps) => {
                     pr={2}
                   >
                     <Text
-                      fontWeight={activeWorkstationId || location.pathname === '/workstations' ? 600 : 500}
-                      color={activeWorkstationId || location.pathname === '/workstations' ? '#111723' : '#4A5565'}
+                      fontWeight={
+                        activeWorkstationId ||
+                        location.pathname === '/workstations'
+                          ? 600
+                          : 500
+                      }
+                      color={
+                        activeWorkstationId ||
+                        location.pathname === '/workstations'
+                          ? '#111723'
+                          : '#4A5565'
+                      }
                     >
                       Workstations
                     </Text>
@@ -306,8 +334,16 @@ export const SideBar = ({ isMobile = false }: SideBarProps) => {
                     pr={2}
                   >
                     <Text
-                      fontWeight={activeProjectId || location.pathname === '/projects' ? 600 : 500}
-                      color={activeProjectId || location.pathname === '/projects' ? '#111723' : '#4A5565'}
+                      fontWeight={
+                        activeProjectId || location.pathname === '/projects'
+                          ? 600
+                          : 500
+                      }
+                      color={
+                        activeProjectId || location.pathname === '/projects'
+                          ? '#111723'
+                          : '#4A5565'
+                      }
                     >
                       All projects
                     </Text>
@@ -371,15 +407,25 @@ export const SideBar = ({ isMobile = false }: SideBarProps) => {
                   cursor="pointer"
                   onClick={() => navigate('/pending-requests')}
                   _hover={{ opacity: 0.7 }}
-                  bg={location.pathname === '/pending-requests' ? '#F5F5F5' : undefined}
+                  bg={
+                    location.pathname === '/pending-requests'
+                      ? '#F5F5F5'
+                      : undefined
+                  }
                   py={2}
                   px={2}
                   borderRadius={5}
                 >
                   <Image src={projectsIcon} alt="Pending requests" />
                   <Text
-                    fontWeight={location.pathname === '/pending-requests' ? 600 : 500}
-                    color={location.pathname === '/pending-requests' ? '#111723' : '#4A5565'}
+                    fontWeight={
+                      location.pathname === '/pending-requests' ? 600 : 500
+                    }
+                    color={
+                      location.pathname === '/pending-requests'
+                        ? '#111723'
+                        : '#4A5565'
+                    }
                   >
                     Pending requests
                   </Text>
@@ -396,15 +442,25 @@ export const SideBar = ({ isMobile = false }: SideBarProps) => {
                       cursor="pointer"
                       onClick={() => navigate('/personnels')}
                       _hover={{ opacity: 0.7 }}
-                      bg={location.pathname === '/personnels' ? '#F5F5F5' : undefined}
+                      bg={
+                        location.pathname === '/personnels'
+                          ? '#F5F5F5'
+                          : undefined
+                      }
                       py={2}
                       px={2}
                       borderRadius={5}
                     >
                       <Image src={personnelIcon} alt="Personnel" />
                       <Text
-                        fontWeight={location.pathname === '/personnels' ? 600 : 500}
-                        color={location.pathname === '/personnels' ? '#111723' : '#4A5565'}
+                        fontWeight={
+                          location.pathname === '/personnels' ? 600 : 500
+                        }
+                        color={
+                          location.pathname === '/personnels'
+                            ? '#111723'
+                            : '#4A5565'
+                        }
                       >
                         Personnel
                       </Text>
@@ -418,15 +474,25 @@ export const SideBar = ({ isMobile = false }: SideBarProps) => {
                       cursor="pointer"
                       onClick={() => navigate('/activity-logs')}
                       _hover={{ opacity: 0.7 }}
-                      bg={location.pathname === '/activity-logs' ? '#F5F5F5' : undefined}
+                      bg={
+                        location.pathname === '/activity-logs'
+                          ? '#F5F5F5'
+                          : undefined
+                      }
                       py={2}
                       px={2}
                       borderRadius={5}
                     >
                       <Image src={projectsIcon} alt="Activity Logs" />
                       <Text
-                        fontWeight={location.pathname === '/activity-logs' ? 600 : 500}
-                        color={location.pathname === '/activity-logs' ? '#111723' : '#4A5565'}
+                        fontWeight={
+                          location.pathname === '/activity-logs' ? 600 : 500
+                        }
+                        color={
+                          location.pathname === '/activity-logs'
+                            ? '#111723'
+                            : '#4A5565'
+                        }
                       >
                         Activity logs
                       </Text>
