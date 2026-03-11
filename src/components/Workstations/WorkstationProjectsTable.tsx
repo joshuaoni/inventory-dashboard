@@ -7,7 +7,7 @@ import {
   type TableColumn,
   type TableAction,
 } from '../ui/Meta4ERPTable';
-import type { Project } from '../../store/projectStore';
+import type { Project, Workstation } from '../../store/projectStore';
 import { useProjectStore } from '../../store';
 import { useAuthStore } from '../../store/authStore';
 import type { TransferApiResponse } from '../../api/transfers';
@@ -227,11 +227,11 @@ const getColumns = (
     ...(isDesignWorkstation
       ? [
           {
-            key: 'id',
+            key: 'id' as const,
             label: 'Assigned to',
-            render: (item) => {
+            render: (item: Project) => {
               if (!workstationId) return <Text color="#4A5565">—</Text>;
-              const ws = item.workstations?.find((w) => w.id === workstationId);
+              const ws = item.workstations?.find((w: Workstation) => w.id === workstationId);
               const names = ws?.assignedTo?.length ? ws.assignedTo.join(', ') : null;
               return <Text color="#4A5565" fontSize="sm">{names ?? '—'}</Text>;
             },
