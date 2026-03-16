@@ -125,8 +125,8 @@ export interface SubmitDesignReviewRequest {
   stationId: string;
   link: string;
   comment?: string;
-  /** Station to send the design to after approval (required). */
-  toStationId: string;
+  /** Station to send the design to after approval (optional; admin assigns when accepting). */
+  toStationId?: string;
 }
 
 export interface SubmitDesignReviewResponse {
@@ -149,7 +149,7 @@ export async function submitDesignReview(
       stationId: body.stationId,
       link: body.link.trim(),
       comment: body.comment?.trim() || '',
-      toStationId: body.toStationId,
+      ...(body.toStationId != null && { toStationId: body.toStationId }),
     }),
   });
 

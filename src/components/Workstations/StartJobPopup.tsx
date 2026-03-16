@@ -72,9 +72,11 @@ export const StartJobPopup = () => {
             token ?? undefined
           );
           queryClient.invalidateQueries({ queryKey: ['transfers'] });
+          queryClient.invalidateQueries({ queryKey: ['transfers-all'] });
           queryClient.invalidateQueries({ queryKey: ['transfersToStation'] });
           queryClient.invalidateQueries({ queryKey: ['transfersFromStation'] });
           queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
+          queryClient.invalidateQueries({ queryKey: ['projectsByStation-pendingJobs'] });
           if (token) {
             await Promise.all([
               queryClient.refetchQueries({
@@ -122,9 +124,11 @@ export const StartJobPopup = () => {
         try {
           await receiveTransfer(projectTransfer._id, token ?? undefined);
           queryClient.invalidateQueries({ queryKey: ['transfers'] });
+          queryClient.invalidateQueries({ queryKey: ['transfers-all'] });
           queryClient.invalidateQueries({ queryKey: ['transfersToStation'] });
           queryClient.invalidateQueries({ queryKey: ['transfersFromStation'] });
           queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
+          queryClient.invalidateQueries({ queryKey: ['projectsByStation-pendingJobs'] });
           if (startJobWorkstationId && token) {
             await Promise.all([
               queryClient.refetchQueries({

@@ -37,6 +37,8 @@ export const SuccessPopupModal = () => {
       display="flex"
       justifyContent="center"
       alignItems="center"
+      p={4}
+      overflowY="auto"
       onClick={(e) => {
         if (e.target === e.currentTarget) {
           onClose();
@@ -48,8 +50,12 @@ export const SuccessPopupModal = () => {
         color="#111723"
         borderRadius="16px"
         border="1px solid #D1D5DC"
-        w="400px"
+        w="100%"
+        maxW={{ base: 'calc(100vw - 32px)', sm: '400px' }}
+        maxH="90vh"
+        overflowY="auto"
         p={6}
+        my="auto"
         onClick={(e) => e.stopPropagation()}
       >
         <Meta4ERPSuccessPopup

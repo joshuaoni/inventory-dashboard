@@ -53,6 +53,8 @@ export const DeletePopup = () => {
       display="flex"
       justifyContent="center"
       alignItems="center"
+      p={4}
+      overflowY="auto"
       onClick={handleBackdropClick}
     >
       <Box
@@ -60,8 +62,12 @@ export const DeletePopup = () => {
         color="#111723"
         borderRadius="16px"
         border="1px solid #D1D5DC"
-        w="400px"
+        w="100%"
+        maxW={{ base: 'calc(100vw - 32px)', sm: '400px' }}
+        maxH="90vh"
+        overflowY="auto"
         p={6}
+        my="auto"
         onClick={(e) => e.stopPropagation()}
       >
         <Flex direction="column" alignItems="center" gap={4}>
