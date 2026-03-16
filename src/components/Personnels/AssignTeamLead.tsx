@@ -77,6 +77,8 @@ export const AssignTeamLead = () => {
       display="flex"
       justifyContent="center"
       alignItems="center"
+      p={4}
+      overflowY="auto"
       onClick={handleBackdropClick}
     >
       <Box
@@ -84,8 +86,12 @@ export const AssignTeamLead = () => {
         color="#111723"
         borderRadius="16px"
         border="1px solid #D1D5DC"
-        w="400px"
+        w="100%"
+        maxW={{ base: 'calc(100vw - 32px)', sm: '400px' }}
+        maxH="90vh"
+        overflowY="auto"
         p={6}
+        my="auto"
         onClick={(e) => e.stopPropagation()}
       >
         <Box mb={6}>

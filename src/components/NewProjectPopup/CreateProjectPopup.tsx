@@ -10,6 +10,7 @@ import { useAuthStore } from '../../store/authStore';
 import { useWorkstationStore } from '../../store/workstationStore';
 import { usePersonnelStore } from '../../store/personnelStore';
 import { assignStaffToStation } from '../../api/workstations';
+import { fetchCategories } from '../../api/categories';
 
 const STEPS = [
   { label: 'Project details' },
@@ -40,7 +41,26 @@ export const CreateProjectPopup = ({ onClose }: CreateProjectPopupProps) => {
   const [workstationDates, setWorkstationDates] = useState<
     Record<string, { startDate: string; endDate: string }>
   >({});
+  const [projectTag, setProjectTag] = useState<string>('');
+  const [selectedComponents, setSelectedComponents] = useState<string[]>([]);
+  const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>([]);
+  const [categoryOptions, setCategoryOptions] = useState<Array<{ label: string; value: string }>>([]);
   const [attemptedStep, setAttemptedStep] = useState<number | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchCategories(token ?? undefined)
+      .then((res) => {
+        if (cancelled || !res.categories?.length) return;
+        setCategoryOptions(
+          res.categories.map((c) => ({ label: c.name, value: c._id }))
+        );
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [token]);
 
   // Backend: design-only projects do not require quantity; production projects do.
   const isStep1Valid =
@@ -265,8 +285,11 @@ export const CreateProjectPopup = ({ onClose }: CreateProjectPopupProps) => {
           projectName: projectName.trim(),
           description: description.trim() || undefined,
           quantity: quantity ? parseInt(quantity, 10) : undefined,
+          projectTag: projectTag === 'PROTOTYPE' || projectTag === 'MASS_PRODUCTION' ? projectTag : undefined,
+          components: selectedComponents.length > 0 ? selectedComponents : undefined,
+          categories: selectedCategoryIds.length > 0 ? selectedCategoryIds : undefined,
           stations,
-          startDate: startDate || undefined,
+          // startDate is not sent: backend sets it when the project actually starts
           deadline: endDate || undefined,
           projectType: backendProjectType,
         },
@@ -311,18 +334,21 @@ export const CreateProjectPopup = ({ onClose }: CreateProjectPopupProps) => {
       display="flex"
       justifyContent="center"
       alignItems={{ base: 'flex-end', sm: 'center' }}
+      p={{ base: 0, sm: 4 }}
+      overflowY="auto"
       onClick={handleBackdropClick}
     >
       <Box
         bg="white"
         color="#111723"
         h="fit-content"
-        maxH={{ base: '90vh', sm: '85vh' }}
+        maxH={{ base: '90vh', sm: '90vh' }}
         overflowY="auto"
-        w={{ base: '100%', sm: '520px' }}
+        w={{ base: '100%', sm: '100%' }}
         maxW={{ base: '100%', sm: '520px' }}
         mx={{ base: 0, sm: 0 }}
         mb={{ base: 0, sm: 0 }}
+        my={{ sm: 'auto' }}
         spaceY={2}
         border="1px solid #D1D5DC"
         borderRadius={{ base: '16px 16px 0 0', sm: '16px' }}
@@ -354,6 +380,13 @@ export const CreateProjectPopup = ({ onClose }: CreateProjectPopupProps) => {
               quantity={quantity}
               startDate={startDate}
               endDate={endDate}
+              projectTag={projectTag}
+              onProjectTagChange={setProjectTag}
+              selectedComponents={selectedComponents}
+              onComponentsChange={setSelectedComponents}
+              categoryOptions={categoryOptions}
+              selectedCategoryIds={selectedCategoryIds}
+              onCategoryIdsChange={setSelectedCategoryIds}
               onProjectTypeChange={setProjectType}
               onStartPointChange={setStartPoint}
               onProjectNameChange={setProjectName}

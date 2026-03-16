@@ -189,7 +189,7 @@ export const Workstations = () => {
   }
 
   return (
-    <Box maxW="1400px">
+    <Box maxW={{ base: '100%', xl: '1400px' }} w="100%">
       <Box mb={8}>
         <Flex
           flexDirection={isMobile ? 'column' : 'row'}
@@ -257,7 +257,7 @@ export const Workstations = () => {
           ))}
         </Box>
       ) : view === 'grid' ? (
-        <Box maxW="1100px" ml={0} mt={6}>
+        <Box maxW={{ base: '100%', lg: '1100px' }} w="100%" ml={0} mt={6}>
           {rows.map((row, rowIndex) => {
             const isEvenRow = rowIndex % 2 === 0;
             const orderedRow = isEvenRow ? row : [...row].reverse();

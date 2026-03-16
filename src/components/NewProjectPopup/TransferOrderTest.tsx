@@ -12,6 +12,21 @@ const START_POINT_OPTIONS = [
   { label: 'Production', value: 'production' },
 ];
 
+const PROJECT_TAG_OPTIONS = [
+  { label: 'None', value: '' },
+  { label: 'Prototype', value: 'PROTOTYPE' },
+  { label: 'Mass production', value: 'MASS_PRODUCTION' },
+];
+
+/** Backend enum: exactly these values. */
+const COMPONENT_OPTIONS = [
+  { label: 'UV Print/Sticker', value: 'UV Print/Sticker' },
+  { label: 'Nameplate', value: 'Nameplate' },
+  { label: 'Box', value: 'Box' },
+  { label: 'Carton', value: 'Carton' },
+  { label: 'Acrylic', value: 'Acrylic' },
+];
+
 interface TransferOrderTestProps {
   projectType: string;
   startPoint: string;
@@ -20,6 +35,16 @@ interface TransferOrderTestProps {
   quantity: string;
   startDate: string;
   endDate: string;
+  /** Tag: PROTOTYPE or MASS_PRODUCTION */
+  projectTag: string;
+  onProjectTagChange: (value: string) => void;
+  /** Components: UV Print/Sticker, Nameplate, Box, Carton, Acrylic */
+  selectedComponents: string[];
+  onComponentsChange: (value: string[]) => void;
+  /** Available categories for the project */
+  categoryOptions: Array<{ label: string; value: string }>;
+  selectedCategoryIds: string[];
+  onCategoryIdsChange: (ids: string[]) => void;
   onProjectTypeChange: (value: string) => void;
   onStartPointChange: (value: string) => void;
   onProjectNameChange: (value: string) => void;
@@ -37,6 +62,13 @@ export const TransferOrderTest = ({
   quantity,
   startDate,
   endDate,
+  projectTag,
+  onProjectTagChange,
+  selectedComponents,
+  onComponentsChange,
+  categoryOptions,
+  selectedCategoryIds,
+  onCategoryIdsChange,
   onProjectTypeChange,
   onStartPointChange,
   onProjectNameChange,
@@ -96,6 +128,40 @@ export const TransferOrderTest = ({
           onChange={(e) => onDescriptionChange(e.target.value)}
         />
       </Box>
+
+      <Box mt={4}>
+        <Text color="#111723" mb={2}>Tag</Text>
+        <Meta4ERPSelect
+          placeholder="Select tag"
+          options={PROJECT_TAG_OPTIONS}
+          value={projectTag}
+          onChange={(v) => onProjectTagChange(typeof v === 'string' ? v : v?.[0] ?? '')}
+        />
+      </Box>
+
+      <Box mt={4}>
+        <Text color="#111723" mb={2}>Components (optional)</Text>
+        <Meta4ERPSelect
+          placeholder="Select components"
+          options={COMPONENT_OPTIONS}
+          value={selectedComponents}
+          onChange={(v) => onComponentsChange(Array.isArray(v) ? v : v ? [v] : [])}
+          multiple
+        />
+      </Box>
+
+      {categoryOptions.length > 0 && (
+        <Box mt={4}>
+          <Text color="#111723" mb={2}>Categories (optional)</Text>
+          <Meta4ERPSelect
+            placeholder="Select categories"
+            options={categoryOptions}
+            value={selectedCategoryIds}
+            onChange={(v) => onCategoryIdsChange(Array.isArray(v) ? v : v ? [v] : [])}
+            multiple
+          />
+        </Box>
+      )}
 
       <Flex mt={4} gap={4}>
         <Box flex={1}>
