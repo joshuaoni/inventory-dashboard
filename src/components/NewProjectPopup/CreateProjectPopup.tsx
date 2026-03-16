@@ -11,6 +11,7 @@ import { useWorkstationStore } from '../../store/workstationStore';
 import { usePersonnelStore } from '../../store/personnelStore';
 import { assignStaffToStation } from '../../api/workstations';
 import { fetchCategories } from '../../api/categories';
+import type { ProjectComponentOption } from '../../api/projects';
 
 const STEPS = [
   { label: 'Project details' },
@@ -42,7 +43,7 @@ export const CreateProjectPopup = ({ onClose }: CreateProjectPopupProps) => {
     Record<string, { startDate: string; endDate: string }>
   >({});
   const [projectTag, setProjectTag] = useState<string>('');
-  const [selectedComponents, setSelectedComponents] = useState<string[]>([]);
+  const [selectedComponents, setSelectedComponents] = useState<ProjectComponentOption[]>([]);
   const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>([]);
   const [categoryOptions, setCategoryOptions] = useState<Array<{ label: string; value: string }>>([]);
   const [attemptedStep, setAttemptedStep] = useState<number | null>(null);

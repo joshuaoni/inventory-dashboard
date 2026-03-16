@@ -1,6 +1,7 @@
 import { Box, Flex, Text, Textarea } from '@chakra-ui/react';
 import { Meta4ERPSelect } from '../ui/Meta4ERPSelect';
 import { Meta4ERPInputField } from '../ui/Meta4ERPInputField';
+import type { ProjectComponentOption } from '../../api/projects';
 
 const PROJECT_TYPE_OPTIONS = [
   { label: 'Internal', value: 'internal' },
@@ -39,8 +40,8 @@ interface TransferOrderTestProps {
   projectTag: string;
   onProjectTagChange: (value: string) => void;
   /** Components: UV Print/Sticker, Nameplate, Box, Carton, Acrylic */
-  selectedComponents: string[];
-  onComponentsChange: (value: string[]) => void;
+  selectedComponents: ProjectComponentOption[];
+  onComponentsChange: (value: ProjectComponentOption[]) => void;
   /** Available categories for the project */
   categoryOptions: Array<{ label: string; value: string }>;
   selectedCategoryIds: string[];
@@ -145,7 +146,7 @@ export const TransferOrderTest = ({
           placeholder="Select components"
           options={COMPONENT_OPTIONS}
           value={selectedComponents}
-          onChange={(v) => onComponentsChange(Array.isArray(v) ? v : v ? [v] : [])}
+          onChange={(v) => onComponentsChange((Array.isArray(v) ? v : v ? [v] : []) as ProjectComponentOption[])}
           multiple
         />
       </Box>

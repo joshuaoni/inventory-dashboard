@@ -53,6 +53,14 @@ export interface ProjectsApiResponse {
   data?: ProjectApiResponse[];
 }
 
+/** Backend component options for create project */
+export type ProjectComponentOption =
+  | 'UV Print/Sticker'
+  | 'Nameplate'
+  | 'Box'
+  | 'Carton'
+  | 'Acrylic';
+
 export interface CreateProjectRequest {
   projectName: string;
   description?: string;
@@ -60,7 +68,7 @@ export interface CreateProjectRequest {
   /** Tag: PROTOTYPE or MASS_PRODUCTION */
   projectTag?: 'PROTOTYPE' | 'MASS_PRODUCTION';
   /** Components: UV Print/Sticker, Nameplate, Box, Carton, Acrylic */
-  components?: ('UV Print/Sticker' | 'Nameplate' | 'Box' | 'Carton' | 'Acrylic')[];
+  components?: ProjectComponentOption[];
   /** Category ObjectIds */
   categories?: string[];
   stations?: Array<{
