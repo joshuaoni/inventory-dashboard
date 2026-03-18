@@ -260,6 +260,7 @@ export const TransferOrderPopup = () => {
                   borderRadius="10px"
                   p={2}
                   h="100px"
+                  color="#111723"
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
                 />

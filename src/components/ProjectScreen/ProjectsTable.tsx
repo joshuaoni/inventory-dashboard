@@ -94,32 +94,46 @@ const getColumns = (
       label: 'Project',
       render: (item) => (
         <Box onClick={() => navigate(`/projects/${item.id}`)} cursor="pointer">
-          <Text
-            color="#111723"
-            fontWeight={500}
-            _hover={{ textDecoration: 'underline' }}
-          >
-            {item.name}
-          </Text>
-          <Text fontSize="xs" color="#4A5565" mt={0.5}>
-            {item.idTag}
-          </Text>
-          {item.projectTag && (
-            <Box mt={1.5} fontSize="xs">
-              <Text as="span" color="#4A5565" fontWeight={500}>Tag: </Text>
+          <Flex alignItems="center" gap={2} flexWrap="wrap">
+            <Text
+              color="#111723"
+              fontWeight={500}
+              _hover={{ textDecoration: 'underline' }}
+            >
+              {item.name}
+            </Text>
+            {item.projectTag === 'PROTOTYPE' && (
               <Box
                 as="span"
                 px={2}
                 py={0.5}
                 borderRadius="6px"
-                bg="#D1D5DC"
-                color="#111723"
+                bg="#E0F2F1"
+                color="#0D9488"
+                fontSize="xs"
                 fontWeight={600}
               >
-                {item.projectTag}
+                PT
               </Box>
-            </Box>
-          )}
+            )}
+            {item.projectTag === 'MASS_PRODUCTION' && (
+              <Box
+                as="span"
+                px={2}
+                py={0.5}
+                borderRadius="6px"
+                bg="#DBEAFE"
+                color="#1D4ED8"
+                fontSize="xs"
+                fontWeight={600}
+              >
+                MP
+              </Box>
+            )}
+          </Flex>
+          <Text fontSize="xs" color="#4A5565" mt={0.5}>
+            {item.idTag}
+          </Text>
         </Box>
       ),
     },
@@ -197,11 +211,11 @@ const getColumns = (
       },
     },
     {
-      key: 'createdDate',
-      label: 'Created date',
+      key: 'dateStarted',
+      label: 'Start date',
       render: (item) => (
         <Text color="#111723" fontSize="sm">
-          {item.createdDate ?? '—'}
+          {item.dateStarted ?? item.createdDate ?? '—'}
         </Text>
       ),
     },
@@ -680,6 +694,7 @@ const PauseProjectModal = ({
             placeholder="Why should this project be paused?"
             fontSize="13px"
             borderColor="#E2E8F0"
+            color="#111723"
             _focus={{ borderColor: '#3182CE' }}
             rows={3}
             mb={3}
@@ -1006,28 +1021,42 @@ export const ProjectsTable = ({
                   </Checkbox.Root>
                 </Box>
                 <Box flex={1} minW={0}>
-                  <Text fontSize="16px" fontWeight={600} color="#111723" mb={0.5}>
-                    {item.name}
-                  </Text>
-                  <Text fontSize="xs" color="#4A5565" mb={1}>
-                    {item.idTag}
-                  </Text>
-                  {item.projectTag && (
-                    <Box fontSize="xs" mb={1}>
-                      <Text as="span" color="#4A5565" fontWeight={500}>Tag: </Text>
+                  <Flex alignItems="center" gap={2} flexWrap="wrap" mb={0.5}>
+                    <Text fontSize="16px" fontWeight={600} color="#111723">
+                      {item.name}
+                    </Text>
+                    {item.projectTag === 'PROTOTYPE' && (
                       <Box
                         as="span"
                         px={2}
                         py={0.5}
                         borderRadius="6px"
-                        bg="#D1D5DC"
-                        color="#111723"
+                        bg="#E0F2F1"
+                        color="#0D9488"
+                        fontSize="xs"
                         fontWeight={600}
                       >
-                        {item.projectTag}
+                        PT
                       </Box>
-                    </Box>
-                  )}
+                    )}
+                    {item.projectTag === 'MASS_PRODUCTION' && (
+                      <Box
+                        as="span"
+                        px={2}
+                        py={0.5}
+                        borderRadius="6px"
+                        bg="#DBEAFE"
+                        color="#1D4ED8"
+                        fontSize="xs"
+                        fontWeight={600}
+                      >
+                        MP
+                      </Box>
+                    )}
+                  </Flex>
+                  <Text fontSize="xs" color="#4A5565" mb={1}>
+                    {item.idTag}
+                  </Text>
                   <Text fontSize="13px" color="#4A5565" mb={2}>
                     {hideQuantityColumn
                       ? null
@@ -1162,6 +1191,7 @@ export const ProjectsTable = ({
                   size="sm"
                   borderColor="#E2E8F0"
                   borderRadius="6px"
+                  color="#111723"
                   minH="60px"
                 />
               </Box>

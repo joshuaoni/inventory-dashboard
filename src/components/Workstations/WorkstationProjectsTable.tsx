@@ -679,6 +679,7 @@ const PauseReasonModal = ({
             placeholder="Why should this project be paused?"
             fontSize="13px"
             borderColor="#E2E8F0"
+            color="#111723"
             _focus={{ borderColor: '#3182CE' }}
             rows={3}
             mb={3}

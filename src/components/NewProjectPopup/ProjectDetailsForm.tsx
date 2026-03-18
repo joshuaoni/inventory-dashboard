@@ -28,7 +28,7 @@ const COMPONENT_OPTIONS = [
   { label: 'Acrylic', value: 'Acrylic' },
 ];
 
-interface TransferOrderTestProps {
+interface ProjectDetailsFormProps {
   projectType: string;
   startPoint: string;
   projectName: string;
@@ -42,10 +42,6 @@ interface TransferOrderTestProps {
   /** Components: UV Print/Sticker, Nameplate, Box, Carton, Acrylic */
   selectedComponents: ProjectComponentOption[];
   onComponentsChange: (value: ProjectComponentOption[]) => void;
-  /** Available categories for the project */
-  categoryOptions: Array<{ label: string; value: string }>;
-  selectedCategoryIds: string[];
-  onCategoryIdsChange: (ids: string[]) => void;
   onProjectTypeChange: (value: string) => void;
   onStartPointChange: (value: string) => void;
   onProjectNameChange: (value: string) => void;
@@ -55,7 +51,7 @@ interface TransferOrderTestProps {
   onEndDateChange: (value: string) => void;
 }
 
-export const TransferOrderTest = ({
+export const ProjectDetailsForm = ({
   projectType,
   startPoint,
   projectName,
@@ -67,9 +63,6 @@ export const TransferOrderTest = ({
   onProjectTagChange,
   selectedComponents,
   onComponentsChange,
-  categoryOptions,
-  selectedCategoryIds,
-  onCategoryIdsChange,
   onProjectTypeChange,
   onStartPointChange,
   onProjectNameChange,
@@ -77,7 +70,7 @@ export const TransferOrderTest = ({
   onQuantityChange,
   onStartDateChange,
   onEndDateChange,
-}: TransferOrderTestProps) => {
+}: ProjectDetailsFormProps) => {
   return (
     <Box>
       <Box>
@@ -127,6 +120,7 @@ export const TransferOrderTest = ({
           border="1px solid #D1D5DC"
           value={description}
           onChange={(e) => onDescriptionChange(e.target.value)}
+          color="#111723"
         />
       </Box>
 
@@ -150,19 +144,6 @@ export const TransferOrderTest = ({
           multiple
         />
       </Box>
-
-      {categoryOptions.length > 0 && (
-        <Box mt={4}>
-          <Text color="#111723" mb={2}>Categories (optional)</Text>
-          <Meta4ERPSelect
-            placeholder="Select categories"
-            options={categoryOptions}
-            value={selectedCategoryIds}
-            onChange={(v) => onCategoryIdsChange(Array.isArray(v) ? v : v ? [v] : [])}
-            multiple
-          />
-        </Box>
-      )}
 
       <Flex mt={4} gap={4}>
         <Box flex={1}>

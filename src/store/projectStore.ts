@@ -14,6 +14,12 @@ export interface Workstation {
   id: string;
   name: string;
   quantity: number;
+  /** Quantity in progress at this station (when backend provides it). */
+  inProgressQuantity?: number;
+  /** Quantity incoming to this station (when backend provides it). */
+  incomingQuantity?: number;
+  /** Team lead display name for this station (when backend provides it). */
+  teamLeadName?: string;
   /** Assigned staff (e.g. for design projects). Display names. */
   assignedTo?: string[];
   /** Workstation end/due date (display). */
@@ -48,7 +54,6 @@ export interface Project {
   projectType?: 'INTERNAL' | 'CLIENT';
   clientName?: string;
   clientDetails?: string;
-  categories?: string[];
   lineOperator?: string;
   createdDate?: string;
   confirmationDate?: string;
@@ -95,14 +100,26 @@ export const mapApiProjectToProject = (apiProject: ProjectApiResponse): Project 
                 ? (station as any).startDate
                 : (station as any).startDate?.toISOString?.() ?? '')
             : undefined;
+          const st = station as any;
+          const stationObj = typeof st.station === 'object' && st.station != null ? st.station : null;
+          const teamLead = stationObj?.teamLead;
+          const teamLeadName =
+            teamLead != null
+              ? typeof teamLead === 'object' && 'firstName' in teamLead
+                ? `${(teamLead as any).firstName ?? ''} ${(teamLead as any).lastName ?? ''}`.trim() || undefined
+                : undefined
+              : undefined;
           return {
             id: stationId,
             name: stationName || 'Unknown Station',
             quantity,
+            ...(st.inProgressQuantity != null && { inProgressQuantity: st.inProgressQuantity }),
+            ...(st.incomingQuantity != null && { incomingQuantity: st.incomingQuantity }),
+            ...(teamLeadName && { teamLeadName }),
             ...(assignedTo.length > 0 && { assignedTo }),
             ...(dueDate && { dueDate }),
             ...(startDate && { startDate }),
-            ...((station as any).estimatedDays != null && { estimatedDays: (station as any).estimatedDays }),
+            ...(st.estimatedDays != null && { estimatedDays: st.estimatedDays }),
           };
         })
         .filter((ws) => ws.id)
@@ -195,13 +212,6 @@ export const mapApiProjectToProject = (apiProject: ProjectApiResponse): Project 
         : undefined,
     clientName: apiProject.clientName,
     clientDetails: apiProject.clientDetails,
-    categories: (() => {
-      const raw = apiProject.categories;
-      if (!Array.isArray(raw) || raw.length === 0) return undefined;
-      return raw.map((c) =>
-        typeof c === 'string' ? c : (c && (c as { name?: string }).name) ?? String((c as { _id?: string })?._id ?? '')
-      ).filter(Boolean) as string[];
-    })(),
     lineOperator: undefined, // Can be fetched separately if available
     createdBy: createdByName || undefined,
     createdDate: apiProject.createdAt
