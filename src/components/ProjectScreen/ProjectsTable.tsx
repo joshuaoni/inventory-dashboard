@@ -6,6 +6,7 @@ import {
   Button,
   Textarea,
   Portal,
+  Input,
 } from '@chakra-ui/react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
@@ -90,22 +91,83 @@ const getColumns = (
   const columns: TableColumn<Project>[] = [
     {
       key: 'name',
-      label: 'Project Name',
+      label: 'Project',
       render: (item) => (
-        <Text
-          cursor="pointer"
-          color="#111723"
-          _hover={{ textDecoration: 'underline' }}
-          onClick={() => navigate(`/projects/${item.id}`)}
-        >
-          {item.name}
-        </Text>
+        <Box onClick={() => navigate(`/projects/${item.id}`)} cursor="pointer">
+          <Flex alignItems="center" gap={2} flexWrap="wrap">
+            <Text
+              color="#111723"
+              fontWeight={500}
+              _hover={{ textDecoration: 'underline' }}
+            >
+              {item.name}
+            </Text>
+            {item.projectTag === 'PROTOTYPE' && (
+              <Box
+                as="span"
+                px={2}
+                py={0.5}
+                borderRadius="6px"
+                bg="#E0F2F1"
+                color="#0D9488"
+                fontSize="xs"
+                fontWeight={600}
+              >
+                PT
+              </Box>
+            )}
+            {item.projectTag === 'MASS_PRODUCTION' && (
+              <Box
+                as="span"
+                px={2}
+                py={0.5}
+                borderRadius="6px"
+                bg="#DBEAFE"
+                color="#1D4ED8"
+                fontSize="xs"
+                fontWeight={600}
+              >
+                MP
+              </Box>
+            )}
+          </Flex>
+          <Text fontSize="xs" color="#4A5565" mt={0.5}>
+            {item.idTag}
+          </Text>
+        </Box>
       ),
     },
-    { key: 'idTag', label: 'ID' },
     ...(hideQuantityColumn
       ? []
-      : [{ key: 'quantity' as const, label: 'Quantity' }]),
+      : [
+          {
+            key: 'quantityOrdered' as const,
+            label: 'Qty ordered',
+            render: (item: Project) => (
+              <Text fontSize="sm" color="#111723">
+                {item.quantityOrdered ?? item.quantity ?? 0}
+              </Text>
+            ),
+          },
+          {
+            key: 'quantityProduced' as const,
+            label: 'Qty produced',
+            render: (item: Project) => (
+              <Text fontSize="sm" color="#111723">
+                {item.quantityProduced ?? 0}
+              </Text>
+            ),
+          },
+          {
+            key: 'quantityDelivered' as const,
+            label: 'Qty delivered',
+            render: (item: Project) => (
+              <Text fontSize="sm" color="#111723">
+                {item.quantityDelivered ?? 0}
+              </Text>
+            ),
+          },
+        ]),
     {
       key: 'workstations',
       label: 'Workstations',
@@ -147,6 +209,15 @@ const getColumns = (
           </Box>
         );
       },
+    },
+    {
+      key: 'dateStarted',
+      label: 'Start date',
+      render: (item) => (
+        <Text color="#111723" fontSize="sm">
+          {item.dateStarted ?? item.createdDate ?? '—'}
+        </Text>
+      ),
     },
     {
       key: 'deadline',
@@ -443,18 +514,21 @@ const ReadyForProductionModal = ({
         display="flex"
         alignItems="center"
         justifyContent="center"
+        p={4}
+        overflowY="auto"
         onClick={onClose}
       >
         <Box
           bg="white"
           borderRadius="12px"
           p={6}
-          maxW="440px"
-          w="90%"
-          maxH="85vh"
+          maxW={{ base: 'calc(100vw - 32px)', sm: '440px' }}
+          w="100%"
+          maxH="90vh"
           overflowY="auto"
           boxShadow="0 8px 30px rgba(0,0,0,0.15)"
           onClick={(e: React.MouseEvent) => e.stopPropagation()}
+          my="auto"
         >
           <Text fontSize="16px" fontWeight={600} color="#111723" mb={1}>
             Mark as production ready
@@ -589,16 +663,21 @@ const PauseProjectModal = ({
         display="flex"
         alignItems="center"
         justifyContent="center"
+        p={4}
+        overflowY="auto"
         onClick={onClose}
       >
         <Box
           bg="white"
           borderRadius="12px"
           p={6}
-          maxW="440px"
-          w="90%"
+          maxW={{ base: 'calc(100vw - 32px)', sm: '440px' }}
+          w="100%"
+          maxH="90vh"
+          overflowY="auto"
           boxShadow="0 8px 30px rgba(0,0,0,0.15)"
           onClick={(e: React.MouseEvent) => e.stopPropagation()}
+          my="auto"
         >
           <Text fontSize="16px" fontWeight={600} color="#111723" mb={1}>
             Pause project
@@ -615,6 +694,7 @@ const PauseProjectModal = ({
             placeholder="Why should this project be paused?"
             fontSize="13px"
             borderColor="#E2E8F0"
+            color="#111723"
             _focus={{ borderColor: '#3182CE' }}
             rows={3}
             mb={3}
@@ -674,6 +754,12 @@ export const ProjectsTable = ({
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [isEditing, setIsEditing] = useState(false);
   const [editName, setEditName] = useState('');
+  const [editDescription, setEditDescription] = useState('');
+  const [editProjectType, setEditProjectType] = useState<'INTERNAL' | 'CLIENT'>('INTERNAL');
+  const [editClientName, setEditClientName] = useState('');
+  const [editClientDetails, setEditClientDetails] = useState('');
+  const [editStartDate, setEditStartDate] = useState('');
+  const [editDeadline, setEditDeadline] = useState('');
   const [isResuming, setIsResuming] = useState(false);
   const [pauseTarget, setPauseTarget] = useState<Project | null>(null);
   const [readyForProductionTarget, setReadyForProductionTarget] =
@@ -800,6 +886,20 @@ export const ProjectsTable = ({
   const openEdit = () => {
     if (!selectedProject) return;
     setEditName(selectedProject.name);
+    setEditDescription(selectedProject.description ?? '');
+    setEditProjectType(selectedProject.projectType ?? 'INTERNAL');
+    setEditClientName(selectedProject.clientName ?? '');
+    setEditClientDetails(selectedProject.clientDetails ?? '');
+    setEditStartDate(
+      selectedProject.rawStartDate
+        ? selectedProject.rawStartDate.slice(0, 10)
+        : ''
+    );
+    setEditDeadline(
+      selectedProject.rawDeadline
+        ? selectedProject.rawDeadline.slice(0, 10)
+        : ''
+    );
     setIsEditing(true);
   };
 
@@ -808,14 +908,22 @@ export const ProjectsTable = ({
       setIsEditing(false);
       return;
     }
-    await updateProject(
-      selectedProject.id,
-      {
-        projectName: editName.trim(),
-      },
-      token || undefined
-    );
+    const payload: Parameters<typeof updateProject>[1] = {
+      projectName: editName.trim(),
+      description: editDescription.trim() || undefined,
+      projectType: editProjectType,
+      clientName: editClientName.trim() || undefined,
+      clientDetails: editClientDetails.trim() || undefined,
+      startDate: editStartDate || undefined,
+      deadline: editDeadline || undefined,
+    };
+    await updateProject(selectedProject.id, payload, token ?? undefined);
+    openSuccessPopup('Project updated successfully.');
+    queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
+    queryClient.invalidateQueries({ queryKey: ['projects-all'] });
+    fetchProjects(token ?? undefined);
     setIsEditing(false);
+    setSelectedIds([]);
   };
 
   return (
@@ -913,12 +1021,47 @@ export const ProjectsTable = ({
                   </Checkbox.Root>
                 </Box>
                 <Box flex={1} minW={0}>
-                  <Text fontSize="16px" fontWeight={600} color="#111723" mb={1}>
-                    {item.name}
+                  <Flex alignItems="center" gap={2} flexWrap="wrap" mb={0.5}>
+                    <Text fontSize="16px" fontWeight={600} color="#111723">
+                      {item.name}
+                    </Text>
+                    {item.projectTag === 'PROTOTYPE' && (
+                      <Box
+                        as="span"
+                        px={2}
+                        py={0.5}
+                        borderRadius="6px"
+                        bg="#E0F2F1"
+                        color="#0D9488"
+                        fontSize="xs"
+                        fontWeight={600}
+                      >
+                        PT
+                      </Box>
+                    )}
+                    {item.projectTag === 'MASS_PRODUCTION' && (
+                      <Box
+                        as="span"
+                        px={2}
+                        py={0.5}
+                        borderRadius="6px"
+                        bg="#DBEAFE"
+                        color="#1D4ED8"
+                        fontSize="xs"
+                        fontWeight={600}
+                      >
+                        MP
+                      </Box>
+                    )}
+                  </Flex>
+                  <Text fontSize="xs" color="#4A5565" mb={1}>
+                    {item.idTag}
                   </Text>
                   <Text fontSize="13px" color="#4A5565" mb={2}>
-                    {item.idTag}
-                    {hideQuantityColumn ? '' : ` · Qty ${item.quantity}`}
+                    {hideQuantityColumn
+                      ? null
+                      : `Ordered: ${item.quantityOrdered ?? item.quantity ?? 0} · Produced: ${item.quantityProduced ?? 0} · Delivered: ${item.quantityDelivered ?? 0}`}
+                    {!hideQuantityColumn && item.deadline ? ' · ' : null}
                     {item.deadline ? (
                       <Text
                         as="span"
@@ -1009,6 +1152,8 @@ export const ProjectsTable = ({
           display="flex"
           alignItems="center"
           justifyContent="center"
+          p={4}
+          overflowY="auto"
           onClick={() => setIsEditing(false)}
         >
           <Box
@@ -1016,25 +1161,104 @@ export const ProjectsTable = ({
             p={5}
             borderRadius="12px"
             border="1px solid #D1D5DC"
-            minW={{ base: '280px', md: '380px' }}
-            maxW={{ base: 'calc(100vw - 32px)', md: 'none' }}
-            mx={4}
+            minW={{ base: '280px', sm: '420px' }}
+            maxW={{ base: 'calc(100vw - 32px)', sm: '520px' }}
+            w="100%"
+            maxH="90vh"
+            overflowY="auto"
+            my="auto"
             onClick={(e) => e.stopPropagation()}
           >
-            <Text fontSize="18px" fontWeight={500} mb={3} color="#111723">
+            <Text fontSize="18px" fontWeight={500} mb={4} color="#111723">
               Edit project
             </Text>
-            <Meta4ERPInputField
-              label="Project Name"
-              type="text"
-              placeholder="Project name"
-              value={editName}
-              onChange={(e) => setEditName(e.target.value)}
-            />
-            <Text mt={3} fontSize="12px" color="#718096">
-              Editing quantity and workstations will be available soon. For now,
-              you can only change the project name.
-            </Text>
+            <Flex flexDirection="column" gap={3}>
+              <Meta4ERPInputField
+                label="Project Name"
+                type="text"
+                placeholder="Project name"
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
+              />
+              <Box>
+                <Text fontSize="12px" fontWeight={500} color="#4A5565" mb={1}>
+                  Description
+                </Text>
+                <Textarea
+                  placeholder="Description"
+                  value={editDescription}
+                  onChange={(e) => setEditDescription(e.target.value)}
+                  size="sm"
+                  borderColor="#E2E8F0"
+                  borderRadius="6px"
+                  color="#111723"
+                  minH="60px"
+                />
+              </Box>
+              <Box>
+                <Text fontSize="12px" fontWeight={500} color="#4A5565" mb={1}>
+                  Project type
+                </Text>
+                <select
+                  value={editProjectType}
+                  onChange={(e) =>
+                    setEditProjectType(e.target.value as 'INTERNAL' | 'CLIENT')
+                  }
+                  style={{
+                    width: '100%',
+                    height: '36px',
+                    padding: '0 10px',
+                    fontSize: '14px',
+                    border: '1px solid #E2E8F0',
+                    borderRadius: '6px',
+                    backgroundColor: 'white',
+                  }}
+                >
+                  <option value="INTERNAL">Internal</option>
+                  <option value="CLIENT">Client</option>
+                </select>
+              </Box>
+              <Meta4ERPInputField
+                label="Client name"
+                type="text"
+                placeholder="Client name"
+                value={editClientName}
+                onChange={(e) => setEditClientName(e.target.value)}
+              />
+              <Meta4ERPInputField
+                label="Client details"
+                type="text"
+                placeholder="Client details"
+                value={editClientDetails}
+                onChange={(e) => setEditClientDetails(e.target.value)}
+              />
+              <Box>
+                <Text fontSize="12px" fontWeight={500} color="#4A5565" mb={1}>
+                  Start date
+                </Text>
+                <Input
+                  type="date"
+                  size="sm"
+                  value={editStartDate}
+                  onChange={(e) => setEditStartDate(e.target.value)}
+                  borderColor="#E2E8F0"
+                  borderRadius="6px"
+                />
+              </Box>
+              <Box>
+                <Text fontSize="12px" fontWeight={500} color="#4A5565" mb={1}>
+                  Deadline
+                </Text>
+                <Input
+                  type="date"
+                  size="sm"
+                  value={editDeadline}
+                  onChange={(e) => setEditDeadline(e.target.value)}
+                  borderColor="#E2E8F0"
+                  borderRadius="6px"
+                />
+              </Box>
+            </Flex>
             <Flex mt={5} justifyContent="flex-end" gap={3}>
               <Meta4ERPButton
                 width="auto"

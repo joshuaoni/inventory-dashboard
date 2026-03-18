@@ -91,6 +91,7 @@ export const BugReportButton = () => {
             onChange={(e) => setDescription(e.target.value)}
             size="sm"
             mb={3}
+            color="#111723"
           />
           <Input
             placeholder="Your email (optional)"
@@ -98,6 +99,7 @@ export const BugReportButton = () => {
             onChange={(e) => setEmail(e.target.value)}
             size="sm"
             mb={3}
+            color="#111723"
           />
           <Flex justifyContent="flex-end" gap={2}>
             <Text

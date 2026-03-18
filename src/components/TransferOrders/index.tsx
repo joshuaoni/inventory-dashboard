@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   fetchTransfers,
@@ -9,6 +9,7 @@ import {
 } from '../../api/transfers';
 import {
   fetchAllProjects,
+  fetchProjectsByStation,
   approvePauseProject,
   rejectPauseProject,
   type ProjectApiResponse,
@@ -26,24 +27,54 @@ import { useAuthStore } from '../../store/authStore';
 import { useWorkstationStore } from '../../store/workstationStore';
 import { usePersonnelStore } from '../../store/personnelStore';
 import { useProjectStore } from '../../store';
-import { Box, Flex, Text } from '@chakra-ui/react';
+import { mapApiProjectToProject } from '../../store/projectStore';
+import type { Project } from '../../store/projectStore';
+import { Box, Flex, Text, Portal } from '@chakra-ui/react';
+import { useQueries } from '@tanstack/react-query';
 import { useMediaQuery } from '@chakra-ui/react';
 import { PendingOrdersMobile } from '../PendingOrdersMobile';
 
-const DESKTOP_TABS = ['Pending transfers', 'Paused projects', 'Pending designs'] as const;
+const ThreeDotsIcon = () => (
+  <Box as="span" display="inline-block" cursor="pointer" _hover={{ opacity: 0.7 }}>
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="12" cy="5" r="2" fill="#4A5565" />
+      <circle cx="12" cy="12" r="2" fill="#4A5565" />
+      <circle cx="12" cy="19" r="2" fill="#4A5565" />
+    </svg>
+  </Box>
+);
+
+const DESKTOP_TABS = [
+  'Pending design jobs',
+  'Pending production jobs',
+  'Pending transfers',
+  'Paused projects',
+  'Pending designs',
+] as const;
 type DesktopTab = (typeof DESKTOP_TABS)[number];
+
+export interface PendingJobEntry {
+  project: Project;
+  station: { id: string; name: string };
+  stationId: string;
+  incomingTransfers: TransferApiResponse[];
+}
 
 export function TransferOrders() {
   const token = useAuthStore((s) => s.token);
   const currentUserProfile = useAuthStore((s) => s.currentUserProfile);
-  const { openSuccessPopup } = useProjectStore();
+  const { openSuccessPopup, openStartJobPopup } = useProjectStore();
   const [isMobile] = useMediaQuery(['(max-width: 768px)']);
   const [actingTransferId, setActingTransferId] = useState<string | null>(null);
-  const [desktopTab, setDesktopTab] = useState<DesktopTab>('Pending transfers');
+  const [desktopTab, setDesktopTab] = useState<DesktopTab>('Pending production jobs');
   const [actingPauseProjectId, setActingPauseProjectId] = useState<
     string | null
   >(null);
   const [actingDesignReviewId, setActingDesignReviewId] = useState<string | null>(null);
+  const [pendingJobMenuKey, setPendingJobMenuKey] = useState<string | null>(null);
+  const [pendingJobMenuPos, setPendingJobMenuPos] = useState<{ top: number; left: number } | null>(null);
+  const pendingJobTriggerRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const pendingJobMenuRef = useRef<HTMLDivElement | null>(null);
   const { workstations, fetchWorkstations } = useWorkstationStore();
   const { personnels, fetchPersonnels } = usePersonnelStore();
 
@@ -61,6 +92,23 @@ export function TransferOrders() {
       void fetchPersonnels(token);
     }
   }, [token, canSeePendingDesigns, personnels.length, fetchPersonnels]);
+
+  useEffect(() => {
+    if (!pendingJobMenuKey) return;
+    const handleClick = (e: MouseEvent) => {
+      if (
+        pendingJobMenuRef.current &&
+        !pendingJobMenuRef.current.contains(e.target as Node) &&
+        pendingJobTriggerRefs.current[pendingJobMenuKey] &&
+        !pendingJobTriggerRefs.current[pendingJobMenuKey]!.contains(e.target as Node)
+      ) {
+        setPendingJobMenuKey(null);
+        setPendingJobMenuPos(null);
+      }
+    };
+    document.addEventListener('mousedown', handleClick);
+    return () => document.removeEventListener('mousedown', handleClick);
+  }, [pendingJobMenuKey]);
 
   // ── Transfer orders query ──
   const { data, isLoading, refetch } = useQuery({
@@ -123,6 +171,124 @@ export function TransferOrders() {
     () => designReviewsData?.reviews ?? [],
     [designReviewsData?.reviews]
   );
+
+  // ── All transfers (for Pending jobs: determine Incoming at each station) ──
+  const { data: allTransfersData } = useQuery({
+    queryKey: ['transfers-all', token],
+    queryFn: () => fetchTransfers(undefined, token ?? undefined),
+    enabled: !!token && workstations.length > 0,
+  });
+  const allTransfers = useMemo(() => allTransfersData?.transfers ?? [], [allTransfersData?.transfers]);
+
+  // ── Projects by station (for Pending jobs) ──
+  const stationProjectsQueries = useQueries({
+    queries: workstations.map((ws) => ({
+      queryKey: ['projectsByStation-pendingJobs', ws.id, token],
+      queryFn: () => fetchProjectsByStation(ws.id, token ?? undefined),
+      enabled: !!token && workstations.length > 0,
+    })),
+  });
+
+  // ── Pending jobs: projects that are Incoming at any station (need Start Job) ──
+  const pendingJobs = useMemo((): PendingJobEntry[] => {
+    const list: PendingJobEntry[] = [];
+    const toStationId = (t: TransferApiResponse) =>
+      typeof t.toStation === 'string' ? t.toStation : t.toStation?._id;
+    const fromStationId = (t: TransferApiResponse) =>
+      typeof t.fromStation === 'string' ? t.fromStation : t.fromStation?._id;
+    const projectIdFrom = (t: TransferApiResponse) =>
+      t.project && (typeof t.project === 'string' ? t.project : t.project._id);
+
+    workstations.forEach((ws, idx) => {
+      const res = stationProjectsQueries[idx]?.data;
+      if (!res?.projects) return;
+      const stationId = ws.id;
+      const stationName = ws.name ?? ws.id;
+      const incomingForStation = allTransfers.filter(
+        (t) =>
+          toStationId(t) === stationId &&
+          !isTransferAwaitingApproval(t) &&
+          (t.status === 'PENDING' || t.status === 'IN_TRANSIT' || t.status === 'PAUSED')
+      );
+      const outgoingFromStation = allTransfers.filter(
+        (t) => {
+          const from = fromStationId(t);
+          const to = toStationId(t);
+          return from === stationId && to !== stationId;
+        }
+      );
+      const projectIdsWithOutgoing = new Set(
+        outgoingFromStation.map((t) => projectIdFrom(t)).filter(Boolean) as string[]
+      );
+
+      res.projects.forEach((apiProject) => {
+        const project = mapApiProjectToProject(apiProject);
+        const projectId = project.id;
+        if (projectIdsWithOutgoing.has(projectId)) return;
+
+        // Exclude if job was already started at this station (COMPLETED self-transfer exists)
+        const alreadyStartedAtStation = allTransfers.some(
+          (t) =>
+            projectIdFrom(t) === projectId &&
+            fromStationId(t) === stationId &&
+            toStationId(t) === stationId &&
+            t.status === 'COMPLETED'
+        );
+        if (alreadyStartedAtStation) return;
+
+        const projectIncoming = incomingForStation.filter(
+          (t) => projectIdFrom(t) === projectId
+        );
+        const hasIncoming = projectIncoming.some(
+          (t) =>
+            t.status === 'PENDING' || t.status === 'IN_TRANSIT' || t.status === 'PAUSED'
+        );
+        const hasReceived = projectIncoming.some(
+          (t) => t.status === 'RECEIVED' || t.status === 'COMPLETED'
+        );
+        const quantityAtStation = project.quantity ?? 0;
+        const hasOutgoing = projectIdsWithOutgoing.has(projectId);
+
+        const isIncoming =
+          hasIncoming ||
+          (!hasReceived && quantityAtStation > 0 && !hasOutgoing);
+
+        if (isIncoming) {
+          list.push({
+            project,
+            station: { id: stationId, name: stationName },
+            stationId,
+            incomingTransfers: incomingForStation.filter((t) => projectIdFrom(t) === projectId),
+          });
+        }
+      });
+    });
+    return list;
+  }, [workstations, stationProjectsQueries, allTransfers]);
+
+  const designStationIds = useMemo(
+    () => new Set(workstations.filter((ws) => ws.category?.toLowerCase().includes('design')).map((ws) => ws.id)),
+    [workstations]
+  );
+
+  const pendingDesignJobs = useMemo(
+    () => pendingJobs.filter((e) => designStationIds.has(e.stationId)),
+    [pendingJobs, designStationIds]
+  );
+  const pendingProductionJobs = useMemo(
+    () => pendingJobs.filter((e) => !designStationIds.has(e.stationId)),
+    [pendingJobs, designStationIds]
+  );
+
+  const pendingJobsForTab = useMemo(() => {
+    if (desktopTab === 'Pending design jobs') return pendingDesignJobs;
+    if (desktopTab === 'Pending production jobs') return pendingProductionJobs;
+    return [];
+  }, [desktopTab, pendingDesignJobs, pendingProductionJobs]);
+
+  const isLoadingPendingJobs =
+    stationProjectsQueries.some((q) => q.isLoading) ||
+    (workstations.length > 0 && !allTransfersData);
 
   // ── Transfer mutations ──
   const approveMutation = useMutation({
@@ -274,6 +440,25 @@ export function TransferOrders() {
     return { totalOrders, totalQuantity };
   }, [pendingApprovalOrders]);
 
+  const pendingJobsForMobile = useMemo(
+    () =>
+      pendingJobs.map((entry) => ({
+        project: { id: entry.project.id, name: entry.project.name, idTag: entry.project.idTag },
+        station: entry.station,
+        stationId: entry.stationId,
+        onStartJob: (e: React.MouseEvent) => {
+          openStartJobPopup(
+            entry.project,
+            e,
+            'Incoming',
+            entry.incomingTransfers,
+            entry.stationId
+          );
+        },
+      })),
+    [pendingJobs, openStartJobPopup]
+  );
+
   if (isMobile) {
     return (
       <PendingOrdersMobile
@@ -284,6 +469,8 @@ export function TransferOrders() {
         actingTransferId={actingTransferId}
         isApprovePending={approveMutation.isPending}
         isRejectPending={rejectMutation.isPending}
+        pendingJobs={pendingJobsForMobile}
+        isLoadingPendingJobs={isLoadingPendingJobs}
         pausedProjects={pausedProjects}
         isLoadingPaused={isLoadingProjects}
         onApprovePause={(id) => approvePauseMutation.mutate(id)}
@@ -320,11 +507,15 @@ export function TransferOrders() {
           const count =
             tab === 'Pending transfers'
               ? pendingApprovalOrders.length
-              : tab === 'Paused projects'
-                ? pausedProjects.length
-                : tab === 'Pending designs'
-                  ? pendingDesignReviews.length
-                  : 0;
+              : tab === 'Pending design jobs'
+                ? pendingDesignJobs.length
+                : tab === 'Pending production jobs'
+                  ? pendingProductionJobs.length
+                  : tab === 'Paused projects'
+                    ? pausedProjects.length
+                    : tab === 'Pending designs'
+                      ? pendingDesignReviews.length
+                      : 0;
           return (
             <Box
               key={tab}
@@ -363,6 +554,126 @@ export function TransferOrders() {
             onApprove={(order) => approveMutation.mutate(order)}
             onReject={(order, reason) => rejectMutation.mutate({ order, reason })}
           />
+        </>
+      )}
+
+      {(desktopTab === 'Pending design jobs' || desktopTab === 'Pending production jobs') && (
+        <>
+          <Text fontSize="13px" color="#4A5565" mb={3}>
+            Projects that need to be started at a station. Use the action menu (⋮) to start or receive the job at that station.
+          </Text>
+          {isLoadingPendingJobs ? (
+            <Text fontSize="14px" color="#4A5565">Loading…</Text>
+          ) : pendingJobsForTab.length === 0 ? (
+            <Text fontSize="14px" color="#4A5565">
+              {desktopTab === 'Pending design jobs'
+                ? 'No pending design jobs.'
+                : 'No pending production jobs.'}
+            </Text>
+          ) : (
+            <Box borderWidth="1px" borderRadius="8px" borderColor="#E2E8F0" overflow="hidden">
+              <Flex
+                bg="#F7F8FA"
+                px={4}
+                py={3}
+                borderBottom="1px solid #E2E8F0"
+                fontWeight={600}
+                fontSize="13px"
+                color="#4A5565"
+              >
+                <Box flex="1">Project</Box>
+                <Box flex="1">Station</Box>
+                <Box flex="1">Assigned to</Box>
+                <Box w="80px" textAlign="right">Action</Box>
+              </Flex>
+              {pendingJobsForTab.map((entry) => {
+                const rowKey = `${entry.project.id}-${entry.stationId}`;
+                const menuOpen = pendingJobMenuKey === rowKey;
+                const toggleMenu = (e: React.MouseEvent) => {
+                  e.stopPropagation();
+                  if (!menuOpen && pendingJobTriggerRefs.current[rowKey]) {
+                    const rect = pendingJobTriggerRefs.current[rowKey]!.getBoundingClientRect();
+                    setPendingJobMenuPos({ top: rect.bottom + 4, left: rect.left });
+                  }
+                  setPendingJobMenuKey(menuOpen ? null : rowKey);
+                };
+                return (
+                  <Flex
+                    key={rowKey}
+                    px={4}
+                    py={3}
+                    align="center"
+                    borderBottom="1px solid #E2E8F0"
+                    _last={{ borderBottom: 'none' }}
+                    _hover={{ bg: '#F8FAFF' }}
+                  >
+                    <Box flex="1">
+                      <Text fontSize="14px" color="#111723" fontWeight={500}>
+                        {entry.project.name}
+                      </Text>
+                      <Text fontSize="12px" color="#4A5565">{entry.project.idTag}</Text>
+                    </Box>
+                    <Box flex="1">
+                      <Text fontSize="14px" color="#111723">{entry.station.name}</Text>
+                    </Box>
+                    <Box flex="1">
+                      <Text fontSize="14px" color="#4A5565">
+                        {entry.project.workstations.find((ws) => ws.id === entry.stationId)?.assignedTo?.join(', ') ?? '—'}
+                      </Text>
+                    </Box>
+                    <Box w="80px" textAlign="right" position="relative" display="inline-block">
+                      <Box
+                        ref={(el: HTMLDivElement | null) => { pendingJobTriggerRefs.current[rowKey] = el; }}
+                        onClick={toggleMenu}
+                        display="inline-block"
+                        cursor="pointer"
+                      >
+                        <ThreeDotsIcon />
+                      </Box>
+                      {menuOpen && pendingJobMenuPos && (
+                        <Portal>
+                          <Box
+                            ref={pendingJobMenuRef}
+                            position="fixed"
+                            top={`${pendingJobMenuPos.top}px`}
+                            left={`${pendingJobMenuPos.left}px`}
+                            bg="white"
+                            border="1px solid #E2E8F0"
+                            borderRadius="8px"
+                            boxShadow="0 4px 12px rgba(0,0,0,0.1)"
+                            zIndex={9999}
+                            minW="140px"
+                            py={1}
+                          >
+                            <Box
+                              px={3}
+                              py={2}
+                              cursor="pointer"
+                              _hover={{ bg: '#F0F4FF' }}
+                              onClick={(e: React.MouseEvent) => {
+                                e.stopPropagation();
+                                setPendingJobMenuKey(null);
+                                setPendingJobMenuPos(null);
+                                openStartJobPopup(
+                                  entry.project,
+                                  e,
+                                  'Incoming',
+                                  entry.incomingTransfers,
+                                  entry.stationId
+                                );
+                              }}
+                            >
+                              <Text fontSize="13px" color="#1447E6">Start job</Text>
+                            </Box>
+                          </Box>
+                        </Portal>
+                      )}
+                    </Box>
+                  </Flex>
+                );
+              })}
+            </Box>
+          )}
         </>
       )}
 

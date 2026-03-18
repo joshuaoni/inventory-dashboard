@@ -106,10 +106,13 @@ export const TransferOrderPopup = () => {
         bg="white"
         color="#111723"
         h="fit-content"
-        w={{ base: '100%', sm: '468px' }}
+        maxH={{ base: '90vh', sm: '90vh' }}
+        overflowY="auto"
+        w={{ base: '100%', sm: '100%' }}
         maxW={{ base: '100%', sm: '468px' }}
         mx={{ base: 0, sm: 0 }}
         mb={{ base: 0, sm: 0 }}
+        my={{ sm: 'auto' }}
         spaceY={2}
         border="1px solid #D1D5DC"
         borderRadius={{ base: '16px 16px 0 0', sm: '16px' }}
@@ -257,6 +260,7 @@ export const TransferOrderPopup = () => {
                   borderRadius="10px"
                   p={2}
                   h="100px"
+                  color="#111723"
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
                 />

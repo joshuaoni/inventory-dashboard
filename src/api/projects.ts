@@ -9,7 +9,20 @@ export interface ProjectApiResponse {
   clientName?: string;
   clientDetails?: string;
   quantity?: number;
-  categories?: string[];
+  /** Quantity ordered (same as quantity). */
+  quantityOrdered?: number;
+  /** Quantity produced (set when status is COMPLETED or DELIVERED). */
+  quantityProduced?: number;
+  /** Quantity delivered to customer (set when status is DELIVERED). */
+  quantityDelivered?: number;
+  /** Tag: PROTOTYPE or MASS_PRODUCTION (single classification). */
+  projectTag?: 'PROTOTYPE' | 'MASS_PRODUCTION';
+  /** Components tag: UV Print/Sticker, Nameplate, Box, Carton, Acrylic. */
+  components?: string[];
+  /** Response sometimes nests under tags. */
+  tags?: { projectTag?: string; projectType?: string; components?: string[] };
+  /** Category IDs or populated category objects (when populated: { _id, name?, slug? }). */
+  categories?: string[] | Array<{ _id: string; name?: string; slug?: string }>;
   stations?: Array<{
     station: string | { _id: string; name: string };
     index: number;
@@ -40,11 +53,22 @@ export interface ProjectsApiResponse {
   data?: ProjectApiResponse[];
 }
 
+/** Backend component options for create project */
+export type ProjectComponentOption =
+  | 'UV Print/Sticker'
+  | 'Nameplate'
+  | 'Box'
+  | 'Carton'
+  | 'Acrylic';
+
 export interface CreateProjectRequest {
   projectName: string;
   description?: string;
   quantity?: number;
-  categories?: string[];
+  /** Tag: PROTOTYPE or MASS_PRODUCTION */
+  projectTag?: 'PROTOTYPE' | 'MASS_PRODUCTION';
+  /** Components: UV Print/Sticker, Nameplate, Box, Carton, Acrylic */
+  components?: ProjectComponentOption[];
   stations?: Array<{
     station: string;
     index: number;
@@ -160,6 +184,10 @@ export async function fetchProjectById(
 
 export interface UpdateProjectRequest {
   projectName?: string;
+  description?: string;
+  projectType?: 'INTERNAL' | 'CLIENT';
+  clientName?: string;
+  clientDetails?: string;
   quantity?: number;
   stations?: Array<{
     station: string;
@@ -169,6 +197,8 @@ export interface UpdateProjectRequest {
     estimatedDays?: number;
     assignedTo?: string | string[];
   }>;
+  startDate?: string;
+  deadline?: string;
 }
 
 export interface UpdateProjectResponse {

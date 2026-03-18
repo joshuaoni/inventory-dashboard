@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect } from 'react';
 import { Box, Flex, Text } from '@chakra-ui/react';
-import { TransferOrderTest } from './TransferOrderTest';
+import { ProjectDetailsForm } from './ProjectDetailsForm';
 import { SelectDesignWorkstation, SelectProductionWorkstation } from './SelectWorkstation';
 import { SelectDate } from './SelectDate';
 import { Stepper } from './Stepper';
@@ -10,6 +10,7 @@ import { useAuthStore } from '../../store/authStore';
 import { useWorkstationStore } from '../../store/workstationStore';
 import { usePersonnelStore } from '../../store/personnelStore';
 import { assignStaffToStation } from '../../api/workstations';
+import type { ProjectComponentOption } from '../../api/projects';
 
 const STEPS = [
   { label: 'Project details' },
@@ -40,6 +41,8 @@ export const CreateProjectPopup = ({ onClose }: CreateProjectPopupProps) => {
   const [workstationDates, setWorkstationDates] = useState<
     Record<string, { startDate: string; endDate: string }>
   >({});
+  const [projectTag, setProjectTag] = useState<string>('');
+  const [selectedComponents, setSelectedComponents] = useState<ProjectComponentOption[]>([]);
   const [attemptedStep, setAttemptedStep] = useState<number | null>(null);
 
   // Backend: design-only projects do not require quantity; production projects do.
@@ -108,7 +111,7 @@ export const CreateProjectPopup = ({ onClose }: CreateProjectPopupProps) => {
     return [];
   }, [startPoint, selectedDesign, selectedProduction, designWorkstations, workstations]);
 
-  /** Step 3: every selected workstation must have assigned staff; dates must be valid (end >= start) and within project range. */
+  /** Step 3: dates must be valid (end >= start) and within project range. For design, every workstation must have assigned staff; for production, staff is optional. */
   const workstationDatesValid = useMemo(() => {
     return selectedWorkstations.every((ws) => {
       const d = workstationDates[ws.id];
@@ -121,13 +124,11 @@ export const CreateProjectPopup = ({ onClose }: CreateProjectPopupProps) => {
     });
   }, [selectedWorkstations, workstationDates, startDate, endDate]);
 
-  const isStep3Valid = useMemo(
-    () =>
-      selectedWorkstations.length > 0 &&
-      selectedWorkstations.every((ws) => (assignedStaff[ws.id] ?? '').trim().length > 0) &&
-      workstationDatesValid,
-    [selectedWorkstations, assignedStaff, workstationDatesValid]
-  );
+  const isStep3Valid = useMemo(() => {
+    if (selectedWorkstations.length === 0 || !workstationDatesValid) return false;
+    if (startPoint === 'production') return true;
+    return selectedWorkstations.every((ws) => (assignedStaff[ws.id] ?? '').trim().length > 0);
+  }, [selectedWorkstations, assignedStaff, workstationDatesValid, startPoint]);
 
   useEffect(() => {
     if (currentStep === 0 && isStep1Valid) setAttemptedStep((a) => (a === 0 ? null : a));
@@ -137,11 +138,13 @@ export const CreateProjectPopup = ({ onClose }: CreateProjectPopupProps) => {
 
   const step3ErrorMessage = useMemo(() => {
     if (selectedWorkstations.length === 0) return null;
-    const missingStaff = selectedWorkstations.filter(
-      (ws) => !(assignedStaff[ws.id] ?? '').trim()
-    );
-    if (missingStaff.length > 0) {
-      return `Assign staff to every workstation: ${missingStaff.map((ws) => ws.name).join(', ')}.`;
+    if (startPoint !== 'production') {
+      const missingStaff = selectedWorkstations.filter(
+        (ws) => !(assignedStaff[ws.id] ?? '').trim()
+      );
+      if (missingStaff.length > 0) {
+        return `Assign staff to every workstation: ${missingStaff.map((ws) => ws.name).join(', ')}.`;
+      }
     }
     const dateIssues: string[] = [];
     selectedWorkstations.forEach((ws) => {
@@ -161,7 +164,7 @@ export const CreateProjectPopup = ({ onClose }: CreateProjectPopupProps) => {
     });
     if (dateIssues.length > 0) return dateIssues.join(' ');
     return null;
-  }, [selectedWorkstations, assignedStaff, workstationDates, startDate, endDate]);
+  }, [selectedWorkstations, assignedStaff, workstationDates, startDate, endDate, startPoint]);
 
   const handleBackdropClick = (e: React.MouseEvent<HTMLDivElement>) => {
     if (e.target === e.currentTarget) {
@@ -265,8 +268,10 @@ export const CreateProjectPopup = ({ onClose }: CreateProjectPopupProps) => {
           projectName: projectName.trim(),
           description: description.trim() || undefined,
           quantity: quantity ? parseInt(quantity, 10) : undefined,
+          projectTag: projectTag === 'PROTOTYPE' || projectTag === 'MASS_PRODUCTION' ? projectTag : undefined,
+          components: selectedComponents.length > 0 ? selectedComponents : undefined,
           stations,
-          startDate: startDate || undefined,
+          // startDate is not sent: backend sets it when the project actually starts
           deadline: endDate || undefined,
           projectType: backendProjectType,
         },
@@ -311,18 +316,21 @@ export const CreateProjectPopup = ({ onClose }: CreateProjectPopupProps) => {
       display="flex"
       justifyContent="center"
       alignItems={{ base: 'flex-end', sm: 'center' }}
+      p={{ base: 0, sm: 4 }}
+      overflowY="auto"
       onClick={handleBackdropClick}
     >
       <Box
         bg="white"
         color="#111723"
         h="fit-content"
-        maxH={{ base: '90vh', sm: '85vh' }}
+        maxH={{ base: '90vh', sm: '90vh' }}
         overflowY="auto"
-        w={{ base: '100%', sm: '520px' }}
+        w={{ base: '100%', sm: '100%' }}
         maxW={{ base: '100%', sm: '520px' }}
         mx={{ base: 0, sm: 0 }}
         mb={{ base: 0, sm: 0 }}
+        my={{ sm: 'auto' }}
         spaceY={2}
         border="1px solid #D1D5DC"
         borderRadius={{ base: '16px 16px 0 0', sm: '16px' }}
@@ -346,7 +354,7 @@ export const CreateProjectPopup = ({ onClose }: CreateProjectPopupProps) => {
 
         <Box p={5} pt={0} spaceY={5}>
           {currentStep === 0 && (
-            <TransferOrderTest
+            <ProjectDetailsForm
               projectType={projectType}
               startPoint={startPoint}
               projectName={projectName}
@@ -354,6 +362,10 @@ export const CreateProjectPopup = ({ onClose }: CreateProjectPopupProps) => {
               quantity={quantity}
               startDate={startDate}
               endDate={endDate}
+              projectTag={projectTag}
+              onProjectTagChange={setProjectTag}
+              selectedComponents={selectedComponents}
+              onComponentsChange={setSelectedComponents}
               onProjectTypeChange={setProjectType}
               onStartPointChange={setStartPoint}
               onProjectNameChange={setProjectName}

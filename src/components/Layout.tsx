@@ -79,9 +79,9 @@ export function Layout({ children }: LayoutProps) {
         {/* Navbar (fixed in Navbar component) */}
         <Navbar onOpenSidebar={() => setIsSidebarOpen(true)} />
 
-        {/* Main Content (padded down so it doesn't hide under navbar) */}
+        {/* Main Content (padded down so it doesn't hide under navbar); max-width for smaller desktops */}
         <Box flex={1} overflow="auto" bg="white" pt="32px">
-          <Box px={4} py={6}>
+          <Box px={{ base: 3, sm: 4, lg: 6 }} py={{ base: 4, sm: 6 }} maxW={{ base: '100%', xl: '1600px' }} mx="auto">
             {children}
           </Box>
         </Box>

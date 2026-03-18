@@ -14,6 +14,12 @@ export interface Workstation {
   id: string;
   name: string;
   quantity: number;
+  /** Quantity in progress at this station (when backend provides it). */
+  inProgressQuantity?: number;
+  /** Quantity incoming to this station (when backend provides it). */
+  incomingQuantity?: number;
+  /** Team lead display name for this station (when backend provides it). */
+  teamLeadName?: string;
   /** Assigned staff (e.g. for design projects). Display names. */
   assignedTo?: string[];
   /** Workstation end/due date (display). */
@@ -27,6 +33,13 @@ export interface Project {
   name: string;
   idTag: string;
   quantity: number;
+  quantityOrdered?: number;
+  quantityProduced?: number;
+  quantityDelivered?: number;
+  /** Tag: PROTOTYPE or MASS_PRODUCTION */
+  projectTag?: 'PROTOTYPE' | 'MASS_PRODUCTION';
+  /** Components tag: UV Print/Sticker, Nameplate, Box, Carton, Acrylic */
+  components?: string[];
   dateStarted: string;
   workstations: Workstation[];
   status: 'Active' | 'In Progress' | 'Completed' | 'On Hold' | 'Delivered' | 'Archived';
@@ -34,8 +47,13 @@ export interface Project {
   deadline?: string;
   /** ISO deadline for comparison (e.g. past-due styling). */
   rawDeadline?: string;
-  // Additional fields for project overview
+  /** Project start date (ISO for form inputs). */
+  rawStartDate?: string;
+  // Additional fields for project overview / edit
   description?: string;
+  projectType?: 'INTERNAL' | 'CLIENT';
+  clientName?: string;
+  clientDetails?: string;
   lineOperator?: string;
   createdDate?: string;
   confirmationDate?: string;
@@ -82,14 +100,26 @@ export const mapApiProjectToProject = (apiProject: ProjectApiResponse): Project 
                 ? (station as any).startDate
                 : (station as any).startDate?.toISOString?.() ?? '')
             : undefined;
+          const st = station as any;
+          const stationObj = typeof st.station === 'object' && st.station != null ? st.station : null;
+          const teamLead = stationObj?.teamLead;
+          const teamLeadName =
+            teamLead != null
+              ? typeof teamLead === 'object' && 'firstName' in teamLead
+                ? `${(teamLead as any).firstName ?? ''} ${(teamLead as any).lastName ?? ''}`.trim() || undefined
+                : undefined
+              : undefined;
           return {
             id: stationId,
             name: stationName || 'Unknown Station',
             quantity,
+            ...(st.inProgressQuantity != null && { inProgressQuantity: st.inProgressQuantity }),
+            ...(st.incomingQuantity != null && { incomingQuantity: st.incomingQuantity }),
+            ...(teamLeadName && { teamLeadName }),
             ...(assignedTo.length > 0 && { assignedTo }),
             ...(dueDate && { dueDate }),
             ...(startDate && { startDate }),
-            ...((station as any).estimatedDays != null && { estimatedDays: (station as any).estimatedDays }),
+            ...(st.estimatedDays != null && { estimatedDays: st.estimatedDays }),
           };
         })
         .filter((ws) => ws.id)
@@ -151,6 +181,20 @@ export const mapApiProjectToProject = (apiProject: ProjectApiResponse): Project 
     name: apiProject.projectName || apiProject._id,
     idTag: apiProject.projectCode || generateIdTag(apiProject.projectName || '', apiProject._id),
     quantity: mappedQuantity,
+    quantityOrdered: apiProject.quantityOrdered ?? mappedQuantity,
+    quantityProduced: apiProject.quantityProduced ?? 0,
+    quantityDelivered: apiProject.quantityDelivered ?? 0,
+    projectTag:
+      apiProject.projectTag === 'PROTOTYPE' || apiProject.projectTag === 'MASS_PRODUCTION'
+        ? apiProject.projectTag
+        : (apiProject.tags?.projectTag === 'PROTOTYPE' || apiProject.tags?.projectTag === 'MASS_PRODUCTION'
+            ? apiProject.tags.projectTag
+            : undefined),
+    components: Array.isArray(apiProject.components)
+      ? apiProject.components
+      : Array.isArray(apiProject.tags?.components)
+        ? apiProject.tags.components
+        : undefined,
     dateStarted,
     workstations,
     status: determineStatus(),
@@ -159,7 +203,15 @@ export const mapApiProjectToProject = (apiProject: ProjectApiResponse): Project 
       : undefined,
     rawDeadline:
       typeof apiProject.deadline === 'string' ? apiProject.deadline : undefined,
+    rawStartDate:
+      typeof apiProject.startDate === 'string' ? apiProject.startDate : undefined,
     description: apiProject.description,
+    projectType:
+      apiProject.projectType === 'CLIENT' || apiProject.projectType === 'INTERNAL'
+        ? apiProject.projectType
+        : undefined,
+    clientName: apiProject.clientName,
+    clientDetails: apiProject.clientDetails,
     lineOperator: undefined, // Can be fetched separately if available
     createdBy: createdByName || undefined,
     createdDate: apiProject.createdAt

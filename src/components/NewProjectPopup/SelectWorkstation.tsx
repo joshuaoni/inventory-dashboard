@@ -66,6 +66,14 @@ export const SelectProductionWorkstation = ({ selected, onSelectedChange }: Sele
     if (token) fetchWorkstations(token);
   }, [fetchWorkstations, token]);
 
+  const productionWorkstations = useMemo(
+    () =>
+      workstations.filter(
+        (ws) => !ws.category?.toLowerCase().includes('design')
+      ),
+    [workstations]
+  );
+
   return (
     <Box>
       <Text mb={3} fontSize="16px" fontWeight={500} color="#111723">
@@ -73,7 +81,7 @@ export const SelectProductionWorkstation = ({ selected, onSelectedChange }: Sele
       </Text>
 
       <Grid templateColumns="repeat(2, 1fr)" gap={3}>
-        {workstations.map((ws) => (
+        {productionWorkstations.map((ws) => (
           <Checkbox.Root
             key={ws.id}
             checked={selected[ws.id] ?? false}

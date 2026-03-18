@@ -1,6 +1,7 @@
 import { Box, Flex, Text, Textarea } from '@chakra-ui/react';
 import { Meta4ERPSelect } from '../ui/Meta4ERPSelect';
 import { Meta4ERPInputField } from '../ui/Meta4ERPInputField';
+import type { ProjectComponentOption } from '../../api/projects';
 
 const PROJECT_TYPE_OPTIONS = [
   { label: 'Internal', value: 'internal' },
@@ -12,7 +13,22 @@ const START_POINT_OPTIONS = [
   { label: 'Production', value: 'production' },
 ];
 
-interface TransferOrderTestProps {
+const PROJECT_TAG_OPTIONS = [
+  { label: 'None', value: '' },
+  { label: 'Prototype', value: 'PROTOTYPE' },
+  { label: 'Mass production', value: 'MASS_PRODUCTION' },
+];
+
+/** Backend enum: exactly these values. */
+const COMPONENT_OPTIONS = [
+  { label: 'UV Print/Sticker', value: 'UV Print/Sticker' },
+  { label: 'Nameplate', value: 'Nameplate' },
+  { label: 'Box', value: 'Box' },
+  { label: 'Carton', value: 'Carton' },
+  { label: 'Acrylic', value: 'Acrylic' },
+];
+
+interface ProjectDetailsFormProps {
   projectType: string;
   startPoint: string;
   projectName: string;
@@ -20,6 +36,12 @@ interface TransferOrderTestProps {
   quantity: string;
   startDate: string;
   endDate: string;
+  /** Tag: PROTOTYPE or MASS_PRODUCTION */
+  projectTag: string;
+  onProjectTagChange: (value: string) => void;
+  /** Components: UV Print/Sticker, Nameplate, Box, Carton, Acrylic */
+  selectedComponents: ProjectComponentOption[];
+  onComponentsChange: (value: ProjectComponentOption[]) => void;
   onProjectTypeChange: (value: string) => void;
   onStartPointChange: (value: string) => void;
   onProjectNameChange: (value: string) => void;
@@ -29,7 +51,7 @@ interface TransferOrderTestProps {
   onEndDateChange: (value: string) => void;
 }
 
-export const TransferOrderTest = ({
+export const ProjectDetailsForm = ({
   projectType,
   startPoint,
   projectName,
@@ -37,6 +59,10 @@ export const TransferOrderTest = ({
   quantity,
   startDate,
   endDate,
+  projectTag,
+  onProjectTagChange,
+  selectedComponents,
+  onComponentsChange,
   onProjectTypeChange,
   onStartPointChange,
   onProjectNameChange,
@@ -44,7 +70,7 @@ export const TransferOrderTest = ({
   onQuantityChange,
   onStartDateChange,
   onEndDateChange,
-}: TransferOrderTestProps) => {
+}: ProjectDetailsFormProps) => {
   return (
     <Box>
       <Box>
@@ -94,6 +120,28 @@ export const TransferOrderTest = ({
           border="1px solid #D1D5DC"
           value={description}
           onChange={(e) => onDescriptionChange(e.target.value)}
+          color="#111723"
+        />
+      </Box>
+
+      <Box mt={4}>
+        <Text color="#111723" mb={2}>Tag</Text>
+        <Meta4ERPSelect
+          placeholder="Select tag"
+          options={PROJECT_TAG_OPTIONS}
+          value={projectTag}
+          onChange={(v) => onProjectTagChange(typeof v === 'string' ? v : v?.[0] ?? '')}
+        />
+      </Box>
+
+      <Box mt={4}>
+        <Text color="#111723" mb={2}>Components (optional)</Text>
+        <Meta4ERPSelect
+          placeholder="Select components"
+          options={COMPONENT_OPTIONS}
+          value={selectedComponents}
+          onChange={(v) => onComponentsChange((Array.isArray(v) ? v : v ? [v] : []) as ProjectComponentOption[])}
+          multiple
         />
       </Box>
 

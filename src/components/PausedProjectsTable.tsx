@@ -84,16 +84,21 @@ const RejectReasonModal = ({
         display="flex"
         alignItems="center"
         justifyContent="center"
+        p={4}
+        overflowY="auto"
         onClick={onClose}
       >
         <Box
           bg="white"
           borderRadius="12px"
           p={6}
-          maxW="420px"
-          w="90%"
+          maxW={{ base: 'calc(100vw - 32px)', sm: '420px' }}
+          w="100%"
+          maxH="90vh"
+          overflowY="auto"
           boxShadow="0 8px 30px rgba(0,0,0,0.15)"
           onClick={(e: React.MouseEvent) => e.stopPropagation()}
+          my="auto"
         >
           <Text fontSize="16px" fontWeight={600} color="#111723" mb={1}>
             Reject pause request
@@ -111,6 +116,7 @@ const RejectReasonModal = ({
             placeholder="Why is this pause request being rejected?"
             fontSize="13px"
             borderColor="#E2E8F0"
+            color="#111723"
             _focus={{ borderColor: '#3182CE' }}
             rows={3}
             mb={3}

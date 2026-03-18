@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useEffect, useState } from 'react';
 import { Box, Flex, Spinner, Text, Button, Textarea, Portal, Link } from '@chakra-ui/react';
 import { Meta4ERPInputField } from '../ui/Meta4ERPInputField';
 import { PendingTransferOrder } from './PendingTransferOrder';
@@ -7,8 +7,25 @@ import type { ProjectApiResponse } from '../../api/projects';
 import type { DesignReviewApiResponse } from '../../api/designReviews';
 import { useWorkstationStore } from '../../store/workstationStore';
 
-const TABS = ['Pending transfers', 'Paused projects', 'Pending designs'] as const;
+const TABS = ['Pending jobs', 'Pending transfers', 'Paused projects', 'Pending designs'] as const;
 type TabId = (typeof TABS)[number];
+
+const ThreeDotsIcon = () => (
+  <Box as="span" display="inline-block" cursor="pointer" _hover={{ opacity: 0.7 }}>
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="12" cy="5" r="2" fill="#4A5565" />
+      <circle cx="12" cy="12" r="2" fill="#4A5565" />
+      <circle cx="12" cy="19" r="2" fill="#4A5565" />
+    </svg>
+  </Box>
+);
+
+export interface PendingJobEntryMobile {
+  project: { id: string; name: string; idTag: string };
+  station: { id: string; name: string };
+  stationId: string;
+  onStartJob: (e: React.MouseEvent) => void;
+}
 
 interface PendingOrdersMobileProps {
   orders: TransferApiResponse[];
@@ -18,6 +35,8 @@ interface PendingOrdersMobileProps {
   actingTransferId: string | null;
   isApprovePending: boolean;
   isRejectPending: boolean;
+  pendingJobs?: PendingJobEntryMobile[];
+  isLoadingPendingJobs?: boolean;
   pausedProjects?: ProjectApiResponse[];
   isLoadingPaused?: boolean;
   onApprovePause?: (projectId: string) => void;
@@ -122,6 +141,7 @@ const MobileRejectModal = ({
             placeholder="Why is this request being rejected?"
             fontSize="13px"
             borderColor="#E2E8F0"
+            color="#111723"
             rows={3}
             mb={3}
           />
@@ -427,6 +447,8 @@ export const PendingOrdersMobile = ({
   actingPauseProjectId,
   isPauseApprovePending = false,
   isPauseRejectPending = false,
+  pendingJobs = [],
+  isLoadingPendingJobs = false,
   pendingDesignReviews = [],
   isLoadingDesignReviews = false,
   onApproveDesign,
@@ -434,8 +456,29 @@ export const PendingOrdersMobile = ({
   actingDesignReviewId = null,
 }: PendingOrdersMobileProps) => {
   const [search, setSearch] = useState('');
-  const [activeTab, setActiveTab] = useState<TabId>('Pending transfers');
+  const [activeTab, setActiveTab] = useState<TabId>('Pending jobs');
+  const [pendingJobMenuKey, setPendingJobMenuKey] = useState<string | null>(null);
+  const [pendingJobMenuPos, setPendingJobMenuPos] = useState<{ top: number; left: number } | null>(null);
+  const pendingJobTriggerRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const pendingJobMenuRef = useRef<HTMLDivElement | null>(null);
   const { workstations } = useWorkstationStore();
+
+  useEffect(() => {
+    if (!pendingJobMenuKey) return;
+    const handleClick = (e: MouseEvent) => {
+      if (
+        pendingJobMenuRef.current &&
+        !pendingJobMenuRef.current.contains(e.target as Node) &&
+        pendingJobTriggerRefs.current[pendingJobMenuKey] &&
+        !pendingJobTriggerRefs.current[pendingJobMenuKey]!.contains(e.target as Node)
+      ) {
+        setPendingJobMenuKey(null);
+        setPendingJobMenuPos(null);
+      }
+    };
+    document.addEventListener('mousedown', handleClick);
+    return () => document.removeEventListener('mousedown', handleClick);
+  }, [pendingJobMenuKey]);
 
   const filteredOrders = useMemo(
     () => filterByProjectSearch(orders, search),
@@ -452,10 +495,12 @@ export const PendingOrdersMobile = ({
 
   const isTabLoading =
     (activeTab === 'Pending transfers' && isLoading) ||
+    (activeTab === 'Pending jobs' && isLoadingPendingJobs) ||
     (activeTab === 'Paused projects' && isLoadingPaused) ||
     (activeTab === 'Pending designs' && isLoadingDesignReviews);
 
   const showPendingList = activeTab === 'Pending transfers';
+  const showPendingJobsList = activeTab === 'Pending jobs';
   const showPausedList = activeTab === 'Paused projects';
   const showPendingDesignsList = activeTab === 'Pending designs';
 
@@ -482,11 +527,13 @@ export const PendingOrdersMobile = ({
           const count =
             tab === 'Pending transfers'
               ? orders.length
-              : tab === 'Paused projects'
-                ? pausedProjects.length
-                : tab === 'Pending designs'
-                  ? pendingDesignReviews.length
-                  : 0;
+              : tab === 'Pending jobs'
+                ? pendingJobs.length
+                : tab === 'Paused projects'
+                  ? pausedProjects.length
+                  : tab === 'Pending designs'
+                    ? pendingDesignReviews.length
+                    : 0;
           return (
             <Box
               key={tab}
@@ -539,6 +586,87 @@ export const PendingOrdersMobile = ({
                 isRejecting={actingTransferId === order._id && isRejectPending}
               />
             ))}
+          </Box>
+        ) : showPendingJobsList && pendingJobs.length === 0 && !isLoadingPendingJobs ? (
+          <Box py={8} px={4}>
+            <Text color="#4A5565" textAlign="center">
+              No pending jobs. All jobs that need to be started will appear here.
+            </Text>
+          </Box>
+        ) : showPendingJobsList ? (
+          <Box mt={2} px={2}>
+            {pendingJobs.map((job) => {
+              const rowKey = `${job.project.id}-${job.stationId}`;
+              const menuOpen = pendingJobMenuKey === rowKey;
+              const toggleMenu = (e: React.MouseEvent) => {
+                e.stopPropagation();
+                if (!menuOpen && pendingJobTriggerRefs.current[rowKey]) {
+                  const rect = pendingJobTriggerRefs.current[rowKey]!.getBoundingClientRect();
+                  setPendingJobMenuPos({ top: rect.bottom + 4, left: rect.left });
+                }
+                setPendingJobMenuKey(menuOpen ? null : rowKey);
+              };
+              return (
+                <Box
+                  key={rowKey}
+                  borderWidth="1px"
+                  borderRadius="8px"
+                  borderColor="#E2E8F0"
+                  p={4}
+                  mb={3}
+                >
+                  <Flex justify="space-between" align="flex-start" mb={2}>
+                    <Box flex={1}>
+                      <Text fontSize="15px" fontWeight={600} color="#111723" mb={1}>
+                        {job.project.name}
+                      </Text>
+                      <Text fontSize="12px" color="#4A5565" mb={1}>{job.project.idTag}</Text>
+                      <Text fontSize="13px" color="#4A5565">Station: {job.station.name}</Text>
+                    </Box>
+                    <Box
+                      ref={(el: HTMLDivElement | null) => { pendingJobTriggerRefs.current[rowKey] = el; }}
+                      onClick={toggleMenu}
+                      display="inline-block"
+                      cursor="pointer"
+                    >
+                      <ThreeDotsIcon />
+                    </Box>
+                  </Flex>
+                  {menuOpen && pendingJobMenuPos && (
+                    <Portal>
+                      <Box
+                        ref={pendingJobMenuRef}
+                        position="fixed"
+                        top={`${pendingJobMenuPos.top}px`}
+                        left={`${pendingJobMenuPos.left}px`}
+                        bg="white"
+                        border="1px solid #E2E8F0"
+                        borderRadius="8px"
+                        boxShadow="0 4px 12px rgba(0,0,0,0.1)"
+                        zIndex={9999}
+                        minW="140px"
+                        py={1}
+                      >
+                        <Box
+                          px={3}
+                          py={2}
+                          cursor="pointer"
+                          _hover={{ bg: '#F0F4FF' }}
+                          onClick={(e: React.MouseEvent) => {
+                            e.stopPropagation();
+                            setPendingJobMenuKey(null);
+                            setPendingJobMenuPos(null);
+                            job.onStartJob(e);
+                          }}
+                        >
+                          <Text fontSize="13px" color="#1447E6">Start job</Text>
+                        </Box>
+                      </Box>
+                    </Portal>
+                  )}
+                </Box>
+              );
+            })}
           </Box>
         ) : showPausedList && filteredPaused.length === 0 ? (
           <Box py={8}>
