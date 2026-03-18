@@ -10,8 +10,165 @@ import { useProjectStore } from '../../store';
 import { useAuthStore } from '../../store/authStore';
 import { useWorkstationStore } from '../../store/workstationStore';
 
-const TABS = ['Design', 'Production'] as const;
+const TABS = ['All', 'Design', 'Production ready', 'Production'] as const;
 type TabKey = (typeof TABS)[number];
+
+/**
+ * TAB RULES (plain language):
+ *
+ * Each PROJECT has a list of WORKSTATIONS. Each workstation has a category (e.g. "Design", "UV", "Assembly").
+ * We treat a workstation as "design" if its category includes the word "design". The "Fulfillment" station
+ * is special and is ignored when deciding Production vs Design.
+ *
+ * DESIGN TAB
+ *   Shown when: the project has ONLY design workstations (or none). No production workstations have been
+ *   added yet, AND the project has not been marked "Production ready".
+ *   In code: every workstation is either design OR Fulfillment, and productionRequired is false.
+ *
+ * PRODUCTION READY TAB
+ *   Shown when: same as Design (only design workstations), BUT the project HAS been marked "Production ready".
+ *   So it's waiting for someone to add production workstations.
+ *   In code: same "design only" check, and productionRequired is true.
+ *
+ * PRODUCTION TAB
+ *   Shown when: the project has AT LEAST ONE production workstation (a workstation whose category is
+ *   not "design" and is not the Fulfillment station). So real production work has been assigned.
+ *   In code: at least one workstation is not in designStationIds and not Fulfillment.
+ */
+function isFulfillmentStation(ws: { name?: string }): boolean {
+  return ws.name?.trim().toLowerCase() === 'fulfillment';
+}
+
+/** All tab: every project (search and role filters only). */
+const AllProjects = () => {
+  const {
+    openNewProject,
+    projects,
+    fetchProjects,
+    isLoadingProjects,
+    projectsError,
+  } = useProjectStore();
+  const { workstations, fetchWorkstations } = useWorkstationStore();
+  const { token, currentUserProfile } = useAuthStore();
+  const [search, setSearch] = useState('');
+  const [isMobile] = useMediaQuery(['(max-width: 768px)']);
+
+  const designStationIds = useMemo(
+    () =>
+      new Set(
+        workstations
+          .filter((ws) => ws.category?.toLowerCase().includes('design'))
+          .map((ws) => ws.id)
+      ),
+    [workstations]
+  );
+
+  const isDesignStaff = Boolean(
+    currentUserProfile?.role === 'STAFF' &&
+      currentUserProfile?.stations?.some((s) =>
+        designStationIds.has((s as { _id?: string })._id ?? (s as { id?: string }).id ?? '')
+      )
+  );
+  const assignedProjectIds = useMemo(
+    () =>
+      isDesignStaff && currentUserProfile?.assignedProjects?.length
+        ? new Set(currentUserProfile.assignedProjects.map((p) => p._id))
+        : null,
+    [isDesignStaff, currentUserProfile?.assignedProjects]
+  );
+
+  useEffect(() => {
+    fetchProjects(token || undefined);
+  }, [fetchProjects, token]);
+
+  useEffect(() => {
+    if (token && workstations.length === 0) {
+      fetchWorkstations(token);
+    }
+  }, [token, workstations.length, fetchWorkstations]);
+
+  const normalizedSearch = search.trim().toLowerCase();
+  const filteredProjects = useMemo(() => {
+    const baseList =
+      assignedProjectIds !== null
+        ? projects.filter((p) => assignedProjectIds.has(p.id))
+        : projects;
+    if (normalizedSearch.length === 0) return baseList;
+    return baseList.filter((p) => {
+      const name = p.name?.toLowerCase() ?? '';
+      const idTag = p.idTag?.toLowerCase() ?? '';
+      const status = p.status?.toLowerCase() ?? '';
+      const workstationNames = p.workstations
+        .map((ws) => ws.name.toLowerCase())
+        .join(' ');
+      return (
+        name.includes(normalizedSearch) ||
+        idTag.includes(normalizedSearch) ||
+        status.includes(normalizedSearch) ||
+        workstationNames.includes(normalizedSearch)
+      );
+    });
+  }, [projects, normalizedSearch, assignedProjectIds]);
+
+  if (isLoadingProjects) {
+    return <LoadingScreen message="Loading projects..." />;
+  }
+
+  if (projectsError) {
+    return (
+      <Box>
+        <Text color="red.500" mb={4}>
+          Error: {projectsError}
+        </Text>
+      </Box>
+    );
+  }
+
+  return (
+    <Box>
+      <Text fontSize={{ base: '20px', md: '22px' }} fontWeight={500} color="#111723">
+        All
+      </Text>
+      <Text color="#4A5565" fontSize={{ base: '13px', md: '14px' }}>
+        All projects across design, production ready, and production.
+      </Text>
+
+      <Box pt={5}>
+        <Flex
+          flexDirection={isMobile ? 'column' : 'row'}
+          justifyContent="space-between"
+          gap={4}
+        >
+          <Meta4ERPInputField
+            icon={searchIcon}
+            type="text"
+            placeholder="Search for project"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            width={isMobile ? '100%' : undefined}
+          />
+
+          <Meta4ERPButton
+            icon={plusIcon}
+            color="#D6EAF5"
+            onClick={openNewProject}
+            width={isMobile ? '100%' : undefined}
+          >
+            Create Project
+          </Meta4ERPButton>
+        </Flex>
+      </Box>
+
+      <Box mt={{ base: 5, md: 7 }}>
+        <ProjectsTable
+          data={filteredProjects}
+          designStationIds={designStationIds}
+          showReadyForProduction
+        />
+      </Box>
+    </Box>
+  );
+};
 
 /** Design tab: projects that only have design workstations (or none). Assigning production workstations moves them to Production tab. */
 const DesignProjects = () => {
@@ -86,13 +243,19 @@ const DesignProjects = () => {
     });
   }, [projects, normalizedSearch, assignedProjectIds]);
 
+  // Design-only projects that are not yet marked production ready (still in design phase).
+  // Exclude Fulfillment from "non-design": design + Fulfillment only still counts as design-only.
   const designProjects = useMemo(
     () =>
-      filteredProjects.filter(
-        (p) =>
+      filteredProjects.filter((p) => {
+        const isDesignOnly =
           p.workstations.length === 0 ||
-          p.workstations.every((ws) => designStationIds.has(ws.id))
-      ),
+          p.workstations.every(
+            (ws) => designStationIds.has(ws.id) || isFulfillmentStation(ws)
+          );
+        const notMarkedProductionReady = !p.productionRequired;
+        return isDesignOnly && notMarkedProductionReady;
+      }),
     [filteredProjects, designStationIds]
   );
 
@@ -224,12 +387,17 @@ const ProductionProjects = () => {
     });
   }, [projects, normalizedSearch, assignedProjectIds]);
 
-  const productionReadyProjects = useMemo(
+  // Projects that have at least one production workstation (full production workflow).
+  // Fulfillment does not count as production; only real production workstations do.
+  const productionProjects = useMemo(
     () =>
       filteredProjects.filter(
         (p) =>
           p.workstations.length > 0 &&
-          p.workstations.some((ws) => !designStationIds.has(ws.id))
+          p.workstations.some(
+            (ws) =>
+              !designStationIds.has(ws.id) && !isFulfillmentStation(ws)
+          )
       ),
     [filteredProjects, designStationIds]
   );
@@ -285,7 +453,7 @@ const ProductionProjects = () => {
 
       <Box mt={{ base: 5, md: 7 }}>
         <ProjectsTable
-          data={productionReadyProjects}
+          data={productionProjects}
           designStationIds={designStationIds}
           showOnlyProductionWorkstations
         />
@@ -294,8 +462,119 @@ const ProductionProjects = () => {
   );
 };
 
+/** Production ready tab: design-only projects marked production ready; admin/team lead assigns production workstations here. */
+const ProductionReadyProjects = () => {
+  const {
+    projects,
+    fetchProjects,
+    isLoadingProjects,
+    projectsError,
+  } = useProjectStore();
+  const { workstations, fetchWorkstations } = useWorkstationStore();
+  const { token } = useAuthStore();
+  const [search, setSearch] = useState('');
+  const [isMobile] = useMediaQuery(['(max-width: 768px)']);
+
+  useEffect(() => {
+    fetchProjects(token || undefined);
+  }, [fetchProjects, token]);
+
+  const designStationIds = useMemo(
+    () =>
+      new Set(
+        workstations
+          .filter((ws) => ws.category?.toLowerCase().includes('design'))
+          .map((ws) => ws.id)
+      ),
+    [workstations]
+  );
+
+  useEffect(() => {
+    if (token && workstations.length === 0) {
+      fetchWorkstations(token);
+    }
+  }, [token, workstations.length, fetchWorkstations]);
+
+  const normalizedSearch = search.trim().toLowerCase();
+  const filteredProjects = useMemo(() => {
+    if (normalizedSearch.length === 0) return projects;
+    return projects.filter((p) => {
+      const name = p.name?.toLowerCase() ?? '';
+      const idTag = p.idTag?.toLowerCase() ?? '';
+      const status = p.status?.toLowerCase() ?? '';
+      const workstationNames = p.workstations.map((ws) => ws.name.toLowerCase()).join(' ');
+      return (
+        name.includes(normalizedSearch) ||
+        idTag.includes(normalizedSearch) ||
+        status.includes(normalizedSearch) ||
+        workstationNames.includes(normalizedSearch)
+      );
+    });
+  }, [projects, normalizedSearch]);
+
+  // Design-only projects that have been marked production ready (awaiting workstation assignment).
+  // Exclude Fulfillment from "non-design" so design + Fulfillment only counts as design-only.
+  const productionReadyProjects = useMemo(
+    () =>
+      filteredProjects.filter((p) => {
+        const isDesignOnly =
+          p.workstations.length === 0 ||
+          p.workstations.every(
+            (ws) => designStationIds.has(ws.id) || isFulfillmentStation(ws)
+          );
+        return isDesignOnly && p.productionRequired === true;
+      }),
+    [filteredProjects, designStationIds]
+  );
+
+  if (isLoadingProjects) {
+    return <LoadingScreen message="Loading projects..." />;
+  }
+
+  if (projectsError) {
+    return (
+      <Box>
+        <Text color="red.500" mb={4}>
+          Error: {projectsError}
+        </Text>
+      </Box>
+    );
+  }
+
+  return (
+    <Box>
+      <Text fontSize={{ base: '20px', md: '22px' }} fontWeight={500} color="#111723">
+        Production ready
+      </Text>
+      <Text color="#4A5565" fontSize={{ base: '13px', md: '14px' }}>
+        Design projects marked production ready. Assign production workstations to move them to the Production tab.
+      </Text>
+
+      <Box pt={5}>
+        <Meta4ERPInputField
+          icon={searchIcon}
+          type="text"
+          placeholder="Search for project"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          width={isMobile ? '100%' : undefined}
+        />
+      </Box>
+
+      <Box mt={{ base: 5, md: 7 }}>
+        <ProjectsTable
+          data={productionReadyProjects}
+          designStationIds={designStationIds}
+          showAddProductionWorkstationsOnly
+          hideQuantityColumn
+        />
+      </Box>
+    </Box>
+  );
+};
+
 export const ProjectScreen = () => {
-  const [activeTab, setActiveTab] = useState<TabKey>('Design');
+  const [activeTab, setActiveTab] = useState<TabKey>('All');
 
   return (
     <Box>
@@ -324,7 +603,9 @@ export const ProjectScreen = () => {
         })}
       </Flex>
 
+      {activeTab === 'All' && <AllProjects />}
       {activeTab === 'Design' && <DesignProjects />}
+      {activeTab === 'Production ready' && <ProductionReadyProjects />}
       {activeTab === 'Production' && <ProductionProjects />}
     </Box>
   );
