@@ -1,6 +1,5 @@
 import { Box, Flex, Grid, Image, Text, Spinner, Textarea, Input } from '@chakra-ui/react';
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import reportIcon from '../../assets/icons/report.svg';
 import calendarIcon from '../../assets/icons/calendar.svg';
@@ -27,7 +26,6 @@ interface ProjectOverviewProps {
 }
 
 export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
-  const navigate = useNavigate();
   const token = useAuthStore((s) => s.token);
   const currentUser = useAuthStore((s) => s.currentUserProfile);
   const { getProjectById, fetchProjects, openSuccessPopup } = useProjectStore();
@@ -288,7 +286,7 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
               <Image src={projectsIcon} alt="quantity" />
               <Text>Quantity</Text>
             </Flex>
-            <Text flex={1} minW={0} noOfLines={1}>{displayProject.quantity} units</Text>
+            <Text flex={1} minW={0} lineClamp={1}>{displayProject.quantity} units</Text>
           </Flex>
 
           <Flex alignItems="center" gap={3} minW={0}>
@@ -296,7 +294,7 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
               <Image src={reportIcon} alt="status" />
               <Text>Status</Text>
             </Flex>
-            <Text flex={1} minW={0} noOfLines={1}>{displayProject.status}</Text>
+            <Text flex={1} minW={0} lineClamp={1}>{displayProject.status}</Text>
           </Flex>
 
           <Flex alignItems="center" gap={3} minW={0}>
@@ -304,7 +302,7 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
               <Image src={calendarIcon} alt="created" />
               <Text>Created date</Text>
             </Flex>
-            <Text flex={1} minW={0} noOfLines={1}>{displayProject.createdDate || displayProject.dateStarted || '—'}</Text>
+            <Text flex={1} minW={0} lineClamp={1}>{displayProject.createdDate || displayProject.dateStarted || '—'}</Text>
           </Flex>
 
           <Flex alignItems="center" gap={3} minW={0}>
@@ -312,7 +310,7 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
               <Image src={calendarIcon} alt="deadline" />
               <Text>Deadline</Text>
             </Flex>
-            <Text flex={1} minW={0} noOfLines={1}>{displayProject.deadline || '—'}</Text>
+            <Text flex={1} minW={0} lineClamp={1}>{displayProject.deadline || '—'}</Text>
           </Flex>
 
           <Flex alignItems="center" gap={3} minW={0}>
@@ -320,7 +318,7 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
               <Image src={reportIcon} alt="project type" />
               <Text>Project type</Text>
             </Flex>
-            <Text flex={1} minW={0} noOfLines={1}>{displayProject.projectType === 'CLIENT' ? 'Client' : 'Internal'}</Text>
+            <Text flex={1} minW={0} lineClamp={1}>{displayProject.projectType === 'CLIENT' ? 'Client' : 'Internal'}</Text>
           </Flex>
 
           {(displayProject.description ?? '').trim() && (
@@ -375,7 +373,7 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
                   <Image src={reportIcon} alt="team lead" />
                   <Text>Team lead</Text>
                 </Flex>
-                <Text flex={1} minW={0} noOfLines={1}>{teamLeadNames.join(', ')}</Text>
+                <Text flex={1} minW={0} lineClamp={1}>{teamLeadNames.join(', ')}</Text>
               </Flex>
             );
           })()}
