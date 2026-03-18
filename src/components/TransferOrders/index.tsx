@@ -44,7 +44,13 @@ const ThreeDotsIcon = () => (
   </Box>
 );
 
-const DESKTOP_TABS = ['Pending jobs', 'Pending transfers', 'Paused projects', 'Pending designs'] as const;
+const DESKTOP_TABS = [
+  'Pending design jobs',
+  'Pending production jobs',
+  'Pending transfers',
+  'Paused projects',
+  'Pending designs',
+] as const;
 type DesktopTab = (typeof DESKTOP_TABS)[number];
 
 export interface PendingJobEntry {
@@ -60,7 +66,7 @@ export function TransferOrders() {
   const { openSuccessPopup, openStartJobPopup } = useProjectStore();
   const [isMobile] = useMediaQuery(['(max-width: 768px)']);
   const [actingTransferId, setActingTransferId] = useState<string | null>(null);
-  const [desktopTab, setDesktopTab] = useState<DesktopTab>('Pending jobs');
+  const [desktopTab, setDesktopTab] = useState<DesktopTab>('Pending production jobs');
   const [actingPauseProjectId, setActingPauseProjectId] = useState<
     string | null
   >(null);
@@ -259,6 +265,26 @@ export function TransferOrders() {
     });
     return list;
   }, [workstations, stationProjectsQueries, allTransfers]);
+
+  const designStationIds = useMemo(
+    () => new Set(workstations.filter((ws) => ws.category?.toLowerCase().includes('design')).map((ws) => ws.id)),
+    [workstations]
+  );
+
+  const pendingDesignJobs = useMemo(
+    () => pendingJobs.filter((e) => designStationIds.has(e.stationId)),
+    [pendingJobs, designStationIds]
+  );
+  const pendingProductionJobs = useMemo(
+    () => pendingJobs.filter((e) => !designStationIds.has(e.stationId)),
+    [pendingJobs, designStationIds]
+  );
+
+  const pendingJobsForTab = useMemo(() => {
+    if (desktopTab === 'Pending design jobs') return pendingDesignJobs;
+    if (desktopTab === 'Pending production jobs') return pendingProductionJobs;
+    return [];
+  }, [desktopTab, pendingDesignJobs, pendingProductionJobs]);
 
   const isLoadingPendingJobs =
     stationProjectsQueries.some((q) => q.isLoading) ||
@@ -481,13 +507,15 @@ export function TransferOrders() {
           const count =
             tab === 'Pending transfers'
               ? pendingApprovalOrders.length
-              : tab === 'Pending jobs'
-                ? pendingJobs.length
-                : tab === 'Paused projects'
-                  ? pausedProjects.length
-                  : tab === 'Pending designs'
-                    ? pendingDesignReviews.length
-                    : 0;
+              : tab === 'Pending design jobs'
+                ? pendingDesignJobs.length
+                : tab === 'Pending production jobs'
+                  ? pendingProductionJobs.length
+                  : tab === 'Paused projects'
+                    ? pausedProjects.length
+                    : tab === 'Pending designs'
+                      ? pendingDesignReviews.length
+                      : 0;
           return (
             <Box
               key={tab}
@@ -529,15 +557,19 @@ export function TransferOrders() {
         </>
       )}
 
-      {desktopTab === 'Pending jobs' && (
+      {(desktopTab === 'Pending design jobs' || desktopTab === 'Pending production jobs') && (
         <>
           <Text fontSize="13px" color="#4A5565" mb={3}>
             Projects that need to be started at a station. Use the action menu (⋮) to start or receive the job at that station.
           </Text>
           {isLoadingPendingJobs ? (
             <Text fontSize="14px" color="#4A5565">Loading…</Text>
-          ) : pendingJobs.length === 0 ? (
-            <Text fontSize="14px" color="#4A5565">No pending jobs. All jobs that need to be started will appear here.</Text>
+          ) : pendingJobsForTab.length === 0 ? (
+            <Text fontSize="14px" color="#4A5565">
+              {desktopTab === 'Pending design jobs'
+                ? 'No pending design jobs.'
+                : 'No pending production jobs.'}
+            </Text>
           ) : (
             <Box borderWidth="1px" borderRadius="8px" borderColor="#E2E8F0" overflow="hidden">
               <Flex
@@ -551,9 +583,10 @@ export function TransferOrders() {
               >
                 <Box flex="1">Project</Box>
                 <Box flex="1">Station</Box>
+                <Box flex="1">Assigned to</Box>
                 <Box w="80px" textAlign="right">Action</Box>
               </Flex>
-              {pendingJobs.map((entry) => {
+              {pendingJobsForTab.map((entry) => {
                 const rowKey = `${entry.project.id}-${entry.stationId}`;
                 const menuOpen = pendingJobMenuKey === rowKey;
                 const toggleMenu = (e: React.MouseEvent) => {
@@ -582,6 +615,11 @@ export function TransferOrders() {
                     </Box>
                     <Box flex="1">
                       <Text fontSize="14px" color="#111723">{entry.station.name}</Text>
+                    </Box>
+                    <Box flex="1">
+                      <Text fontSize="14px" color="#4A5565">
+                        {entry.project.workstations.find((ws) => ws.id === entry.stationId)?.assignedTo?.join(', ') ?? '—'}
+                      </Text>
                     </Box>
                     <Box w="80px" textAlign="right" position="relative" display="inline-block">
                       <Box

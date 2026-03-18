@@ -289,6 +289,7 @@ export const IncomingBox = ({
                 placeholder="Why should this project be paused?"
                 fontSize="13px"
                 borderColor="#E2E8F0"
+                color="#111723"
                 rows={3}
                 mb={3}
               />

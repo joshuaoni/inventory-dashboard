@@ -69,8 +69,6 @@ export interface CreateProjectRequest {
   projectTag?: 'PROTOTYPE' | 'MASS_PRODUCTION';
   /** Components: UV Print/Sticker, Nameplate, Box, Carton, Acrylic */
   components?: ProjectComponentOption[];
-  /** Category ObjectIds */
-  categories?: string[];
   stations?: Array<{
     station: string;
     index: number;
@@ -191,7 +189,6 @@ export interface UpdateProjectRequest {
   clientName?: string;
   clientDetails?: string;
   quantity?: number;
-  categories?: string[];
   stations?: Array<{
     station: string;
     index: number;
