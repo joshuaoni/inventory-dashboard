@@ -22,6 +22,8 @@ interface SelectDateProps {
   ) => void;
   projectStartDate: string;
   projectEndDate: string;
+  /** When true, only show timeline (start/due dates). Same layout as create project, no staff section. */
+  timelineOnly?: boolean;
 }
 
 export const SelectDate = ({
@@ -32,6 +34,7 @@ export const SelectDate = ({
   onWorkstationDatesChange,
   projectStartDate,
   projectEndDate,
+  timelineOnly = false,
 }: SelectDateProps) => {
   const [open, setOpen] = useState<Record<string, boolean>>({});
 
@@ -39,10 +42,10 @@ export const SelectDate = ({
   const token = useAuthStore((s) => s.token);
 
   useEffect(() => {
-    if (token && personnels.length === 0) {
+    if (!timelineOnly && token && personnels.length === 0) {
       void fetchPersonnels(token);
     }
-  }, [fetchPersonnels, token, personnels.length]);
+  }, [timelineOnly, fetchPersonnels, token, personnels.length]);
 
   /** Staff already assigned to this workstation in Personnel page. */
   const getPersonnelOptionsForWorkstation = (workstationName: string) =>
@@ -99,7 +102,7 @@ export const SelectDate = ({
               <Flex gap={4} flexWrap="wrap" mb={4}>
                 <Box flex="1" minW="140px">
                   <Text fontSize="12px" color="#2C3747" mb={1}>
-                    Select Start Date
+                    Start Date
                   </Text>
                   <Meta4ERPInputField
                     type="date"
@@ -119,7 +122,7 @@ export const SelectDate = ({
                 </Box>
                 <Box flex="1" minW="140px">
                   <Text fontSize="12px" color="#2C3747" mb={1}>
-                    Select End Date
+                    Due Date
                   </Text>
                   <Meta4ERPInputField
                     type="date"
@@ -147,29 +150,31 @@ export const SelectDate = ({
                 </Box>
               </Flex>
 
-              <Box mt={4}>
-                <Meta4ERPSelect
-                  label="Assigned Staff"
-                  placeholder="Select one"
-                  options={getPersonnelOptionsForWorkstation(ws.name)}
-                  value={assignedStaff[ws.id] ?? ''}
-                  onChange={(v) =>
-                    onAssignedStaffChange({
-                      ...assignedStaff,
-                      [ws.id]: Array.isArray(v) ? String(v[0] ?? '') : String(v ?? ''),
-                    })
-                  }
-                />
-                {getPersonnelOptionsForWorkstation(ws.name).length === 0 ? (
-                  <Text fontSize="11px" color="orange.600" mt={1}>
-                    No staff assigned to this workstation yet. Assign staff in Personnel first.
-                  </Text>
-                ) : (
-                  <Text fontSize="11px" color="#718096" mt={1}>
-                    Only staff assigned to this workstation (in Personnel) are shown.
-                  </Text>
-                )}
-              </Box>
+              {!timelineOnly && (
+                <Box mt={4}>
+                  <Meta4ERPSelect
+                    label="Assigned Staff"
+                    placeholder="Select one"
+                    options={getPersonnelOptionsForWorkstation(ws.name)}
+                    value={assignedStaff[ws.id] ?? ''}
+                    onChange={(v) =>
+                      onAssignedStaffChange({
+                        ...assignedStaff,
+                        [ws.id]: Array.isArray(v) ? String(v[0] ?? '') : String(v ?? ''),
+                      })
+                    }
+                  />
+                  {getPersonnelOptionsForWorkstation(ws.name).length === 0 ? (
+                    <Text fontSize="11px" color="orange.600" mt={1}>
+                      No staff assigned to this workstation yet. Assign staff in Personnel first.
+                    </Text>
+                  ) : (
+                    <Text fontSize="11px" color="#718096" mt={1}>
+                      Only staff assigned to this workstation (in Personnel) are shown.
+                    </Text>
+                  )}
+                </Box>
+              )}
             </Box>
           )}
         </Box>

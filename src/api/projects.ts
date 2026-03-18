@@ -1,4 +1,4 @@
-import { API_BASE_URL, API_TOKEN } from './config';
+import { API_BASE_URL, API_TOKEN, STAGING_API_BASE_URL } from './config';
 
 export interface ProjectApiResponse {
   _id: string;
@@ -27,7 +27,12 @@ export interface ProjectApiResponse {
     station: string | { _id: string; name: string };
     index: number;
     quantity?: number; // Quantity at this station (calculated from transfers)
-    assignedTo?: Array<{ _id: string; firstName?: string; lastName?: string; email?: string }>;
+    assignedTo?: Array<{
+      _id: string;
+      firstName?: string;
+      lastName?: string;
+      email?: string;
+    }>;
     dueDate?: string; // ISO date (workstation end date)
     startDate?: string;
     estimatedDays?: number;
@@ -35,12 +40,22 @@ export interface ProjectApiResponse {
   processes?: string[];
   startDate?: string;
   deadline?: string;
-  status?: 'Active' | 'In Progress' | 'Completed' | 'On Hold' | 'Delivered' | 'Archived';
+  status?:
+    | 'Active'
+    | 'In Progress'
+    | 'Completed'
+    | 'On Hold'
+    | 'Delivered'
+    | 'Archived';
   createdAt?: string;
   updatedAt?: string;
   createdBy?: string | { _id: string; firstName?: string; lastName?: string };
+  /** True when project is design-only and has been marked production ready (awaiting production workstation assignment). */
+  productionRequired?: boolean;
   pauseRequest?: {
-    requestedBy: { _id: string; firstName?: string; lastName?: string; email?: string } | string;
+    requestedBy:
+      | { _id: string; firstName?: string; lastName?: string; email?: string }
+      | string;
     requestedAt: string;
     stationId?: { _id: string; name?: string } | string;
     reason?: string;
@@ -490,17 +505,29 @@ export async function archiveProject(
   return response.json();
 }
 
+/** Station entry for add-production-stations (optional start/due dates per station). */
+export interface AddProductionStationEntry {
+  station: string;
+  index: number;
+  startDate?: string;
+  dueDate?: string;
+}
+
 /** Add production workstations to a design project (Ready for production). PATCH add-production-stations. */
 export async function addProductionStationsToProject(
   projectId: string,
-  stationIds: string[],
+  stationIdsOrEntries: string[] | AddProductionStationEntry[],
   token?: string
 ): Promise<UpdateProjectResponse> {
   const headers: HeadersInit = { 'Content-Type': 'application/json' };
   const authToken = token || API_TOKEN;
   if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
 
-  const stations = stationIds.map((id, index) => ({ station: id, index }));
+  const stations: AddProductionStationEntry[] = stationIdsOrEntries.length === 0
+    ? []
+    : typeof stationIdsOrEntries[0] === 'string'
+      ? (stationIdsOrEntries as string[]).map((id, index) => ({ station: id, index }))
+      : (stationIdsOrEntries as AddProductionStationEntry[]);
 
   const response = await fetch(
     `${API_BASE_URL}/api/projects/${projectId}/add-production-stations`,
@@ -515,6 +542,37 @@ export async function addProductionStationsToProject(
     const errorData = await response.json().catch(() => ({}));
     throw new Error(
       errorData.message || 'Failed to add production stations to project'
+    );
+  }
+  return response.json();
+}
+
+/**
+ * Mark a design project as production ready (sets productionRequired flag without adding stations).
+ * Backend endpoint: PATCH /api/projects/:id/mark-production-ready
+ */
+export async function markProjectProductionReady(
+  projectId: string,
+  token?: string
+): Promise<UpdateProjectResponse> {
+  const headers: HeadersInit = { 'Content-Type': 'application/json' };
+  const authToken = token || API_TOKEN;
+  if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+
+  const response = await fetch(
+    `${STAGING_API_BASE_URL}/api/projects/${projectId}/mark-production-ready`,
+    {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify({}),
+    }
+  );
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(
+      (errorData as { message?: string }).message ||
+        'Failed to mark project as production ready'
     );
   }
   return response.json();

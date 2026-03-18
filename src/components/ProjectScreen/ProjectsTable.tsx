@@ -28,14 +28,19 @@ import {
   deliverProject,
   archiveProject,
   addProductionStationsToProject,
+  markProjectProductionReady,
   updateProject,
 } from '../../api/projects';
 import { useWorkstationStore } from '../../store/workstationStore';
+import { formatDate } from '../../utils/dateFormat';
+import { SelectDate } from '../NewProjectPopup/SelectDate';
 
 interface ProjectsTableProps {
   data: Project[];
   /** When true, design projects show "Mark as production ready" in the action menu. */
   showReadyForProduction?: boolean;
+  /** When true, show only "Move to production" (Production ready tab – already marked ready). */
+  showAddProductionWorkstationsOnly?: boolean;
   /** When set with showOnlyProductionWorkstations, workstations column shows only production (non-design) stations. */
   designStationIds?: Set<string>;
   /** When true and designStationIds is set, filter displayed workstations to production only (e.g. on Production tab). */
@@ -212,16 +217,18 @@ const getColumns = (
     },
     {
       key: 'dateStarted',
-      label: 'Start date',
+      label: 'Start Date',
       render: (item) => (
         <Text color="#111723" fontSize="sm">
-          {item.dateStarted ?? item.createdDate ?? '—'}
+          {item.rawStartDate || item.dateStarted || item.rawCreatedAt || item.createdDate
+            ? formatDate(item.rawStartDate || item.dateStarted || item.rawCreatedAt || item.createdDate)
+            : '—'}
         </Text>
       ),
     },
     {
       key: 'deadline',
-      label: 'Due date',
+      label: 'Due Date',
       render: (item) => {
         const isOverdue =
           item.rawDeadline && new Date(item.rawDeadline) < new Date();
@@ -257,7 +264,7 @@ const getColumns = (
   return columns;
 };
 
-// Action menu for project rows – Pause / Resume / Archive / Mark as production ready
+// Action menu for project rows – Pause / Resume / Archive / Mark as production ready / Move to production
 const ProjectsActionMenu = ({
   project,
   canPause,
@@ -270,6 +277,7 @@ const ProjectsActionMenu = ({
   // onDeliver: _onDeliver,
   onArchive,
   onReadyForProduction,
+  onAddProductionWorkstations,
 }: {
   project: Project;
   canPause: boolean;
@@ -282,6 +290,8 @@ const ProjectsActionMenu = ({
   onDeliver?: (project: Project) => void;
   onArchive?: (project: Project) => void;
   onReadyForProduction?: (project: Project) => void;
+  /** Opens modal to move project to production (quantity + station selection). */
+  onAddProductionWorkstations?: (project: Project) => void;
 }) => {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
@@ -328,12 +338,16 @@ const ProjectsActionMenu = ({
   const showReadyForProduction = Boolean(
     isDesignProject && onReadyForProduction
   );
+  const showAddProductionWorkstations = Boolean(
+    isDesignProject && onAddProductionWorkstations
+  );
   if (
     !showPause &&
     !showResume &&
     !showDeliver &&
     !showArchive &&
-    !showReadyForProduction
+    !showReadyForProduction &&
+    !showAddProductionWorkstations
   )
     return null;
 
@@ -408,6 +422,23 @@ const ProjectsActionMenu = ({
                 </Text>
               </Box>
             )}
+            {showAddProductionWorkstations && (
+              <Box
+                px={3}
+                py={2}
+                cursor="pointer"
+                _hover={{ bg: '#E8F5E9' }}
+                onClick={(e: React.MouseEvent) => {
+                  e.stopPropagation();
+                  setOpen(false);
+                  onAddProductionWorkstations?.(project);
+                }}
+              >
+                <Text fontSize="13px" color="#2E7D32">
+                  Move to production
+                </Text>
+              </Box>
+            )}
             {showArchive && (
               <Box
                 px={3}
@@ -432,7 +463,7 @@ const ProjectsActionMenu = ({
   );
 };
 
-// Modal: select production workstations to add to a design project (backend: PATCH add-production-stations)
+// Modal: select production workstations then assign timeline (backend: PATCH add-production-stations)
 const ReadyForProductionModal = ({
   project,
   designStationIds,
@@ -444,48 +475,92 @@ const ReadyForProductionModal = ({
   onClose: () => void;
   onSuccess: () => void;
 }) => {
+  const [step, setStep] = useState(0);
   const [selected, setSelected] = useState<Record<string, boolean>>({});
   const [quantityInput, setQuantityInput] = useState(
     project.quantity != null && project.quantity > 0
       ? String(project.quantity)
       : ''
   );
+  const [workstationDates, setWorkstationDates] = useState<
+    Record<string, { startDate: string; endDate: string }>
+  >({});
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const token = useAuthStore((s) => s.token);
   const { workstations, fetchWorkstations } = useWorkstationStore();
   const { fetchProjects, openSuccessPopup } = useProjectStore();
 
-  // Always require quantity when moving to production (design projects don't have quantity yet).
   const productionWorkstations = useMemo(
     () => workstations.filter((ws) => !designStationIds.has(ws.id)),
     [workstations, designStationIds]
   );
 
+  const selectedWorkstations = useMemo(
+    () =>
+      productionWorkstations
+        .filter((ws) => selected[ws.id])
+        .map((ws) => ({ id: ws.id, name: ws.name })),
+    [productionWorkstations, selected]
+  );
+
+  const projectStartDate = project.rawStartDate?.slice(0, 10) ?? '';
+  const projectEndDate = project.rawDeadline?.slice(0, 10) ?? project.deadline ?? '';
+
+  const timelineValid = useMemo(() => {
+    return selectedWorkstations.every((ws) => {
+      const d = workstationDates[ws.id];
+      if (!d?.startDate && !d?.endDate) return true;
+      if (!d.startDate || !d.endDate) return true;
+      if (d.endDate < d.startDate) return false;
+      if (projectStartDate && d.startDate < projectStartDate) return false;
+      if (projectEndDate && d.endDate > projectEndDate) return false;
+      return true;
+    });
+  }, [selectedWorkstations, workstationDates, projectStartDate, projectEndDate]);
+
   useEffect(() => {
     if (token && workstations.length === 0) fetchWorkstations(token);
   }, [token, workstations.length, fetchWorkstations]);
 
-  const handleSubmit = async () => {
-    const selectedIds = productionWorkstations
-      .filter((ws) => selected[ws.id])
-      .map((ws) => ws.id);
+  const handleNext = () => {
+    const selectedIds = selectedWorkstations.map((ws) => ws.id);
     if (selectedIds.length === 0) {
       setError('Select at least one production workstation.');
       return;
     }
     const qty = quantityInput.trim() ? parseInt(quantityInput.trim(), 10) : NaN;
     if (!Number.isInteger(qty) || qty <= 0) {
-      setError('Enter a valid quantity before adding production workstations.');
+      setError('Enter a valid quantity before moving to production.');
+      return;
+    }
+    setError('');
+    setStep(1);
+  };
+
+  const handleSubmit = async () => {
+    if (!timelineValid) return;
+    const qty = quantityInput.trim() ? parseInt(quantityInput.trim(), 10) : NaN;
+    if (!Number.isInteger(qty) || qty <= 0) {
+      setError('Enter a valid quantity.');
       return;
     }
     setLoading(true);
     setError('');
     try {
       await updateProject(project.id, { quantity: qty }, token ?? undefined);
+      const stationEntries = selectedWorkstations.map((ws, index) => {
+        const d = workstationDates[ws.id];
+        return {
+          station: ws.id,
+          index,
+          ...(d?.startDate ? { startDate: d.startDate } : {}),
+          ...(d?.endDate ? { dueDate: d.endDate } : {}),
+        };
+      });
       await addProductionStationsToProject(
         project.id,
-        selectedIds,
+        stationEntries,
         token ?? undefined
       );
       await fetchProjects(token ?? undefined);
@@ -494,7 +569,7 @@ const ReadyForProductionModal = ({
       onClose();
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : 'Failed to add production stations'
+        err instanceof Error ? err.message : 'Failed to move to production'
       );
     } finally {
       setLoading(false);
@@ -531,79 +606,192 @@ const ReadyForProductionModal = ({
           my="auto"
         >
           <Text fontSize="16px" fontWeight={600} color="#111723" mb={1}>
-            Mark as production ready
+            Move to production
           </Text>
-          <Text fontSize="13px" color="#4A5565" mb={4}>
-            Add production workstations to <strong>{project.name}</strong>. The
-            project will appear under the Production tab. Enter quantity, then
-            select workstations.
-          </Text>
-          <Box mb={4}>
-            <Text fontSize="13px" fontWeight={500} color="#111723" mb={2}>
-              Quantity (required for production)
-            </Text>
-            <Meta4ERPInputField
-              type="number"
-              value={quantityInput}
-              onChange={(e) => setQuantityInput(e.target.value)}
-              placeholder="Enter quantity"
-            />
-          </Box>
-          <Text fontSize="13px" fontWeight={500} color="#111723" mb={2}>
-            Select production workstations
-          </Text>
-          <Box
-            display="grid"
-            gridTemplateColumns="repeat(2, 1fr)"
-            gap={2}
-            mb={4}
-          >
-            {productionWorkstations.map((ws) => (
-              <Checkbox.Root
-                key={ws.id}
-                checked={selected[ws.id] ?? false}
-                onCheckedChange={(e) =>
-                  setSelected((prev) => ({
-                    ...prev,
-                    [ws.id]: e.checked === true,
-                  }))
-                }
+
+          {step === 0 && (
+            <>
+              <Text fontSize="13px" color="#4A5565" mb={4}>
+                Move <strong>{project.name}</strong> to production. Enter quantity, then select workstations.
+              </Text>
+              <Box mb={4}>
+                <Text fontSize="13px" fontWeight={500} color="#111723" mb={2}>
+                  Quantity (required for production)
+                </Text>
+                <Meta4ERPInputField
+                  type="number"
+                  value={quantityInput}
+                  onChange={(e) => setQuantityInput(e.target.value)}
+                  placeholder="Enter quantity"
+                />
+              </Box>
+              <Text fontSize="13px" fontWeight={500} color="#111723" mb={2}>
+                Select production workstations
+              </Text>
+              <Box
+                display="grid"
+                gridTemplateColumns="repeat(2, 1fr)"
+                gap={2}
+                mb={4}
               >
-                <Checkbox.HiddenInput />
-                <Checkbox.Control borderRadius="4px" />
-                <Checkbox.Label fontSize="13px" color="#111723">
-                  {ws.name}
-                </Checkbox.Label>
-              </Checkbox.Root>
-            ))}
-          </Box>
-          {productionWorkstations.length === 0 && (
-            <Text fontSize="13px" color="#4A5565" mb={4}>
-              No production workstations found. Ensure workstations are loaded.
-            </Text>
+                {productionWorkstations.map((ws) => (
+                  <Checkbox.Root
+                    key={ws.id}
+                    checked={selected[ws.id] ?? false}
+                    onCheckedChange={(e) =>
+                      setSelected((prev) => ({
+                        ...prev,
+                        [ws.id]: e.checked === true,
+                      }))
+                    }
+                  >
+                    <Checkbox.HiddenInput />
+                    <Checkbox.Control borderRadius="4px" />
+                    <Checkbox.Label fontSize="13px" color="#111723">
+                      {ws.name}
+                    </Checkbox.Label>
+                  </Checkbox.Root>
+                ))}
+              </Box>
+              {productionWorkstations.length === 0 && (
+                <Text fontSize="13px" color="#4A5565" mb={4}>
+                  No production workstations found. Ensure workstations are loaded.
+                </Text>
+              )}
+            </>
           )}
+
+          {step === 1 && (
+            <SelectDate
+              selectedWorkstations={selectedWorkstations}
+              assignedStaff={{}}
+              onAssignedStaffChange={() => {}}
+              workstationDates={workstationDates}
+              onWorkstationDatesChange={setWorkstationDates}
+              projectStartDate={projectStartDate}
+              projectEndDate={projectEndDate}
+              timelineOnly
+            />
+          )}
+
           {error && (
             <Text fontSize="12px" color="red.500" mb={3}>
               {error}
             </Text>
           )}
+          <Flex gap={2} justifyContent="flex-end" mt={4}>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={step === 0 ? onClose : () => setStep(0)}
+              disabled={loading}
+            >
+              {step === 0 ? 'Cancel' : 'Back'}
+            </Button>
+            {step === 0 ? (
+              <Meta4ERPButton
+                width="auto"
+                py="8px"
+                onClick={handleNext}
+                disabled={productionWorkstations.length === 0}
+              >
+                Next
+              </Meta4ERPButton>
+            ) : (
+              <Meta4ERPButton
+                width="auto"
+                py="8px"
+                onClick={handleSubmit}
+                disabled={loading || !timelineValid}
+              >
+                {loading ? 'Updating…' : 'Move to production'}
+              </Meta4ERPButton>
+            )}
+          </Flex>
+        </Box>
+      </Box>
+    </Portal>
+  );
+};
+
+// Confirmation modal before deleting project(s)
+const DeleteProjectConfirmModal = ({
+  ids,
+  projects,
+  onClose,
+  onConfirm,
+  isDeleting,
+}: {
+  ids: string[];
+  projects: Project[];
+  onClose: () => void;
+  onConfirm: () => void;
+  isDeleting: boolean;
+}) => {
+  const count = ids.length;
+  const names = ids
+    .map((id) => projects.find((p) => p.id === id)?.name)
+    .filter(Boolean) as string[];
+  const summary =
+    count === 0
+      ? ''
+      : count === 1
+        ? names[0] || 'this project'
+        : `${count} projects`;
+
+  return (
+    <Portal>
+      <Box
+        position="fixed"
+        top={0}
+        left={0}
+        right={0}
+        bottom={0}
+        bg="rgba(0,0,0,0.35)"
+        zIndex={10000}
+        display="flex"
+        alignItems="center"
+        justifyContent="center"
+        p={4}
+        overflowY="auto"
+        onClick={onClose}
+      >
+        <Box
+          bg="white"
+          borderRadius="12px"
+          p={6}
+          maxW={{ base: 'calc(100vw - 32px)', sm: '440px' }}
+          w="100%"
+          boxShadow="0 8px 30px rgba(0,0,0,0.15)"
+          onClick={(e: React.MouseEvent) => e.stopPropagation()}
+          my="auto"
+        >
+          <Text fontSize="16px" fontWeight={600} color="#111723" mb={1}>
+            Delete {count === 1 ? 'project' : 'projects'}?
+          </Text>
+          <Text fontSize="13px" color="#4A5565" mb={4}>
+            This action cannot be undone. You are about to permanently delete{' '}
+            <strong>{summary}</strong>. All related data will be removed.
+          </Text>
           <Flex gap={2} justifyContent="flex-end">
             <Button
               variant="ghost"
               size="sm"
               onClick={onClose}
-              disabled={loading}
+              disabled={isDeleting}
             >
               Cancel
             </Button>
-            <Meta4ERPButton
-              width="auto"
-              py="8px"
-              onClick={handleSubmit}
-              disabled={loading || productionWorkstations.length === 0}
+            <Button
+              size="sm"
+              bg="#EF4444"
+              color="white"
+              _hover={{ bg: '#DC2626' }}
+              onClick={onConfirm}
+              disabled={isDeleting}
             >
-              {loading ? 'Updating…' : 'Add and mark ready'}
-            </Meta4ERPButton>
+              {isDeleting ? 'Deleting…' : `Delete ${count === 1 ? 'project' : 'projects'}`}
+            </Button>
           </Flex>
         </Box>
       </Box>
@@ -733,6 +921,7 @@ const PauseProjectModal = ({
 export const ProjectsTable = ({
   data,
   showReadyForProduction = false,
+  showAddProductionWorkstationsOnly = false,
   designStationIds: designStationIdsProp,
   showOnlyProductionWorkstations = false,
   hideQuantityColumn = false,
@@ -764,23 +953,25 @@ export const ProjectsTable = ({
   const [pauseTarget, setPauseTarget] = useState<Project | null>(null);
   const [readyForProductionTarget, setReadyForProductionTarget] =
     useState<Project | null>(null);
+  const [deleteConfirmIds, setDeleteConfirmIds] = useState<string[] | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
   const [isMobile] = useMediaQuery(['(max-width: 768px)']);
 
   const designStationIds = useMemo(() => {
     if (designStationIdsProp) return designStationIdsProp;
-    if (!showReadyForProduction) return new Set<string>();
+    if (!showReadyForProduction && !showAddProductionWorkstationsOnly) return new Set<string>();
     return new Set(
       workstations
         .filter((ws) => ws.category?.toLowerCase().includes('design'))
         .map((ws) => ws.id)
     );
-  }, [designStationIdsProp, showReadyForProduction, workstations]);
+  }, [designStationIdsProp, showReadyForProduction, showAddProductionWorkstationsOnly, workstations]);
 
   useEffect(() => {
-    if (showReadyForProduction && token && workstations.length === 0) {
+    if ((showReadyForProduction || showAddProductionWorkstationsOnly) && token && workstations.length === 0) {
       fetchWorkstations(token);
     }
-  }, [showReadyForProduction, token, workstations.length, fetchWorkstations]);
+  }, [showReadyForProduction, showAddProductionWorkstationsOnly, token, workstations.length, fetchWorkstations]);
 
   const selectedProject =
     selectedIds.length === 1
@@ -849,20 +1040,37 @@ export const ProjectsTable = ({
     }
   };
 
+  const handleMarkProductionReady = async (p: Project) => {
+    if (!token) return;
+    try {
+      await markProjectProductionReady(p.id, token);
+      openSuccessPopup('Project marked as production ready.');
+      queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
+      queryClient.invalidateQueries({ queryKey: ['projects-all'] });
+      await fetchProjects(token);
+      setSelectedIds([]);
+    } catch (err) {
+      openSuccessPopup(
+        'Error',
+        err instanceof Error ? err.message : 'Failed to mark as production ready'
+      );
+    }
+  };
+
   const handleSelectionChange = (selectedIds: string[]) => {
     setSelectedIds(selectedIds);
   };
 
   const tableActions: TableAction<Project>[] =
-    canPause || isAdminOrManager || showReadyForProduction
+    canPause || isAdminOrManager || showReadyForProduction || showAddProductionWorkstationsOnly
       ? [
           {
             tooltip: 'Actions',
             render: (item) => {
               const isDesignProject =
-                showReadyForProduction &&
-                item.workstations.length > 0 &&
-                item.workstations.every((ws) => designStationIds.has(ws.id));
+                (showReadyForProduction || showAddProductionWorkstationsOnly) &&
+                (item.workstations.length === 0 ||
+                  item.workstations.every((ws) => designStationIds.has(ws.id)));
               return (
                 <ProjectsActionMenu
                   project={item}
@@ -875,7 +1083,8 @@ export const ProjectsTable = ({
                   onResume={handleResumeProject}
                   onDeliver={handleDeliverProject}
                   onArchive={handleArchiveProject}
-                  onReadyForProduction={setReadyForProductionTarget}
+                  onReadyForProduction={showAddProductionWorkstationsOnly ? undefined : handleMarkProductionReady}
+                  onAddProductionWorkstations={showAddProductionWorkstationsOnly ? setReadyForProductionTarget : undefined}
                 />
               );
             },
@@ -974,10 +1183,7 @@ export const ProjectsTable = ({
                   py="8px"
                   bg="#EF4444"
                   _hover={{ bg: '#DC2626' }}
-                  onClick={async () => {
-                    await deleteProjects(selectedIds, token || undefined);
-                    setSelectedIds([]);
-                  }}
+                  onClick={() => setDeleteConfirmIds(selectedIds)}
                 >
                   Delete {selectedIds.length > 1 ? 'all' : 'project'}
                 </Meta4ERPButton>
@@ -1234,7 +1440,7 @@ export const ProjectsTable = ({
               />
               <Box>
                 <Text fontSize="12px" fontWeight={500} color="#4A5565" mb={1}>
-                  Start date
+                  Start Date
                 </Text>
                 <Input
                   type="date"
@@ -1247,7 +1453,7 @@ export const ProjectsTable = ({
               </Box>
               <Box>
                 <Text fontSize="12px" fontWeight={500} color="#4A5565" mb={1}>
-                  Deadline
+                  Due Date
                 </Text>
                 <Input
                   type="date"
@@ -1307,6 +1513,30 @@ export const ProjectsTable = ({
             fetchProjects(token ?? undefined);
             setReadyForProductionTarget(null);
           }}
+        />
+      )}
+
+      {deleteConfirmIds != null && deleteConfirmIds.length > 0 && (
+        <DeleteProjectConfirmModal
+          ids={deleteConfirmIds}
+          projects={data}
+          onClose={() => setDeleteConfirmIds(null)}
+          onConfirm={async () => {
+            setIsDeleting(true);
+            try {
+              await deleteProjects(deleteConfirmIds, token || undefined);
+              setSelectedIds([]);
+              setDeleteConfirmIds(null);
+              queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
+              queryClient.invalidateQueries({ queryKey: ['projects-all'] });
+              fetchProjects(token ?? undefined);
+            } catch {
+              setDeleteConfirmIds(null);
+            } finally {
+              setIsDeleting(false);
+            }
+          }}
+          isDeleting={isDeleting}
         />
       )}
     </Box>

@@ -125,9 +125,9 @@ export const ProjectDetailsForm = ({
       </Box>
 
       <Box mt={4}>
-        <Text color="#111723" mb={2}>Tag</Text>
+        <Text color="#111723" mb={2}>Project Tag</Text>
         <Meta4ERPSelect
-          placeholder="Select tag"
+          placeholder="Select Project Tag"
           options={PROJECT_TAG_OPTIONS}
           value={projectTag}
           onChange={(v) => onProjectTagChange(typeof v === 'string' ? v : v?.[0] ?? '')}
@@ -135,7 +135,7 @@ export const ProjectDetailsForm = ({
       </Box>
 
       <Box mt={4}>
-        <Text color="#111723" mb={2}>Components (optional)</Text>
+        <Text color="#111723" mb={2}>Project Components (optional)</Text>
         <Meta4ERPSelect
           placeholder="Select components"
           options={COMPONENT_OPTIONS}
@@ -147,7 +147,7 @@ export const ProjectDetailsForm = ({
 
       <Flex mt={4} gap={4}>
         <Box flex={1}>
-          <Text color="#111723">Select Start Date</Text>
+          <Text color="#111723">Start Date</Text>
           <Meta4ERPInputField
             type="date"
             value={startDate}
@@ -157,7 +157,7 @@ export const ProjectDetailsForm = ({
         </Box>
 
         <Box flex={1}>
-          <Text color="#111723">Select End Date</Text>
+          <Text color="#111723">Due Date</Text>
           <Meta4ERPInputField
             type="date"
             value={endDate}
