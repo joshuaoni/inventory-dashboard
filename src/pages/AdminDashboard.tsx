@@ -725,9 +725,7 @@ const ActivityLogRow = ({
 
 const OverdueProjectRow = ({ project }: { project: ProjectApiResponse }) => {
   const navigate = useNavigate();
-  const dueDisplay = project.deadline
-    ? formatDateOnly(project.deadline)
-    : '—';
+  const dueDisplay = project.deadline ? formatDateOnly(project.deadline) : '—';
   return (
     <Flex
       justifyContent="space-between"
