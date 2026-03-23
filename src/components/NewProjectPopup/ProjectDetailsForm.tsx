@@ -151,7 +151,6 @@ export const ProjectDetailsForm = ({
           <Meta4ERPInputField
             type="date"
             value={startDate}
-            min={new Date().toISOString().slice(0, 10)}
             onChange={(e) => onStartDateChange(e.target.value)}
           />
         </Box>
