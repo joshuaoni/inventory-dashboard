@@ -32,7 +32,7 @@ import {
   Cell,
 } from 'recharts';
 import { LoadingScreen } from '../components/LoadingScreen';
-import { formatDateTimeShort } from '../utils/dateFormat';
+import { formatDateOnly } from '../utils/dateFormat';
 
 const STATUS_COLORS: Record<string, string> = {
   Pending: '#E8A838',
@@ -725,9 +725,7 @@ const ActivityLogRow = ({
 
 const OverdueProjectRow = ({ project }: { project: ProjectApiResponse }) => {
   const navigate = useNavigate();
-  const dueDisplay = project.deadline
-    ? formatDateTimeShort(project.deadline)
-    : '—';
+  const dueDisplay = project.deadline ? formatDateOnly(project.deadline) : '—';
   return (
     <Flex
       justifyContent="space-between"

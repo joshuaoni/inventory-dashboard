@@ -11,6 +11,7 @@ import { useWorkstationStore } from '../../store/workstationStore';
 import { usePersonnelStore } from '../../store/personnelStore';
 import { assignStaffToStation } from '../../api/workstations';
 import type { ProjectComponentOption } from '../../api/projects';
+import type { CreateProjectDraft } from '../../store/projectStore';
 
 const STEPS = [
   { label: 'Project details' },
@@ -22,28 +23,79 @@ interface CreateProjectPopupProps {
   onClose: () => void;
 }
 
+function getDraftFromState(state: {
+  currentStep: number;
+  projectType: string;
+  startPoint: string;
+  projectName: string;
+  description: string;
+  quantity: string;
+  startDate: string;
+  endDate: string;
+  selectedDesign: Record<string, boolean>;
+  selectedProduction: Record<string, boolean>;
+  assignedStaff: Record<string, string>;
+  workstationDates: Record<string, { startDate: string; endDate: string }>;
+  projectTag: string;
+  selectedComponents: ProjectComponentOption[];
+  attemptedStep: number | null;
+}): CreateProjectDraft {
+  return {
+    currentStep: state.currentStep,
+    projectType: state.projectType,
+    startPoint: state.startPoint,
+    projectName: state.projectName,
+    description: state.description,
+    quantity: state.quantity,
+    startDate: state.startDate,
+    endDate: state.endDate,
+    selectedDesign: { ...state.selectedDesign },
+    selectedProduction: { ...state.selectedProduction },
+    assignedStaff: { ...state.assignedStaff },
+    workstationDates: JSON.parse(JSON.stringify(state.workstationDates)),
+    projectTag: state.projectTag,
+    selectedComponents: [...state.selectedComponents],
+    attemptedStep: state.attemptedStep,
+  };
+}
+
 export const CreateProjectPopup = ({ onClose }: CreateProjectPopupProps) => {
   const workstations = useWorkstationStore((s) => s.workstations);
-  const { createNewProject, isCreatingProject } = useProjectStore();
+  const {
+    createNewProject,
+    isCreatingProject,
+    createProjectDraft,
+    saveCreateProjectDraft,
+  } = useProjectStore();
   const { fetchPersonnels } = usePersonnelStore();
   const token = useAuthStore((s) => s.token);
-  const [currentStep, setCurrentStep] = useState(0);
-  const [projectType, setProjectType] = useState('');
-  const [startPoint, setStartPoint] = useState('');
-  const [projectName, setProjectName] = useState('');
-  const [description, setDescription] = useState('');
-  const [quantity, setQuantity] = useState('');
-  const [startDate, setStartDate] = useState('');
-  const [endDate, setEndDate] = useState('');
-  const [selectedDesign, setSelectedDesign] = useState<Record<string, boolean>>({});
-  const [selectedProduction, setSelectedProduction] = useState<Record<string, boolean>>({});
-  const [assignedStaff, setAssignedStaff] = useState<Record<string, string>>({});
+  const [currentStep, setCurrentStep] = useState(createProjectDraft?.currentStep ?? 0);
+  const [projectType, setProjectType] = useState(createProjectDraft?.projectType ?? '');
+  const [startPoint, setStartPoint] = useState(createProjectDraft?.startPoint ?? '');
+  const [projectName, setProjectName] = useState(createProjectDraft?.projectName ?? '');
+  const [description, setDescription] = useState(createProjectDraft?.description ?? '');
+  const [quantity, setQuantity] = useState(createProjectDraft?.quantity ?? '');
+  const [startDate, setStartDate] = useState(createProjectDraft?.startDate ?? '');
+  const [endDate, setEndDate] = useState(createProjectDraft?.endDate ?? '');
+  const [selectedDesign, setSelectedDesign] = useState<Record<string, boolean>>(
+    () => createProjectDraft?.selectedDesign ?? {}
+  );
+  const [selectedProduction, setSelectedProduction] = useState<Record<string, boolean>>(
+    () => createProjectDraft?.selectedProduction ?? {}
+  );
+  const [assignedStaff, setAssignedStaff] = useState<Record<string, string>>(
+    () => createProjectDraft?.assignedStaff ?? {}
+  );
   const [workstationDates, setWorkstationDates] = useState<
     Record<string, { startDate: string; endDate: string }>
-  >({});
-  const [projectTag, setProjectTag] = useState<string>('');
-  const [selectedComponents, setSelectedComponents] = useState<ProjectComponentOption[]>([]);
-  const [attemptedStep, setAttemptedStep] = useState<number | null>(null);
+  >(() => createProjectDraft?.workstationDates ?? {});
+  const [projectTag, setProjectTag] = useState<string>(createProjectDraft?.projectTag ?? '');
+  const [selectedComponents, setSelectedComponents] = useState<ProjectComponentOption[]>(
+    () => createProjectDraft?.selectedComponents ?? []
+  );
+  const [attemptedStep, setAttemptedStep] = useState<number | null>(
+    createProjectDraft?.attemptedStep ?? null
+  );
 
   // Backend: design-only projects do not require quantity; production projects do.
   const isStep1Valid =
@@ -62,9 +114,9 @@ export const CreateProjectPopup = ({ onClose }: CreateProjectPopupProps) => {
     if (!startPoint) parts.push('Project start point');
     if (!projectName.trim()) parts.push('Project name');
     if (startPoint === 'production' && !quantity.trim()) parts.push('Quantity');
-    if (!startDate) parts.push('Start date');
-    if (!endDate) parts.push('End date');
-    if (startDate && endDate && endDate < startDate) parts.push('End date must be on or after start date');
+    if (!startDate) parts.push('Start Date');
+    if (!endDate) parts.push('Due Date');
+    if (startDate && endDate && endDate < startDate) parts.push('Due Date must be on or after Start Date');
     return parts.length > 0 ? `Complete all required fields: ${parts.join(', ')}.` : null;
   }, [isStep1Valid, projectType, startPoint, projectName, quantity, startDate, endDate]);
 
@@ -151,7 +203,7 @@ export const CreateProjectPopup = ({ onClose }: CreateProjectPopupProps) => {
       const d = workstationDates[ws.id];
       if (!d?.startDate || !d?.endDate) return;
       if (d.endDate < d.startDate) {
-        dateIssues.push(`${ws.name}: end date must be on or after start date. `);
+        dateIssues.push(`${ws.name}: Due Date must be on or after Start Date. `);
         return;
       }
       if (startDate && d.startDate < startDate) {
@@ -168,6 +220,25 @@ export const CreateProjectPopup = ({ onClose }: CreateProjectPopupProps) => {
 
   const handleBackdropClick = (e: React.MouseEvent<HTMLDivElement>) => {
     if (e.target === e.currentTarget) {
+      saveCreateProjectDraft(
+        getDraftFromState({
+          currentStep,
+          projectType,
+          startPoint,
+          projectName,
+          description,
+          quantity,
+          startDate,
+          endDate,
+          selectedDesign,
+          selectedProduction,
+          assignedStaff,
+          workstationDates,
+          projectTag,
+          selectedComponents,
+          attemptedStep,
+        })
+      );
       onClose();
     }
   };
@@ -455,7 +526,7 @@ export const CreateProjectPopup = ({ onClose }: CreateProjectPopupProps) => {
               {currentStep < STEPS.length - 1
                 ? 'Next'
                 : isCreatingProject
-                  ? 'Creating...'
+                  ? 'Creating…'
                   : 'Submit'}
             </Meta4ERPButton>
           </Flex>

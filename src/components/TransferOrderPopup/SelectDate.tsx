@@ -70,7 +70,7 @@ export const SelectDate = ({ selectedWorkstations }: SelectDateProps) => {
               <Flex gap={4} flexWrap="wrap">
                 <Box flex="1" minW="140px">
                   <Text fontSize="12px" color="#2C3747" mb={1}>
-                    Select Start Date
+                    Start Date
                   </Text>
                   <Meta4ERPInputField
                     type="date"
@@ -82,7 +82,7 @@ export const SelectDate = ({ selectedWorkstations }: SelectDateProps) => {
                 </Box>
                 <Box flex="1" minW="140px">
                   <Text fontSize="12px" color="#2C3747" mb={1}>
-                    Select End Date
+                    Due Date
                   </Text>
                   <Meta4ERPInputField
                     type="date"

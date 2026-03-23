@@ -7,8 +7,9 @@ import {
   type ProjectApiResponse,
   type CreateProjectRequest,
   type UpdateProjectRequest,
+  type ProjectComponentOption,
 } from '../api/projects';
-import { formatDateTimeShort } from '../utils/dateFormat';
+import { formatDateOnly, formatDateTimeShort } from '../utils/dateFormat';
 
 export interface Workstation {
   id: string;
@@ -60,6 +61,8 @@ export interface Project {
   currentStage?: string;
   createdBy?: string; // Display name of user who created the project
   rawCreatedAt?: string; // ISO timestamp of actual creation for correct timeline ordering
+  /** True when design-only project has been marked production ready (staging endpoint); show in Production ready tab. */
+  productionRequired?: boolean;
 }
 
 // Map API response to Project format
@@ -199,7 +202,7 @@ export const mapApiProjectToProject = (apiProject: ProjectApiResponse): Project 
     workstations,
     status: determineStatus(),
     deadline: apiProject.deadline
-      ? formatDateTimeShort(apiProject.deadline)
+      ? formatDateOnly(apiProject.deadline)
       : undefined,
     rawDeadline:
       typeof apiProject.deadline === 'string' ? apiProject.deadline : undefined,
@@ -222,12 +225,33 @@ export const mapApiProjectToProject = (apiProject: ProjectApiResponse): Project 
       : undefined,
     currentStage: '1st stage of production', // Default, can be calculated based on stations
     rawCreatedAt: apiProject.createdAt,
+    productionRequired: (apiProject as { productionRequired?: boolean }).productionRequired === true,
   };
 };
+
+/** Draft state for Create Project popup; persisted when user closes popup so it restores on reopen. */
+export interface CreateProjectDraft {
+  currentStep: number;
+  projectType: string;
+  startPoint: string;
+  projectName: string;
+  description: string;
+  quantity: string;
+  startDate: string;
+  endDate: string;
+  selectedDesign: Record<string, boolean>;
+  selectedProduction: Record<string, boolean>;
+  assignedStaff: Record<string, string>;
+  workstationDates: Record<string, { startDate: string; endDate: string }>;
+  projectTag: string;
+  selectedComponents: ProjectComponentOption[];
+  attemptedStep: number | null;
+}
 
 interface ProjectStore {
   // State
   isNewProjectOpen: boolean;
+  createProjectDraft: CreateProjectDraft | null;
   isTransferOrderOpen: boolean;
   isStartJobPopupOpen: boolean;
   selectedProjectForStartJob: Project | null;
@@ -247,6 +271,8 @@ interface ProjectStore {
   // Actions
   openNewProject: () => void;
   closeNewProject: () => void;
+  saveCreateProjectDraft: (draft: CreateProjectDraft) => void;
+  clearCreateProjectDraft: () => void;
   openTransferOrder: () => void;
   closeTransferOrder: () => void;
   openStartJobPopup: (
@@ -377,6 +403,7 @@ interface ProjectStore {
 export const useProjectStore = create<ProjectStore>((set, get) => ({
   // Initial state
   isNewProjectOpen: false,
+  createProjectDraft: null,
   isTransferOrderOpen: false,
   isStartJobPopupOpen: false,
   selectedProjectForStartJob: null,
@@ -396,6 +423,9 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
   // Actions
   openNewProject: () => set({ isNewProjectOpen: true }),
   closeNewProject: () => set({ isNewProjectOpen: false }),
+  saveCreateProjectDraft: (draft: CreateProjectDraft) =>
+    set({ createProjectDraft: draft }),
+  clearCreateProjectDraft: () => set({ createProjectDraft: null }),
   openTransferOrder: () => set({ isTransferOrderOpen: true }),
   closeTransferOrder: () =>
     set({ isTransferOrderOpen: false, selectedProjectForStartJob: null }),
@@ -493,8 +523,8 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
       // Refresh projects list after successful creation
       await get().fetchProjects(token);
 
-      // Close the popup and show success
-      set({ isNewProjectOpen: false, isCreatingProject: false });
+      // Close the popup, clear draft, and show success
+      set({ isNewProjectOpen: false, isCreatingProject: false, createProjectDraft: null });
       get().openSuccessPopup(
         'Created project successfully',
         'Your project has been created and is ready for production.'

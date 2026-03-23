@@ -1,6 +1,14 @@
-import { Box, Flex, Grid, Image, Text, Spinner, Textarea, Input } from '@chakra-ui/react';
+import {
+  Box,
+  Flex,
+  Grid,
+  Image,
+  Text,
+  Spinner,
+  Textarea,
+  Input,
+} from '@chakra-ui/react';
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import reportIcon from '../../assets/icons/report.svg';
 import calendarIcon from '../../assets/icons/calendar.svg';
@@ -18,16 +26,20 @@ import {
   type EditProjectQuantitySection,
   type EditProjectQuantityValues,
 } from '../NewProjectPopup/EditProjectQuantityPopup';
-import { fetchProjectById, resumeProject, updateProject } from '../../api/projects';
+import {
+  fetchProjectById,
+  resumeProject,
+  updateProject,
+} from '../../api/projects';
 import { mapApiProjectToProject } from '../../store/projectStore';
 import { useAuthStore } from '../../store/authStore';
+import { formatDate } from '../../utils/dateFormat';
 
 interface ProjectOverviewProps {
   projectId?: string;
 }
 
 export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
-  const navigate = useNavigate();
   const token = useAuthStore((s) => s.token);
   const currentUser = useAuthStore((s) => s.currentUserProfile);
   const { getProjectById, fetchProjects, openSuccessPopup } = useProjectStore();
@@ -38,13 +50,16 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
   const [isResuming, setIsResuming] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const isAdminOrManager = currentUser?.role === 'ADMIN' || currentUser?.role === 'MANAGER';
+  const isAdminOrManager =
+    currentUser?.role === 'ADMIN' || currentUser?.role === 'MANAGER';
   const isAdmin = currentUser?.role === 'ADMIN';
 
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [editName, setEditName] = useState('');
   const [editDescription, setEditDescription] = useState('');
-  const [editProjectType, setEditProjectType] = useState<'INTERNAL' | 'CLIENT'>('INTERNAL');
+  const [editProjectType, setEditProjectType] = useState<'INTERNAL' | 'CLIENT'>(
+    'INTERNAL'
+  );
   const [editDeadline, setEditDeadline] = useState('');
   const [isEditQuantityOpen, setIsEditQuantityOpen] = useState(false);
   const [isUpdatingQuantity, setIsUpdatingQuantity] = useState(false);
@@ -76,15 +91,21 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
         }
       })
       .catch((err) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : 'Failed to load project');
+        if (!cancelled)
+          setError(
+            err instanceof Error ? err.message : 'Failed to load project'
+          );
       })
       .finally(() => {
         if (!cancelled) setIsLoading(false);
       });
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [projectId, token, getProjectById]);
 
-  const displayProject = project ?? (projectId ? getProjectById(projectId) : null);
+  const displayProject =
+    project ?? (projectId ? getProjectById(projectId) : null);
   const canResume = isAdminOrManager && displayProject?.status === 'On Hold';
 
   const handleResume = async () => {
@@ -96,9 +117,14 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
       queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
       queryClient.invalidateQueries({ queryKey: ['projects-all'] });
       fetchProjects(token);
-      setProject((prev) => prev ? { ...prev, status: 'Active' as const } : null);
+      setProject((prev) =>
+        prev ? { ...prev, status: 'Active' as const } : null
+      );
     } catch (err) {
-      openSuccessPopup('Error', err instanceof Error ? err.message : 'Failed to resume project');
+      openSuccessPopup(
+        'Error',
+        err instanceof Error ? err.message : 'Failed to resume project'
+      );
     } finally {
       setIsResuming(false);
     }
@@ -115,7 +141,9 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
     if (!displayProject) return;
     setEditName(displayProject.name);
     setEditDescription(displayProject.description ?? '');
-    setEditProjectType((displayProject.projectType as 'INTERNAL' | 'CLIENT') ?? 'INTERNAL');
+    setEditProjectType(
+      (displayProject.projectType as 'INTERNAL' | 'CLIENT') ?? 'INTERNAL'
+    );
     setEditDeadline(displayProject.rawDeadline?.slice(0, 10) ?? '');
     setIsEditOpen(true);
   };
@@ -132,7 +160,9 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
     setIsEditQuantityOpen(true);
   };
 
-  const handleEditQuantityUpdate = async (_values: EditProjectQuantityValues[]) => {
+  const handleEditQuantityUpdate = async (
+    _values: EditProjectQuantityValues[]
+  ) => {
     // TODO: call API to update project quantities per station when backend supports it
     setIsUpdatingQuantity(true);
     try {
@@ -278,6 +308,9 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
         p={5}
         color="#4A5565"
       >
+        <Text fontSize="16px" fontWeight={600} color="#111723" mb={4}>
+          Project details
+        </Text>
         <Grid
           templateColumns={{ base: '1fr', sm: 'repeat(2, minmax(0, 1fr))' }}
           gapX={{ base: 0, sm: 8 }}
@@ -285,62 +318,141 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
         >
           <Flex alignItems="center" gap={3} minW={0}>
             <Flex gap={2} alignItems="center" flexShrink={0}>
-              <Image src={projectsIcon} alt="quantity" />
-              <Text>Quantity</Text>
+              <Image src={projectsIcon} alt="name" />
+              <Text>Name:</Text>
             </Flex>
-            <Text flex={1} minW={0} noOfLines={1}>{displayProject.quantity} units</Text>
-          </Flex>
-
-          <Flex alignItems="center" gap={3} minW={0}>
-            <Flex gap={2} alignItems="center" flexShrink={0}>
-              <Image src={reportIcon} alt="status" />
-              <Text>Status</Text>
-            </Flex>
-            <Text flex={1} minW={0} noOfLines={1}>{displayProject.status}</Text>
-          </Flex>
-
-          <Flex alignItems="center" gap={3} minW={0}>
-            <Flex gap={2} alignItems="center" flexShrink={0}>
-              <Image src={calendarIcon} alt="created" />
-              <Text>Created date</Text>
-            </Flex>
-            <Text flex={1} minW={0} noOfLines={1}>{displayProject.createdDate || displayProject.dateStarted || '—'}</Text>
-          </Flex>
-
-          <Flex alignItems="center" gap={3} minW={0}>
-            <Flex gap={2} alignItems="center" flexShrink={0}>
-              <Image src={calendarIcon} alt="deadline" />
-              <Text>Deadline</Text>
-            </Flex>
-            <Text flex={1} minW={0} noOfLines={1}>{displayProject.deadline || '—'}</Text>
+            <Text flex={1} minW={0} lineClamp={1}>
+              {displayProject.name || '—'}
+            </Text>
           </Flex>
 
           <Flex alignItems="center" gap={3} minW={0}>
             <Flex gap={2} alignItems="center" flexShrink={0}>
               <Image src={reportIcon} alt="project type" />
-              <Text>Project type</Text>
+              <Text>Project type:</Text>
             </Flex>
-            <Text flex={1} minW={0} noOfLines={1}>{displayProject.projectType === 'CLIENT' ? 'Client' : 'Internal'}</Text>
+            <Text flex={1} minW={0} lineClamp={1}>
+              {displayProject.projectType === 'CLIENT'
+                ? 'Client'
+                : displayProject.projectType === 'INTERNAL'
+                  ? 'Internal'
+                  : '—'}
+            </Text>
           </Flex>
 
-          {(displayProject.description ?? '').trim() && (
-            <Flex alignItems="flex-start" gap={3} minW={0} gridColumn={{ base: '1', sm: 'span 2' }}>
-              <Flex gap={2} alignItems="center" flexShrink={0}>
-                <Image src={reportIcon} alt="description" />
-                <Text>Description</Text>
+          {(() => {
+            const hasDesignStation = (displayProject.workstations ?? []).some(
+              (ws) =>
+                workstationsFromStore.some(
+                  (w) =>
+                    w.id === ws.id &&
+                    w.category?.toLowerCase().includes('design')
+                )
+            );
+            const startPoint = hasDesignStation
+              ? 'Design'
+              : displayProject.workstations?.length
+                ? 'Production'
+                : '—';
+            return (
+              <Flex alignItems="center" gap={3} minW={0}>
+                <Flex gap={2} alignItems="center" flexShrink={0}>
+                  <Image src={reportIcon} alt="start point" />
+                  <Text>Start point:</Text>
+                </Flex>
+                <Text flex={1} minW={0} lineClamp={1}>
+                  {startPoint}
+                </Text>
               </Flex>
-              <Text flex={1} minW={0} whiteSpace="pre-wrap">{displayProject.description}</Text>
-            </Flex>
-          )}
+            );
+          })()}
 
-          {(displayProject.components?.length ?? 0) > 0 && (
-            <Flex alignItems="center" gap={3} minW={0} gridColumn={{ base: '1', sm: 'span 2' }} flexWrap="wrap">
-              <Flex gap={2} alignItems="center" flexShrink={0}>
-                <Image src={projectsIcon} alt="components" />
-                <Text>Components</Text>
-              </Flex>
-              <Flex flex={1} minW={0} alignItems="center" gap={2} flexWrap="wrap">
-                {displayProject.components!.map((comp) => (
+          <Flex alignItems="center" gap={3} minW={0}>
+            <Flex gap={2} alignItems="center" flexShrink={0}>
+              <Image src={reportIcon} alt="status" />
+              <Text>Status:</Text>
+            </Flex>
+            <Text flex={1} minW={0} lineClamp={1}>
+              {displayProject.status}
+            </Text>
+          </Flex>
+
+          <Flex
+            alignItems="flex-start"
+            gap={3}
+            minW={0}
+            gridColumn={{ base: '1', sm: 'span 2' }}
+          >
+            <Flex gap={2} alignItems="center" flexShrink={0}>
+              <Image src={reportIcon} alt="description" />
+              <Text>Description:</Text>
+            </Flex>
+            <Text flex={1} minW={0} whiteSpace="pre-wrap">
+              {(displayProject.description ?? '').trim() || '—'}
+            </Text>
+          </Flex>
+
+          <Flex alignItems="center" gap={3} minW={0}>
+            <Flex gap={2} alignItems="center" flexShrink={0}>
+              <Image src={projectsIcon} alt="quantity" />
+              <Text>Quantity:</Text>
+            </Flex>
+            <Text flex={1} minW={0} lineClamp={1}>
+              {displayProject.quantity} units
+            </Text>
+          </Flex>
+
+          <Flex alignItems="center" gap={3} minW={0}>
+            <Flex gap={2} alignItems="center" flexShrink={0}>
+              <Image src={calendarIcon} alt="start date" />
+              <Text>Start Date:</Text>
+            </Flex>
+            <Text flex={1} minW={0} lineClamp={1}>
+              {displayProject.rawStartDate
+                ? formatDate(displayProject.rawStartDate)
+                : displayProject.dateStarted
+                  ? formatDate(displayProject.dateStarted)
+                  : displayProject.createdDate || '—'}
+            </Text>
+          </Flex>
+
+          <Flex alignItems="center" gap={3} minW={0}>
+            <Flex gap={2} alignItems="center" flexShrink={0}>
+              <Image src={calendarIcon} alt="due date" />
+              <Text>Due Date:</Text>
+            </Flex>
+            <Text flex={1} minW={0} lineClamp={1}>
+              {displayProject.deadline || '—'}
+            </Text>
+          </Flex>
+
+          <Flex alignItems="center" gap={3} minW={0}>
+            <Flex gap={2} alignItems="center" flexShrink={0}>
+              <Image src={reportIcon} alt="project tag" />
+              <Text>Project Tag:</Text>
+            </Flex>
+            <Text flex={1} minW={0} lineClamp={1}>
+              {displayProject.projectTag === 'PROTOTYPE'
+                ? 'Prototype'
+                : displayProject.projectTag === 'MASS_PRODUCTION'
+                  ? 'Mass production'
+                  : '—'}
+            </Text>
+          </Flex>
+
+          <Flex
+            alignItems="center"
+            gap={3}
+            minW={0}
+            gridColumn={{ base: '1', sm: 'span 2' }}
+          >
+            <Flex gap={2} alignItems="center" flexShrink={0}>
+              <Image src={projectsIcon} alt="components" />
+              <Text>Project Components:</Text>
+            </Flex>
+            <Flex flex={1} minW={0} alignItems="center" gap={2} flexWrap="wrap">
+              {(displayProject.components?.length ?? 0) > 0 ? (
+                displayProject.components!.map((comp) => (
                   <Box
                     key={comp}
                     as="span"
@@ -354,28 +466,64 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
                   >
                     {comp}
                   </Box>
-                ))}
-              </Flex>
+                ))
+              ) : (
+                <Text>—</Text>
+              )}
             </Flex>
-          )}
+          </Flex>
 
           {(() => {
             const stationIdToLead = new Map<string, string>();
             workstationsFromStore.forEach((w) => {
-              if (w.teamLeadName?.trim()) stationIdToLead.set(w.id, w.teamLeadName.trim());
+              if (w.teamLeadName?.trim())
+                stationIdToLead.set(w.id, w.teamLeadName.trim());
             });
             (displayProject.workstations ?? []).forEach((ws) => {
-              if (ws.teamLeadName?.trim()) stationIdToLead.set(ws.id, ws.teamLeadName!.trim());
+              if (ws.teamLeadName?.trim())
+                stationIdToLead.set(ws.id, ws.teamLeadName!.trim());
             });
             const teamLeadNames = [...new Set(stationIdToLead.values())];
-            if (teamLeadNames.length === 0) return null;
             return (
-              <Flex alignItems="center" gap={3} minW={0}>
+              <Flex
+                alignItems="center"
+                gap={3}
+                minW={0}
+                gridColumn={{ base: '1', sm: 'span 2' }}
+              >
                 <Flex gap={2} alignItems="center" flexShrink={0}>
                   <Image src={reportIcon} alt="team lead" />
-                  <Text>Team lead</Text>
+                  <Text>Team lead:</Text>
                 </Flex>
-                <Text flex={1} minW={0} noOfLines={1}>{teamLeadNames.join(', ')}</Text>
+                <Text flex={1} minW={0} lineClamp={1}>
+                  {teamLeadNames.length > 0 ? teamLeadNames.join(', ') : '—'}
+                </Text>
+              </Flex>
+            );
+          })()}
+
+          {(() => {
+            const assignedNames = [
+              ...new Set(
+                (displayProject.workstations ?? []).flatMap(
+                  (ws) => ws.assignedTo ?? []
+                )
+              ),
+            ];
+            return (
+              <Flex
+                alignItems="center"
+                gap={3}
+                minW={0}
+                gridColumn={{ base: '1', sm: 'span 2' }}
+              >
+                <Flex gap={2} alignItems="center" flexShrink={0}>
+                  <Image src={reportIcon} alt="assigned staff" />
+                  <Text>Assigned staff:</Text>
+                </Flex>
+                <Text flex={1} minW={0} lineClamp={1}>
+                  {assignedNames.length > 0 ? assignedNames.join(', ') : '—'}
+                </Text>
               </Flex>
             );
           })()}
@@ -427,7 +575,9 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
                 onChange={(e) => setEditName(e.target.value)}
               />
               <Box>
-                <Text fontSize="12px" fontWeight={500} color="#4A5565" mb={1}>Description</Text>
+                <Text fontSize="12px" fontWeight={500} color="#4A5565" mb={1}>
+                  Description
+                </Text>
                 <Textarea
                   placeholder="Description"
                   value={editDescription}
@@ -440,10 +590,14 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
                 />
               </Box>
               <Box>
-                <Text fontSize="12px" fontWeight={500} color="#4A5565" mb={1}>Project type</Text>
+                <Text fontSize="12px" fontWeight={500} color="#4A5565" mb={1}>
+                  Project type
+                </Text>
                 <select
                   value={editProjectType}
-                  onChange={(e) => setEditProjectType(e.target.value as 'INTERNAL' | 'CLIENT')}
+                  onChange={(e) =>
+                    setEditProjectType(e.target.value as 'INTERNAL' | 'CLIENT')
+                  }
                   style={{
                     width: '100%',
                     height: '36px',
@@ -460,7 +614,9 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
                 </select>
               </Box>
               <Box>
-                <Text fontSize="12px" fontWeight={500} color="#4A5565" mb={1}>Deadline</Text>
+                <Text fontSize="12px" fontWeight={500} color="#4A5565" mb={1}>
+                  Due Date
+                </Text>
                 <Input
                   type="date"
                   size="sm"
@@ -473,7 +629,14 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
               </Box>
             </Flex>
             <Flex mt={5} justifyContent="flex-end" gap={3}>
-              <Meta4ERPButton width="auto" py="8px" bg="white" color="#111723" _hover={{ bg: '#F5F5F5' }} onClick={() => setIsEditOpen(false)}>
+              <Meta4ERPButton
+                width="auto"
+                py="8px"
+                bg="white"
+                color="#111723"
+                _hover={{ bg: '#F5F5F5' }}
+                onClick={() => setIsEditOpen(false)}
+              >
                 Cancel
               </Meta4ERPButton>
               <Meta4ERPButton width="auto" py="8px" onClick={handleSaveEdit}>

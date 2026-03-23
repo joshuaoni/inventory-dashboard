@@ -1,10 +1,32 @@
 /**
- * Format a date string or Date object to a readable format
+ * Format a date string or Date object to date-only (no time).
+ * @param date - Date string (ISO format) or Date object
+ * @returns Formatted date string (e.g., "27 Jan 2026") or "N/A" if invalid
+ */
+export function formatDateOnly(
+  date: string | Date | undefined | null
+): string {
+  if (!date) return 'N/A';
+  try {
+    const d = typeof date === 'string' ? new Date(date) : date;
+    if (isNaN(d.getTime())) return 'N/A';
+    const day = d.getDate().toString().padStart(2, '0');
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const month = months[d.getMonth()];
+    const year = d.getFullYear();
+    return `${day} ${month} ${year}`;
+  } catch {
+    return 'N/A';
+  }
+}
+
+/**
+ * Format a date string or Date object to a readable date-only format.
  * @param date - Date string (ISO format) or Date object
  * @returns Formatted date string (e.g., "27 Jan 2026") or "N/A" if invalid
  */
 export function formatDate(date: string | Date | undefined | null): string {
-  return formatDateTimeShort(date);
+  return formatDateOnly(date);
 }
 
 /**

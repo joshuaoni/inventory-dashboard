@@ -17,11 +17,11 @@ The frontend has an **Edit quantity** flow on the project detail page. It allows
 
 For each project station the UI shows:
 
-| Field               | Type    | Meaning |
-|---------------------|---------|--------|
-| **Station name**    | string  | Display name of the station (from `station.name`). |
-| **Incoming quantity** | number (read-only) | Current quantity at that station. Used as reference before editing. |
-| **New quantity**    | number (input) | Value the user enters. This is what should be “saved” as the quantity at that station. |
+| Field                 | Type               | Meaning                                                                                |
+| --------------------- | ------------------ | -------------------------------------------------------------------------------------- |
+| **Station name**      | string             | Display name of the station (from `station.name`).                                     |
+| **Incoming quantity** | number (read-only) | Current quantity at that station. Used as reference before editing.                    |
+| **New quantity**      | number (input)     | Value the user enters. This is what should be “saved” as the quantity at that station. |
 
 - Sections are built from the project’s **stations** (same list as in project detail).
 - **Incoming quantity** is taken from `station.quantity` or `station.incomingQuantity` if the API provides it; otherwise the frontend falls back to `station.quantity` or `0`.
@@ -32,7 +32,7 @@ The frontend calls the handler with an array of:
 
 ```ts
 interface EditProjectQuantityValues {
-  sectionId: string;   // station _id (ObjectId string)
+  sectionId: string; // station _id (ObjectId string)
   newQuantity: string; // user input, numeric string (e.g. "25")
 }
 ```
@@ -132,11 +132,11 @@ So today:
 
 ## 4. API contract summary for backend
 
-| Item | Requirement |
-|------|-------------|
-| **GET /api/projects/:id** | Include **quantity** (and optionally **incomingQuantity**) per station in the returned `stations` array so the edit-quantity form has current values. |
-| **New PATCH /api/projects/:id/station-quantities** | Accept **updates**: `[{ stationId, quantity }, ...]`. Persist per-station quantity (e.g. via `quantityOverride`). Return success. |
-| **List endpoints** | When returning per-station quantity, use the stored override for that station when present. |
+| Item                                               | Requirement                                                                                                                                           |
+| -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **GET /api/projects/:id**                          | Include **quantity** (and optionally **incomingQuantity**) per station in the returned `stations` array so the edit-quantity form has current values. |
+| **New PATCH /api/projects/:id/station-quantities** | Accept **updates**: `[{ stationId, quantity }, ...]`. Persist per-station quantity (e.g. via `quantityOverride`). Return success.                     |
+| **List endpoints**                                 | When returning per-station quantity, use the stored override for that station when present.                                                           |
 
 ---
 
