@@ -1,5 +1,15 @@
 import { API_BASE_URL, API_TOKEN, STAGING_API_BASE_URL } from './config';
 
+/**
+ * Design-phase routing: sequential handoffs via transfers vs parallel lanes until all design stations complete.
+ */
+export type DesignWorkflowMode = 'TRANSFER_REQUIRED' | 'INDEPENDENT';
+
+export const DESIGN_WORKFLOW_MODE = {
+  TRANSFER_REQUIRED: 'TRANSFER_REQUIRED' as const,
+  INDEPENDENT: 'INDEPENDENT' as const,
+};
+
 export interface ProjectApiResponse {
   _id: string;
   projectName: string;
@@ -23,6 +33,8 @@ export interface ProjectApiResponse {
   tags?: { projectTag?: string; projectType?: string; components?: string[] };
   /** Category IDs or populated category objects (when populated: { _id, name?, slug? }). */
   categories?: string[] | Array<{ _id: string; name?: string; slug?: string }>;
+  /** Design projects: sequential transfers vs parallel independent design stations. */
+  designWorkflowMode?: DesignWorkflowMode;
   stations?: Array<{
     station: string | { _id: string; name: string };
     index: number;
@@ -96,6 +108,8 @@ export interface CreateProjectRequest {
   deadline?: string;
   /** Backend expects INTERNAL or CLIENT */
   projectType?: 'INTERNAL' | 'CLIENT';
+  /** When multiple design workstations are selected: parallel vs sequential design phase. */
+  designWorkflowMode?: DesignWorkflowMode;
 }
 
 export interface CreateProjectResponse {
@@ -217,6 +231,7 @@ export interface UpdateProjectRequest {
   }>;
   startDate?: string;
   deadline?: string;
+  designWorkflowMode?: DesignWorkflowMode;
 }
 
 export interface UpdateProjectResponse {

@@ -8,6 +8,7 @@ import {
   type CreateProjectRequest,
   type UpdateProjectRequest,
   type ProjectComponentOption,
+  type DesignWorkflowMode,
 } from '../api/projects';
 import { formatDateOnly, formatDateTimeShort } from '../utils/dateFormat';
 
@@ -63,6 +64,8 @@ export interface Project {
   rawCreatedAt?: string; // ISO timestamp of actual creation for correct timeline ordering
   /** True when design-only project has been marked production ready (staging endpoint); show in Production ready tab. */
   productionRequired?: boolean;
+  /** Design phase: sequential transfers vs parallel independent design stations. */
+  designWorkflowMode?: DesignWorkflowMode;
 }
 
 // Map API response to Project format
@@ -226,6 +229,12 @@ export const mapApiProjectToProject = (apiProject: ProjectApiResponse): Project 
     currentStage: '1st stage of production', // Default, can be calculated based on stations
     rawCreatedAt: apiProject.createdAt,
     productionRequired: (apiProject as { productionRequired?: boolean }).productionRequired === true,
+    designWorkflowMode:
+      apiProject.designWorkflowMode === 'INDEPENDENT'
+        ? 'INDEPENDENT'
+        : apiProject.designWorkflowMode === 'TRANSFER_REQUIRED'
+          ? 'TRANSFER_REQUIRED'
+          : undefined,
   };
 };
 
@@ -246,6 +255,8 @@ export interface CreateProjectDraft {
   projectTag: string;
   selectedComponents: ProjectComponentOption[];
   attemptedStep: number | null;
+  /** When creating a design project with multiple design stations. */
+  designWorkflowMode?: DesignWorkflowMode;
 }
 
 interface ProjectStore {
