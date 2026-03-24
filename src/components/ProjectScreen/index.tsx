@@ -5,6 +5,7 @@ import searchIcon from '../../assets/icons/search.svg';
 import { Meta4ERPButton } from '../ui/Meta4ERPButton';
 import plusIcon from '../../assets/icons/plus.svg';
 import { ProjectsTable } from './ProjectsTable';
+import { ExportProjectsMenu } from './ExportProjectsMenu';
 import { LoadingScreen } from '../LoadingScreen';
 import { useProjectStore } from '../../store';
 import { useAuthStore } from '../../store/authStore';
@@ -137,25 +138,43 @@ const AllProjects = () => {
         <Flex
           flexDirection={isMobile ? 'column' : 'row'}
           justifyContent="space-between"
+          alignItems={isMobile ? 'stretch' : 'flex-start'}
           gap={4}
         >
-          <Meta4ERPInputField
-            icon={searchIcon}
-            type="text"
-            placeholder="Search for project"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            width={isMobile ? '100%' : undefined}
-          />
-
-          <Meta4ERPButton
-            icon={plusIcon}
-            color="#D6EAF5"
-            onClick={openNewProject}
-            width={isMobile ? '100%' : undefined}
+          <Box
+            flex={isMobile ? undefined : 1}
+            maxW={isMobile ? undefined : '420px'}
+            w={isMobile ? '100%' : undefined}
           >
-            Create Project
-          </Meta4ERPButton>
+            <Meta4ERPInputField
+              icon={searchIcon}
+              type="text"
+              placeholder="Search for project"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              width="100%"
+            />
+          </Box>
+
+          <Flex
+            gap={3}
+            flexDirection={isMobile ? 'column' : 'row'}
+            width={isMobile ? '100%' : 'auto'}
+          >
+            <Meta4ERPButton
+              icon={plusIcon}
+              color="#D6EAF5"
+              onClick={openNewProject}
+              width={isMobile ? '100%' : 'auto'}
+            >
+              Create Project
+            </Meta4ERPButton>
+            <ExportProjectsMenu
+              projects={filteredProjects}
+              filenameSlug="all"
+              isMobile={isMobile}
+            />
+          </Flex>
         </Flex>
       </Box>
 
@@ -286,25 +305,43 @@ const DesignProjects = () => {
         <Flex
           flexDirection={isMobile ? 'column' : 'row'}
           justifyContent="space-between"
+          alignItems={isMobile ? 'stretch' : 'flex-start'}
           gap={4}
         >
-          <Meta4ERPInputField
-            icon={searchIcon}
-            type="text"
-            placeholder="Search for project"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            width={isMobile ? '100%' : undefined}
-          />
-
-          <Meta4ERPButton
-            icon={plusIcon}
-            color="#D6EAF5"
-            onClick={openNewProject}
-            width={isMobile ? '100%' : undefined}
+          <Box
+            flex={isMobile ? undefined : 1}
+            maxW={isMobile ? undefined : '420px'}
+            w={isMobile ? '100%' : undefined}
           >
-            Create Project
-          </Meta4ERPButton>
+            <Meta4ERPInputField
+              icon={searchIcon}
+              type="text"
+              placeholder="Search for project"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              width="100%"
+            />
+          </Box>
+
+          <Flex
+            gap={3}
+            flexDirection={isMobile ? 'column' : 'row'}
+            width={isMobile ? '100%' : 'auto'}
+          >
+            <Meta4ERPButton
+              icon={plusIcon}
+              color="#D6EAF5"
+              onClick={openNewProject}
+              width={isMobile ? '100%' : 'auto'}
+            >
+              Create Project
+            </Meta4ERPButton>
+            <ExportProjectsMenu
+              projects={designProjects}
+              filenameSlug="design"
+              isMobile={isMobile}
+            />
+          </Flex>
         </Flex>
       </Box>
 
@@ -429,25 +466,43 @@ const ProductionProjects = () => {
         <Flex
           flexDirection={isMobile ? 'column' : 'row'}
           justifyContent="space-between"
+          alignItems={isMobile ? 'stretch' : 'flex-start'}
           gap={4}
         >
-          <Meta4ERPInputField
-            icon={searchIcon}
-            type="text"
-            placeholder="Search for project"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            width={isMobile ? '100%' : undefined}
-          />
-
-          <Meta4ERPButton
-            icon={plusIcon}
-            color="#D6EAF5"
-            onClick={openNewProject}
-            width={isMobile ? '100%' : undefined}
+          <Box
+            flex={isMobile ? undefined : 1}
+            maxW={isMobile ? undefined : '420px'}
+            w={isMobile ? '100%' : undefined}
           >
-            Create Project
-          </Meta4ERPButton>
+            <Meta4ERPInputField
+              icon={searchIcon}
+              type="text"
+              placeholder="Search for project"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              width="100%"
+            />
+          </Box>
+
+          <Flex
+            gap={3}
+            flexDirection={isMobile ? 'column' : 'row'}
+            width={isMobile ? '100%' : 'auto'}
+          >
+            <Meta4ERPButton
+              icon={plusIcon}
+              color="#D6EAF5"
+              onClick={openNewProject}
+              width={isMobile ? '100%' : 'auto'}
+            >
+              Create Project
+            </Meta4ERPButton>
+            <ExportProjectsMenu
+              projects={productionProjects}
+              filenameSlug="production"
+              isMobile={isMobile}
+            />
+          </Flex>
         </Flex>
       </Box>
 
@@ -551,14 +606,32 @@ const ProductionReadyProjects = () => {
       </Text>
 
       <Box pt={5}>
-        <Meta4ERPInputField
-          icon={searchIcon}
-          type="text"
-          placeholder="Search for project"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          width={isMobile ? '100%' : undefined}
-        />
+        <Flex
+          flexDirection={isMobile ? 'column' : 'row'}
+          justifyContent="space-between"
+          alignItems={isMobile ? 'stretch' : 'flex-start'}
+          gap={4}
+        >
+          <Box
+            flex={isMobile ? undefined : 1}
+            maxW={isMobile ? undefined : '420px'}
+            w={isMobile ? '100%' : undefined}
+          >
+            <Meta4ERPInputField
+              icon={searchIcon}
+              type="text"
+              placeholder="Search for project"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              width="100%"
+            />
+          </Box>
+          <ExportProjectsMenu
+            projects={productionReadyProjects}
+            filenameSlug="production-ready"
+            isMobile={isMobile}
+          />
+        </Flex>
       </Box>
 
       <Box mt={{ base: 5, md: 7 }}>

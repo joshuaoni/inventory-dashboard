@@ -1,39 +1,30 @@
-import {
-  Box,
-  Flex,
-  Grid,
-  Image,
-  Text,
-  Spinner,
-  Textarea,
-  Input,
-} from '@chakra-ui/react';
+import { Box, Flex, Grid, Image, Text, Spinner } from '@chakra-ui/react';
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import reportIcon from '../../assets/icons/report.svg';
 import calendarIcon from '../../assets/icons/calendar.svg';
 import projectsIcon from '../../assets/icons/projects.svg';
-import { Tabs } from './Tabs';
+import { WorkstationsTimeline } from './WorkstationsTimeline';
+import { TabShell } from '../ui/TabShell';
+import { TransferTimelineTabs } from '../ui/GroupTab';
+import { EditProjectModal } from './EditProjectModal';
+import { EditProjectQuantityModal } from './EditProjectQuantityModal';
 import { useProjectStore } from '../../store';
 import { useRecentItemsStore } from '../../store/recentItemsStore';
 import { useWorkstationStore } from '../../store/workstationStore';
 import type { Project } from '../../store/projectStore';
 import { Meta4ERPButton } from '../ui/Meta4ERPButton';
-import { Meta4ERPInputField } from '../ui/Meta4ERPInputField';
 import { EditProjectDropdown } from '../NewProjectPopup/EditProjectDropdown';
-import {
-  EditProjectQuantityPopup,
-  type EditProjectQuantitySection,
-  type EditProjectQuantityValues,
+import type {
+  EditProjectQuantitySection,
+  EditProjectQuantityValues,
 } from '../NewProjectPopup/EditProjectQuantityPopup';
-import {
-  fetchProjectById,
-  resumeProject,
-  updateProject,
-} from '../../api/projects';
+import { fetchProjectById, resumeProject } from '../../api/projects';
 import { mapApiProjectToProject } from '../../store/projectStore';
 import { useAuthStore } from '../../store/authStore';
 import { formatDate } from '../../utils/dateFormat';
+import { Meta4ERPTabs } from '../ui/Meta4ERPTabs';
+// import { WorkstationsTimeline } from './WorkstationsTimeline';
 
 interface ProjectOverviewProps {
   projectId?: string;
@@ -55,14 +46,10 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
   const isAdmin = currentUser?.role === 'ADMIN';
 
   const [isEditOpen, setIsEditOpen] = useState(false);
-  const [editName, setEditName] = useState('');
-  const [editDescription, setEditDescription] = useState('');
-  const [editProjectType, setEditProjectType] = useState<'INTERNAL' | 'CLIENT'>(
-    'INTERNAL'
-  );
-  const [editDeadline, setEditDeadline] = useState('');
   const [isEditQuantityOpen, setIsEditQuantityOpen] = useState(false);
   const [isUpdatingQuantity, setIsUpdatingQuantity] = useState(false);
+  const [workstationSectionTab, setWorkstationSectionTab] =
+    useState('workstations');
 
   useEffect(() => {
     if (!projectId || !token) {
@@ -139,12 +126,6 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
 
   const openEdit = () => {
     if (!displayProject) return;
-    setEditName(displayProject.name);
-    setEditDescription(displayProject.description ?? '');
-    setEditProjectType(
-      (displayProject.projectType as 'INTERNAL' | 'CLIENT') ?? 'INTERNAL'
-    );
-    setEditDeadline(displayProject.rawDeadline?.slice(0, 10) ?? '');
     setIsEditOpen(true);
   };
 
@@ -161,8 +142,9 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
   };
 
   const handleEditQuantityUpdate = async (
-    _values: EditProjectQuantityValues[]
+    values: EditProjectQuantityValues[]
   ) => {
+    void values;
     // TODO: call API to update project quantities per station when backend supports it
     setIsUpdatingQuantity(true);
     try {
@@ -177,26 +159,6 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
     } finally {
       setIsUpdatingQuantity(false);
     }
-  };
-
-  const handleSaveEdit = async () => {
-    if (!displayProject?.id || !editName.trim() || !token) return;
-    await updateProject(
-      displayProject.id,
-      {
-        projectName: editName.trim(),
-        description: editDescription.trim() || undefined,
-        projectType: editProjectType,
-        deadline: editDeadline || undefined,
-      },
-      token
-    );
-    openSuccessPopup('Project updated successfully.');
-    queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
-    queryClient.invalidateQueries({ queryKey: ['projects-all'] });
-    const res = await fetchProjectById(displayProject.id, token);
-    if (res.project) setProject(mapApiProjectToProject(res.project));
-    setIsEditOpen(false);
   };
 
   if (isLoading && !displayProject) {
@@ -530,156 +492,60 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
         </Grid>
       </Box>
 
-      <Box color="black" mt={10}>
-        <Tabs projectId={projectId ?? ''} project={displayProject} />
+      <Box mt={10}>
+        <Meta4ERPTabs
+          variant="underline"
+          items={[
+            { label: 'Workstations', value: 'workstations' },
+            { label: 'Workstations timeline', value: 'workstations-timeline' },
+          ]}
+          value={workstationSectionTab}
+          onValueChange={setWorkstationSectionTab}
+          scrollClassName="hide-horizontal-scrollbar"
+        >
+          {''}
+        </Meta4ERPTabs>
       </Box>
 
-      {isEditOpen && (
-        <Box
-          position="fixed"
-          top={0}
-          left={0}
-          right={0}
-          bottom={0}
-          bg="rgba(0,0,0,0.4)"
-          zIndex={1500}
-          display="flex"
-          alignItems="center"
-          justifyContent="center"
-          p={4}
-          overflowY="auto"
-          onClick={() => setIsEditOpen(false)}
-        >
-          <Box
-            bg="white"
-            p={5}
-            borderRadius="12px"
-            border="1px solid #D1D5DC"
-            minW={{ base: '280px', sm: '420px' }}
-            maxW={{ base: 'calc(100vw - 32px)', sm: '520px' }}
-            w="100%"
-            maxH="90vh"
-            overflowY="auto"
-            my="auto"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <Text fontSize="18px" fontWeight={500} mb={4} color="#111723">
-              Edit project
-            </Text>
-            <Flex flexDirection="column" gap={3}>
-              <Meta4ERPInputField
-                label="Project name"
-                type="text"
-                placeholder="Project name"
-                value={editName}
-                onChange={(e) => setEditName(e.target.value)}
-              />
-              <Box>
-                <Text fontSize="12px" fontWeight={500} color="#4A5565" mb={1}>
-                  Description
-                </Text>
-                <Textarea
-                  placeholder="Description"
-                  value={editDescription}
-                  onChange={(e) => setEditDescription(e.target.value)}
-                  size="sm"
-                  borderColor="#E2E8F0"
-                  borderRadius="6px"
-                  minH="60px"
-                  color="#111723"
-                />
-              </Box>
-              <Box>
-                <Text fontSize="12px" fontWeight={500} color="#4A5565" mb={1}>
-                  Project type
-                </Text>
-                <select
-                  value={editProjectType}
-                  onChange={(e) =>
-                    setEditProjectType(e.target.value as 'INTERNAL' | 'CLIENT')
-                  }
-                  style={{
-                    width: '100%',
-                    height: '36px',
-                    padding: '0 10px',
-                    fontSize: '14px',
-                    border: '1px solid #E2E8F0',
-                    borderRadius: '6px',
-                    backgroundColor: 'white',
-                    color: '#111723',
-                  }}
-                >
-                  <option value="INTERNAL">Internal</option>
-                  <option value="CLIENT">Client</option>
-                </select>
-              </Box>
-              <Box>
-                <Text fontSize="12px" fontWeight={500} color="#4A5565" mb={1}>
-                  Due Date
-                </Text>
-                <Input
-                  type="date"
-                  size="sm"
-                  value={editDeadline}
-                  onChange={(e) => setEditDeadline(e.target.value)}
-                  borderColor="#E2E8F0"
-                  borderRadius="6px"
-                  color="#111723"
-                />
-              </Box>
-            </Flex>
-            <Flex mt={5} justifyContent="flex-end" gap={3}>
-              <Meta4ERPButton
-                width="auto"
-                py="8px"
-                bg="white"
-                color="#111723"
-                _hover={{ bg: '#F5F5F5' }}
-                onClick={() => setIsEditOpen(false)}
-              >
-                Cancel
-              </Meta4ERPButton>
-              <Meta4ERPButton width="auto" py="8px" onClick={handleSaveEdit}>
-                Save
-              </Meta4ERPButton>
-            </Flex>
-          </Box>
-        </Box>
+      {workstationSectionTab === 'workstations' && (
+        <TabShell>
+          <TransferTimelineTabs
+            projectId={projectId ?? ''}
+            project={displayProject}
+          />
+        </TabShell>
       )}
 
-      {isEditQuantityOpen && (
-        <Box
-          position="fixed"
-          top={0}
-          left={0}
-          right={0}
-          bottom={0}
-          bg="rgba(0,0,0,0.4)"
-          zIndex={1500}
-          display="flex"
-          alignItems="center"
-          justifyContent="center"
-          p={4}
-          overflowY="auto"
-          onClick={() => setIsEditQuantityOpen(false)}
-        >
-          <Box
-            maxW={{ base: '100%', sm: '520px' }}
-            w="100%"
-            maxH="90vh"
-            overflowY="auto"
-            my="auto"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <EditProjectQuantityPopup
-              sections={editQuantitySections}
-              onUpdate={handleEditQuantityUpdate}
-              onClose={() => setIsEditQuantityOpen(false)}
-              isUpdating={isUpdatingQuantity}
-            />
-          </Box>
-        </Box>
+      {workstationSectionTab === 'workstations-timeline' && (
+        <WorkstationsTimeline
+          projectId={projectId ?? ''}
+          project={displayProject}
+        />
       )}
+
+      <EditProjectModal
+        isOpen={isEditOpen}
+        onClose={() => setIsEditOpen(false)}
+        project={displayProject}
+        token={token ?? undefined}
+        onAfterSave={async () => {
+          openSuccessPopup('Project updated successfully.');
+          queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
+          queryClient.invalidateQueries({ queryKey: ['projects-all'] });
+          if (projectId && token) {
+            const res = await fetchProjectById(projectId, token);
+            if (res.project) setProject(mapApiProjectToProject(res.project));
+          }
+        }}
+      />
+
+      <EditProjectQuantityModal
+        isOpen={isEditQuantityOpen}
+        onClose={() => setIsEditQuantityOpen(false)}
+        sections={editQuantitySections}
+        onUpdate={handleEditQuantityUpdate}
+        isUpdating={isUpdatingQuantity}
+      />
     </Box>
   );
 };

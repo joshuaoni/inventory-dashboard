@@ -163,18 +163,16 @@ export const CreateProjectPopup = ({ onClose }: CreateProjectPopupProps) => {
     return [];
   }, [startPoint, selectedDesign, selectedProduction, designWorkstations, workstations]);
 
-  /** Step 3: dates must be valid (end >= start) and within project range. For design, every workstation must have assigned staff; for production, staff is optional. */
+  /** Step 3: per station, due >= start when both set. For design, every workstation must have assigned staff; for production, staff is optional. */
   const workstationDatesValid = useMemo(() => {
     return selectedWorkstations.every((ws) => {
       const d = workstationDates[ws.id];
       if (!d?.startDate && !d?.endDate) return true;
       if (!d.startDate || !d.endDate) return true;
       if (d.endDate < d.startDate) return false;
-      if (startDate && d.startDate < startDate) return false;
-      if (endDate && d.endDate > endDate) return false;
       return true;
     });
-  }, [selectedWorkstations, workstationDates, startDate, endDate]);
+  }, [selectedWorkstations, workstationDates]);
 
   const isStep3Valid = useMemo(() => {
     if (selectedWorkstations.length === 0 || !workstationDatesValid) return false;
@@ -204,19 +202,11 @@ export const CreateProjectPopup = ({ onClose }: CreateProjectPopupProps) => {
       if (!d?.startDate || !d?.endDate) return;
       if (d.endDate < d.startDate) {
         dateIssues.push(`${ws.name}: Due Date must be on or after Start Date. `);
-        return;
-      }
-      if (startDate && d.startDate < startDate) {
-        dateIssues.push(`${ws.name}: dates must be within project range (${startDate} to ${endDate}). `);
-        return;
-      }
-      if (endDate && d.endDate > endDate) {
-        dateIssues.push(`${ws.name}: dates must be within project range (${startDate} to ${endDate}). `);
       }
     });
     if (dateIssues.length > 0) return dateIssues.join(' ');
     return null;
-  }, [selectedWorkstations, assignedStaff, workstationDates, startDate, endDate, startPoint]);
+  }, [selectedWorkstations, assignedStaff, workstationDates, startPoint]);
 
   const handleBackdropClick = (e: React.MouseEvent<HTMLDivElement>) => {
     if (e.target === e.currentTarget) {
@@ -476,6 +466,7 @@ export const CreateProjectPopup = ({ onClose }: CreateProjectPopupProps) => {
               onWorkstationDatesChange={setWorkstationDates}
               projectStartDate={startDate}
               projectEndDate={endDate}
+              staffOptional={startPoint === 'production'}
             />
           )}
 

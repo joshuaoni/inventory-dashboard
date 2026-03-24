@@ -30,10 +30,18 @@ import {
   addProductionStationsToProject,
   markProjectProductionReady,
   updateProject,
+  type ProjectComponentOption,
 } from '../../api/projects';
+import { Meta4ERPSelect } from '../ui/Meta4ERPSelect';
+import {
+  COMPONENT_OPTIONS,
+  PROJECT_TAG_OPTIONS,
+} from '../NewProjectPopup/ProjectDetailsForm';
 import { useWorkstationStore } from '../../store/workstationStore';
+import { usePersonnelStore } from '../../store/personnelStore';
 import { formatDate } from '../../utils/dateFormat';
 import { SelectDate } from '../NewProjectPopup/SelectDate';
+import { assignStaffToStation } from '../../api/workstations';
 
 interface ProjectsTableProps {
   data: Project[];
@@ -485,10 +493,12 @@ const ReadyForProductionModal = ({
   const [workstationDates, setWorkstationDates] = useState<
     Record<string, { startDate: string; endDate: string }>
   >({});
+  const [assignedStaff, setAssignedStaff] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const token = useAuthStore((s) => s.token);
   const { workstations, fetchWorkstations } = useWorkstationStore();
+  const { fetchPersonnels } = usePersonnelStore();
   const { fetchProjects, openSuccessPopup } = useProjectStore();
 
   const productionWorkstations = useMemo(
@@ -513,15 +523,19 @@ const ReadyForProductionModal = ({
       if (!d?.startDate && !d?.endDate) return true;
       if (!d.startDate || !d.endDate) return true;
       if (d.endDate < d.startDate) return false;
-      if (projectStartDate && d.startDate < projectStartDate) return false;
-      if (projectEndDate && d.endDate > projectEndDate) return false;
       return true;
     });
-  }, [selectedWorkstations, workstationDates, projectStartDate, projectEndDate]);
+  }, [selectedWorkstations, workstationDates]);
 
   useEffect(() => {
     if (token && workstations.length === 0) fetchWorkstations(token);
   }, [token, workstations.length, fetchWorkstations]);
+
+  useEffect(() => {
+    if (step === 1 && token) {
+      void fetchPersonnels(token);
+    }
+  }, [step, token, fetchPersonnels]);
 
   const handleNext = () => {
     const selectedIds = selectedWorkstations.map((ws) => ws.id);
@@ -551,11 +565,13 @@ const ReadyForProductionModal = ({
       await updateProject(project.id, { quantity: qty }, token ?? undefined);
       const stationEntries = selectedWorkstations.map((ws, index) => {
         const d = workstationDates[ws.id];
+        const userId = (assignedStaff[ws.id] ?? '').trim();
         return {
           station: ws.id,
           index,
           ...(d?.startDate ? { startDate: d.startDate } : {}),
           ...(d?.endDate ? { dueDate: d.endDate } : {}),
+          ...(userId ? { assignedTo: [userId] } : {}),
         };
       });
       await addProductionStationsToProject(
@@ -563,6 +579,25 @@ const ReadyForProductionModal = ({
         stationEntries,
         token ?? undefined
       );
+      if (token && stationEntries.length > 0) {
+        const assignPromises: Promise<unknown>[] = [];
+        for (const entry of stationEntries) {
+          const userIds = Array.isArray(entry.assignedTo)
+            ? entry.assignedTo
+            : entry.assignedTo
+              ? [entry.assignedTo]
+              : [];
+          for (const userId of userIds) {
+            if (userId) {
+              assignPromises.push(
+                assignStaffToStation(entry.station, userId, token).catch(() => {})
+              );
+            }
+          }
+        }
+        await Promise.all(assignPromises);
+        await fetchPersonnels(token);
+      }
       await fetchProjects(token ?? undefined);
       openSuccessPopup('Project is now ready for production.');
       onSuccess();
@@ -597,7 +632,7 @@ const ReadyForProductionModal = ({
           bg="white"
           borderRadius="12px"
           p={6}
-          maxW={{ base: 'calc(100vw - 32px)', sm: '440px' }}
+          maxW={{ base: 'calc(100vw - 32px)', sm: '520px' }}
           w="100%"
           maxH="90vh"
           overflowY="auto"
@@ -612,7 +647,7 @@ const ReadyForProductionModal = ({
           {step === 0 && (
             <>
               <Text fontSize="13px" color="#4A5565" mb={4}>
-                Move <strong>{project.name}</strong> to production. Enter quantity, then select workstations.
+                Move <strong>{project.name}</strong> to production. Next step: timeline and optional staff per workstation (same as create project).
               </Text>
               <Box mb={4}>
                 <Text fontSize="13px" fontWeight={500} color="#111723" mb={2}>
@@ -664,13 +699,13 @@ const ReadyForProductionModal = ({
           {step === 1 && (
             <SelectDate
               selectedWorkstations={selectedWorkstations}
-              assignedStaff={{}}
-              onAssignedStaffChange={() => {}}
+              assignedStaff={assignedStaff}
+              onAssignedStaffChange={setAssignedStaff}
               workstationDates={workstationDates}
               onWorkstationDatesChange={setWorkstationDates}
               projectStartDate={projectStartDate}
               projectEndDate={projectEndDate}
-              timelineOnly
+              staffOptional
             />
           )}
 
@@ -947,7 +982,10 @@ export const ProjectsTable = ({
   const [editProjectType, setEditProjectType] = useState<'INTERNAL' | 'CLIENT'>('INTERNAL');
   const [editClientName, setEditClientName] = useState('');
   const [editClientDetails, setEditClientDetails] = useState('');
-  const [editStartDate, setEditStartDate] = useState('');
+  const [editProjectTag, setEditProjectTag] = useState('');
+  const [editComponents, setEditComponents] = useState<ProjectComponentOption[]>(
+    []
+  );
   const [editDeadline, setEditDeadline] = useState('');
   const [isResuming, setIsResuming] = useState(false);
   const [pauseTarget, setPauseTarget] = useState<Project | null>(null);
@@ -1099,10 +1137,9 @@ export const ProjectsTable = ({
     setEditProjectType(selectedProject.projectType ?? 'INTERNAL');
     setEditClientName(selectedProject.clientName ?? '');
     setEditClientDetails(selectedProject.clientDetails ?? '');
-    setEditStartDate(
-      selectedProject.rawStartDate
-        ? selectedProject.rawStartDate.slice(0, 10)
-        : ''
+    setEditProjectTag(selectedProject.projectTag ?? '');
+    setEditComponents(
+      (selectedProject.components ?? []) as ProjectComponentOption[]
     );
     setEditDeadline(
       selectedProject.rawDeadline
@@ -1123,8 +1160,11 @@ export const ProjectsTable = ({
       projectType: editProjectType,
       clientName: editClientName.trim() || undefined,
       clientDetails: editClientDetails.trim() || undefined,
-      startDate: editStartDate || undefined,
       deadline: editDeadline || undefined,
+      ...(editProjectTag === 'PROTOTYPE' || editProjectTag === 'MASS_PRODUCTION'
+        ? { projectTag: editProjectTag }
+        : {}),
+      components: editComponents,
     };
     await updateProject(selectedProject.id, payload, token ?? undefined);
     openSuccessPopup('Project updated successfully.');
@@ -1440,15 +1480,33 @@ export const ProjectsTable = ({
               />
               <Box>
                 <Text fontSize="12px" fontWeight={500} color="#4A5565" mb={1}>
-                  Start Date
+                  Project tag
                 </Text>
-                <Input
-                  type="date"
-                  size="sm"
-                  value={editStartDate}
-                  onChange={(e) => setEditStartDate(e.target.value)}
-                  borderColor="#E2E8F0"
-                  borderRadius="6px"
+                <Meta4ERPSelect
+                  placeholder="Select project tag"
+                  options={PROJECT_TAG_OPTIONS}
+                  value={editProjectTag}
+                  onChange={(v) =>
+                    setEditProjectTag(
+                      typeof v === 'string' ? v : v?.[0] ?? ''
+                    )
+                  }
+                />
+              </Box>
+              <Box>
+                <Text fontSize="12px" fontWeight={500} color="#4A5565" mb={1}>
+                  Components
+                </Text>
+                <Meta4ERPSelect
+                  placeholder="Select components"
+                  options={COMPONENT_OPTIONS}
+                  value={editComponents}
+                  onChange={(v) =>
+                    setEditComponents(
+                      (Array.isArray(v) ? v : v ? [v] : []) as ProjectComponentOption[]
+                    )
+                  }
+                  multiple
                 />
               </Box>
               <Box>

@@ -12,7 +12,7 @@ export interface SelectedWorkstation {
 
 interface SelectDateProps {
   selectedWorkstations: SelectedWorkstation[];
-  /** Controlled: workstation id -> assigned staff (user) id. Required for each workstation. */
+  /** Controlled: workstation id -> assigned staff user id (empty string = none). */
   assignedStaff: Record<string, string>;
   onAssignedStaffChange: (assignedStaff: Record<string, string>) => void;
   /** Per-workstation start and end (due) dates. Key = workstation id. */
@@ -24,6 +24,11 @@ interface SelectDateProps {
   projectEndDate: string;
   /** When true, only show timeline (start/due dates). Same layout as create project, no staff section. */
   timelineOnly?: boolean;
+  /**
+   * When true (production start / move to production): staff is optional and the list includes "None".
+   * When false (design start): staff is required for submit — validation lives in CreateProjectPopup.
+   */
+  staffOptional?: boolean;
 }
 
 export const SelectDate = ({
@@ -35,6 +40,7 @@ export const SelectDate = ({
   projectStartDate,
   projectEndDate,
   timelineOnly = false,
+  staffOptional = false,
 }: SelectDateProps) => {
   const [open, setOpen] = useState<Record<string, boolean>>({});
 
@@ -48,14 +54,19 @@ export const SelectDate = ({
   }, [timelineOnly, fetchPersonnels, token, personnels.length]);
 
   /** Staff already assigned to this workstation in Personnel page. */
-  const getPersonnelOptionsForWorkstation = (workstationName: string) =>
-    personnels
+  const getPersonnelOptionsForWorkstation = (workstationName: string) => {
+    const fromPersonnel = personnels
       .filter((p) =>
         (p.workstations ?? []).some(
           (w) => w.trim().toLowerCase() === workstationName.trim().toLowerCase()
         )
       )
       .map((p) => ({ label: p.name, value: p.id }));
+    if (staffOptional) {
+      return [{ label: 'None', value: '' }, ...fromPersonnel];
+    }
+    return fromPersonnel;
+  };
 
   if (selectedWorkstations.length === 0) {
     return (
@@ -71,8 +82,24 @@ export const SelectDate = ({
       <Text fontWeight={600} fontSize="16px" color="#111723" mb={3}>
         Workflow Timeline
       </Text>
+      {(projectStartDate || projectEndDate) && (
+        <Text fontSize="13px" color="#4A5565" mb={3}>
+          Project timeline (reference): {projectStartDate || '—'} to {projectEndDate || '—'}. Station due
+          dates must be on or after that station's start date.
+        </Text>
+      )}
 
-      {selectedWorkstations.map((ws) => (
+      {selectedWorkstations.map((ws) => {
+        const staffOptions = getPersonnelOptionsForWorkstation(ws.name);
+        /** Design flow: no dropdown choices at all. */
+        const noStaffAvailable = !staffOptional && staffOptions.length === 0;
+        /** Optional flow: only the synthetic "None" row — no one from Personnel yet. */
+        const optionalOnlyNone =
+          staffOptional &&
+          staffOptions.length === 1 &&
+          staffOptions[0]?.value === '';
+
+        return (
         <Box key={ws.id} borderBottom="1px solid #D1D5DC" my={3}>
           <Flex
             cursor="pointer"
@@ -107,8 +134,6 @@ export const SelectDate = ({
                   <Meta4ERPInputField
                     type="date"
                     value={workstationDates[ws.id]?.startDate ?? ''}
-                    min={projectStartDate || undefined}
-                    max={projectEndDate || undefined}
                     onChange={(e) =>
                       onWorkstationDatesChange({
                         ...workstationDates,
@@ -127,16 +152,7 @@ export const SelectDate = ({
                   <Meta4ERPInputField
                     type="date"
                     value={workstationDates[ws.id]?.endDate ?? ''}
-                    min={
-                      (() => {
-                        const wsStart = workstationDates[ws.id]?.startDate;
-                        if (!projectStartDate && !wsStart) return undefined;
-                        if (!wsStart) return projectStartDate || undefined;
-                        if (!projectStartDate) return wsStart;
-                        return wsStart > projectStartDate ? wsStart : projectStartDate;
-                      })()
-                    }
-                    max={projectEndDate || undefined}
+                    min={workstationDates[ws.id]?.startDate || undefined}
                     onChange={(e) =>
                       onWorkstationDatesChange({
                         ...workstationDates,
@@ -153,10 +169,17 @@ export const SelectDate = ({
               {!timelineOnly && (
                 <Box mt={4}>
                   <Meta4ERPSelect
-                    label="Assigned Staff"
-                    placeholder="Select one"
-                    options={getPersonnelOptionsForWorkstation(ws.name)}
+                    label={
+                      staffOptional
+                        ? 'Assigned staff (optional)'
+                        : 'Assigned staff'
+                    }
+                    placeholder={
+                      staffOptional ? 'No staff assigned' : 'Select one'
+                    }
+                    options={staffOptions}
                     value={assignedStaff[ws.id] ?? ''}
+                    zIndex={10001}
                     onChange={(v) =>
                       onAssignedStaffChange({
                         ...assignedStaff,
@@ -164,13 +187,21 @@ export const SelectDate = ({
                       })
                     }
                   />
-                  {getPersonnelOptionsForWorkstation(ws.name).length === 0 ? (
+                  {noStaffAvailable ? (
                     <Text fontSize="11px" color="orange.600" mt={1}>
                       No staff assigned to this workstation yet. Assign staff in Personnel first.
                     </Text>
+                  ) : optionalOnlyNone ? (
+                    <Text fontSize="11px" color="#718096" mt={1}>
+                      No one linked to this workstation in Personnel yet — leave as None or add people in Personnel, then refresh.
+                    </Text>
+                  ) : staffOptional ? (
+                    <Text fontSize="11px" color="#718096" mt={1}>
+                      Optional. Choose None or someone already assigned to this workstation in Personnel.
+                    </Text>
                   ) : (
                     <Text fontSize="11px" color="#718096" mt={1}>
-                      Only staff assigned to this workstation (in Personnel) are shown.
+                      Required for design projects. Only staff assigned to this workstation (in Personnel) are shown.
                     </Text>
                   )}
                 </Box>
@@ -178,7 +209,8 @@ export const SelectDate = ({
             </Box>
           )}
         </Box>
-      ))}
+        );
+      })}
     </Box>
   );
 };
