@@ -204,6 +204,9 @@ export interface UpdateProjectRequest {
   clientName?: string;
   clientDetails?: string;
   quantity?: number;
+  projectTag?: 'PROTOTYPE' | 'MASS_PRODUCTION';
+  /** Sent list replaces the server value (including `[]` to clear). */
+  components?: ProjectComponentOption[];
   stations?: Array<{
     station: string;
     index: number;
@@ -505,12 +508,13 @@ export async function archiveProject(
   return response.json();
 }
 
-/** Station entry for add-production-stations (optional start/due dates per station). */
+/** Station entry for add-production-stations (optional start/due dates and staff per station). */
 export interface AddProductionStationEntry {
   station: string;
   index: number;
   startDate?: string;
   dueDate?: string;
+  assignedTo?: string | string[];
 }
 
 /** Add production workstations to a design project (Ready for production). PATCH add-production-stations. */

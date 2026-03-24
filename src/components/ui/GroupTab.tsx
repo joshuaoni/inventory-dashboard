@@ -1,10 +1,14 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, type ReactNode } from 'react';
 import { Box, Flex, Image, Text, Spinner } from '@chakra-ui/react';
-import projectStageIcon from '../../../assets/icons/project-stage.svg';
-import { fetchTransfersByProject, type TransferApiResponse } from '../../../api/transfers';
-import { formatDateWithTime } from '../../../utils/dateFormat';
-import type { Project } from '../../../store/projectStore';
-import { useAuthStore } from '../../../store/authStore';
+import { Meta4ERPTabs, type Meta4ERPTabItem } from './Meta4ERPTabs';
+import projectStageIcon from '../../assets/icons/project-stage.svg';
+import {
+  fetchTransfersByProject,
+  type TransferApiResponse,
+} from '../../api/transfers';
+import { formatDateWithTime } from '../../utils/dateFormat';
+import type { Project } from '../../store/projectStore';
+import { useAuthStore } from '../../store/authStore';
 
 export interface TimelineItem {
   title: string;
@@ -23,7 +27,10 @@ function getStationName(
 }
 
 function getCreatedByName(
-  ref: string | { _id: string; firstName?: string; lastName?: string } | undefined
+  ref:
+    | string
+    | { _id: string; firstName?: string; lastName?: string }
+    | undefined
 ): string {
   if (!ref) return '';
   if (typeof ref === 'string') return '';
@@ -35,11 +42,14 @@ function buildOverviewTimeline(
   transfers: TransferApiResponse[]
 ): TimelineItem[] {
   const items: TimelineItem[] = [];
-  // API returns stations in global display order (e.g. Printing first)
   const firstStationName =
     project.workstations?.[0]?.name ?? 'Starting station';
 
-  const projectCreatedAt = project.rawCreatedAt ?? project.dateStarted ?? project.createdDate ?? '';
+  const projectCreatedAt =
+    project.rawCreatedAt ??
+    project.dateStarted ??
+    project.createdDate ??
+    '';
   if (projectCreatedAt) {
     const createdBy = project.createdBy ?? '';
     const title = createdBy
@@ -92,7 +102,6 @@ function buildOverviewTimeline(
   );
 }
 
-/** Station names for tabs: API returns stations in display order; append any from transfers not in project. */
 function getUniqueStationNames(
   project: Project,
   transfers: TransferApiResponse[]
@@ -106,7 +115,8 @@ function getUniqueStationNames(
     }
   }
   const sortedTransfers = [...transfers].sort(
-    (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+    (a, b) =>
+      new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
   );
   for (const t of sortedTransfers) {
     const toName = getStationName(t.toStation);
@@ -121,7 +131,37 @@ function getUniqueStationNames(
   return ordered;
 }
 
-interface TabsProps {
+export interface GroupTabProps {
+  items: Meta4ERPTabItem[];
+  value: string;
+  onValueChange: (value: string) => void;
+  children: ReactNode;
+  /** `full` (default) stretches the tab row; `half` keeps the tab row only as wide as the labels. Panel stays full width. */
+  width?: 'full' | 'half';
+}
+
+export function GroupTab({
+  items,
+  value,
+  onValueChange,
+  children,
+  width = 'full',
+}: GroupTabProps) {
+  return (
+    <Meta4ERPTabs
+      variant="boxed"
+      items={items}
+      value={value}
+      onValueChange={onValueChange}
+      scrollClassName="hide-horizontal-scrollbar"
+      width={width}
+    >
+      {children}
+    </Meta4ERPTabs>
+  );
+}
+
+export interface TransferTimelineTabsProps {
   projectId: string;
   project: Project;
 }
@@ -176,7 +216,10 @@ const renderTimeline = (timelineData: TimelineItem[]) => {
   );
 };
 
-export const Tabs = ({ projectId, project }: TabsProps) => {
+export function TransferTimelineTabs({
+  projectId,
+  project,
+}: TransferTimelineTabsProps) {
   const token = useAuthStore((s) => s.token);
   const [activeTab, setActiveTab] = useState('Overview');
   const [transfers, setTransfers] = useState<TransferApiResponse[]>([]);
@@ -223,10 +266,18 @@ export const Tabs = ({ projectId, project }: TabsProps) => {
     [project, transfers]
   );
 
-  const tabs = useMemo(
-    () => ['Overview', ...stationNames],
-    [stationNames]
+  const tabs = useMemo(() => ['Overview', ...stationNames], [stationNames]);
+
+  const tabItems = useMemo(
+    () => tabs.map((t) => ({ value: t, label: t })),
+    [tabs]
   );
+
+  useEffect(() => {
+    if (tabs.length > 0 && !tabs.includes(activeTab)) {
+      setActiveTab('Overview');
+    }
+  }, [tabs, activeTab]);
 
   const timelineByTab = useMemo(() => {
     const map: Record<string, TimelineItem[]> = {
@@ -260,52 +311,12 @@ export const Tabs = ({ projectId, project }: TabsProps) => {
   };
 
   return (
-    <Box>
-      {/* Scrollable tab strip; hide native scrollbar but keep scroll behavior */}
-      <Box
-        overflowX="auto"
-        overflowY="hidden"
-        className="hide-horizontal-scrollbar"
-      >
-        <Flex
-          bg="#F8F8F8"
-          w="max-content"
-          minW="100%"
-          color="#111723"
-          borderTop="1px solid #D1D5DC"
-          borderLeft="1px solid #D1D5DC"
-          borderRight="1px solid #D1D5DC"
-        >
-          {tabs.map((tab, index) => (
-            <Box
-              key={tab}
-              py={3}
-              px={8}
-              borderRight={index < tabs.length - 1 ? '1px solid #D1D5DC' : 'none'}
-              borderBottom={activeTab === tab ? 'none' : '1px solid #D1D5DC'}
-              bg={activeTab === tab ? 'white' : '#F8F8F8'}
-              cursor="pointer"
-              onClick={() => setActiveTab(tab)}
-              _hover={{ bg: activeTab === tab ? 'white' : '#F0F0F0' }}
-              whiteSpace="nowrap"
-            >
-              <Text fontWeight={400}>{tab}</Text>
-            </Box>
-          ))}
-        </Flex>
-      </Box>
-
-      <Box
-        bg="white"
-        w="100%"
-        pt={12}
-        borderRight="1px solid #D1D5DC"
-        borderLeft="1px solid #D1D5DC"
-        borderBottom="1px solid #D1D5DC"
-        px={5}
-      >
-        {renderTabContent()}
-      </Box>
-    </Box>
+    <GroupTab
+      items={tabItems}
+      value={activeTab}
+      onValueChange={setActiveTab}
+    >
+      {renderTabContent()}
+    </GroupTab>
   );
-};
+}
