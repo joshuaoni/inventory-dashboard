@@ -8,6 +8,7 @@ import { useProjectStore } from '../../store/projectStore';
 import { useAuthStore } from '../../store/authStore';
 import { receiveTransfer, type TransferApiResponse } from '../../api/transfers';
 import { startProjectAtStation } from '../../api/projects';
+import { projectKeys } from '../../queries/projects';
 
 export const StartJobPopup = () => {
   const {
@@ -75,8 +76,7 @@ export const StartJobPopup = () => {
           queryClient.invalidateQueries({ queryKey: ['transfers-all'] });
           queryClient.invalidateQueries({ queryKey: ['transfersToStation'] });
           queryClient.invalidateQueries({ queryKey: ['transfersFromStation'] });
-          queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
-          queryClient.invalidateQueries({ queryKey: ['projectsByStation-pendingJobs'] });
+          queryClient.invalidateQueries({ queryKey: projectKeys.byStationRoot() });
           if (token) {
             await Promise.all([
               queryClient.refetchQueries({
@@ -84,7 +84,10 @@ export const StartJobPopup = () => {
                 exact: true,
               }),
               queryClient.refetchQueries({
-                queryKey: ['projectsByStation', startJobWorkstationId, token],
+                queryKey: projectKeys.byStation(
+                  startJobWorkstationId,
+                  token
+                ),
                 exact: true,
               }),
             ]);
@@ -127,8 +130,7 @@ export const StartJobPopup = () => {
           queryClient.invalidateQueries({ queryKey: ['transfers-all'] });
           queryClient.invalidateQueries({ queryKey: ['transfersToStation'] });
           queryClient.invalidateQueries({ queryKey: ['transfersFromStation'] });
-          queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
-          queryClient.invalidateQueries({ queryKey: ['projectsByStation-pendingJobs'] });
+          queryClient.invalidateQueries({ queryKey: projectKeys.byStationRoot() });
           if (startJobWorkstationId && token) {
             await Promise.all([
               queryClient.refetchQueries({
@@ -136,7 +138,10 @@ export const StartJobPopup = () => {
                 exact: true,
               }),
               queryClient.refetchQueries({
-                queryKey: ['projectsByStation', startJobWorkstationId, token],
+                queryKey: projectKeys.byStation(
+                  startJobWorkstationId,
+                  token
+                ),
                 exact: true,
               }),
             ]);

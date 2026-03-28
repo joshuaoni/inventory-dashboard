@@ -12,6 +12,7 @@ import { useProjectStore } from '../../store';
 import { useAuthStore } from '../../store/authStore';
 import type { TransferApiResponse } from '../../api/transfers';
 import { requestPauseProject, resumeProject } from '../../api/projects';
+import { projectKeys } from '../../queries/projects';
 
 interface WorkstationProjectsTableProps {
   data: Project[];
@@ -839,8 +840,8 @@ export const WorkstationProjectsTable = ({
     try {
       await resumeProject(p.id, token ?? undefined);
       openSuccessPopup('Project resumed successfully.');
-      queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
-      queryClient.invalidateQueries({ queryKey: ['projects-all'] });
+      queryClient.invalidateQueries({ queryKey: projectKeys.byStationRoot() });
+      queryClient.invalidateQueries({ queryKey: projectKeys.lists() });
     } catch (err: unknown) {
       openSuccessPopup('Error', err instanceof Error ? err.message : 'Failed to resume project');
     }
@@ -947,8 +948,8 @@ export const WorkstationProjectsTable = ({
                 ? 'Project paused successfully.'
                 : 'Request sent successfully.'
             );
-            queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
-            queryClient.invalidateQueries({ queryKey: ['projects-all'] });
+            queryClient.invalidateQueries({ queryKey: projectKeys.byStationRoot() });
+            queryClient.invalidateQueries({ queryKey: projectKeys.lists() });
           }}
         />
       )}

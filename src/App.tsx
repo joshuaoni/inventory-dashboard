@@ -1,7 +1,7 @@
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ChakraProvider, defaultSystem } from '@chakra-ui/react';
 import type { ReactNode } from 'react';
+import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 
 // Auth Pages
 import { Login } from './pages/Login';
@@ -29,6 +29,8 @@ import { Projects } from './pages/Projects';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { StaffRedirect } from './components/StaffRedirect';
 import { AuthInitializer } from './components/AuthInitializer';
+import { queryClient } from './lib/queryClient';
+import { queryPersistenceOptions } from './lib/queryPersistence';
 
 interface RouteConfig {
   path: string;
@@ -155,19 +157,13 @@ const appRoutes: RouteConfig[] = [
   },
 ];
 
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      staleTime: 1000 * 60 * 5, // 5 minutes
-      refetchOnWindowFocus: false,
-    },
-  },
-});
-
 function App() {
   return (
     <ChakraProvider value={defaultSystem}>
-      <QueryClientProvider client={queryClient}>
+      <PersistQueryClientProvider
+        client={queryClient}
+        persistOptions={queryPersistenceOptions}
+      >
         <BrowserRouter>
           <AuthInitializer>
             <Routes>
@@ -187,7 +183,7 @@ function App() {
             </Routes>
           </AuthInitializer>
         </BrowserRouter>
-      </QueryClientProvider>
+      </PersistQueryClientProvider>
     </ChakraProvider>
   );
 }

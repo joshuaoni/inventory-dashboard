@@ -8,8 +8,6 @@ import {
   type TransferApiResponse,
 } from '../../api/transfers';
 import {
-  fetchAllProjects,
-  fetchProjectsByStation,
   approvePauseProject,
   rejectPauseProject,
   type ProjectApiResponse,
@@ -33,6 +31,10 @@ import { Box, Flex, Text, Portal } from '@chakra-ui/react';
 import { useQueries } from '@tanstack/react-query';
 import { useMediaQuery } from '@chakra-ui/react';
 import { PendingOrdersMobile } from '../PendingOrdersMobile';
+import {
+  projectsByStationQueryOptions,
+  projectsListQueryOptions,
+} from '../../queries/projects';
 
 const ThreeDotsIcon = () => (
   <Box as="span" display="inline-block" cursor="pointer" _hover={{ opacity: 0.7 }}>
@@ -141,17 +143,13 @@ export function TransferOrders() {
     isLoading: isLoadingProjects,
     refetch: refetchProjects,
   } = useQuery({
-    queryKey: ['projects-all', token],
-    queryFn: () => fetchAllProjects(token ?? undefined),
+    ...projectsListQueryOptions(token ?? undefined),
     enabled: !!token,
   });
 
   const pausedProjects = useMemo(() => {
-    const list: ProjectApiResponse[] = [];
-    const raw = projectsData;
-    if (!raw) return list;
-    const arr = Array.isArray(raw) ? raw : (raw.projects ?? raw.data ?? []);
-    return arr.filter(
+    if (!projectsData) return [];
+    return projectsData.filter(
       (p: ProjectApiResponse) => p.pauseRequest && p.pauseRequest.requestedBy
     );
   }, [projectsData]);
@@ -183,8 +181,7 @@ export function TransferOrders() {
   // ── Projects by station (for Pending jobs) ──
   const stationProjectsQueries = useQueries({
     queries: workstations.map((ws) => ({
-      queryKey: ['projectsByStation-pendingJobs', ws.id, token],
-      queryFn: () => fetchProjectsByStation(ws.id, token ?? undefined),
+      ...projectsByStationQueryOptions(ws.id, token ?? undefined),
       enabled: !!token && workstations.length > 0,
     })),
   });

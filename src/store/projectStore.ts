@@ -1,6 +1,5 @@
 import { create } from 'zustand';
 import {
-  fetchAllProjects,
   createProject,
   updateProject,
   deleteProject,
@@ -10,6 +9,12 @@ import {
   type ProjectComponentOption,
 } from '../api/projects';
 import { formatDateOnly, formatDateTimeShort } from '../utils/dateFormat';
+import { queryClient } from '../lib/queryClient';
+import {
+  projectKeys,
+  projectsListQueryOptions,
+  sortProjectsNewestFirst,
+} from '../queries/projects';
 
 export interface Workstation {
   id: string;
@@ -483,27 +488,25 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
   },
   fetchProjects: async (token?: string) => {
     set({ isLoadingProjects: true, projectsError: null });
+    const queryOptions = projectsListQueryOptions(token);
+    const cachedProjects = queryClient.getQueryData<ProjectApiResponse[]>(
+      queryOptions.queryKey
+    );
+
+    if (cachedProjects?.length) {
+      const mappedProjects = sortProjectsNewestFirst(cachedProjects).map(
+        mapApiProjectToProject
+      );
+      set({ projects: mappedProjects, isLoadingProjects: false });
+      void queryClient.prefetchQuery(queryOptions);
+      return;
+    }
+
     try {
-      const response = await fetchAllProjects(token);
-      // Handle different possible response structures
-      let projectsArray: ProjectApiResponse[] = [];
-
-      if (Array.isArray(response)) {
-        projectsArray = response;
-      } else if (response.projects && Array.isArray(response.projects)) {
-        projectsArray = response.projects;
-      } else if (response.data && Array.isArray(response.data)) {
-        projectsArray = response.data;
-      }
-
-      // Ensure newest-first ordering before mapping
-      projectsArray.sort((a, b) => {
-        const dateA = new Date(a.createdAt ?? 0).getTime();
-        const dateB = new Date(b.createdAt ?? 0).getTime();
-        return dateB - dateA;
-      });
-
-      const mappedProjects = projectsArray.map(mapApiProjectToProject);
+      const projectsArray = await queryClient.fetchQuery(queryOptions);
+      const mappedProjects = sortProjectsNewestFirst(projectsArray).map(
+        mapApiProjectToProject
+      );
 
       set({ projects: mappedProjects, isLoadingProjects: false });
     } catch (error) {
@@ -518,13 +521,46 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
   createNewProject: async (data: CreateProjectRequest, token?: string) => {
     set({ isCreatingProject: true, createProjectError: null });
     try {
-      await createProject(data, token);
+      const response = await createProject(data, token);
+      const createdProject = response.project ?? response.data;
 
-      // Refresh projects list after successful creation
-      await get().fetchProjects(token);
+      if (createdProject) {
+        const mappedProject = mapApiProjectToProject(createdProject);
+        const listKey = projectsListQueryOptions(token).queryKey;
+
+        queryClient.setQueryData<ProjectApiResponse[]>(
+          listKey,
+          (existing = []) =>
+            sortProjectsNewestFirst([
+              createdProject,
+              ...existing.filter((project) => project._id !== createdProject._id),
+            ])
+        );
+        queryClient.setQueryData(
+          projectKeys.detail(createdProject._id, token),
+          createdProject
+        );
+
+        set((state) => ({
+          projects: [
+            mappedProject,
+            ...state.projects.filter((project) => project.id !== mappedProject.id),
+          ],
+          isNewProjectOpen: false,
+          isCreatingProject: false,
+          createProjectDraft: null,
+        }));
+      } else {
+        await queryClient.invalidateQueries({ queryKey: projectKeys.lists() });
+        await get().fetchProjects(token);
+        set({
+          isNewProjectOpen: false,
+          isCreatingProject: false,
+          createProjectDraft: null,
+        });
+      }
 
       // Close the popup, clear draft, and show success
-      set({ isNewProjectOpen: false, isCreatingProject: false, createProjectDraft: null });
       get().openSuccessPopup(
         'Created project successfully',
         'Your project has been created and is ready for production.'
@@ -542,6 +578,13 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
     if (!ids.length) return;
     try {
       await Promise.all(ids.map((id) => deleteProject(id, token)));
+      queryClient.setQueriesData<ProjectApiResponse[]>(
+        { queryKey: projectKeys.lists() },
+        (existing) =>
+          Array.isArray(existing)
+            ? existing.filter((project) => !ids.includes(project._id))
+            : existing
+      );
       set((state) => ({
         projects: state.projects.filter((p) => !ids.includes(p.id)),
       }));
@@ -560,6 +603,19 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
       const response = await updateProject(id, data, token);
       if (response.project) {
         const updated = mapApiProjectToProject(response.project);
+        queryClient.setQueriesData<ProjectApiResponse[]>(
+          { queryKey: projectKeys.lists() },
+          (existing) =>
+            Array.isArray(existing)
+              ? existing.map((project) =>
+                  project._id === id ? response.project! : project
+                )
+              : existing
+        );
+        queryClient.setQueryData(
+          projectKeys.detail(id, token),
+          response.project
+        );
         set((state) => ({
           projects: state.projects.map((p) => (p.id === id ? updated : p)),
         }));

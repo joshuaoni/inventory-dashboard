@@ -34,6 +34,7 @@ import {
 import { mapApiProjectToProject } from '../../store/projectStore';
 import { useAuthStore } from '../../store/authStore';
 import { formatDate } from '../../utils/dateFormat';
+import { projectKeys } from '../../queries/projects';
 
 interface ProjectOverviewProps {
   projectId?: string;
@@ -114,8 +115,8 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
     try {
       await resumeProject(displayProject.id, token);
       openSuccessPopup('Project resumed successfully.');
-      queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
-      queryClient.invalidateQueries({ queryKey: ['projects-all'] });
+      queryClient.invalidateQueries({ queryKey: projectKeys.byStationRoot() });
+      queryClient.invalidateQueries({ queryKey: projectKeys.lists() });
       fetchProjects(token);
       setProject((prev) =>
         prev ? { ...prev, status: 'Active' as const } : null
@@ -192,8 +193,8 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
       token
     );
     openSuccessPopup('Project updated successfully.');
-    queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
-    queryClient.invalidateQueries({ queryKey: ['projects-all'] });
+    queryClient.invalidateQueries({ queryKey: projectKeys.byStationRoot() });
+    queryClient.invalidateQueries({ queryKey: projectKeys.lists() });
     const res = await fetchProjectById(displayProject.id, token);
     if (res.project) setProject(mapApiProjectToProject(res.project));
     setIsEditOpen(false);

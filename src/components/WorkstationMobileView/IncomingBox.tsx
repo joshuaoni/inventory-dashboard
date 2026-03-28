@@ -7,6 +7,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { startProjectAtStation, requestPauseProject } from '../../api/projects';
 import { receiveTransfer, type TransferApiResponse } from '../../api/transfers';
 // import startIcon from '../../assets/icons/play-icon.svg';
+import { projectKeys } from '../../queries/projects';
 
 interface IncomingBoxProps {
   project: Project;
@@ -52,8 +53,8 @@ export const IncomingBox = ({
       );
       setShowPauseModal(false);
       setPauseReason('');
-      queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
-      queryClient.invalidateQueries({ queryKey: ['projects-all'] });
+      queryClient.invalidateQueries({ queryKey: projectKeys.byStationRoot() });
+      queryClient.invalidateQueries({ queryKey: projectKeys.lists() });
     } catch (err: unknown) {
       setPauseError(
         err instanceof Error ? err.message : 'Failed to pause project'
@@ -89,7 +90,7 @@ export const IncomingBox = ({
         queryClient.invalidateQueries({ queryKey: ['transfers'] });
         queryClient.invalidateQueries({ queryKey: ['transfersToStation'] });
         queryClient.invalidateQueries({ queryKey: ['transfersFromStation'] });
-        queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
+        queryClient.invalidateQueries({ queryKey: projectKeys.byStationRoot() });
         if (token) {
           await Promise.all([
             queryClient.refetchQueries({
@@ -97,7 +98,7 @@ export const IncomingBox = ({
               exact: true,
             }),
             queryClient.refetchQueries({
-              queryKey: ['projectsByStation', workstationId, token],
+              queryKey: projectKeys.byStation(workstationId, token),
               exact: true,
             }),
           ]);
@@ -137,7 +138,7 @@ export const IncomingBox = ({
         queryClient.invalidateQueries({ queryKey: ['transfers'] });
         queryClient.invalidateQueries({ queryKey: ['transfersToStation'] });
         queryClient.invalidateQueries({ queryKey: ['transfersFromStation'] });
-        queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
+        queryClient.invalidateQueries({ queryKey: projectKeys.byStationRoot() });
         if (workstationId && token) {
           await Promise.all([
             queryClient.refetchQueries({
@@ -145,7 +146,7 @@ export const IncomingBox = ({
               exact: true,
             }),
             queryClient.refetchQueries({
-              queryKey: ['projectsByStation', workstationId, token],
+              queryKey: projectKeys.byStation(workstationId, token),
               exact: true,
             }),
           ]);

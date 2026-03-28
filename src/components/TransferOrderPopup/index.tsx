@@ -10,6 +10,7 @@ import { Meta4ERPSelect } from '../ui/Meta4ERPSelect';
 import { useProjectStore } from '../../store';
 import { useAuthStore } from '../../store/authStore';
 import { createTransfer } from '../../api/transfers';
+import { projectKeys } from '../../queries/projects';
 
 export const TransferOrderPopup = () => {
   const { closeTransferOrder, openSuccessPopup, selectedProjectForStartJob } =
@@ -66,8 +67,8 @@ export const TransferOrderPopup = () => {
       queryClient.invalidateQueries({ queryKey: ['transfers'] });
       queryClient.invalidateQueries({ queryKey: ['transfersToStation'] });
       queryClient.invalidateQueries({ queryKey: ['transfersFromStation'] });
-      queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
-      queryClient.invalidateQueries({ queryKey: ['projects'] });
+      queryClient.invalidateQueries({ queryKey: projectKeys.byStationRoot() });
+      queryClient.invalidateQueries({ queryKey: projectKeys.all });
       closeTransferOrder();
       openSuccessPopup('Transfer order created successfully');
       setQuantity('');
