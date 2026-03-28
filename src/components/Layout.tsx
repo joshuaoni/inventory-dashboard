@@ -1,15 +1,8 @@
-import type { ReactNode } from 'react';
+import { lazy, Suspense, type ComponentType, type ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { SideBar } from './SideBar';
 import { Navbar } from './Navbar';
 import { Box, Flex } from '@chakra-ui/react';
-import { NewProjectPopup } from './NewProjectPopup';
-import { TransferOrderPopup } from './TransferOrderPopup';
-import { DeletePopup } from './Personnels/DeletePopup';
-import { UpdateRolePopup } from './Personnels/UpdateRolePopup';
-import { AssignWorkstation } from './Personnels/AssignWorkstation';
-import { AssignTeamLead } from './Personnels/AssignTeamLead';
-import { StartJobPopup } from './Workstations/StartJobPopup';
 import { SuccessPopupModal } from './SuccessPopupModal';
 import { BugReportButton } from './BugReportButton';
 import { useProjectStore } from '../store';
@@ -20,6 +13,45 @@ interface LayoutProps {
 }
 
 const MOBILE_BREAKPOINT_QUERY = '(max-width: 47.99em)';
+
+function lazyComponent<T extends ComponentType<object>>(
+  loadModule: () => Promise<Record<string, T>>,
+  exportName: string,
+) {
+  return lazy(async () => {
+    const module = await loadModule();
+    return { default: module[exportName] };
+  });
+}
+
+const NewProjectPopup = lazyComponent(
+  () => import('./NewProjectPopup'),
+  'NewProjectPopup'
+);
+const TransferOrderPopup = lazyComponent(
+  () => import('./TransferOrderPopup'),
+  'TransferOrderPopup'
+);
+const DeletePopup = lazyComponent(
+  () => import('./Personnels/DeletePopup'),
+  'DeletePopup'
+);
+const UpdateRolePopup = lazyComponent(
+  () => import('./Personnels/UpdateRolePopup'),
+  'UpdateRolePopup'
+);
+const AssignWorkstation = lazyComponent(
+  () => import('./Personnels/AssignWorkstation'),
+  'AssignWorkstation'
+);
+const AssignTeamLead = lazyComponent(
+  () => import('./Personnels/AssignTeamLead'),
+  'AssignTeamLead'
+);
+const StartJobPopup = lazyComponent(
+  () => import('./Workstations/StartJobPopup'),
+  'StartJobPopup'
+);
 
 function getIsMobileViewport() {
   if (typeof window === 'undefined') return false;
@@ -113,13 +145,15 @@ export function Layout({ children }: LayoutProps) {
       </Box>
 
       {/* Global Popups */}
-      {isNewProjectOpen && <NewProjectPopup />}
-      {isTransferOrderOpen && <TransferOrderPopup />}
-      {isStartJobPopupOpen && <StartJobPopup />}
-      {isDeletePopupOpen && <DeletePopup />}
-      {isUpdateRolePopupOpen && <UpdateRolePopup />}
-      {isAssignWorkstationPopupOpen && <AssignWorkstation />}
-      {isAssignTeamLeadPopupOpen && <AssignTeamLead />}
+      <Suspense fallback={null}>
+        {isNewProjectOpen && <NewProjectPopup />}
+        {isTransferOrderOpen && <TransferOrderPopup />}
+        {isStartJobPopupOpen && <StartJobPopup />}
+        {isDeletePopupOpen && <DeletePopup />}
+        {isUpdateRolePopupOpen && <UpdateRolePopup />}
+        {isAssignWorkstationPopupOpen && <AssignWorkstation />}
+        {isAssignTeamLeadPopupOpen && <AssignTeamLead />}
+      </Suspense>
       <SuccessPopupModal />
       <BugReportButton />
     </Flex>
