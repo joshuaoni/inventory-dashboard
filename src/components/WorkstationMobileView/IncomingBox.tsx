@@ -29,6 +29,35 @@ export const IncomingBox = ({
   const [isPausing, setIsPausing] = useState(false);
   const [pauseError, setPauseError] = useState('');
 
+  const refreshAfterIncomingAction = async (stationId: string) => {
+    await Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: ['transfers-pending', token],
+        exact: true,
+      }),
+      queryClient.invalidateQueries({
+        queryKey: ['transfersToStation', stationId, token],
+        exact: true,
+      }),
+      queryClient.invalidateQueries({
+        queryKey: ['transfersFromStation', stationId, token],
+        exact: true,
+      }),
+      queryClient.invalidateQueries({
+        queryKey: projectKeys.byStation(stationId, token ?? undefined),
+        exact: true,
+      }),
+      queryClient.invalidateQueries({
+        queryKey: projectKeys.pendingJobs(token ?? undefined),
+        exact: true,
+      }),
+      queryClient.invalidateQueries({
+        queryKey: projectKeys.designNotStarted(token ?? undefined),
+        exact: true,
+      }),
+    ]);
+  };
+
   const role = currentUserProfile?.role;
   const isAdminOrManager = role === 'ADMIN' || role === 'MANAGER';
   const isTeamLead =
@@ -53,8 +82,14 @@ export const IncomingBox = ({
       );
       setShowPauseModal(false);
       setPauseReason('');
-      queryClient.invalidateQueries({ queryKey: projectKeys.byStationRoot() });
-      queryClient.invalidateQueries({ queryKey: projectKeys.lists() });
+      queryClient.invalidateQueries({
+        queryKey: projectKeys.byStation(workstationId, token ?? undefined),
+        exact: true,
+      });
+      queryClient.invalidateQueries({
+        queryKey: projectKeys.list(token ?? undefined),
+        exact: true,
+      });
     } catch (err: unknown) {
       setPauseError(
         err instanceof Error ? err.message : 'Failed to pause project'
@@ -87,22 +122,7 @@ export const IncomingBox = ({
           workstationId,
           token ?? undefined
         );
-        queryClient.invalidateQueries({ queryKey: ['transfers'] });
-        queryClient.invalidateQueries({ queryKey: ['transfersToStation'] });
-        queryClient.invalidateQueries({ queryKey: ['transfersFromStation'] });
-        queryClient.invalidateQueries({ queryKey: projectKeys.byStationRoot() });
-        if (token) {
-          await Promise.all([
-            queryClient.refetchQueries({
-              queryKey: ['transfersToStation', workstationId, token],
-              exact: true,
-            }),
-            queryClient.refetchQueries({
-              queryKey: projectKeys.byStation(workstationId, token),
-              exact: true,
-            }),
-          ]);
-        }
+        await refreshAfterIncomingAction(workstationId);
         openSuccessPopup(
           'Job started successfully. Project moved to In Progress.'
         );
@@ -135,22 +155,7 @@ export const IncomingBox = ({
     if (projectTransfer) {
       try {
         await receiveTransfer(projectTransfer._id, token ?? undefined);
-        queryClient.invalidateQueries({ queryKey: ['transfers'] });
-        queryClient.invalidateQueries({ queryKey: ['transfersToStation'] });
-        queryClient.invalidateQueries({ queryKey: ['transfersFromStation'] });
-        queryClient.invalidateQueries({ queryKey: projectKeys.byStationRoot() });
-        if (workstationId && token) {
-          await Promise.all([
-            queryClient.refetchQueries({
-              queryKey: ['transfersToStation', workstationId, token],
-              exact: true,
-            }),
-            queryClient.refetchQueries({
-              queryKey: projectKeys.byStation(workstationId, token),
-              exact: true,
-            }),
-          ]);
-        }
+        await refreshAfterIncomingAction(workstationId);
         openSuccessPopup(
           'Transfer received successfully. Project moved to In Progress.'
         );

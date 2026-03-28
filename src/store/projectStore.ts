@@ -19,6 +19,7 @@ import {
 export interface Workstation {
   id: string;
   name: string;
+  stationType?: string;
   quantity: number;
   /** Quantity in progress at this station (when backend provides it). */
   inProgressQuantity?: number;
@@ -66,9 +67,12 @@ export interface Project {
   currentStage?: string;
   createdBy?: string; // Display name of user who created the project
   rawCreatedAt?: string; // ISO timestamp of actual creation for correct timeline ordering
+  designStarted?: boolean;
   /** True when design-only project has been marked production ready (staging endpoint); show in Production ready tab. */
   productionRequired?: boolean;
 }
+
+export type StartJobActionMode = 'station' | 'design-project';
 
 // Map API response to Project format
 export const mapApiProjectToProject = (apiProject: ProjectApiResponse): Project => {
@@ -120,6 +124,7 @@ export const mapApiProjectToProject = (apiProject: ProjectApiResponse): Project 
           return {
             id: stationId,
             name: stationName || 'Unknown Station',
+            ...(stationObj?.stationType && { stationType: stationObj.stationType }),
             quantity,
             ...(st.inProgressQuantity != null && { inProgressQuantity: st.inProgressQuantity }),
             ...(st.incomingQuantity != null && { incomingQuantity: st.incomingQuantity }),
@@ -230,6 +235,7 @@ export const mapApiProjectToProject = (apiProject: ProjectApiResponse): Project 
       : undefined,
     currentStage: '1st stage of production', // Default, can be calculated based on stations
     rawCreatedAt: apiProject.createdAt,
+    designStarted: apiProject.designStarted === true,
     productionRequired: (apiProject as { productionRequired?: boolean }).productionRequired === true,
   };
 };
@@ -264,6 +270,7 @@ interface ProjectStore {
   startJobActiveTab: string;
   startJobIncomingTransfers: any[];
   startJobWorkstationId: string | undefined;
+  startJobActionMode: StartJobActionMode;
   projects: Project[];
   isLoadingProjects: boolean;
   projectsError: string | null;
@@ -285,7 +292,8 @@ interface ProjectStore {
     event: React.MouseEvent,
     activeTab?: string,
     incomingTransfers?: any[],
-    workstationId?: string
+    workstationId?: string,
+    actionMode?: StartJobActionMode
   ) => void;
   closeStartJobPopup: (preserveProjectForTransfer?: boolean) => void;
   setProjectForTransfer: (project: Project) => void;
@@ -416,6 +424,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
   startJobActiveTab: 'All',
   startJobIncomingTransfers: [],
   startJobWorkstationId: undefined,
+  startJobActionMode: 'station',
   projects: [], // Start with empty array, show loading instead of hardcoded data
   isLoadingProjects: false,
   projectsError: null,
@@ -439,7 +448,8 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
     event: React.MouseEvent,
     activeTab = 'All',
     incomingTransfers = [],
-    workstationId?: string
+    workstationId?: string,
+    actionMode: StartJobActionMode = 'station'
   ) => {
     const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
     set({
@@ -452,6 +462,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
       startJobActiveTab: activeTab,
       startJobIncomingTransfers: incomingTransfers,
       startJobWorkstationId: workstationId,
+      startJobActionMode: actionMode,
     });
   },
   closeStartJobPopup: (preserveProjectForTransfer?: boolean) =>
@@ -465,6 +476,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
             startJobActiveTab: 'All',
             startJobIncomingTransfers: [],
             startJobWorkstationId: undefined,
+            startJobActionMode: 'station',
           }),
     }),
   setProjectForTransfer: (project: Project) =>

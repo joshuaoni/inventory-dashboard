@@ -25,6 +25,58 @@ export const TransferOrderPopup = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const refreshAfterTransferCreated = async (
+    fromStationId?: string,
+    destinationStationId?: string
+  ) => {
+    const invalidations = [
+      queryClient.invalidateQueries({
+        queryKey: ['transfers-pending', token],
+        exact: true,
+      }),
+      queryClient.invalidateQueries({
+        queryKey: ['transfers-all', token],
+        exact: true,
+      }),
+      queryClient.invalidateQueries({
+        queryKey: projectKeys.pendingJobs(token ?? undefined),
+        exact: true,
+      }),
+      queryClient.invalidateQueries({
+        queryKey: projectKeys.list(token ?? undefined),
+        exact: true,
+      }),
+    ];
+
+    if (fromStationId) {
+      invalidations.push(
+        queryClient.invalidateQueries({
+          queryKey: ['transfersFromStation', fromStationId, token],
+          exact: true,
+        }),
+        queryClient.invalidateQueries({
+          queryKey: projectKeys.byStation(fromStationId, token ?? undefined),
+          exact: true,
+        })
+      );
+    }
+
+    if (destinationStationId) {
+      invalidations.push(
+        queryClient.invalidateQueries({
+          queryKey: ['transfersToStation', destinationStationId, token],
+          exact: true,
+        }),
+        queryClient.invalidateQueries({
+          queryKey: projectKeys.byStation(destinationStationId, token ?? undefined),
+          exact: true,
+        })
+      );
+    }
+
+    await Promise.all(invalidations);
+  };
+
   // Only show workstations that are part of this project (excluding current station)
   const stationOptions =
     selectedProjectForStartJob?.workstations
@@ -63,12 +115,7 @@ export const TransferOrderPopup = () => {
         },
         token ?? undefined
       );
-      // Invalidate all related queries to refresh data
-      queryClient.invalidateQueries({ queryKey: ['transfers'] });
-      queryClient.invalidateQueries({ queryKey: ['transfersToStation'] });
-      queryClient.invalidateQueries({ queryKey: ['transfersFromStation'] });
-      queryClient.invalidateQueries({ queryKey: projectKeys.byStationRoot() });
-      queryClient.invalidateQueries({ queryKey: projectKeys.all });
+      await refreshAfterTransferCreated(workstationId, toStationId);
       closeTransferOrder();
       openSuccessPopup('Transfer order created successfully');
       setQuantity('');

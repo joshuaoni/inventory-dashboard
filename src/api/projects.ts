@@ -1,9 +1,12 @@
+import type { TransferApiResponse } from './transfers';
 import { API_BASE_URL, API_TOKEN, STAGING_API_BASE_URL } from './config';
 
 export interface ProjectApiResponse {
   _id: string;
   projectName: string;
   projectCode?: string;
+  designStarted?: boolean;
+  designStartedAt?: string | null;
   description?: string;
   projectType?: string;
   clientName?: string;
@@ -257,6 +260,12 @@ export interface StartProjectAtStationResponse {
   message?: string;
 }
 
+export interface StartDesignProjectResponse {
+  success: boolean;
+  message?: string;
+  project?: ProjectApiResponse;
+}
+
 export async function startProjectAtStation(
   projectId: string,
   stationId: string,
@@ -285,6 +294,34 @@ export async function startProjectAtStation(
     throw new Error(
       errorData.message ||
         `Failed to start job at station: ${response.statusText}`
+    );
+  }
+
+  return response.json();
+}
+
+export async function startDesignProject(
+  projectId: string,
+  token?: string
+): Promise<StartDesignProjectResponse> {
+  const headers: HeadersInit = {
+    'Content-Type': 'application/json',
+  };
+
+  const authToken = token || API_TOKEN;
+  if (authToken) {
+    headers['Authorization'] = `Bearer ${authToken}`;
+  }
+
+  const response = await fetch(`${API_BASE_URL}/api/projects/${projectId}/start-design`, {
+    method: 'POST',
+    headers,
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(
+      errorData.message || `Failed to start design project: ${response.statusText}`
     );
   }
 
@@ -332,6 +369,31 @@ export interface ProjectsByStationApiResponse {
   count: number;
 }
 
+export interface PendingJobApiResponse {
+  project: ProjectApiResponse;
+  station: { id: string; name: string };
+  stationId: string;
+  incomingTransfers: TransferApiResponse[];
+}
+
+export interface PendingJobsApiResponse {
+  success: boolean;
+  pendingJobs: PendingJobApiResponse[];
+  count?: number;
+}
+
+export interface DesignProjectsNotStartedApiResponse {
+  success: boolean;
+  projects: ProjectApiResponse[];
+  count?: number;
+}
+
+export interface PendingProductionJobsApiResponse {
+  success: boolean;
+  projects: ProjectApiResponse[];
+  count?: number;
+}
+
 export async function fetchProjectsByStation(
   stationId: string,
   token?: string
@@ -358,6 +420,89 @@ export async function fetchProjectsByStation(
     throw new Error(
       errorData.message ||
         `Failed to fetch projects by station: ${response.statusText}`
+    );
+  }
+
+  return response.json();
+}
+
+export async function fetchPendingJobs(
+  token?: string
+): Promise<PendingJobsApiResponse> {
+  const headers: HeadersInit = {
+    'Content-Type': 'application/json',
+  };
+
+  const authToken = token || API_TOKEN;
+  if (authToken) {
+    headers['Authorization'] = `Bearer ${authToken}`;
+  }
+
+  const response = await fetch(`${API_BASE_URL}/api/projects/pending-jobs`, {
+    method: 'GET',
+    headers,
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(
+      errorData.message || `Failed to fetch pending jobs: ${response.statusText}`
+    );
+  }
+
+  return response.json();
+}
+
+export async function fetchDesignProjectsNotStarted(
+  token?: string
+): Promise<DesignProjectsNotStartedApiResponse> {
+  const headers: HeadersInit = {
+    'Content-Type': 'application/json',
+  };
+
+  const authToken = token || API_TOKEN;
+  if (authToken) {
+    headers['Authorization'] = `Bearer ${authToken}`;
+  }
+
+  const response = await fetch(`${API_BASE_URL}/api/projects/design/not-started`, {
+    method: 'GET',
+    headers,
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(
+      errorData.message ||
+        `Failed to fetch design projects not started: ${response.statusText}`
+    );
+  }
+
+  return response.json();
+}
+
+export async function fetchPendingProductionJobs(
+  token?: string
+): Promise<PendingProductionJobsApiResponse> {
+  const headers: HeadersInit = {
+    'Content-Type': 'application/json',
+  };
+
+  const authToken = token || API_TOKEN;
+  if (authToken) {
+    headers['Authorization'] = `Bearer ${authToken}`;
+  }
+
+  const response = await fetch(`${API_BASE_URL}/api/projects/pending-production-jobs`, {
+    method: 'GET',
+    headers,
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(
+      errorData.message ||
+        `Failed to fetch pending production jobs: ${response.statusText}`
     );
   }
 
