@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { SideBar } from './SideBar';
 import { Navbar } from './Navbar';
 import { Box, Flex } from '@chakra-ui/react';
@@ -19,6 +19,13 @@ interface LayoutProps {
   children: ReactNode;
 }
 
+const MOBILE_BREAKPOINT_QUERY = '(max-width: 47.99em)';
+
+function getIsMobileViewport() {
+  if (typeof window === 'undefined') return false;
+  return window.matchMedia(MOBILE_BREAKPOINT_QUERY).matches;
+}
+
 export function Layout({ children }: LayoutProps) {
   const { isNewProjectOpen, isTransferOrderOpen, isStartJobPopupOpen } =
     useProjectStore();
@@ -30,43 +37,61 @@ export function Layout({ children }: LayoutProps) {
   } = usePersonnelStore();
   // Session restoration is now handled by AuthInitializer
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [isMobileViewport, setIsMobileViewport] = useState(getIsMobileViewport);
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia(MOBILE_BREAKPOINT_QUERY);
+    const handleViewportChange = (event: MediaQueryListEvent) => {
+      setIsMobileViewport(event.matches);
+      if (!event.matches) {
+        setIsSidebarOpen(false);
+      }
+    };
+
+    setIsMobileViewport(mediaQuery.matches);
+    mediaQuery.addEventListener('change', handleViewportChange);
+
+    return () => {
+      mediaQuery.removeEventListener('change', handleViewportChange);
+    };
+  }, []);
 
   return (
     <Flex minH="100vh" className="bg-slate-900">
       {/* Desktop Sidebar */}
-      <Box display={{ base: 'none', md: 'block' }}>
+      {!isMobileViewport && (
         <SideBar />
-      </Box>
+      )}
 
       {/* Mobile Sidebar Drawer */}
       {/* Backdrop only when open */}
-      {isSidebarOpen && (
+      {isMobileViewport && isSidebarOpen && (
         <Box
           position="fixed"
           inset={0}
           bg="blackAlpha.400"
           zIndex={1400}
-          display={{ base: 'block', md: 'none' }}
           onClick={() => setIsSidebarOpen(false)}
         />
       )}
       {/* Sliding panel (always mounted on mobile so we can animate) */}
-      <Box
-        position="fixed"
-        top={0}
-        left={0}
-        h="100vh"
-        w="280px"
-        bg="white"
-        zIndex={1500}
-        boxShadow="lg"
-        display={{ base: 'block', md: 'none' }}
-        transform={isSidebarOpen ? 'translateX(0)' : 'translateX(-100%)'}
-        transition="transform 0.2s ease-out"
-        pointerEvents={isSidebarOpen ? 'auto' : 'none'}
-      >
-        <SideBar isMobile />
-      </Box>
+      {isMobileViewport && (
+        <Box
+          position="fixed"
+          top={0}
+          left={0}
+          h="100vh"
+          w="280px"
+          bg="white"
+          zIndex={1500}
+          boxShadow="lg"
+          transform={isSidebarOpen ? 'translateX(0)' : 'translateX(-100%)'}
+          transition="transform 0.2s ease-out"
+          pointerEvents={isSidebarOpen ? 'auto' : 'none'}
+        >
+          <SideBar isMobile />
+        </Box>
+      )}
 
       {/* Main Content Area with Navbar */}
       <Box
@@ -74,7 +99,7 @@ export function Layout({ children }: LayoutProps) {
         display="flex"
         flexDirection="column"
         overflow="hidden"
-        ml={{ base: 0, md: '280px' }} // match sidebar width so content doesn't sit under it on desktop
+        ml={isMobileViewport ? 0 : '280px'} // match sidebar width so content doesn't sit under it on desktop
       >
         {/* Navbar (fixed in Navbar component) */}
         <Navbar onOpenSidebar={() => setIsSidebarOpen(true)} />
