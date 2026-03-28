@@ -7,7 +7,7 @@ import xCloseIcon from '../../assets/icons/x-close.svg';
 import { useProjectStore } from '../../store/projectStore';
 import { useAuthStore } from '../../store/authStore';
 import { receiveTransfer, type TransferApiResponse } from '../../api/transfers';
-import { startProjectAtStation } from '../../api/projects';
+import { startDesignProject, startProjectAtStation } from '../../api/projects';
 import { projectKeys } from '../../queries/projects';
 
 export const StartJobPopup = () => {
@@ -19,12 +19,46 @@ export const StartJobPopup = () => {
     startJobActiveTab,
     startJobIncomingTransfers,
     startJobWorkstationId,
+    startJobActionMode,
   } = useProjectStore();
   const { openSuccessPopup } = useProjectStore();
   const token = useAuthStore((s) => s.token);
   const queryClient = useQueryClient();
   const [isReceiving, setIsReceiving] = useState(false);
   const popupRef = useRef<HTMLDivElement>(null);
+
+  const refreshAfterStartJobAction = async (stationId: string) => {
+    await Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: ['transfers-pending', token],
+        exact: true,
+      }),
+      queryClient.invalidateQueries({
+        queryKey: ['transfers-all', token],
+        exact: true,
+      }),
+      queryClient.invalidateQueries({
+        queryKey: ['transfersToStation', stationId, token],
+        exact: true,
+      }),
+      queryClient.invalidateQueries({
+        queryKey: ['transfersFromStation', stationId, token],
+        exact: true,
+      }),
+      queryClient.invalidateQueries({
+        queryKey: projectKeys.byStation(stationId, token ?? undefined),
+        exact: true,
+      }),
+      queryClient.invalidateQueries({
+        queryKey: projectKeys.pendingJobs(token ?? undefined),
+        exact: true,
+      }),
+      queryClient.invalidateQueries({
+        queryKey: projectKeys.designNotStarted(token ?? undefined),
+        exact: true,
+      }),
+    ]);
+  };
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -67,34 +101,21 @@ export const StartJobPopup = () => {
       if (incomingForProjectAtStation.length === 0) {
         setIsReceiving(true);
         try {
-          await startProjectAtStation(
-            selectedProjectForStartJob.id,
-            startJobWorkstationId,
-            token ?? undefined
-          );
-          queryClient.invalidateQueries({ queryKey: ['transfers'] });
-          queryClient.invalidateQueries({ queryKey: ['transfers-all'] });
-          queryClient.invalidateQueries({ queryKey: ['transfersToStation'] });
-          queryClient.invalidateQueries({ queryKey: ['transfersFromStation'] });
-          queryClient.invalidateQueries({ queryKey: projectKeys.byStationRoot() });
-          if (token) {
-            await Promise.all([
-              queryClient.refetchQueries({
-                queryKey: ['transfersToStation', startJobWorkstationId, token],
-                exact: true,
-              }),
-              queryClient.refetchQueries({
-                queryKey: projectKeys.byStation(
-                  startJobWorkstationId,
-                  token
-                ),
-                exact: true,
-              }),
-            ]);
+          if (startJobActionMode === 'design-project') {
+            await startDesignProject(selectedProjectForStartJob.id, token ?? undefined);
+          } else {
+            await startProjectAtStation(
+              selectedProjectForStartJob.id,
+              startJobWorkstationId,
+              token ?? undefined
+            );
           }
+          await refreshAfterStartJobAction(startJobWorkstationId);
           closeStartJobPopup();
           openSuccessPopup(
-            'Job started successfully. Project moved to In Progress.'
+            startJobActionMode === 'design-project'
+              ? 'Design project started successfully.'
+              : 'Job started successfully. Project moved to In Progress.'
           );
         } catch (err: unknown) {
           console.error(
@@ -126,26 +147,7 @@ export const StartJobPopup = () => {
         setIsReceiving(true);
         try {
           await receiveTransfer(projectTransfer._id, token ?? undefined);
-          queryClient.invalidateQueries({ queryKey: ['transfers'] });
-          queryClient.invalidateQueries({ queryKey: ['transfers-all'] });
-          queryClient.invalidateQueries({ queryKey: ['transfersToStation'] });
-          queryClient.invalidateQueries({ queryKey: ['transfersFromStation'] });
-          queryClient.invalidateQueries({ queryKey: projectKeys.byStationRoot() });
-          if (startJobWorkstationId && token) {
-            await Promise.all([
-              queryClient.refetchQueries({
-                queryKey: ['transfersToStation', startJobWorkstationId, token],
-                exact: true,
-              }),
-              queryClient.refetchQueries({
-                queryKey: projectKeys.byStation(
-                  startJobWorkstationId,
-                  token
-                ),
-                exact: true,
-              }),
-            ]);
-          }
+          await refreshAfterStartJobAction(startJobWorkstationId);
           closeStartJobPopup();
           openSuccessPopup(
             'Transfer received successfully. Project moved to In Progress.'

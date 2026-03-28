@@ -464,7 +464,7 @@ const ProjectsActionMenu = ({
 };
 
 // Modal: select production workstations then assign timeline (backend: PATCH add-production-stations)
-const ReadyForProductionModal = ({
+export const ReadyForProductionModal = ({
   project,
   designStationIds,
   onClose,

@@ -1,8 +1,12 @@
 import { queryOptions } from '@tanstack/react-query';
 import {
   fetchAllProjects,
+  fetchDesignProjectsNotStarted,
+  fetchPendingProductionJobs,
+  fetchPendingJobs,
   fetchProjectById,
   fetchProjectsByStation,
+  type PendingJobApiResponse,
   type ProjectApiResponse,
   type ProjectsApiResponse,
 } from '../api/projects';
@@ -32,6 +36,15 @@ export const projectKeys = {
   all: ['projects-all'] as const,
   lists: () => ['projects-all'] as const,
   list: (token?: string) => ['projects-all', getAuthCacheKey(token)] as const,
+  designNotStartedRoot: () => ['projects-design-not-started'] as const,
+  designNotStarted: (token?: string) =>
+    ['projects-design-not-started', getAuthCacheKey(token)] as const,
+  pendingProductionRoot: () => ['projects-pending-production'] as const,
+  pendingProduction: (token?: string) =>
+    ['projects-pending-production', getAuthCacheKey(token)] as const,
+  pendingJobsRoot: () => ['projects-pending-jobs'] as const,
+  pendingJobs: (token?: string) =>
+    ['projects-pending-jobs', getAuthCacheKey(token)] as const,
   details: () => ['project'] as const,
   detail: (projectId: string, token?: string) =>
     ['project', projectId, getAuthCacheKey(token)] as const,
@@ -53,6 +66,36 @@ export function projectDetailQueryOptions(projectId: string, token?: string) {
     queryFn: async () => {
       const response = await fetchProjectById(projectId, token);
       return response.project ?? null;
+    },
+  });
+}
+
+export function pendingJobsQueryOptions(token?: string) {
+  return queryOptions({
+    queryKey: projectKeys.pendingJobs(token),
+    queryFn: async (): Promise<PendingJobApiResponse[]> => {
+      const response = await fetchPendingJobs(token);
+      return Array.isArray(response.pendingJobs) ? response.pendingJobs : [];
+    },
+  });
+}
+
+export function designProjectsNotStartedQueryOptions(token?: string) {
+  return queryOptions({
+    queryKey: projectKeys.designNotStarted(token),
+    queryFn: async (): Promise<ProjectApiResponse[]> => {
+      const response = await fetchDesignProjectsNotStarted(token);
+      return Array.isArray(response.projects) ? response.projects : [];
+    },
+  });
+}
+
+export function pendingProductionJobsQueryOptions(token?: string) {
+  return queryOptions({
+    queryKey: projectKeys.pendingProduction(token),
+    queryFn: async (): Promise<ProjectApiResponse[]> => {
+      const response = await fetchPendingProductionJobs(token);
+      return Array.isArray(response.projects) ? response.projects : [];
     },
   });
 }
