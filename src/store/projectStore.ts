@@ -81,6 +81,9 @@ export interface Project {
 
 export type StartJobActionMode = 'station' | 'design-project';
 
+/** Pass `{ force: true }` after mutations so the list refetches from the server instead of reusing cached React Query data. */
+export type FetchProjectsOptions = { force?: boolean };
+
 // Map API response to Project format
 export const mapApiProjectToProject = (apiProject: ProjectApiResponse): Project => {
   // Extract workstations from API response (backend returns them in global display order)
@@ -307,7 +310,7 @@ interface ProjectStore {
   closeStartJobPopup: (preserveProjectForTransfer?: boolean) => void;
   setProjectForTransfer: (project: Project) => void;
   getProjectById: (id: string) => Project | undefined;
-  fetchProjects: (token?: string) => Promise<void>;
+  fetchProjects: (token?: string, options?: FetchProjectsOptions) => Promise<void>;
   createNewProject: (
     data: CreateProjectRequest,
     token?: string
@@ -507,23 +510,42 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
   getProjectById: (id: string) => {
     return get().projects.find((project) => project.id === id);
   },
-  fetchProjects: async (token?: string) => {
-    set({ isLoadingProjects: true, projectsError: null });
+  fetchProjects: async (token?: string, options?: FetchProjectsOptions) => {
+    const force = options?.force === true;
     const queryOptions = projectsListQueryOptions(token);
     const cachedProjects = queryClient.getQueryData<ProjectApiResponse[]>(
       queryOptions.queryKey
     );
 
-    if (cachedProjects?.length) {
+    if (!force && cachedProjects?.length) {
       const mappedProjects = sortProjectsNewestFirst(cachedProjects).map(
         mapApiProjectToProject
       );
-      set({ projects: mappedProjects, isLoadingProjects: false });
+      set({ projects: mappedProjects, isLoadingProjects: false, projectsError: null });
       void queryClient.prefetchQuery(queryOptions);
       return;
     }
 
+    const showGlobalLoading = !force || get().projects.length === 0;
+    set((state) => ({
+      isLoadingProjects: showGlobalLoading ? true : state.isLoadingProjects,
+      projectsError: null,
+    }));
+
     try {
+      if (force) {
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: projectKeys.lists() }),
+          queryClient.invalidateQueries({
+            queryKey: projectKeys.designNotStartedRoot(),
+          }),
+          queryClient.invalidateQueries({
+            queryKey: projectKeys.pendingProductionRoot(),
+          }),
+          queryClient.invalidateQueries({ queryKey: projectKeys.pendingJobsRoot() }),
+        ]);
+      }
+
       const projectsArray = await queryClient.fetchQuery(queryOptions);
       const mappedProjects = sortProjectsNewestFirst(projectsArray).map(
         mapApiProjectToProject
@@ -573,7 +595,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
         }));
       } else {
         await queryClient.invalidateQueries({ queryKey: projectKeys.lists() });
-        await get().fetchProjects(token);
+        await get().fetchProjects(token, { force: true });
         set({
           isNewProjectOpen: false,
           isCreatingProject: false,

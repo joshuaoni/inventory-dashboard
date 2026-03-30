@@ -490,6 +490,7 @@ export const ReadyForProductionModal = ({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const token = useAuthStore((s) => s.token);
+  const queryClient = useQueryClient();
   const { workstations, fetchWorkstations } = useWorkstationStore();
   const { fetchProjects, openSuccessPopup } = useProjectStore();
 
@@ -565,7 +566,8 @@ export const ReadyForProductionModal = ({
         stationEntries,
         token ?? undefined
       );
-      await fetchProjects(token ?? undefined);
+      queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
+      await fetchProjects(token ?? undefined, { force: true });
       openSuccessPopup('Project is now ready for production.');
       onSuccess();
       onClose();
@@ -996,7 +998,7 @@ export const ProjectsTable = ({
       openSuccessPopup('Project resumed successfully.');
       queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
       queryClient.invalidateQueries({ queryKey: ['projects-all'] });
-      fetchProjects(token);
+      await fetchProjects(token, { force: true });
       setSelectedIds([]);
     } catch (err) {
       openSuccessPopup(
@@ -1015,7 +1017,7 @@ export const ProjectsTable = ({
       openSuccessPopup('Project marked as delivered.');
       queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
       queryClient.invalidateQueries({ queryKey: ['projects-all'] });
-      await fetchProjects(token);
+      await fetchProjects(token, { force: true });
       setSelectedIds([]);
     } catch (err) {
       openSuccessPopup(
@@ -1032,7 +1034,7 @@ export const ProjectsTable = ({
       openSuccessPopup('Project archived.');
       queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
       queryClient.invalidateQueries({ queryKey: ['projects-all'] });
-      await fetchProjects(token);
+      await fetchProjects(token, { force: true });
       setSelectedIds([]);
     } catch (err) {
       openSuccessPopup(
@@ -1049,7 +1051,7 @@ export const ProjectsTable = ({
       openSuccessPopup('Project marked as production ready.');
       queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
       queryClient.invalidateQueries({ queryKey: ['projects-all'] });
-      await fetchProjects(token);
+      await fetchProjects(token, { force: true });
       setSelectedIds([]);
     } catch (err) {
       openSuccessPopup(
@@ -1132,7 +1134,7 @@ export const ProjectsTable = ({
     openSuccessPopup('Project updated successfully.');
     queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
     queryClient.invalidateQueries({ queryKey: ['projects-all'] });
-    fetchProjects(token ?? undefined);
+    await fetchProjects(token ?? undefined, { force: true });
     setIsEditing(false);
     setSelectedIds([]);
   };
@@ -1490,7 +1492,7 @@ export const ProjectsTable = ({
         <PauseProjectModal
           project={pauseTarget}
           onClose={() => setPauseTarget(null)}
-          onSuccess={() => {
+          onSuccess={async () => {
             openSuccessPopup(
               isAdminOrManager
                 ? 'Project paused successfully.'
@@ -1498,7 +1500,7 @@ export const ProjectsTable = ({
             );
             queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
             queryClient.invalidateQueries({ queryKey: ['projects-all'] });
-            fetchProjects(token ?? undefined);
+            await fetchProjects(token ?? undefined, { force: true });
             setPauseTarget(null);
           }}
         />
@@ -1511,8 +1513,6 @@ export const ProjectsTable = ({
           onClose={() => setReadyForProductionTarget(null)}
           onSuccess={() => {
             queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
-            queryClient.invalidateQueries({ queryKey: ['projects-all'] });
-            fetchProjects(token ?? undefined);
             setReadyForProductionTarget(null);
           }}
         />
@@ -1531,7 +1531,7 @@ export const ProjectsTable = ({
               setDeleteConfirmIds(null);
               queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
               queryClient.invalidateQueries({ queryKey: ['projects-all'] });
-              fetchProjects(token ?? undefined);
+              await fetchProjects(token ?? undefined, { force: true });
             } catch {
               setDeleteConfirmIds(null);
             } finally {

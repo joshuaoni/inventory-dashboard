@@ -756,7 +756,11 @@ export function TransferOrders() {
             rejectDesignMutation.mutate({ review, reason, reassignToUserId })
           }
           actingReviewId={actingDesignReviewId}
-          workstations={workstations.map((ws) => ({ id: ws.id, name: ws.name ?? ws.id }))}
+          workstations={workstations.map((ws) => ({
+            id: ws.id,
+            name: ws.name ?? ws.id,
+            category: ws.category,
+          }))}
           personnels={personnels.map((p) => ({ id: p.id, name: p.name, workstationIds: p.workstationIds ?? [] }))}
         />
       )}

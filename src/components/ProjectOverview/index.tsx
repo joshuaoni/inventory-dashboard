@@ -117,7 +117,7 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
       openSuccessPopup('Project resumed successfully.');
       queryClient.invalidateQueries({ queryKey: projectKeys.byStationRoot() });
       queryClient.invalidateQueries({ queryKey: projectKeys.lists() });
-      fetchProjects(token);
+      void fetchProjects(token, { force: true });
       setProject((prev) =>
         prev ? { ...prev, status: 'Active' as const } : null
       );
