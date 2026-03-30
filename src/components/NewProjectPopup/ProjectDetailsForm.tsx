@@ -13,14 +13,14 @@ const START_POINT_OPTIONS = [
   { label: 'Production', value: 'production' },
 ];
 
-const PROJECT_TAG_OPTIONS = [
+export const PROJECT_TAG_OPTIONS = [
   { label: 'None', value: '' },
   { label: 'Prototype', value: 'PROTOTYPE' },
   { label: 'Mass production', value: 'MASS_PRODUCTION' },
 ];
 
 /** Backend enum: exactly these values. */
-const COMPONENT_OPTIONS = [
+export const COMPONENT_OPTIONS = [
   { label: 'UV Print/Sticker', value: 'UV Print/Sticker' },
   { label: 'Nameplate', value: 'Nameplate' },
   { label: 'Box', value: 'Box' },

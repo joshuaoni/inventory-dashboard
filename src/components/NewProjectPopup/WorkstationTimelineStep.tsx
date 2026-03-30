@@ -41,7 +41,7 @@ export const WorkstationTimelineStep = ({
         Workstation timeline
       </Text>
       <Text fontSize="13px" color="#4A5565" mb={4}>
-        Set start date and due date for each workstation. Dates must be within the project range ({projectStartDate || '—'} to {projectEndDate || '—'}).
+        Set start date and due date for each workstation. Project timeline for reference: {projectStartDate || '—'} to {projectEndDate || '—'}. Due date must be on or after each station's start date.
       </Text>
 
       {selectedWorkstations.map((ws) => (
@@ -64,8 +64,6 @@ export const WorkstationTimelineStep = ({
               <Meta4ERPInputField
                 type="date"
                 value={workstationDates[ws.id]?.startDate ?? ''}
-                min={projectStartDate || undefined}
-                max={projectEndDate || undefined}
                 onChange={(e) =>
                   onWorkstationDatesChange({
                     ...workstationDates,
@@ -84,16 +82,7 @@ export const WorkstationTimelineStep = ({
               <Meta4ERPInputField
                 type="date"
                 value={workstationDates[ws.id]?.endDate ?? ''}
-                min={
-                  (() => {
-                    const wsStart = workstationDates[ws.id]?.startDate;
-                    if (!projectStartDate && !wsStart) return undefined;
-                    if (!wsStart) return projectStartDate || undefined;
-                    if (!projectStartDate) return wsStart;
-                    return wsStart > projectStartDate ? wsStart : projectStartDate;
-                  })()
-                }
-                max={projectEndDate || undefined}
+                min={workstationDates[ws.id]?.startDate || undefined}
                 onChange={(e) =>
                   onWorkstationDatesChange({
                     ...workstationDates,
