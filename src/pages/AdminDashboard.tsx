@@ -782,15 +782,34 @@ const OverdueProjectRow = ({ project }: { project: ProjectApiResponse }) => {
 };
 
 const RecentProjectRow = ({ project }: { project: ProjectApiResponse }) => {
-  const status: string = project.status ?? 'Unknown';
+  const rawStatus = (project.status ?? 'Unknown').toString();
+  const normalizedStatus = rawStatus.toUpperCase();
+  const statusLabel =
+    normalizedStatus === 'ACTIVE'
+      ? 'Active'
+      : normalizedStatus === 'PENDING'
+        ? 'In Progress'
+        : normalizedStatus === 'PAUSED'
+          ? 'On Hold'
+          : normalizedStatus === 'PRODUCTION_DONE'
+            ? 'Production Done'
+            : normalizedStatus === 'COMPLETED'
+              ? 'Completed'
+              : normalizedStatus === 'DELIVERED'
+                ? 'Delivered'
+                : normalizedStatus === 'ARCHIVED'
+                  ? 'Archived'
+                  : rawStatus;
   const statusColor =
-    status === 'Active'
+    statusLabel === 'Active'
       ? '#6B8DE3'
-      : status === 'In Progress' || status === 'PENDING'
+      : statusLabel === 'In Progress'
         ? '#E8A838'
-        : status === 'Completed' || status === 'COMPLETED'
+        : statusLabel === 'Production Done'
+          ? '#0F766E'
+          : statusLabel === 'Completed'
           ? '#5CB882'
-          : status === 'On Hold' || status === 'PAUSED'
+          : statusLabel === 'On Hold'
             ? '#E07070'
             : '#94A3B8';
 
@@ -820,7 +839,7 @@ const RecentProjectRow = ({ project }: { project: ProjectApiResponse }) => {
         flexShrink={0}
       >
         <Text fontSize="11px" fontWeight={500} color={statusColor}>
-          {status}
+          {statusLabel}
         </Text>
       </Box>
     </Flex>
