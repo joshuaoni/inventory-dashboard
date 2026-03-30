@@ -23,13 +23,20 @@ const ThreeDotsIcon = () => (
   </Box>
 );
 
+export type PendingDesignsWorkstationOption = {
+  id: string;
+  name: string;
+  /** Used to limit Accept design review to design stations only. */
+  category?: string;
+};
+
 interface PendingDesignsTableProps {
   reviews: DesignReviewApiResponse[];
   isLoading?: boolean;
   onApprove: (review: DesignReviewApiResponse, toStationId?: string, reassignToUserId?: string) => void;
   onReject: (review: DesignReviewApiResponse, reason?: string, reassignToUserId?: string) => void;
   actingReviewId: string | null;
-  workstations: { id: string; name: string }[];
+  workstations: PendingDesignsWorkstationOption[];
   /** Staff list for optional "Reassign to" (id, name, workstationIds for filtering by station). */
   personnels?: { id: string; name: string; workstationIds?: string[] }[];
 }
@@ -83,7 +90,7 @@ const RejectReasonModal = ({
   onConfirm,
 }: {
   projectName: string;
-  workstations?: { id: string; name: string }[];
+  workstations?: PendingDesignsWorkstationOption[];
   personnels?: { id: string; name: string; workstationIds?: string[] }[];
   onClose: () => void;
   onConfirm: (reason?: string, reassignToUserId?: string) => void;
@@ -215,6 +222,10 @@ const RejectReasonModal = ({
 };
 
 /** Accept design review: show link, send-to station, optional reassign to staff (filtered by that station), then confirm. */
+function isDesignWorkstationCategory(category?: string): boolean {
+  return !!category && category.toLowerCase().includes('design');
+}
+
 const AcceptDesignModal = ({
   review,
   workstations,
@@ -224,17 +235,27 @@ const AcceptDesignModal = ({
   isSubmitting,
 }: {
   review: DesignReviewApiResponse;
-  workstations: { id: string; name: string }[];
+  workstations: PendingDesignsWorkstationOption[];
   personnels?: { id: string; name: string; workstationIds?: string[] }[];
   onClose: () => void;
   onAccept: (toStationId: string, reassignToUserId?: string) => void;
   isSubmitting: boolean;
 }) => {
+  const designWorkstations = workstations.filter((ws) =>
+    isDesignWorkstationCategory(ws.category)
+  );
   const defaultId = getStationId(review.requestedToStation);
-  const [selectedToStationId, setSelectedToStationId] = useState(defaultId ?? '');
+  const defaultInDesignList =
+    defaultId && designWorkstations.some((ws) => ws.id === defaultId);
+  const [selectedToStationId, setSelectedToStationId] = useState(
+    defaultInDesignList ? defaultId! : ''
+  );
   const [reassignToUserId, setReassignToUserId] = useState('');
 
-  const stationOptions = workstations.map((ws) => ({ label: ws.name, value: ws.id }));
+  const stationOptions = designWorkstations.map((ws) => ({
+    label: ws.name,
+    value: ws.id,
+  }));
   // Filter staff by the selected "Send to station" so we only need one workstation dropdown
   const staffInSelectedStation = selectedToStationId
     ? personnels.filter((p) => p.workstationIds?.includes(selectedToStationId))
@@ -277,7 +298,7 @@ const AcceptDesignModal = ({
             Accept design review
           </Text>
           <Text fontSize="14px" color="#4A5565" mb={4}>
-            Review the design and choose the destination station. Click Accept to approve and create the transfer.
+            Review the design and choose a design workstation to send to. Click Accept to approve and create the transfer.
           </Text>
 
           <Text fontSize="13px" fontWeight={500} color="#111723" mb={1}>
@@ -297,11 +318,17 @@ const AcceptDesignModal = ({
           </Link>
 
           <Text fontSize="13px" fontWeight={500} color="#111723" mb={2}>
-            Send to station <Text as="span" color="red.500">*</Text>
+            Send to design station <Text as="span" color="red.500">*</Text>
           </Text>
+          {designWorkstations.length === 0 ? (
+            <Text fontSize="13px" color="#B45309" mb={4}>
+              No design workstations are configured. Add a station whose category includes &quot;design&quot;
+              to approve reviews here.
+            </Text>
+          ) : (
           <Box mb={4}>
             <Meta4ERPSelect
-              placeholder="Select station"
+              placeholder="Select design station"
               options={stationOptions}
               value={selectedToStationId}
               onChange={(v) => {
@@ -312,6 +339,7 @@ const AcceptDesignModal = ({
               zIndex={10001}
             />
           </Box>
+          )}
 
           {showReassignStaff && (
             <>
@@ -341,7 +369,9 @@ const AcceptDesignModal = ({
             <Meta4ERPButton
               onClick={() => onAccept(selectedToStationId, reassignToUserId.trim() || undefined)}
               loading={isSubmitting}
-              disabled={!canAccept || isSubmitting}
+              disabled={
+                !canAccept || isSubmitting || designWorkstations.length === 0
+              }
             >
               Accept
             </Meta4ERPButton>
