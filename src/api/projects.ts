@@ -14,7 +14,7 @@ export interface ProjectApiResponse {
   quantity?: number;
   /** Quantity ordered (same as quantity). */
   quantityOrdered?: number;
-  /** Quantity produced (set when status is COMPLETED or DELIVERED). */
+  /** Quantity produced (set when status reaches PRODUCTION_DONE, COMPLETED, or DELIVERED). */
   quantityProduced?: number;
   /** Quantity delivered to customer (set when status is DELIVERED). */
   quantityDelivered?: number;
@@ -44,8 +44,16 @@ export interface ProjectApiResponse {
   startDate?: string;
   deadline?: string;
   status?:
+    | 'ACTIVE'
+    | 'PENDING'
+    | 'PAUSED'
+    | 'PRODUCTION_DONE'
+    | 'COMPLETED'
+    | 'DELIVERED'
+    | 'ARCHIVED'
     | 'Active'
     | 'In Progress'
+    | 'Production Done'
     | 'Completed'
     | 'On Hold'
     | 'Delivered'

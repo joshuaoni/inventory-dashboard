@@ -70,6 +70,7 @@ const ThreeDotsIcon = () => (
 const STATUS_COLORS: Record<string, string> = {
   Active: '#1447E6',
   'In Progress': '#F59E0B',
+  'Production Done': '#0F766E',
   Completed: '#111723',
   'On Hold': '#EF4444',
   Delivered: '#059669',
@@ -328,6 +329,7 @@ const ProjectsActionMenu = ({
     canPause &&
     hasStations &&
     project.status !== 'On Hold' &&
+    project.status !== 'Production Done' &&
     project.status !== 'Completed' &&
     project.status !== 'Delivered' &&
     project.status !== 'Archived';
