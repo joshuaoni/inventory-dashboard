@@ -33,6 +33,10 @@ import {
 } from 'recharts';
 import { LoadingScreen } from '../components/LoadingScreen';
 import { formatDateOnly } from '../utils/dateFormat';
+import {
+  formatProjectStatusForChip,
+  projectStatusChipColorFromApi,
+} from '../utils/projectStatus';
 
 const STATUS_COLORS: Record<string, string> = {
   Pending: '#E8A838',
@@ -194,6 +198,7 @@ export const AdminDashboard = () => {
       workstations.map((ws) => ({
         name: ws.name,
         Incoming: ws.incoming ?? 0,
+        'Not started': ws.notStarted ?? 0,
         'In Progress': (ws as any).inProgress ?? 0,
         Transferred: (ws as any).completed ?? 0,
       })),
@@ -206,6 +211,7 @@ export const AdminDashboard = () => {
         name: ws.name,
         units:
           (ws.incoming ?? 0) +
+          (ws.notStarted ?? 0) +
           ((ws as any).inProgress ?? 0) +
           ((ws as any).completed ?? 0),
       }))
@@ -424,6 +430,7 @@ export const AdminDashboard = () => {
                 fill="#6B8DE3"
                 radius={[0, 0, 0, 0]}
               />
+              <Bar dataKey="Not started" stackId="status" fill="#94A3B8" />
               <Bar dataKey="In Progress" stackId="status" fill="#E8A838" />
               <Bar
                 dataKey="Transferred"
@@ -754,17 +761,8 @@ const OverdueProjectRow = ({ project }: { project: ProjectApiResponse }) => {
 };
 
 const RecentProjectRow = ({ project }: { project: ProjectApiResponse }) => {
-  const status: string = project.status ?? 'Unknown';
-  const statusColor =
-    status === 'Active'
-      ? '#6B8DE3'
-      : status === 'In Progress' || status === 'PENDING'
-        ? '#E8A838'
-        : status === 'Completed' || status === 'COMPLETED'
-          ? '#5CB882'
-          : status === 'On Hold' || status === 'PAUSED'
-            ? '#E07070'
-            : '#94A3B8';
+  const statusLabel = formatProjectStatusForChip(project.status);
+  const statusColor = projectStatusChipColorFromApi(project.status);
 
   return (
     <Flex
@@ -792,7 +790,7 @@ const RecentProjectRow = ({ project }: { project: ProjectApiResponse }) => {
         flexShrink={0}
       >
         <Text fontSize="11px" fontWeight={500} color={statusColor}>
-          {status}
+          {statusLabel}
         </Text>
       </Box>
     </Flex>

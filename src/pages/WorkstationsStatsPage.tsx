@@ -43,6 +43,7 @@ export const WorkstationsStatsPage = () => {
   const chartData = workstations.map((ws) => ({
     name: ws.name,
     Incoming: ws.incoming ?? 0,
+    'Not started': ws.notStarted ?? 0,
     'In Progress': (ws as any).inProgress ?? 0,
     Transferred: (ws as any).completed ?? 0,
   }));
@@ -53,7 +54,7 @@ export const WorkstationsStatsPage = () => {
         Workstation Statistics
       </Text>
       <Text fontSize="14px" color="#4A5565" mb={6}>
-        Overview of incoming, in-progress, and transferred quantities for each workstation.
+        Overview of incoming, not-started (by project status), in-progress, and transferred quantities for each workstation.
       </Text>
 
       <Box h="360px" mb={8}>
@@ -65,6 +66,7 @@ export const WorkstationsStatsPage = () => {
             <Tooltip />
             <Legend />
             <Bar dataKey="Incoming" stackId="status" fill="#3182CE" />
+            <Bar dataKey="Not started" stackId="status" fill="#94A3B8" />
             <Bar dataKey="In Progress" stackId="status" fill="#38A169" />
             <Bar dataKey="Transferred" stackId="status" fill="#805AD5" />
           </BarChart>
@@ -93,6 +95,10 @@ export const WorkstationsStatsPage = () => {
               <Box>
                 <Text color="#4A5565">Incoming</Text>
                 <Text fontWeight={600}>{ws.incoming ?? 0}</Text>
+              </Box>
+              <Box>
+                <Text color="#4A5565">Not started</Text>
+                <Text fontWeight={600}>{ws.notStarted ?? 0}</Text>
               </Box>
               <Box>
                 <Text color="#4A5565">In Progress</Text>

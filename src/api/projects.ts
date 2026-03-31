@@ -40,13 +40,16 @@ export interface ProjectApiResponse {
   processes?: string[];
   startDate?: string;
   deadline?: string;
+  /** Backend enum (uppercase); UI maps via `mapApiProjectStatusToDisplay`. */
   status?:
-    | 'Active'
-    | 'In Progress'
-    | 'Completed'
-    | 'On Hold'
-    | 'Delivered'
-    | 'Archived';
+    | 'NOT_STARTED'
+    | 'ACTIVE'
+    | 'PENDING'
+    | 'PAUSED'
+    | 'COMPLETED'
+    | 'PRODUCTION_DONE'
+    | 'DELIVERED'
+    | 'ARCHIVED';
   createdAt?: string;
   updatedAt?: string;
   createdBy?: string | { _id: string; firstName?: string; lastName?: string };

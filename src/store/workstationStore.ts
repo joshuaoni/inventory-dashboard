@@ -18,6 +18,7 @@ function activityItemToData(item: StationActivityItem): StationActivityData {
   return {
     stationId,
     stationName: item.station.name,
+    notStarted: s.notStartedProjects ?? a.NOT_STARTED?.count ?? 0,
     active: s.activeProjects ?? a.ACTIVE?.count ?? 0,
     inProgress: s.pendingProjects ?? a.PENDING?.count ?? 0,
     onHold: s.pausedProjects ?? a.PAUSED?.count ?? 0,
@@ -36,6 +37,7 @@ export interface WorkstationData {
   adminName: string;
   adminRole: string;
   // Project counts from aggregated activity endpoint (old - based on project.status)
+  notStarted?: number;
   active?: number;
   inProgress?: number;
   completed?: number;
@@ -67,6 +69,7 @@ const mapApiStationToWorkstation = (
     adminName: '', // Default, can be fetched separately if available
     adminRole: '', // Default, can be fetched separately if available
     // Project counts from aggregated activity
+    notStarted: activityData?.notStarted || 0,
     active: activityData?.active || 0,
     inProgress: activityData?.inProgress || 0,
     completed: activityData?.completed || 0,
@@ -153,6 +156,7 @@ export const useWorkstationStore = create<WorkstationStore>((set) => ({
         const activityData = activityMap.get(stationId);
         const transfersActivity = transfersActivityMap.get(stationId);
         const workstation = mapApiStationToWorkstation(station, activityData);
+        workstation.notStarted = activityData?.notStarted ?? 0;
 
         // Prefer transfer-based counts (matches workstation detail page: Incoming / In Progress / Paused).
         // Paused = projects with status PAUSED that have presence at this station (not from aggregated).
