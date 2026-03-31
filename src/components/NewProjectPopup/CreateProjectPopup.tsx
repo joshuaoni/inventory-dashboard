@@ -10,7 +10,10 @@ import { useAuthStore } from '../../store/authStore';
 import { useWorkstationStore } from '../../store/workstationStore';
 import { usePersonnelStore } from '../../store/personnelStore';
 import { assignStaffToStation } from '../../api/workstations';
-import type { ProjectComponentOption } from '../../api/projects';
+import type {
+  DesignWorkflowMode,
+  ProjectComponentOption,
+} from '../../api/projects';
 import type { CreateProjectDraft } from '../../store/projectStore';
 
 const STEPS = [
@@ -39,6 +42,7 @@ function getDraftFromState(state: {
   projectTag: string;
   selectedComponents: ProjectComponentOption[];
   attemptedStep: number | null;
+  designWorkflowMode?: DesignWorkflowMode;
 }): CreateProjectDraft {
   return {
     currentStep: state.currentStep,
@@ -56,6 +60,7 @@ function getDraftFromState(state: {
     projectTag: state.projectTag,
     selectedComponents: [...state.selectedComponents],
     attemptedStep: state.attemptedStep,
+    designWorkflowMode: state.designWorkflowMode,
   };
 }
 
@@ -96,6 +101,10 @@ export const CreateProjectPopup = ({ onClose }: CreateProjectPopupProps) => {
   const [attemptedStep, setAttemptedStep] = useState<number | null>(
     createProjectDraft?.attemptedStep ?? null
   );
+  const [designWorkflowMode, setDesignWorkflowMode] =
+    useState<DesignWorkflowMode>(
+      createProjectDraft?.designWorkflowMode ?? 'TRANSFER_REQUIRED'
+    );
 
   // Backend: design-only projects do not require quantity; production projects do.
   const isStep1Valid =
@@ -148,6 +157,17 @@ export const CreateProjectPopup = ({ onClose }: CreateProjectPopupProps) => {
       ),
     [workstations]
   );
+
+  const selectedDesignCount = useMemo(
+    () => Object.values(selectedDesign).filter(Boolean).length,
+    [selectedDesign]
+  );
+
+  useEffect(() => {
+    if (startPoint !== 'design' || selectedDesignCount < 2) {
+      setDesignWorkflowMode('TRANSFER_REQUIRED');
+    }
+  }, [startPoint, selectedDesignCount]);
 
   const selectedWorkstations = useMemo(() => {
     if (startPoint === 'design') {
@@ -227,6 +247,7 @@ export const CreateProjectPopup = ({ onClose }: CreateProjectPopupProps) => {
           projectTag,
           selectedComponents,
           attemptedStep,
+          designWorkflowMode,
         })
       );
       onClose();
@@ -335,6 +356,11 @@ export const CreateProjectPopup = ({ onClose }: CreateProjectPopupProps) => {
           // startDate is not sent: backend sets it when the project actually starts
           deadline: endDate || undefined,
           projectType: backendProjectType,
+          ...(startPoint === 'design' &&
+          stations &&
+          stations.length >= 2 && {
+            designWorkflowMode,
+          }),
         },
         token || undefined
       );
@@ -443,6 +469,66 @@ export const CreateProjectPopup = ({ onClose }: CreateProjectPopupProps) => {
                   selected={selectedDesign}
                   onSelectedChange={setSelectedDesign}
                 />
+              )}
+              {startPoint === 'design' && selectedDesignCount >= 2 && (
+                <Box>
+                  <Text fontSize="14px" fontWeight={600} color="#111723" mb={2}>
+                    Design workflow
+                  </Text>
+                  <Flex direction="column" gap={3}>
+                    <label
+                      style={{
+                        display: 'flex',
+                        alignItems: 'flex-start',
+                        gap: 12,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <input
+                        type="radio"
+                        name="designWorkflowMode"
+                        style={{ marginTop: 4 }}
+                        checked={designWorkflowMode === 'TRANSFER_REQUIRED'}
+                        onChange={() =>
+                          setDesignWorkflowMode('TRANSFER_REQUIRED')
+                        }
+                      />
+                      <Box>
+                        <Text fontWeight={500} fontSize="14px">
+                          Sequential (transfers)
+                        </Text>
+                        <Text fontSize="12px" color="#4A5565">
+                          Design stations hand off in order using transfer orders.
+                        </Text>
+                      </Box>
+                    </label>
+                    <label
+                      style={{
+                        display: 'flex',
+                        alignItems: 'flex-start',
+                        gap: 12,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <input
+                        type="radio"
+                        name="designWorkflowMode"
+                        style={{ marginTop: 4 }}
+                        checked={designWorkflowMode === 'INDEPENDENT'}
+                        onChange={() => setDesignWorkflowMode('INDEPENDENT')}
+                      />
+                      <Box>
+                        <Text fontWeight={500} fontSize="14px">
+                          Parallel (independent)
+                        </Text>
+                        <Text fontSize="12px" color="#4A5565">
+                          Assigned design stations work at the same time; all
+                          must finish before production starts.
+                        </Text>
+                      </Box>
+                    </label>
+                  </Flex>
+                </Box>
               )}
               {startPoint === 'production' && (
                 <SelectProductionWorkstation

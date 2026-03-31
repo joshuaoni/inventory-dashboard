@@ -7,6 +7,7 @@ export interface TableColumn<T> {
   label: string;
   render?: (item: T) => ReactNode;
   width?: string;
+  maxWidth?: string;
   align?: 'left' | 'center' | 'right';
 }
 
@@ -148,6 +149,7 @@ export function Meta4ERPTable<T extends object>({
               <Table.ColumnHeader
                 key={String(column.key)}
                 width={column.width}
+                maxW={column.maxWidth}
                 textAlign={column.align || 'left'}
                 color="#111723"
                 fontSize="14px"
@@ -217,6 +219,7 @@ export function Meta4ERPTable<T extends object>({
                   <Table.Cell
                     key={String(column.key)}
                     py={4}
+                    maxW={column.maxWidth}
                     textAlign={column.align || 'left'}
                     borderRight={
                       colIndex < columns.length - 1 || actions.length > 0

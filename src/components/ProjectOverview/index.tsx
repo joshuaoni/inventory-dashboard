@@ -329,6 +329,34 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
             );
           })()}
 
+          {(() => {
+            const hasDesignStation = (displayProject.workstations ?? []).some(
+              (ws) =>
+                workstationsFromStore.some(
+                  (w) =>
+                    w.id === ws.id &&
+                    w.category?.toLowerCase().includes('design')
+                )
+            );
+            if (!hasDesignStation) return null;
+            const mode = displayProject.designWorkflowMode;
+            const label =
+              mode === 'INDEPENDENT'
+                ? 'Parallel (independent)'
+                : 'Sequential (transfers)';
+            return (
+              <Flex alignItems="center" gap={3} minW={0}>
+                <Flex gap={2} alignItems="center" flexShrink={0}>
+                  <Image src={reportIcon} alt="design workflow" />
+                  <Text>Design workflow:</Text>
+                </Flex>
+                <Text flex={1} minW={0} lineClamp={2}>
+                  {label}
+                </Text>
+              </Flex>
+            );
+          })()}
+
           <Flex alignItems="center" gap={3} minW={0}>
             <Flex gap={2} alignItems="center" flexShrink={0}>
               <Image src={reportIcon} alt="status" />

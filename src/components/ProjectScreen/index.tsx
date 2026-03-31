@@ -183,6 +183,7 @@ const AllProjects = () => {
           data={filteredProjects}
           designStationIds={designStationIds}
           showReadyForProduction
+          hideZeroQuantityWorkstationsForProductionProjects
         />
       </Box>
     </Box>
