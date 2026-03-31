@@ -42,10 +42,10 @@ export const WorkstationsStatsPage = () => {
 
   const chartData = workstations.map((ws) => ({
     name: ws.name,
-    Incoming: ws.incoming ?? 0,
-    'Not started': ws.notStarted ?? 0,
-    'In Progress': (ws as any).inProgress ?? 0,
-    Transferred: (ws as any).completed ?? 0,
+    Incoming: ws.incoming,
+    'Not started': ws.notStarted,
+    'In Progress': ws.inProgress,
+    Transferred: ws.completed,
   }));
 
   return (
@@ -94,19 +94,19 @@ export const WorkstationsStatsPage = () => {
             <Flex gap={6} fontSize="13px">
               <Box>
                 <Text color="#4A5565">Incoming</Text>
-                <Text fontWeight={600}>{ws.incoming ?? 0}</Text>
+                <Text fontWeight={600}>{ws.incoming}</Text>
               </Box>
               <Box>
                 <Text color="#4A5565">Not started</Text>
-                <Text fontWeight={600}>{ws.notStarted ?? 0}</Text>
+                <Text fontWeight={600}>{ws.notStarted}</Text>
               </Box>
               <Box>
                 <Text color="#4A5565">In Progress</Text>
-                <Text fontWeight={600}>{(ws as any).inProgress ?? 0}</Text>
+                <Text fontWeight={600}>{ws.inProgress}</Text>
               </Box>
               <Box>
                 <Text color="#4A5565">Transferred</Text>
-                <Text fontWeight={600}>{(ws as any).completed ?? 0}</Text>
+                <Text fontWeight={600}>{ws.completed}</Text>
               </Box>
             </Flex>
           </Flex>

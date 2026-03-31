@@ -36,15 +36,15 @@ export interface WorkstationData {
   pausedProjects: number;
   adminName: string;
   adminRole: string;
-  // Project counts from aggregated activity endpoint (old - based on project.status)
-  notStarted?: number;
-  active?: number;
-  inProgress?: number;
-  completed?: number;
-  onHold?: number;
-  // Project counts from transfer-based activity endpoint (new - based on transfers)
-  incoming?: number;
-  // Additional fields from API
+  /** Aggregated activity: NOT_STARTED project count at this station. */
+  notStarted: number;
+  /** Aggregated activity: ACTIVE count (when used). */
+  active: number;
+  inProgress: number;
+  completed: number;
+  onHold: number;
+  /** Transfer-based activity: incoming to this station. */
+  incoming: number;
   location?: string;
   description?: string;
   category?: string;
@@ -69,11 +69,12 @@ const mapApiStationToWorkstation = (
     adminName: '', // Default, can be fetched separately if available
     adminRole: '', // Default, can be fetched separately if available
     // Project counts from aggregated activity
-    notStarted: activityData?.notStarted || 0,
-    active: activityData?.active || 0,
-    inProgress: activityData?.inProgress || 0,
-    completed: activityData?.completed || 0,
-    onHold: activityData?.onHold || 0,
+    notStarted: activityData?.notStarted ?? 0,
+    active: activityData?.active ?? 0,
+    inProgress: activityData?.inProgress ?? 0,
+    completed: activityData?.completed ?? 0,
+    onHold: activityData?.onHold ?? 0,
+    incoming: 0,
     location: apiStation.location,
     description: apiStation.description,
     category: apiStation.category,
@@ -156,7 +157,6 @@ export const useWorkstationStore = create<WorkstationStore>((set) => ({
         const activityData = activityMap.get(stationId);
         const transfersActivity = transfersActivityMap.get(stationId);
         const workstation = mapApiStationToWorkstation(station, activityData);
-        workstation.notStarted = activityData?.notStarted ?? 0;
 
         // Prefer transfer-based counts (matches workstation detail page: Incoming / In Progress / Paused).
         // Paused = projects with status PAUSED that have presence at this station (not from aggregated).
