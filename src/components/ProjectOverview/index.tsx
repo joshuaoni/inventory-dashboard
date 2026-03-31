@@ -23,8 +23,8 @@ import { fetchProjectById, resumeProject } from '../../api/projects';
 import { mapApiProjectToProject } from '../../store/projectStore';
 import { useAuthStore } from '../../store/authStore';
 import { formatDate } from '../../utils/dateFormat';
+import { projectKeys } from '../../queries/projects';
 import { Meta4ERPTabs } from '../ui/Meta4ERPTabs';
-// import { WorkstationsTimeline } from './WorkstationsTimeline';
 
 interface ProjectOverviewProps {
   projectId?: string;
@@ -101,9 +101,9 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
     try {
       await resumeProject(displayProject.id, token);
       openSuccessPopup('Project resumed successfully.');
-      queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
-      queryClient.invalidateQueries({ queryKey: ['projects-all'] });
-      fetchProjects(token);
+      queryClient.invalidateQueries({ queryKey: projectKeys.byStationRoot() });
+      queryClient.invalidateQueries({ queryKey: projectKeys.lists() });
+      void fetchProjects(token, { force: true });
       setProject((prev) =>
         prev ? { ...prev, status: 'Active' as const } : null
       );

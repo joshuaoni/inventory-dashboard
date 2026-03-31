@@ -78,6 +78,7 @@ const ThreeDotsIcon = () => (
 const STATUS_COLORS: Record<string, string> = {
   Active: '#1447E6',
   'In Progress': '#F59E0B',
+  'Production Done': '#0F766E',
   Completed: '#111723',
   'On Hold': '#EF4444',
   Delivered: '#059669',
@@ -336,6 +337,7 @@ const ProjectsActionMenu = ({
     canPause &&
     hasStations &&
     project.status !== 'On Hold' &&
+    project.status !== 'Production Done' &&
     project.status !== 'Completed' &&
     project.status !== 'Delivered' &&
     project.status !== 'Archived';
@@ -472,7 +474,7 @@ const ProjectsActionMenu = ({
 };
 
 // Modal: select production workstations then assign timeline (backend: PATCH add-production-stations)
-const ReadyForProductionModal = ({
+export const ReadyForProductionModal = ({
   project,
   designStationIds,
   onClose,
@@ -497,6 +499,7 @@ const ReadyForProductionModal = ({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const token = useAuthStore((s) => s.token);
+  const queryClient = useQueryClient();
   const { workstations, fetchWorkstations } = useWorkstationStore();
   const { fetchPersonnels } = usePersonnelStore();
   const { fetchProjects, openSuccessPopup } = useProjectStore();
@@ -579,6 +582,7 @@ const ReadyForProductionModal = ({
         stationEntries,
         token ?? undefined
       );
+      queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
       if (token && stationEntries.length > 0) {
         const assignPromises: Promise<unknown>[] = [];
         for (const entry of stationEntries) {
@@ -598,7 +602,7 @@ const ReadyForProductionModal = ({
         await Promise.all(assignPromises);
         await fetchPersonnels(token);
       }
-      await fetchProjects(token ?? undefined);
+      await fetchProjects(token ?? undefined, { force: true });
       openSuccessPopup('Project is now ready for production.');
       onSuccess();
       onClose();
@@ -1032,7 +1036,7 @@ export const ProjectsTable = ({
       openSuccessPopup('Project resumed successfully.');
       queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
       queryClient.invalidateQueries({ queryKey: ['projects-all'] });
-      fetchProjects(token);
+      await fetchProjects(token, { force: true });
       setSelectedIds([]);
     } catch (err) {
       openSuccessPopup(
@@ -1051,7 +1055,7 @@ export const ProjectsTable = ({
       openSuccessPopup('Project marked as delivered.');
       queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
       queryClient.invalidateQueries({ queryKey: ['projects-all'] });
-      await fetchProjects(token);
+      await fetchProjects(token, { force: true });
       setSelectedIds([]);
     } catch (err) {
       openSuccessPopup(
@@ -1068,7 +1072,7 @@ export const ProjectsTable = ({
       openSuccessPopup('Project archived.');
       queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
       queryClient.invalidateQueries({ queryKey: ['projects-all'] });
-      await fetchProjects(token);
+      await fetchProjects(token, { force: true });
       setSelectedIds([]);
     } catch (err) {
       openSuccessPopup(
@@ -1085,7 +1089,7 @@ export const ProjectsTable = ({
       openSuccessPopup('Project marked as production ready.');
       queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
       queryClient.invalidateQueries({ queryKey: ['projects-all'] });
-      await fetchProjects(token);
+      await fetchProjects(token, { force: true });
       setSelectedIds([]);
     } catch (err) {
       openSuccessPopup(
@@ -1170,7 +1174,7 @@ export const ProjectsTable = ({
     openSuccessPopup('Project updated successfully.');
     queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
     queryClient.invalidateQueries({ queryKey: ['projects-all'] });
-    fetchProjects(token ?? undefined);
+    await fetchProjects(token ?? undefined, { force: true });
     setIsEditing(false);
     setSelectedIds([]);
   };
@@ -1546,7 +1550,7 @@ export const ProjectsTable = ({
         <PauseProjectModal
           project={pauseTarget}
           onClose={() => setPauseTarget(null)}
-          onSuccess={() => {
+          onSuccess={async () => {
             openSuccessPopup(
               isAdminOrManager
                 ? 'Project paused successfully.'
@@ -1554,7 +1558,7 @@ export const ProjectsTable = ({
             );
             queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
             queryClient.invalidateQueries({ queryKey: ['projects-all'] });
-            fetchProjects(token ?? undefined);
+            await fetchProjects(token ?? undefined, { force: true });
             setPauseTarget(null);
           }}
         />
@@ -1567,8 +1571,6 @@ export const ProjectsTable = ({
           onClose={() => setReadyForProductionTarget(null)}
           onSuccess={() => {
             queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
-            queryClient.invalidateQueries({ queryKey: ['projects-all'] });
-            fetchProjects(token ?? undefined);
             setReadyForProductionTarget(null);
           }}
         />
@@ -1587,7 +1589,7 @@ export const ProjectsTable = ({
               setDeleteConfirmIds(null);
               queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
               queryClient.invalidateQueries({ queryKey: ['projects-all'] });
-              fetchProjects(token ?? undefined);
+              await fetchProjects(token ?? undefined, { force: true });
             } catch {
               setDeleteConfirmIds(null);
             } finally {

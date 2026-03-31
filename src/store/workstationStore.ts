@@ -1,89 +1,11 @@
 import { create } from 'zustand';
+import { queryClient } from '../lib/queryClient';
 import {
-  fetchAllWorkstations,
-  fetchStationsActivityAggregated,
-  fetchStationsActivityByTransfers,
-  type StationApiResponse,
-  type StationActivityData,
-  type StationActivityItem,
-  type StationActivityByTransfersItem,
-} from '../api/workstations';
+  type WorkstationData,
+  workstationsListQueryOptions,
+} from '../queries/workstations';
 
-function activityItemToData(item: StationActivityItem): StationActivityData {
-  // Normalise station id for activity items - some backends use _id, others id
-  const rawId = (item.station as any)._id ?? (item.station as any).id;
-  const stationId = String(rawId);
-  const s = item.summary;
-  const a = item.aggregates;
-  return {
-    stationId,
-    stationName: item.station.name,
-    active: s.activeProjects ?? a.ACTIVE?.count ?? 0,
-    inProgress: s.pendingProjects ?? a.PENDING?.count ?? 0,
-    onHold: s.pausedProjects ?? a.PAUSED?.count ?? 0,
-    completed: s.completedProjects ?? a.COMPLETED?.count ?? 0,
-    activeProjects: s.activeProjects ?? 0,
-    pausedProjects: s.pausedProjects ?? 0,
-  };
-}
-
-export interface WorkstationData {
-  id: string;
-  name: string;
-  status: 'Active' | 'Paused';
-  activeProjects: number;
-  pausedProjects: number;
-  adminName: string;
-  adminRole: string;
-  // Project counts from aggregated activity endpoint (old - based on project.status)
-  active?: number;
-  inProgress?: number;
-  completed?: number;
-  onHold?: number;
-  // Project counts from transfer-based activity endpoint (new - based on transfers)
-  incoming?: number;
-  // Additional fields from API
-  location?: string;
-  description?: string;
-  category?: string;
-  teamLeadId?: string;
-  teamLeadName?: string;
-}
-
-// Map API response to WorkstationData format
-const mapApiStationToWorkstation = (
-  apiStation: StationApiResponse,
-  activityData?: StationActivityData
-): WorkstationData => {
-  // Normalise station id for base station objects
-  const rawId = (apiStation as any)._id ?? (apiStation as any).id;
-  const stationId = String(rawId);
-  return {
-    id: stationId,
-    name: apiStation.name,
-    status: 'Active', // Default to Active, can be updated based on API data if available
-    activeProjects: activityData?.activeProjects ?? activityData?.active ?? 0,
-    pausedProjects: activityData?.pausedProjects ?? activityData?.onHold ?? 0,
-    adminName: '', // Default, can be fetched separately if available
-    adminRole: '', // Default, can be fetched separately if available
-    // Project counts from aggregated activity
-    active: activityData?.active || 0,
-    inProgress: activityData?.inProgress || 0,
-    completed: activityData?.completed || 0,
-    onHold: activityData?.onHold || 0,
-    location: apiStation.location,
-    description: apiStation.description,
-    category: apiStation.category,
-    teamLeadId: typeof apiStation.teamLead === 'object' && apiStation.teamLead
-      ? apiStation.teamLead._id
-      : typeof apiStation.teamLead === 'string'
-        ? apiStation.teamLead
-        : undefined,
-    teamLeadName: typeof apiStation.teamLead === 'object' && apiStation.teamLead
-      ? `${apiStation.teamLead.firstName ?? ''} ${apiStation.teamLead.lastName ?? ''}`.trim() || undefined
-      : undefined,
-  };
-};
+export type { WorkstationData } from '../queries/workstations';
 
 interface WorkstationStore {
   // State
@@ -92,7 +14,7 @@ interface WorkstationStore {
   workstationsError: string | null;
 
   // Actions
-  fetchWorkstations: (token?: string) => Promise<void>;
+  fetchWorkstations: (token?: string, forceRefresh?: boolean) => Promise<void>;
 }
 
 export const useWorkstationStore = create<WorkstationStore>((set) => ({
@@ -102,77 +24,34 @@ export const useWorkstationStore = create<WorkstationStore>((set) => ({
   workstationsError: null,
 
   // Actions
-  fetchWorkstations: async (token?: string) => {
+  fetchWorkstations: async (token?: string, forceRefresh = false) => {
     set({ isLoadingWorkstations: true, workstationsError: null });
-    try {
-      // Fetch workstations, old aggregated activity, and new transfer-based activity in parallel
-      const [workstationsResponse, activityResponse, transfersActivityResponse] =
-        await Promise.all([
-          fetchAllWorkstations(token),
-          fetchStationsActivityAggregated(token).catch((err) => {
-            console.error('Failed to fetch activity data:', err);
-            return null;
-          }), // Don't fail if activity endpoint fails
-          fetchStationsActivityByTransfers(token).catch((err) => {
-            console.error('Failed to fetch transfer-based activity data:', err);
-            return null;
-          }), // Don't fail if transfer activity endpoint fails
-        ]);
+    const queryOptions = workstationsListQueryOptions(token);
+    const cachedWorkstations = queryClient.getQueryData<WorkstationData[]>(
+      queryOptions.queryKey
+    );
 
-      // Build activity map from old aggregated activity (for backward compatibility)
-      const activityMap = new Map<string, StationActivityData>();
-      if (
-        activityResponse?.stationsActivity &&
-        Array.isArray(activityResponse.stationsActivity)
-      ) {
-        for (const item of activityResponse.stationsActivity) {
-          const data = activityItemToData(item);
-          activityMap.set(data.stationId, data);
-        }
-      }
-
-      // Build transfer-based activity map (new - preferred)
-      const transfersActivityMap = new Map<string, StationActivityByTransfersItem>();
-      if (
-        transfersActivityResponse?.stationsActivity &&
-        Array.isArray(transfersActivityResponse.stationsActivity)
-      ) {
-        for (const item of transfersActivityResponse.stationsActivity) {
-          const rawId = (item.station as any)._id ?? (item.station as any).id;
-          const stationId = String(rawId);
-          transfersActivityMap.set(stationId, item);
-        }
-        console.log('Transfer-based activity data:', transfersActivityResponse.stationsActivity);
-      } else {
-        console.warn('No transfer-based activity data received:', transfersActivityResponse);
-      }
-
-      const mappedWorkstations = workstationsResponse.stations.map((station) => {
-        const rawId = (station as any)._id ?? (station as any).id;
-        const stationId = String(rawId);
-        const activityData = activityMap.get(stationId);
-        const transfersActivity = transfersActivityMap.get(stationId);
-        const workstation = mapApiStationToWorkstation(station, activityData);
-
-        // Prefer transfer-based counts (matches workstation detail page: Incoming / In Progress / Paused).
-        // Paused = projects with status PAUSED that have presence at this station (not from aggregated).
-        if (transfersActivity) {
-          workstation.incoming = transfersActivity.counts.incoming ?? 0;
-          workstation.inProgress = transfersActivity.counts.inProgress ?? 0;
-          workstation.completed = transfersActivity.counts.completed ?? 0;
-          workstation.onHold = transfersActivity.counts.paused ?? 0;
-        } else {
-          workstation.incoming = 0;
-          workstation.inProgress = workstation.inProgress ?? 0;
-          workstation.completed = workstation.completed ?? 0;
-          workstation.onHold = 0;
-        }
-
-        return workstation;
+    if (!forceRefresh && cachedWorkstations?.length) {
+      set({
+        workstations: cachedWorkstations,
+        isLoadingWorkstations: false,
       });
+      void queryClient.prefetchQuery(queryOptions);
+      return;
+    }
+
+    try {
+      if (forceRefresh) {
+        await queryClient.invalidateQueries({
+          queryKey: queryOptions.queryKey,
+          exact: true,
+        });
+      }
+
+      const workstations = await queryClient.fetchQuery(queryOptions);
 
       set({
-        workstations: mappedWorkstations,
+        workstations,
         isLoadingWorkstations: false,
       });
     } catch (error) {

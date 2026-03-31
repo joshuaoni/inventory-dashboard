@@ -7,6 +7,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { startProjectAtStation, requestPauseProject } from '../../api/projects';
 import { receiveTransfer, type TransferApiResponse } from '../../api/transfers';
 // import startIcon from '../../assets/icons/play-icon.svg';
+import { projectKeys } from '../../queries/projects';
 
 interface IncomingBoxProps {
   project: Project;
@@ -27,6 +28,35 @@ export const IncomingBox = ({
   const [pauseReason, setPauseReason] = useState('');
   const [isPausing, setIsPausing] = useState(false);
   const [pauseError, setPauseError] = useState('');
+
+  const refreshAfterIncomingAction = async (stationId: string) => {
+    await Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: ['transfers-pending', token],
+        exact: true,
+      }),
+      queryClient.invalidateQueries({
+        queryKey: ['transfersToStation', stationId, token],
+        exact: true,
+      }),
+      queryClient.invalidateQueries({
+        queryKey: ['transfersFromStation', stationId, token],
+        exact: true,
+      }),
+      queryClient.invalidateQueries({
+        queryKey: projectKeys.byStation(stationId, token ?? undefined),
+        exact: true,
+      }),
+      queryClient.invalidateQueries({
+        queryKey: projectKeys.pendingJobs(token ?? undefined),
+        exact: true,
+      }),
+      queryClient.invalidateQueries({
+        queryKey: projectKeys.designNotStarted(token ?? undefined),
+        exact: true,
+      }),
+    ]);
+  };
 
   const role = currentUserProfile?.role;
   const isAdminOrManager = role === 'ADMIN' || role === 'MANAGER';
@@ -52,8 +82,14 @@ export const IncomingBox = ({
       );
       setShowPauseModal(false);
       setPauseReason('');
-      queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
-      queryClient.invalidateQueries({ queryKey: ['projects-all'] });
+      queryClient.invalidateQueries({
+        queryKey: projectKeys.byStation(workstationId, token ?? undefined),
+        exact: true,
+      });
+      queryClient.invalidateQueries({
+        queryKey: projectKeys.list(token ?? undefined),
+        exact: true,
+      });
     } catch (err: unknown) {
       setPauseError(
         err instanceof Error ? err.message : 'Failed to pause project'
@@ -86,22 +122,7 @@ export const IncomingBox = ({
           workstationId,
           token ?? undefined
         );
-        queryClient.invalidateQueries({ queryKey: ['transfers'] });
-        queryClient.invalidateQueries({ queryKey: ['transfersToStation'] });
-        queryClient.invalidateQueries({ queryKey: ['transfersFromStation'] });
-        queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
-        if (token) {
-          await Promise.all([
-            queryClient.refetchQueries({
-              queryKey: ['transfersToStation', workstationId, token],
-              exact: true,
-            }),
-            queryClient.refetchQueries({
-              queryKey: ['projectsByStation', workstationId, token],
-              exact: true,
-            }),
-          ]);
-        }
+        await refreshAfterIncomingAction(workstationId);
         openSuccessPopup(
           'Job started successfully. Project moved to In Progress.'
         );
@@ -134,22 +155,7 @@ export const IncomingBox = ({
     if (projectTransfer) {
       try {
         await receiveTransfer(projectTransfer._id, token ?? undefined);
-        queryClient.invalidateQueries({ queryKey: ['transfers'] });
-        queryClient.invalidateQueries({ queryKey: ['transfersToStation'] });
-        queryClient.invalidateQueries({ queryKey: ['transfersFromStation'] });
-        queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
-        if (workstationId && token) {
-          await Promise.all([
-            queryClient.refetchQueries({
-              queryKey: ['transfersToStation', workstationId, token],
-              exact: true,
-            }),
-            queryClient.refetchQueries({
-              queryKey: ['projectsByStation', workstationId, token],
-              exact: true,
-            }),
-          ]);
-        }
+        await refreshAfterIncomingAction(workstationId);
         openSuccessPopup(
           'Transfer received successfully. Project moved to In Progress.'
         );

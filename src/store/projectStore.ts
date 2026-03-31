@@ -1,6 +1,5 @@
 import { create } from 'zustand';
 import {
-  fetchAllProjects,
   createProject,
   updateProject,
   deleteProject,
@@ -11,10 +10,17 @@ import {
   type DesignWorkflowMode,
 } from '../api/projects';
 import { formatDateOnly, formatDateTimeShort } from '../utils/dateFormat';
+import { queryClient } from '../lib/queryClient';
+import {
+  projectKeys,
+  projectsListQueryOptions,
+  sortProjectsNewestFirst,
+} from '../queries/projects';
 
 export interface Workstation {
   id: string;
   name: string;
+  stationType?: string;
   quantity: number;
   /** Quantity in progress at this station (when backend provides it). */
   inProgressQuantity?: number;
@@ -44,7 +50,14 @@ export interface Project {
   components?: string[];
   dateStarted: string;
   workstations: Workstation[];
-  status: 'Active' | 'In Progress' | 'Completed' | 'On Hold' | 'Delivered' | 'Archived';
+  status:
+    | 'Active'
+    | 'In Progress'
+    | 'Production Done'
+    | 'Completed'
+    | 'On Hold'
+    | 'Delivered'
+    | 'Archived';
   /** Project deadline / end date (display). */
   deadline?: string;
   /** ISO deadline for comparison (e.g. past-due styling). */
@@ -62,11 +75,17 @@ export interface Project {
   currentStage?: string;
   createdBy?: string; // Display name of user who created the project
   rawCreatedAt?: string; // ISO timestamp of actual creation for correct timeline ordering
+  designStarted?: boolean;
   /** True when design-only project has been marked production ready (staging endpoint); show in Production ready tab. */
   productionRequired?: boolean;
   /** Design phase: sequential transfers vs parallel independent design stations. */
   designWorkflowMode?: DesignWorkflowMode;
 }
+
+export type StartJobActionMode = 'station' | 'design-project';
+
+/** Pass `{ force: true }` after mutations so the list refetches from the server instead of reusing cached React Query data. */
+export type FetchProjectsOptions = { force?: boolean };
 
 // Map API response to Project format
 export const mapApiProjectToProject = (apiProject: ProjectApiResponse): Project => {
@@ -118,6 +137,7 @@ export const mapApiProjectToProject = (apiProject: ProjectApiResponse): Project 
           return {
             id: stationId,
             name: stationName || 'Unknown Station',
+            ...(stationObj?.stationType && { stationType: stationObj.stationType }),
             quantity,
             ...(st.inProgressQuantity != null && { inProgressQuantity: st.inProgressQuantity }),
             ...(st.incomingQuantity != null && { incomingQuantity: st.incomingQuantity }),
@@ -147,16 +167,18 @@ export const mapApiProjectToProject = (apiProject: ProjectApiResponse): Project 
     return `PRJ-${initials || 'PRO'}${num}`;
   };
 
-  // Map backend status (ACTIVE, PENDING, PAUSED, COMPLETED, DELIVERED, ARCHIVED) to display status
+  // Map backend status (ACTIVE, PENDING, PAUSED, PRODUCTION_DONE, COMPLETED, DELIVERED, ARCHIVED) to display status
   const determineStatus = ():
     | 'Active'
     | 'In Progress'
+    | 'Production Done'
     | 'Completed'
     | 'On Hold'
     | 'Delivered'
     | 'Archived' => {
     const raw = (apiProject.status ?? '').toUpperCase();
     if (raw === 'ACTIVE') return 'Active';
+    if (raw === 'PRODUCTION_DONE') return 'Production Done';
     if (raw === 'COMPLETED') return 'Completed';
     if (raw === 'PAUSED') return 'On Hold';
     if (raw === 'PENDING') return 'In Progress';
@@ -228,6 +250,7 @@ export const mapApiProjectToProject = (apiProject: ProjectApiResponse): Project 
       : undefined,
     currentStage: '1st stage of production', // Default, can be calculated based on stations
     rawCreatedAt: apiProject.createdAt,
+    designStarted: apiProject.designStarted === true,
     productionRequired: (apiProject as { productionRequired?: boolean }).productionRequired === true,
     designWorkflowMode:
       apiProject.designWorkflowMode === 'INDEPENDENT'
@@ -270,6 +293,7 @@ interface ProjectStore {
   startJobActiveTab: string;
   startJobIncomingTransfers: any[];
   startJobWorkstationId: string | undefined;
+  startJobActionMode: StartJobActionMode;
   projects: Project[];
   isLoadingProjects: boolean;
   projectsError: string | null;
@@ -291,12 +315,13 @@ interface ProjectStore {
     event: React.MouseEvent,
     activeTab?: string,
     incomingTransfers?: any[],
-    workstationId?: string
+    workstationId?: string,
+    actionMode?: StartJobActionMode
   ) => void;
   closeStartJobPopup: (preserveProjectForTransfer?: boolean) => void;
   setProjectForTransfer: (project: Project) => void;
   getProjectById: (id: string) => Project | undefined;
-  fetchProjects: (token?: string) => Promise<void>;
+  fetchProjects: (token?: string, options?: FetchProjectsOptions) => Promise<void>;
   createNewProject: (
     data: CreateProjectRequest,
     token?: string
@@ -422,6 +447,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
   startJobActiveTab: 'All',
   startJobIncomingTransfers: [],
   startJobWorkstationId: undefined,
+  startJobActionMode: 'station',
   projects: [], // Start with empty array, show loading instead of hardcoded data
   isLoadingProjects: false,
   projectsError: null,
@@ -445,7 +471,8 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
     event: React.MouseEvent,
     activeTab = 'All',
     incomingTransfers = [],
-    workstationId?: string
+    workstationId?: string,
+    actionMode: StartJobActionMode = 'station'
   ) => {
     const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
     set({
@@ -458,6 +485,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
       startJobActiveTab: activeTab,
       startJobIncomingTransfers: incomingTransfers,
       startJobWorkstationId: workstationId,
+      startJobActionMode: actionMode,
     });
   },
   closeStartJobPopup: (preserveProjectForTransfer?: boolean) =>
@@ -471,6 +499,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
             startJobActiveTab: 'All',
             startJobIncomingTransfers: [],
             startJobWorkstationId: undefined,
+            startJobActionMode: 'station',
           }),
     }),
   setProjectForTransfer: (project: Project) =>
@@ -492,29 +521,46 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
   getProjectById: (id: string) => {
     return get().projects.find((project) => project.id === id);
   },
-  fetchProjects: async (token?: string) => {
-    set({ isLoadingProjects: true, projectsError: null });
-    try {
-      const response = await fetchAllProjects(token);
-      // Handle different possible response structures
-      let projectsArray: ProjectApiResponse[] = [];
+  fetchProjects: async (token?: string, options?: FetchProjectsOptions) => {
+    const force = options?.force === true;
+    const queryOptions = projectsListQueryOptions(token);
+    const cachedProjects = queryClient.getQueryData<ProjectApiResponse[]>(
+      queryOptions.queryKey
+    );
 
-      if (Array.isArray(response)) {
-        projectsArray = response;
-      } else if (response.projects && Array.isArray(response.projects)) {
-        projectsArray = response.projects;
-      } else if (response.data && Array.isArray(response.data)) {
-        projectsArray = response.data;
+    if (!force && cachedProjects?.length) {
+      const mappedProjects = sortProjectsNewestFirst(cachedProjects).map(
+        mapApiProjectToProject
+      );
+      set({ projects: mappedProjects, isLoadingProjects: false, projectsError: null });
+      void queryClient.prefetchQuery(queryOptions);
+      return;
+    }
+
+    const showGlobalLoading = !force || get().projects.length === 0;
+    set((state) => ({
+      isLoadingProjects: showGlobalLoading ? true : state.isLoadingProjects,
+      projectsError: null,
+    }));
+
+    try {
+      if (force) {
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: projectKeys.lists() }),
+          queryClient.invalidateQueries({
+            queryKey: projectKeys.designNotStartedRoot(),
+          }),
+          queryClient.invalidateQueries({
+            queryKey: projectKeys.pendingProductionRoot(),
+          }),
+          queryClient.invalidateQueries({ queryKey: projectKeys.pendingJobsRoot() }),
+        ]);
       }
 
-      // Ensure newest-first ordering before mapping
-      projectsArray.sort((a, b) => {
-        const dateA = new Date(a.createdAt ?? 0).getTime();
-        const dateB = new Date(b.createdAt ?? 0).getTime();
-        return dateB - dateA;
-      });
-
-      const mappedProjects = projectsArray.map(mapApiProjectToProject);
+      const projectsArray = await queryClient.fetchQuery(queryOptions);
+      const mappedProjects = sortProjectsNewestFirst(projectsArray).map(
+        mapApiProjectToProject
+      );
 
       set({ projects: mappedProjects, isLoadingProjects: false });
     } catch (error) {
@@ -529,13 +575,46 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
   createNewProject: async (data: CreateProjectRequest, token?: string) => {
     set({ isCreatingProject: true, createProjectError: null });
     try {
-      await createProject(data, token);
+      const response = await createProject(data, token);
+      const createdProject = response.project ?? response.data;
 
-      // Refresh projects list after successful creation
-      await get().fetchProjects(token);
+      if (createdProject) {
+        const mappedProject = mapApiProjectToProject(createdProject);
+        const listKey = projectsListQueryOptions(token).queryKey;
+
+        queryClient.setQueryData<ProjectApiResponse[]>(
+          listKey,
+          (existing = []) =>
+            sortProjectsNewestFirst([
+              createdProject,
+              ...existing.filter((project) => project._id !== createdProject._id),
+            ])
+        );
+        queryClient.setQueryData(
+          projectKeys.detail(createdProject._id, token),
+          createdProject
+        );
+
+        set((state) => ({
+          projects: [
+            mappedProject,
+            ...state.projects.filter((project) => project.id !== mappedProject.id),
+          ],
+          isNewProjectOpen: false,
+          isCreatingProject: false,
+          createProjectDraft: null,
+        }));
+      } else {
+        await queryClient.invalidateQueries({ queryKey: projectKeys.lists() });
+        await get().fetchProjects(token, { force: true });
+        set({
+          isNewProjectOpen: false,
+          isCreatingProject: false,
+          createProjectDraft: null,
+        });
+      }
 
       // Close the popup, clear draft, and show success
-      set({ isNewProjectOpen: false, isCreatingProject: false, createProjectDraft: null });
       get().openSuccessPopup(
         'Created project successfully',
         'Your project has been created and is ready for production.'
@@ -553,6 +632,13 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
     if (!ids.length) return;
     try {
       await Promise.all(ids.map((id) => deleteProject(id, token)));
+      queryClient.setQueriesData<ProjectApiResponse[]>(
+        { queryKey: projectKeys.lists() },
+        (existing) =>
+          Array.isArray(existing)
+            ? existing.filter((project) => !ids.includes(project._id))
+            : existing
+      );
       set((state) => ({
         projects: state.projects.filter((p) => !ids.includes(p.id)),
       }));
@@ -571,6 +657,19 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
       const response = await updateProject(id, data, token);
       if (response.project) {
         const updated = mapApiProjectToProject(response.project);
+        queryClient.setQueriesData<ProjectApiResponse[]>(
+          { queryKey: projectKeys.lists() },
+          (existing) =>
+            Array.isArray(existing)
+              ? existing.map((project) =>
+                  project._id === id ? response.project! : project
+                )
+              : existing
+        );
+        queryClient.setQueryData(
+          projectKeys.detail(id, token),
+          response.project
+        );
         set((state) => ({
           projects: state.projects.map((p) => (p.id === id ? updated : p)),
         }));
