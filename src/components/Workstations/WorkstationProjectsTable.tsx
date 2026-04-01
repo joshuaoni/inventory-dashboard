@@ -23,6 +23,8 @@ interface WorkstationProjectsTableProps {
   isDesignWorkstation?: boolean;
   /** Open submit design popup with the given project (from row action). */
   onOpenSubmitDesign?: (projectId: string) => void;
+  /** Completed tab: admin/manager opens deliver flow (parent hosts modal). */
+  onRequestDeliver?: (project: Project) => void;
 }
 
 // 3-dots menu icon component
@@ -98,7 +100,7 @@ const getColumns = (
   const getStatus = (project: Project): string => {
     if (!workstationId) return activeTab === 'Transferred' ? 'Transferred' : activeTab || '';
 
-    // If we are in a specific tab, that tab's label is the status
+    // If we are in a specific tab, that tab's label is the status (All uses derived status)
     if (activeTab && activeTab !== 'All') {
       return activeTab;
     }
@@ -240,7 +242,7 @@ const getColumns = (
       : []),
   ];
 
-  // Status column: on All tab (shows Paused/On Hold for paused projects, otherwise workstation state)
+  // Status column: on All tab
   if (activeTab === 'All') {
     columns.splice(2, 0, {
       key: 'status',
@@ -725,6 +727,7 @@ export const WorkstationProjectsTable = ({
   workstationId,
   isDesignWorkstation = false,
   onOpenSubmitDesign,
+  onRequestDeliver,
 }: WorkstationProjectsTableProps) => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -862,6 +865,32 @@ export const WorkstationProjectsTable = ({
         />
       ),
       tooltip: 'Actions',
+    });
+  }
+
+  if (
+    activeTab === 'Completed' &&
+    isAdminOrManager &&
+    onRequestDeliver
+  ) {
+    actions.push({
+      tooltip: 'Deliver',
+      render: (item) => (
+        <Button
+          size="sm"
+          fontSize="13px"
+          variant="outline"
+          borderColor="#059669"
+          color="#059669"
+          _hover={{ bg: '#ECFDF5' }}
+          onClick={(e) => {
+            e.stopPropagation();
+            onRequestDeliver(item);
+          }}
+        >
+          Deliver
+        </Button>
+      ),
     });
   }
 

@@ -1,12 +1,20 @@
-import { useState, useMemo, useEffect, useCallback } from 'react';
+import {
+  useState,
+  useMemo,
+  useEffect,
+  useLayoutEffect,
+  useCallback,
+} from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Box, Flex, Text } from '@chakra-ui/react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useWorkstationStore } from '../store/workstationStore';
 import { useRecentItemsStore } from '../store/recentItemsStore';
-import { mapApiProjectToProject } from '../store/projectStore';
+import { mapApiProjectToProject, type Project } from '../store/projectStore';
 import { useAuthStore } from '../store/authStore';
 import { WorkstationProjectsTable } from '../components/Workstations/WorkstationProjectsTable';
+import { DeliverProjectModal } from '../components/Workstations/DeliverProjectModal';
+import { useProjectStore } from '../store';
 import { LoadingScreen } from '../components/LoadingScreen';
 import searchIcon from '../assets/icons/search.svg';
 import { Meta4ERPInputField } from '../components/ui/Meta4ERPInputField';
@@ -19,7 +27,25 @@ import type { StationApiResponse } from '../api/workstations';
 import { WorkstationMobileView } from './WorkstationMobileView';
 import { useMediaQuery } from '@chakra-ui/react';
 
-const tabs = ['All', 'Incoming', 'In Progress', 'Paused', 'Transferred'];
+const STANDARD_TABS = [
+  'All',
+  'Incoming',
+  'In Progress',
+  'Paused',
+  'Transferred',
+] as const;
+
+const FULFILLMENT_TABS = ['Completed', 'Delivered'] as const;
+
+const OMOLE_FINISHED_STORE_TABS = ['In Progress', 'Completed'] as const;
+
+function isFulfillmentWorkstationName(name: string | undefined): boolean {
+  return name?.trim().toLowerCase() === 'fulfillment';
+}
+
+function isOmoleFinishedStoreName(name: string | undefined): boolean {
+  return name?.trim().toLowerCase() === 'omole-finished-store';
+}
 
 function mapStationToWorkstationData(api: StationApiResponse): WorkstationData {
   return {
@@ -50,10 +76,15 @@ export const Workstation = () => {
   const { workstations } = useWorkstationStore();
   const { currentUserProfile } = useAuthStore();
   const token = useAuthStore((s) => s.token);
-  const [activeTab, setActiveTab] = useState('All');
+  const openSuccessPopup = useProjectStore((s) => s.openSuccessPopup);
+  const canDeliverCompleted =
+    currentUserProfile?.role === 'ADMIN' ||
+    currentUserProfile?.role === 'MANAGER';
+  const [activeTab, setActiveTab] = useState<string>('All');
   const [submitDesignOpen, setSubmitDesignOpen] = useState(false);
   /** When set, open submit design for this project (from row action). When undefined, open without project (header) and show project dropdown. */
   const [submitDesignProjectId, setSubmitDesignProjectId] = useState<string | undefined>(undefined);
+  const [deliverTarget, setDeliverTarget] = useState<Project | null>(null);
 
   const workstationFromStore = workstations.find(
     (ws) => ws.id === workstationId
@@ -74,6 +105,24 @@ export const Workstation = () => {
     ? mapStationToWorkstationData(stationResponse.station)
     : null;
   const workstation = workstationFromStore ?? fetchedWorkstation;
+
+  const isFulfillmentWorkstation = isFulfillmentWorkstationName(
+    workstation?.name
+  );
+  const isOmoleFinishedStore = isOmoleFinishedStoreName(workstation?.name);
+  const tabs = isFulfillmentWorkstation
+    ? [...FULFILLMENT_TABS]
+    : isOmoleFinishedStore
+      ? [...OMOLE_FINISHED_STORE_TABS]
+      : [...STANDARD_TABS];
+
+  useLayoutEffect(() => {
+    if (!workstation?.name) return;
+    const n = workstation.name;
+    if (isFulfillmentWorkstationName(n)) setActiveTab('Completed');
+    else if (isOmoleFinishedStoreName(n)) setActiveTab('In Progress');
+    else setActiveTab('All');
+  }, [workstationId, workstation?.name]);
 
   const addRecentWorkstation = useRecentItemsStore(
     (s) => s.addRecentWorkstation
@@ -344,6 +393,43 @@ export const Workstation = () => {
   // Tab counts: Transferred = projects that have any real outgoing transfer (sent out, regardless of receipt).
   // Paused = projects with status On Hold that have presence at this station.
   const tabCounts = useMemo(() => {
+    if (isFulfillmentWorkstation) {
+      let completed = 0;
+      let delivered = 0;
+      allWorkstationProjects.forEach((project) => {
+        const s = project.status;
+        if (s === 'Completed') {
+          completed++;
+          return;
+        }
+        if (s === 'Delivered') {
+          delivered++;
+        }
+      });
+      return {
+        Completed: completed,
+        Delivered: delivered,
+      };
+    }
+
+    if (isOmoleFinishedStore) {
+      let inProgress = 0;
+      let completed = 0;
+      allWorkstationProjects.forEach((project) => {
+        if (project.status === 'Completed') {
+          completed++;
+          return;
+        }
+        if (project.status === 'On Hold') return;
+        const state = getProjectState(project.id);
+        if (state === 'In Progress') inProgress++;
+      });
+      return {
+        'In Progress': inProgress,
+        Completed: completed,
+      };
+    }
+
     let incoming = 0;
     let inProgress = 0;
     let paused = 0;
@@ -373,10 +459,35 @@ export const Workstation = () => {
     allWorkstationProjects,
     projectIdsWithOutgoingTransfers,
     getProjectState,
+    isFulfillmentWorkstation,
+    isOmoleFinishedStore,
   ]);
 
   // Filter projects by active tab. Paused projects appear only in Paused tab.
   const workstationProjects = useMemo(() => {
+    if (isFulfillmentWorkstation) {
+      if (activeTab === 'Completed') {
+        return allWorkstationProjects.filter((p) => p.status === 'Completed');
+      }
+      if (activeTab === 'Delivered') {
+        return allWorkstationProjects.filter((p) => p.status === 'Delivered');
+      }
+      return [];
+    }
+
+    if (isOmoleFinishedStore) {
+      if (activeTab === 'Completed') {
+        return allWorkstationProjects.filter((p) => p.status === 'Completed');
+      }
+      if (activeTab === 'In Progress') {
+        return allWorkstationProjects.filter((p) => {
+          if (p.status === 'Completed' || p.status === 'On Hold') return false;
+          return getProjectState(p.id) === 'In Progress';
+        });
+      }
+      return [];
+    }
+
     const isPaused = (p: { status?: string }) => p.status === 'On Hold';
 
     if (activeTab === 'All') {
@@ -413,7 +524,39 @@ export const Workstation = () => {
     activeTab,
     projectIdsWithOutgoingTransfers,
     getProjectState,
+    isFulfillmentWorkstation,
+    isOmoleFinishedStore,
   ]);
+
+  /** Fulfillment: in-flight work at this station (shown above Completed/Delivered tabs). */
+  const fulfillmentPipelineProjects = useMemo(() => {
+    if (!isFulfillmentWorkstation) return [];
+    return allWorkstationProjects.filter((p) => {
+      if (
+        p.status === 'Completed' ||
+        p.status === 'Delivered' ||
+        p.status === 'Archived'
+      ) {
+        return false;
+      }
+      const state = getProjectState(p.id);
+      const hasTransferred = projectIdsWithOutgoingTransfers.has(p.id);
+      return state !== null || hasTransferred;
+    });
+  }, [
+    allWorkstationProjects,
+    getProjectState,
+    isFulfillmentWorkstation,
+    projectIdsWithOutgoingTransfers,
+  ]);
+
+  const submitDesignInProgressOptions = useMemo(
+    () =>
+      allWorkstationProjects
+        .filter((p) => getProjectState(p.id) === 'In Progress')
+        .map((p) => ({ id: p.id, name: p.name })),
+    [allWorkstationProjects, getProjectState]
+  );
 
   const isLoadingProjects =
     isLoadingProjectsByStation ||
@@ -455,32 +598,112 @@ export const Workstation = () => {
     (!!workstation.category && String(workstation.category).toLowerCase().includes('design')) ||
     (!!workstation.name && String(workstation.name).toLowerCase().includes('design'));
 
-  if (isMobile) {
-    // Derive the same groupings as desktop. Paused projects appear only in Paused tab.
-    const incomingMobile = allWorkstationProjects.filter(
-      (project) =>
-        project.status !== 'On Hold' && getProjectState(project.id) === 'Incoming'
-    );
-    const inProgressMobile = allWorkstationProjects.filter(
-      (project) =>
-        project.status !== 'On Hold' &&
-        getProjectState(project.id) === 'In Progress'
-    );
-    const pausedMobile = allWorkstationProjects.filter((project) => {
-      if (project.status !== 'On Hold') return false;
-      const state = getProjectState(project.id);
-      const hasTransferred = projectIdsWithOutgoingTransfers.has(project.id);
-      return state !== null || hasTransferred;
-    });
-    const transferredMobile = allWorkstationProjects.filter(
-      (project) =>
-        project.status !== 'On Hold' &&
-        projectIdsWithOutgoingTransfers.has(project.id)
-    );
+  const deliverModalEl =
+    deliverTarget != null ? (
+      <DeliverProjectModal
+        key={deliverTarget.id}
+        project={deliverTarget}
+        onClose={() => setDeliverTarget(null)}
+        onSuccess={() => {
+          openSuccessPopup('Project marked as delivered.');
+          void queryClient.invalidateQueries({
+            queryKey: ['projectsByStation', workstationId],
+          });
+          void queryClient.invalidateQueries({ queryKey: ['projects-all'] });
+        }}
+      />
+    ) : null;
 
+  if (isMobile) {
     const incomingMobileTransfers = (
       incomingTransfersResponse?.transfers || []
     ).filter((t) => !isTransferAwaitingApproval(t));
+
+    const inFulfillmentPipeline = (p: (typeof allWorkstationProjects)[0]) =>
+      p.status !== 'Completed' &&
+      p.status !== 'Delivered' &&
+      p.status !== 'Archived';
+
+    let incomingMobile: typeof allWorkstationProjects;
+    let inProgressMobile: typeof allWorkstationProjects;
+    let pausedMobile: typeof allWorkstationProjects;
+    let transferredMobile: typeof allWorkstationProjects;
+    let completedMobileFulfillment: typeof allWorkstationProjects;
+    let deliveredMobileFulfillment: typeof allWorkstationProjects;
+
+    if (isFulfillmentWorkstation) {
+      incomingMobile = allWorkstationProjects.filter(
+        (project) =>
+          inFulfillmentPipeline(project) &&
+          project.status !== 'On Hold' &&
+          getProjectState(project.id) === 'Incoming'
+      );
+      inProgressMobile = allWorkstationProjects.filter(
+        (project) =>
+          inFulfillmentPipeline(project) &&
+          project.status !== 'On Hold' &&
+          getProjectState(project.id) === 'In Progress'
+      );
+      pausedMobile = allWorkstationProjects.filter((project) => {
+        if (project.status !== 'On Hold') return false;
+        if (!inFulfillmentPipeline(project)) return false;
+        const state = getProjectState(project.id);
+        const hasTransferred = projectIdsWithOutgoingTransfers.has(project.id);
+        return state !== null || hasTransferred;
+      });
+      transferredMobile = allWorkstationProjects.filter(
+        (project) =>
+          inFulfillmentPipeline(project) &&
+          project.status !== 'On Hold' &&
+          projectIdsWithOutgoingTransfers.has(project.id)
+      );
+      completedMobileFulfillment = allWorkstationProjects.filter(
+        (p) => p.status === 'Completed'
+      );
+      deliveredMobileFulfillment = allWorkstationProjects.filter(
+        (p) => p.status === 'Delivered'
+      );
+    } else if (isOmoleFinishedStore) {
+      incomingMobile = [];
+      inProgressMobile = allWorkstationProjects.filter(
+        (project) =>
+          project.status !== 'Completed' &&
+          project.status !== 'On Hold' &&
+          getProjectState(project.id) === 'In Progress'
+      );
+      pausedMobile = [];
+      transferredMobile = [];
+      completedMobileFulfillment = [];
+      deliveredMobileFulfillment = [];
+    } else {
+      incomingMobile = allWorkstationProjects.filter(
+        (project) =>
+          project.status !== 'On Hold' &&
+          getProjectState(project.id) === 'Incoming'
+      );
+      inProgressMobile = allWorkstationProjects.filter(
+        (project) =>
+          project.status !== 'On Hold' &&
+          getProjectState(project.id) === 'In Progress'
+      );
+      pausedMobile = allWorkstationProjects.filter((project) => {
+        if (project.status !== 'On Hold') return false;
+        const state = getProjectState(project.id);
+        const hasTransferred = projectIdsWithOutgoingTransfers.has(project.id);
+        return state !== null || hasTransferred;
+      });
+      transferredMobile = allWorkstationProjects.filter(
+        (project) =>
+          project.status !== 'On Hold' &&
+          projectIdsWithOutgoingTransfers.has(project.id)
+      );
+      completedMobileFulfillment = [];
+      deliveredMobileFulfillment = [];
+    }
+
+    const omoleCompletedMobile = isOmoleFinishedStore
+      ? allWorkstationProjects.filter((p) => p.status === 'Completed')
+      : [];
 
     return (
       <Box bg="white" minH="100vh" p={4}>
@@ -512,14 +735,19 @@ export const Workstation = () => {
           transferredProjects={transferredMobile}
           workstationId={workstationId}
           incomingTransfers={incomingMobileTransfers}
+          fulfillmentStation={isFulfillmentWorkstation}
+          fulfillmentCompletedProjects={completedMobileFulfillment}
+          fulfillmentDeliveredProjects={deliveredMobileFulfillment}
+          fulfillmentCanDeliverCompleted={canDeliverCompleted}
+          onDeliverCompletedProject={(p) => setDeliverTarget(p)}
+          omoleFinishedStore={isOmoleFinishedStore}
+          omoleCompletedProjects={omoleCompletedMobile}
         />
         {submitDesignOpen && (
           <SubmitDesign
             stationId={workstationId!}
             projectId={submitDesignProjectId}
-            projectOptions={workstationProjects
-              .filter((p) => getProjectState(p.id) === 'In Progress')
-              .map((p) => ({ id: p.id, name: p.name }))}
+            projectOptions={submitDesignInProgressOptions}
             onClose={() => {
               setSubmitDesignOpen(false);
               setSubmitDesignProjectId(undefined);
@@ -529,6 +757,7 @@ export const Workstation = () => {
             }}
           />
         )}
+        {deliverModalEl}
       </Box>
     );
   }
@@ -608,7 +837,8 @@ export const Workstation = () => {
                     py={0.5}
                     borderRadius="4px"
                   >
-                    {tabCounts[tab as keyof typeof tabCounts] || 0}
+                    {(tabCounts as unknown as Record<string, number>)[tab] ??
+                      0}
                   </Text>
                 )}
               </Flex>
@@ -625,59 +855,96 @@ export const Workstation = () => {
         borderBottom="1px solid #D1D5DC"
         p={{ base: 4, md: 5 }}
       >
-        <Box mb={6}>
-          <Text color="#4A5565" mb={2}>
-            Search {activeTab === 'All' ? 'all' : activeTab.toLowerCase()}{' '}
-            projects
-          </Text>
-          <Meta4ERPInputField
-            icon={searchIcon}
-            type="text"
-            width="340px"
-            placeholder={getSearchPlaceholder()}
-          />
-        </Box>
-
         {isLoadingProjects ? (
           <LoadingScreen message="Loading projects..." />
-        ) : workstationProjects.length > 0 ? (
-          <WorkstationProjectsTable
-            data={workstationProjects}
-            incomingTransfers={(
-              incomingTransfersResponse?.transfers || []
-            ).filter((t) => !isTransferAwaitingApproval(t))}
-            outgoingTransfers={outgoingTransfersResponse?.transfers || []}
-            activeTab={activeTab}
-            workstationId={workstationId}
-            isDesignWorkstation={isDesignWorkstation}
-            onOpenSubmitDesign={(projectId) => {
-              setSubmitDesignProjectId(projectId);
-              setSubmitDesignOpen(true);
-            }}
-          />
         ) : (
-          <Box mt={8}>
-            <Text color="#4A5565">
-              No{' '}
-              {activeTab === 'All'
-                ? ''
-                : activeTab === 'Paused'
-                  ? 'paused'
-                  : activeTab === 'Transferred'
-                    ? 'transferred'
-                    : activeTab.toLowerCase()}{' '}
-              projects found for this workstation.
-            </Text>
-          </Box>
+          <>
+            {isFulfillmentWorkstation && (
+              <Box mb={8}>
+                <Text color="#4A5565" mb={2} fontWeight={500}>
+                  Work at this station
+                </Text>
+                {fulfillmentPipelineProjects.length > 0 ? (
+                  <WorkstationProjectsTable
+                    data={fulfillmentPipelineProjects}
+                    incomingTransfers={(
+                      incomingTransfersResponse?.transfers || []
+                    ).filter((t) => !isTransferAwaitingApproval(t))}
+                    outgoingTransfers={
+                      outgoingTransfersResponse?.transfers || []
+                    }
+                    activeTab="All"
+                    workstationId={workstationId}
+                    isDesignWorkstation={isDesignWorkstation}
+                    onOpenSubmitDesign={(projectId) => {
+                      setSubmitDesignProjectId(projectId);
+                      setSubmitDesignOpen(true);
+                    }}
+                  />
+                ) : (
+                  <Text color="#4A5565" fontSize="14px">
+                    No active projects at this station.
+                  </Text>
+                )}
+              </Box>
+            )}
+
+            <Box mb={6}>
+              <Text color="#4A5565" mb={2}>
+                Search{' '}
+                {activeTab === 'All' ? 'all' : activeTab.toLowerCase()} projects
+              </Text>
+              <Meta4ERPInputField
+                icon={searchIcon}
+                type="text"
+                width="340px"
+                placeholder={getSearchPlaceholder()}
+              />
+            </Box>
+
+            {workstationProjects.length > 0 ? (
+              <WorkstationProjectsTable
+                data={workstationProjects}
+                incomingTransfers={(
+                  incomingTransfersResponse?.transfers || []
+                ).filter((t) => !isTransferAwaitingApproval(t))}
+                outgoingTransfers={outgoingTransfersResponse?.transfers || []}
+                activeTab={activeTab}
+                workstationId={workstationId}
+                isDesignWorkstation={isDesignWorkstation}
+                onOpenSubmitDesign={(projectId) => {
+                  setSubmitDesignProjectId(projectId);
+                  setSubmitDesignOpen(true);
+                }}
+                onRequestDeliver={
+                  canDeliverCompleted && !isOmoleFinishedStore
+                    ? (p) => setDeliverTarget(p)
+                    : undefined
+                }
+              />
+            ) : (
+              <Box mt={8}>
+                <Text color="#4A5565">
+                  No{' '}
+                  {activeTab === 'All'
+                    ? ''
+                    : activeTab === 'Paused'
+                      ? 'paused'
+                      : activeTab === 'Transferred'
+                        ? 'transferred'
+                        : activeTab.toLowerCase()}{' '}
+                  projects found for this workstation.
+                </Text>
+              </Box>
+            )}
+          </>
         )}
       </Box>
       {submitDesignOpen && (
         <SubmitDesign
           stationId={workstationId!}
           projectId={submitDesignProjectId}
-          projectOptions={workstationProjects
-            .filter((p) => getProjectState(p.id) === 'In Progress')
-            .map((p) => ({ id: p.id, name: p.name }))}
+          projectOptions={submitDesignInProgressOptions}
           onClose={() => {
             setSubmitDesignOpen(false);
             setSubmitDesignProjectId(undefined);
@@ -687,6 +954,7 @@ export const Workstation = () => {
           }}
         />
       )}
+      {deliverModalEl}
     </Box>
   );
 };

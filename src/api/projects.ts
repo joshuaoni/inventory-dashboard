@@ -444,6 +444,41 @@ export async function resumeProject(
   return response.json();
 }
 
+export interface DeliverProjectResponse {
+  success?: boolean;
+  message?: string;
+  project?: ProjectApiResponse;
+}
+
+/** Mark project as delivered (manager or admin only). */
+export async function deliverProject(
+  projectId: string,
+  quantityDelivered: number,
+  token?: string
+): Promise<DeliverProjectResponse> {
+  const headers: HeadersInit = { 'Content-Type': 'application/json' };
+  const authToken = token || API_TOKEN;
+  if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+
+  const response = await fetch(
+    `${API_BASE_URL}/api/projects/${projectId}/deliver`,
+    {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ quantityDelivered }),
+    }
+  );
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(
+      errorData.message ||
+        `Failed to mark project as delivered: ${response.statusText}`
+    );
+  }
+  return response.json();
+}
+
 export async function rejectPauseProject(
   projectId: string,
   reason?: string,
@@ -469,27 +504,7 @@ export async function rejectPauseProject(
   return response.json();
 }
 
-// ── Deliver & Archive (project lifecycle) ──
-
-export async function deliverProject(
-  projectId: string,
-  token?: string
-): Promise<PauseProjectResponse> {
-  const headers: HeadersInit = { 'Content-Type': 'application/json' };
-  const authToken = token || API_TOKEN;
-  if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
-
-  const response = await fetch(
-    `${API_BASE_URL}/api/projects/${projectId}/deliver`,
-    { method: 'POST', headers }
-  );
-
-  if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}));
-    throw new Error(errorData.message || 'Failed to mark project as delivered');
-  }
-  return response.json();
-}
+// ── Archive (project lifecycle) ──
 
 export async function archiveProject(
   projectId: string,

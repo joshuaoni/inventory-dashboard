@@ -1058,7 +1058,11 @@ export const ProjectsTable = ({
     )
       return;
     try {
-      await deliverProject(p.id, token);
+      const raw =
+        p.quantityOrdered ?? p.quantityProduced ?? p.quantity;
+      const quantityDelivered =
+        raw != null && Number(raw) > 0 ? Math.floor(Number(raw)) : 1;
+      await deliverProject(p.id, quantityDelivered, token);
       openSuccessPopup('Project marked as delivered.');
       queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
       queryClient.invalidateQueries({ queryKey: ['projects-all'] });
