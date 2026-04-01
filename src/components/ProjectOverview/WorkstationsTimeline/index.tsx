@@ -4,8 +4,10 @@ import { TabShell } from '../../ui/TabShell';
 import { GroupTab, type TransferTimelineTabsProps } from '../../ui/GroupTab';
 import { TimelineBox } from './TimelineBox';
 import type { Project, Workstation } from '../../../store/projectStore';
-import type { WorkstationData } from '../../../store/workstationStore';
 import { useWorkstationStore } from '../../../store/workstationStore';
+
+/** Minimal station row for design vs production (store or query shapes). */
+type WorkstationCategoryMeta = Readonly<{ id: string; category?: string }>;
 import { formatDateOnly } from '../../../utils/dateFormat';
 
 export type WorkstationsTimelineProps = TransferTimelineTabsProps;
@@ -79,7 +81,7 @@ const PRODUCTION_SAMPLE: TimelineRow[] = [
 
 function isDesignWorkstation(
   ws: Workstation,
-  storeWorkstations: WorkstationData[]
+  storeWorkstations: readonly WorkstationCategoryMeta[]
 ): boolean {
   const meta = storeWorkstations.find((w) => w.id === ws.id);
   if (meta?.category?.toLowerCase().includes('design')) return true;
@@ -110,7 +112,7 @@ function workstationToRow(ws: Workstation): TimelineRow {
 function rowsFromProject(
   project: Project,
   kind: 'design' | 'production',
-  storeWorkstations: WorkstationData[]
+  storeWorkstations: readonly WorkstationCategoryMeta[]
 ): TimelineRow[] {
   const list = project.workstations ?? [];
   if (list.length === 0) {

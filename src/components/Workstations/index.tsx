@@ -1,10 +1,13 @@
 import { Box, Flex, Text, useMediaQuery } from '@chakra-ui/react';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Workstation } from './Workstation';
 import { DesignWorkstation } from './DesignWorkstation';
 import { useWorkstationStore, useProjectStore, useAuthStore } from '../../store';
-import type { WorkstationData } from '../../store/workstationStore';
+import {
+  type WorkstationData,
+  toWorkstationData,
+} from '../../store/workstationStore';
 import { Meta4ERPInputField } from '../ui/Meta4ERPInputField';
 import { Meta4ERPSelect } from '../ui/Meta4ERPSelect';
 import { Meta4ERPTable, type TableColumn } from '../ui/Meta4ERPTable';
@@ -97,11 +100,16 @@ const getColumns = (navigate: (path: string) => void): TableColumn<WorkstationLi
 
 export const Workstations = () => {
   const {
-    workstations,
+    workstations: workstationsRaw,
     fetchWorkstations,
     isLoadingWorkstations,
     workstationsError,
   } = useWorkstationStore();
+
+  const workstations = useMemo(
+    () => workstationsRaw.map((ws) => toWorkstationData(ws)),
+    [workstationsRaw]
+  );
   const { fetchProjects, projects } = useProjectStore();
   const { currentUserProfile } = useAuthStore();
   const token = useAuthStore((s) => s.token);

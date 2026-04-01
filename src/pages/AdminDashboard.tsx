@@ -120,23 +120,13 @@ export const AdminDashboard = () => {
     fetchWorkstations,
   ]);
 
-  const handleSyncDashboard = async () => {
-    if (!token || !isAdmin || isSyncing) return;
-    setIsSyncing(true);
-    try {
-      await Promise.all([
-        refetchProjects(),
-        refetchTransfers(),
-        refetchUsers(),
-        refetchLogs(),
-        fetchWorkstations(token, true),
-      ]);
-    } catch (error) {
-      console.error('Failed to sync dashboard:', error);
-    } finally {
-      setIsSyncing(false);
-    }
-  };
+  const allProjects = useMemo((): ProjectApiResponse[] => {
+    if (!projectsData) return [];
+    if (Array.isArray(projectsData)) return projectsData;
+    if (projectsData.projects) return projectsData.projects;
+    if (projectsData.data) return projectsData.data;
+    return [];
+  }, [projectsData]);
 
   const transfers = transfersData?.transfers ?? [];
   const users = usersData?.data ?? [];

@@ -48,6 +48,34 @@ export interface WorkstationData {
   teamLeadName?: string;
 }
 
+/**
+ * Normalizes partial station rows (e.g. from React Query) to full {@link WorkstationData}.
+ */
+export function toWorkstationData(
+  ws: Partial<WorkstationData> & Pick<WorkstationData, 'id' | 'name'>
+): WorkstationData {
+  return {
+    id: ws.id,
+    name: ws.name,
+    status: ws.status ?? 'Active',
+    activeProjects: ws.activeProjects ?? 0,
+    pausedProjects: ws.pausedProjects ?? 0,
+    adminName: ws.adminName ?? '',
+    adminRole: ws.adminRole ?? '',
+    notStarted: ws.notStarted ?? 0,
+    active: ws.active ?? 0,
+    inProgress: ws.inProgress ?? 0,
+    completed: ws.completed ?? 0,
+    onHold: ws.onHold ?? 0,
+    incoming: ws.incoming ?? 0,
+    location: ws.location,
+    description: ws.description,
+    category: ws.category,
+    teamLeadId: ws.teamLeadId,
+    teamLeadName: ws.teamLeadName,
+  };
+}
+
 // Map API response to WorkstationData format
 const mapApiStationToWorkstation = (
   apiStation: StationApiResponse,
