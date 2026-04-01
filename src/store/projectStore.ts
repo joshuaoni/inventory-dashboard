@@ -10,7 +10,7 @@ import {
   type DesignWorkflowMode,
 } from '../api/projects';
 import { queryClient } from '../queryClient';
-import { projectKeys } from '../queries/projects';
+import { projectKeys, projectsListQueryOptions } from '../queries/projects';
 import { formatDateOnly, formatDateTimeShort } from '../utils/dateFormat';
 import {
   mapApiProjectStatusToDisplay,
@@ -497,49 +497,14 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
   getProjectById: (id: string) => {
     return get().projects.find((project) => project.id === id);
   },
-  fetchProjects: async (token?: string, options?: FetchProjectsOptions) => {
-    const force = options?.force === true;
-    const queryOptions = projectsListQueryOptions(token);
-    const cachedProjects = queryClient.getQueryData<ProjectApiResponse[]>(
-      queryOptions.queryKey
-    );
-
-    if (!force && cachedProjects?.length) {
-      const mappedProjects = sortProjectsNewestFirst(cachedProjects).map(
-        mapApiProjectToProject
-      );
-      set({ projects: mappedProjects, isLoadingProjects: false, projectsError: null });
-      void queryClient.prefetchQuery(queryOptions);
-      return;
-    }
-
-    const showGlobalLoading = !force || get().projects.length === 0;
-    set((state) => ({
-      isLoadingProjects: showGlobalLoading ? true : state.isLoadingProjects,
-      projectsError: null,
-    }));
-
+  fetchProjects: async (token?: string) => {
+    set({ isLoadingProjects: true, projectsError: null });
     try {
-      if (force) {
-        await Promise.all([
-          queryClient.invalidateQueries({ queryKey: projectKeys.lists() }),
-          queryClient.invalidateQueries({
-            queryKey: projectKeys.designNotStartedRoot(),
-          }),
-          queryClient.invalidateQueries({
-            queryKey: projectKeys.pendingProductionRoot(),
-          }),
-          queryClient.invalidateQueries({ queryKey: projectKeys.pendingJobsRoot() }),
-        ]);
-      }
-
-      const projectsArray = await queryClient.fetchQuery(queryOptions);
-      const mappedProjects = sortProjectsNewestFirst(projectsArray).map(
-        mapApiProjectToProject
+      const mappedProjects = await queryClient.fetchQuery(
+        projectsListQueryOptions(token)
       );
 
       set({ projects: mappedProjects, isLoadingProjects: false });
-      queryClient.setQueryData<Project[]>(projectKeys.all, mappedProjects);
     } catch (error) {
       set({
         projectsError:
