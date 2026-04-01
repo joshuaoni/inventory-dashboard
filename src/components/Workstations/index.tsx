@@ -117,6 +117,8 @@ export const Workstations = () => {
   const [search, setSearch] = useState('');
   const navigate = useNavigate();
   const [isMobile] = useMediaQuery(['(max-width: 768px)']);
+  /** Four columns only at 2xl+ (≥1536px). 1440×990 and similar use three per row. */
+  const [is2xlUp] = useMediaQuery(['(min-width: 1536px)']);
 
   // Redirect staff away from workstations overview page
   useEffect(() => {
@@ -192,8 +194,8 @@ export const Workstations = () => {
     ...filteredProductionStations,
   ];
 
-  // Desktop: group into rows of 4 for zigzag. Mobile: single column (no rows).
-  const rowSize = 4;
+  // Desktop zigzag: 3 per row below 2xl, 4 per row at 2xl+. Mobile: single column (no rows).
+  const rowSize = is2xlUp ? 4 : 3;
   const rows: (typeof allWorkstations)[] = [];
   if (!isMobile) {
     for (let i = 0; i < allWorkstations.length; i += rowSize) {
@@ -270,7 +272,7 @@ export const Workstations = () => {
           ))}
         </Box>
       ) : view === 'grid' ? (
-        <Box maxW={{ base: '100%', lg: '1100px' }} w="100%" ml={0} mt={6}>
+        <Box maxW="100%" w="100%" ml={0} mt={6}>
           {rows.map((row, rowIndex) => {
             const isEvenRow = rowIndex % 2 === 0;
             const orderedRow = isEvenRow ? row : [...row].reverse();
