@@ -1,14 +1,13 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Box, Grid, Flex, Text } from '@chakra-ui/react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useAuthStore } from '../store/authStore';
 import { useWorkstationStore } from '../store/workstationStore';
-import { fetchAllProjects } from '../api/projects';
 import { fetchTransfers } from '../api/transfers';
 import { fetchAllUsers } from '../api/personnel';
 import { fetchActivityLogs } from '../api/logs';
-import type { ProjectsApiResponse, ProjectApiResponse } from '../api/projects';
+import type { ProjectApiResponse } from '../api/projects';
 import type {
   TransfersListResponse,
   TransferApiResponse,
@@ -57,6 +56,7 @@ const TRANSFER_STATUS_LABELS: Record<string, string> = {
 export const AdminDashboard = () => {
   const token = useAuthStore((s) => s.token);
   const { currentUserProfile } = useAuthStore();
+  const [isSyncing, setIsSyncing] = useState(false);
   const {
     workstations,
     isLoadingWorkstations,
@@ -67,12 +67,12 @@ export const AdminDashboard = () => {
   const isAdmin = currentUserProfile?.role === 'ADMIN';
 
   const {
-    data: projectsData,
+    data: allProjects = [],
     isLoading: isLoadingProjects,
     error: projectsError,
-  } = useQuery<ProjectsApiResponse>({
-    queryKey: ['adminDashboardProjects', token],
-    queryFn: () => fetchAllProjects(token ?? undefined),
+    refetch: refetchProjects,
+  } = useQuery({
+    ...projectsListQueryOptions(token ?? undefined),
     enabled: !!token && isAdmin,
   });
 
@@ -80,24 +80,27 @@ export const AdminDashboard = () => {
     data: transfersData,
     isLoading: isLoadingTransfers,
     error: transfersError,
+    refetch: refetchTransfers,
   } = useQuery<TransfersListResponse>({
     queryKey: ['adminDashboardTransfers', token],
     queryFn: () => fetchTransfers(undefined, token ?? undefined),
     enabled: !!token && isAdmin,
   });
 
-  const { data: usersData, isLoading: isLoadingUsers } =
+  const { data: usersData, isLoading: isLoadingUsers, refetch: refetchUsers } =
     useQuery<UsersApiResponse>({
       queryKey: ['adminDashboardUsers', token],
       queryFn: () => fetchAllUsers(token ?? undefined),
       enabled: !!token && isAdmin,
+      refetchOnWindowFocus: false,
     });
 
-  const { data: logsData, isLoading: isLoadingLogs } =
+  const { data: logsData, isLoading: isLoadingLogs, refetch: refetchLogs } =
     useQuery<ActivityLogsResponse>({
       queryKey: ['adminDashboardLogs', token],
       queryFn: () => fetchActivityLogs({ limit: 10 }, token ?? undefined),
       enabled: !!token && isAdmin,
+      refetchOnWindowFocus: false,
     });
 
   useEffect(() => {
@@ -117,17 +120,33 @@ export const AdminDashboard = () => {
     fetchWorkstations,
   ]);
 
-  const allProjects = useMemo(() => {
-    if (!projectsData) return [];
-    if (Array.isArray(projectsData)) return projectsData;
-    if (projectsData.projects) return projectsData.projects;
-    if (projectsData.data) return projectsData.data;
-    return [];
-  }, [projectsData]);
+  const handleSyncDashboard = async () => {
+    if (!token || !isAdmin || isSyncing) return;
+    setIsSyncing(true);
+    try {
+      await Promise.all([
+        refetchProjects(),
+        refetchTransfers(),
+        refetchUsers(),
+        refetchLogs(),
+        fetchWorkstations(token, true),
+      ]);
+    } catch (error) {
+      console.error('Failed to sync dashboard:', error);
+    } finally {
+      setIsSyncing(false);
+    }
+  };
 
   const transfers = transfersData?.transfers ?? [];
   const users = usersData?.data ?? [];
   const logs = logsData?.logs ?? [];
+  const hasDashboardSeedData =
+    allProjects.length > 0 ||
+    workstations.length > 0 ||
+    transfers.length > 0 ||
+    users.length > 0 ||
+    logs.length > 0;
 
   // ── KPI values ──
   const totalProjects = allProjects.length;
@@ -255,9 +274,9 @@ export const AdminDashboard = () => {
 
   // ── Loading / error states ──
   const isLoading =
-    isLoadingProjects ||
-    isLoadingTransfers ||
-    isLoadingUsers ||
+    (!hasDashboardSeedData && isLoadingProjects) ||
+    (!hasDashboardSeedData && isLoadingTransfers) ||
+    (!hasDashboardSeedData && isLoadingUsers) ||
     (isLoadingWorkstations && workstations.length === 0);
 
   if (!isAdmin) {
@@ -327,6 +346,13 @@ export const AdminDashboard = () => {
             Overview of projects, workstations, and transfers across the system.
           </Text>
         </Box>
+        <Meta4ERPButton
+          onClick={handleSyncDashboard}
+          disabled={isSyncing}
+          alignSelf={{ base: 'stretch', md: 'flex-start' }}
+        >
+          {isSyncing ? 'Syncing...' : 'Sync dashboard'}
+        </Meta4ERPButton>
       </Flex>
 
       {/* ── KPI cards ── */}

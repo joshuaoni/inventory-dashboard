@@ -14,6 +14,8 @@ import {
   type ResetPasswordRequest,
   type ForgotPasswordRequest,
 } from '../api/auth';
+import { clearPersistedQueryCache } from '../lib/queryPersistence';
+import { queryClient } from '../lib/queryClient';
 
 const AUTH_TOKEN_KEY = 'authToken';
 
@@ -154,6 +156,8 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
       } catch {
         // ignore
       }
+      await clearPersistedQueryCache();
+      queryClient.clear();
       set({
         token: null,
         currentUserProfile: null,

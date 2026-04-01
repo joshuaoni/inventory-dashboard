@@ -15,7 +15,7 @@ import {
   type TableColumn,
   type TableAction,
 } from '../ui/Meta4ERPTable';
-import type { Project } from '../../store/projectStore';
+import type { Project, Workstation } from '../../store/projectStore';
 import { useState, useRef, useEffect, useMemo } from 'react';
 import { Meta4ERPInputField } from '../ui/Meta4ERPInputField';
 import { Meta4ERPButton } from '../ui/Meta4ERPButton';
@@ -42,6 +42,7 @@ import { usePersonnelStore } from '../../store/personnelStore';
 import { formatDate } from '../../utils/dateFormat';
 import { SelectDate } from '../NewProjectPopup/SelectDate';
 import { assignStaffToStation } from '../../api/workstations';
+import expandIcon from '../../assets/icons/expand-icon.svg';
 
 interface ProjectsTableProps {
   data: Project[];
@@ -55,6 +56,11 @@ interface ProjectsTableProps {
   showOnlyProductionWorkstations?: boolean;
   /** When true, hide the Quantity column (e.g. for Design tab where quantity is not used). */
   hideQuantityColumn?: boolean;
+  /**
+   * When true (e.g. All tab): for projects that have production workstations, hide workstation
+   * chips with quantity 0. Design-only projects still show all assigned workstations.
+   */
+  hideZeroQuantityWorkstationsForProductionProjects?: boolean;
 }
 
 const ThreeDotsIcon = () => (
@@ -79,12 +85,158 @@ const STATUS_COLORS: Record<string, string> = {
   'Not Started': '#94A3B8',
   Active: '#1447E6',
   'In Progress': '#F59E0B',
+
   'Production done': '#B45309',
+
   Completed: '#111723',
   'On Hold': '#EF4444',
   Delivered: '#059669',
   Archived: '#6B7280',
 };
+
+function isFulfillmentWorkstation(ws: { name?: string }): boolean {
+  return ws.name?.trim().toLowerCase() === 'fulfillment';
+}
+
+/** Matches Production tab: project has at least one non-design, non-fulfillment workstation. */
+function isProductionProjectForDisplay(
+  project: Project,
+  designStationIds: Set<string>
+): boolean {
+  if (designStationIds.size === 0) return false;
+  const list = project.workstations ?? [];
+  if (list.length === 0) return false;
+  return list.some(
+    (w) => !designStationIds.has(w.id) && !isFulfillmentWorkstation(w)
+  );
+}
+
+function getDisplayedWorkstations(
+  item: Project,
+  options: {
+    designStationIds?: Set<string>;
+    showOnlyProductionWorkstations?: boolean;
+    hideZeroQuantityWorkstationsForProductionProjects?: boolean;
+  }
+): Project['workstations'] {
+  const {
+    designStationIds,
+    showOnlyProductionWorkstations,
+    hideZeroQuantityWorkstationsForProductionProjects,
+  } = options;
+  const rawList = item.workstations?.length ? item.workstations : [];
+  const filterToProduction = Boolean(
+    showOnlyProductionWorkstations && designStationIds
+  );
+  let list =
+    filterToProduction && designStationIds
+      ? rawList.filter((ws) => !designStationIds.has(ws.id))
+      : rawList;
+  if (filterToProduction) {
+    list = list.filter((ws) => (ws.quantity ?? 0) > 0);
+  }
+  if (
+    hideZeroQuantityWorkstationsForProductionProjects &&
+    designStationIds &&
+    designStationIds.size > 0 &&
+    isProductionProjectForDisplay(item, designStationIds)
+  ) {
+    list = list.filter((ws) => (ws.quantity ?? 0) > 0);
+  }
+  return list;
+}
+
+/** >4 workstations: show only first 3 in the cell + ellipsis (use expand for full list). */
+function getWorkstationsPreview(list: Workstation[]): {
+  visible: Workstation[];
+  showEllipsis: boolean;
+} {
+  if (list.length > 4) {
+    return { visible: list.slice(0, 3), showEllipsis: true };
+  }
+  return { visible: list, showEllipsis: false };
+}
+
+/** 1–2: one column. 3: 2+1. 4: 2+2. (Caller passes already-truncated `visible` when total > 4.) */
+function splitPreviewIntoColumns(visible: Workstation[]): Workstation[][] {
+  const n = visible.length;
+  if (n === 0) return [];
+  if (n <= 2) return [visible];
+  if (n === 3) return [visible.slice(0, 2), visible.slice(2, 3)];
+  return [visible.slice(0, 2), visible.slice(2, 4)];
+}
+
+function WorkstationChipsStackedColumns({
+  workstations,
+  hideQuantityColumn,
+  density,
+  showTrailingEllipsis,
+}: {
+  workstations: Workstation[];
+  hideQuantityColumn: boolean;
+  density: 'table' | 'mobile';
+  showTrailingEllipsis?: boolean;
+}) {
+  const gapY = density === 'table' ? 1.5 : 1;
+  const gapX = density === 'table' ? 2 : 1.5;
+  const cols = splitPreviewIntoColumns(workstations);
+  const px = density === 'table' ? 2 : 1.5;
+  const py = density === 'table' ? 1 : 0.5;
+  const fontSize = density === 'table' ? 'sm' : 'xs';
+  const borderRadius = density === 'table' ? '6px' : '6px';
+
+  const chip = (ws: Workstation) => (
+    <Box
+      key={ws.id}
+      as="span"
+      w="fit-content"
+      maxW="100%"
+      px={px}
+      py={py}
+      bg="#E9EEF9"
+      color="#101828"
+      fontSize={fontSize}
+      fontWeight={500}
+      textAlign="center"
+      lineHeight="1.25"
+      borderRadius={borderRadius}
+    >
+      {ws.name}
+      {hideQuantityColumn ? '' : ` (${ws.quantity ?? 0})`}
+    </Box>
+  );
+
+  return (
+    <Flex
+      align="center"
+      gap={gapX}
+      w="fit-content"
+      maxW="100%"
+      minW={0}
+      flexWrap="nowrap"
+    >
+      {cols.map((col, idx) => (
+        <Flex key={idx} direction="column" gap={gapY} alignItems="flex-start">
+          {col.map(chip)}
+        </Flex>
+      ))}
+      {showTrailingEllipsis ? (
+        <Text
+          as="span"
+          fontSize={density === 'table' ? '15px' : '13px'}
+          fontWeight={700}
+          color="#64748B"
+          lineHeight="1"
+          px={0.5}
+          userSelect="none"
+          aria-hidden
+        >
+          …
+        </Text>
+      ) : null}
+    </Flex>
+  );
+}
 
 const getColumns = (
   navigate: (path: string) => void,
@@ -92,16 +244,17 @@ const getColumns = (
     designStationIds?: Set<string>;
     showOnlyProductionWorkstations?: boolean;
     hideQuantityColumn?: boolean;
+    hideZeroQuantityWorkstationsForProductionProjects?: boolean;
+    onOpenAllWorkstations?: (project: Project) => void;
   } = {}
 ): TableColumn<Project>[] => {
   const {
     designStationIds,
     showOnlyProductionWorkstations,
-    hideQuantityColumn,
+    hideQuantityColumn = false,
+    hideZeroQuantityWorkstationsForProductionProjects,
+    onOpenAllWorkstations,
   } = options;
-  const filterToProduction = Boolean(
-    showOnlyProductionWorkstations && designStationIds
-  );
 
   const columns: TableColumn<Project>[] = [
     {
@@ -186,42 +339,71 @@ const getColumns = (
     {
       key: 'workstations',
       label: 'Workstations',
+      maxWidth: '320px',
+      width: '20%',
       render: (item) => {
-        const rawList = item.workstations?.length ? item.workstations : [];
-        let list =
-          filterToProduction && designStationIds
-            ? rawList.filter((ws) => !designStationIds.has(ws.id))
-            : rawList;
-        // On Production tab, only show workstations that have quantity in their pipeline
-        if (filterToProduction) {
-          list = list.filter((ws) => (ws.quantity ?? 0) > 0);
-        }
-        if (list.length === 0) return null;
+        const allWs = item.workstations ?? [];
+        if (allWs.length === 0) return null;
+        const list = getDisplayedWorkstations(item, {
+          designStationIds,
+          showOnlyProductionWorkstations,
+          hideZeroQuantityWorkstationsForProductionProjects,
+        });
+        const { visible, showEllipsis } = getWorkstationsPreview(list);
         return (
-          <Box
-            display="grid"
-            gridTemplateColumns={list.length > 2 ? '1fr 1fr' : '1fr'}
-            gap={3}
-            maxW="fit-content"
+          <Flex
+            align="center"
+            justify="space-between"
+            gap={1.5}
+            w="100%"
+            minW={0}
+            maxW="100%"
           >
-            {list.map((ws) => (
-              <Box
-                key={ws.id}
-                as="span"
-                px={3}
-                py={1.5}
-                bg="#E9EEF9"
-                color="#101828"
-                fontSize="sm"
-                fontWeight={500}
-                textAlign="center"
-                borderRadius="8px"
+            {list.length > 0 ? (
+              <WorkstationChipsStackedColumns
+                workstations={visible}
+                hideQuantityColumn={hideQuantityColumn}
+                density="table"
+                showTrailingEllipsis={showEllipsis}
+              />
+            ) : (
+              <Box flex="1" minW={0} />
+            )}
+            {onOpenAllWorkstations ? (
+              <button
+                type="button"
+                aria-label="View all workstations"
+                title="View all workstations"
+                style={{
+                  flexShrink: 0,
+                  padding: 4,
+                  lineHeight: 0,
+                  borderRadius: 6,
+                  background: 'transparent',
+                  border: 'none',
+                  cursor: 'pointer',
+                }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.background = '#F1F5F9';
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.background = 'transparent';
+                }}
+                onClick={(e: React.MouseEvent) => {
+                  e.stopPropagation();
+                  onOpenAllWorkstations(item);
+                }}
               >
-                {ws.name}
-                {hideQuantityColumn ? '' : ` (${ws.quantity ?? 0})`}
-              </Box>
-            ))}
-          </Box>
+                <img
+                  src={expandIcon}
+                  alt=""
+                  width={18}
+                  height={18}
+                  style={{ display: 'block' }}
+                />
+              </button>
+            ) : null}
+          </Flex>
         );
       },
     },
@@ -339,6 +521,7 @@ const ProjectsActionMenu = ({
     hasStations &&
     project.status !== 'Not Started' &&
     project.status !== 'On Hold' &&
+    project.status !== 'Production Done' &&
     project.status !== 'Completed' &&
     project.status !== 'Delivered' &&
     project.status !== 'Archived';
@@ -479,7 +662,7 @@ const ProjectsActionMenu = ({
 };
 
 // Modal: select production workstations then assign timeline (backend: PATCH add-production-stations)
-const ReadyForProductionModal = ({
+export const ReadyForProductionModal = ({
   project,
   designStationIds,
   onClose,
@@ -504,6 +687,7 @@ const ReadyForProductionModal = ({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const token = useAuthStore((s) => s.token);
+  const queryClient = useQueryClient();
   const { workstations, fetchWorkstations } = useWorkstationStore();
   const { fetchPersonnels } = usePersonnelStore();
   const { fetchProjects, openSuccessPopup } = useProjectStore();
@@ -586,6 +770,7 @@ const ReadyForProductionModal = ({
         stationEntries,
         token ?? undefined
       );
+      queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
       if (token && stationEntries.length > 0) {
         const assignPromises: Promise<unknown>[] = [];
         for (const entry of stationEntries) {
@@ -605,7 +790,7 @@ const ReadyForProductionModal = ({
         await Promise.all(assignPromises);
         await fetchPersonnels(token);
       }
-      await fetchProjects(token ?? undefined);
+      await fetchProjects(token ?? undefined, { force: true });
       openSuccessPopup('Project is now ready for production.');
       onSuccess();
       onClose();
@@ -841,6 +1026,103 @@ const DeleteProjectConfirmModal = ({
   );
 };
 
+const AllWorkstationsModal = ({
+  project,
+  onClose,
+  hideQuantityColumn,
+}: {
+  project: Project;
+  onClose: () => void;
+  hideQuantityColumn: boolean;
+}) => {
+  const list = project.workstations ?? [];
+  return (
+    <Portal>
+      <Box
+        position="fixed"
+        top={0}
+        left={0}
+        right={0}
+        bottom={0}
+        bg="rgba(0,0,0,0.35)"
+        zIndex={10000}
+        display="flex"
+        alignItems="center"
+        justifyContent="center"
+        p={4}
+        overflowY="auto"
+        onClick={onClose}
+      >
+        <Box
+          bg="white"
+          borderRadius="12px"
+          p={6}
+          maxW={{ base: 'calc(100vw - 32px)', sm: '480px' }}
+          w="100%"
+          maxH="min(70vh, 560px)"
+          display="flex"
+          flexDirection="column"
+          boxShadow="0 8px 30px rgba(0,0,0,0.15)"
+          onClick={(e: React.MouseEvent) => e.stopPropagation()}
+          my="auto"
+        >
+          <Text fontSize="16px" fontWeight={600} color="#111723" mb={1}>
+            All workstations
+          </Text>
+          <Text fontSize="13px" color="#4A5565" mb={4}>
+            {project.name}
+            {project.idTag ? ` · ${project.idTag}` : ''}
+          </Text>
+          <Box flex="1" minH={0} overflowY="auto" pr={1}>
+            <Flex direction="column" gap={2}>
+              {list.map((ws) => (
+                <Box
+                  key={ws.id}
+                  px={3}
+                  py={2.5}
+                  bg="#F8FAFC"
+                  borderRadius="8px"
+                  border="1px solid #E2E8F0"
+                >
+                  <Text fontSize="sm" fontWeight={600} color="#101828">
+                    {ws.name}
+                  </Text>
+                  {!hideQuantityColumn ? (
+                    <Text fontSize="xs" color="#4A5565" mt={1}>
+                      Quantity: {ws.quantity ?? 0}
+                      {ws.inProgressQuantity != null && ws.inProgressQuantity > 0
+                        ? ` · In progress: ${ws.inProgressQuantity}`
+                        : ''}
+                      {ws.incomingQuantity != null && ws.incomingQuantity > 0
+                        ? ` · Incoming: ${ws.incomingQuantity}`
+                        : ''}
+                    </Text>
+                  ) : null}
+                  {ws.teamLeadName ? (
+                    <Text fontSize="xs" color="#4A5565" mt={0.5}>
+                      Team lead: {ws.teamLeadName}
+                    </Text>
+                  ) : null}
+                  {ws.assignedTo && ws.assignedTo.length > 0 ? (
+                    <Text fontSize="xs" color="#4A5565" mt={0.5}>
+                      Assigned: {ws.assignedTo.join(', ')}
+                    </Text>
+                  ) : null}
+                </Box>
+              ))}
+            </Flex>
+          </Box>
+          <Flex gap={2} justifyContent="flex-end" mt={4} flexShrink={0}>
+            <Button variant="ghost" size="sm" onClick={onClose}>
+              Close
+            </Button>
+          </Flex>
+        </Box>
+      </Box>
+    </Portal>
+  );
+};
+
 // Modal for pause reason (projects page – station picker when multiple, else first station)
 const PauseProjectModal = ({
   project,
@@ -967,6 +1249,7 @@ export const ProjectsTable = ({
   designStationIds: designStationIdsProp,
   showOnlyProductionWorkstations = false,
   hideQuantityColumn = false,
+  hideZeroQuantityWorkstationsForProductionProjects = false,
 }: ProjectsTableProps) => {
   const navigate = useNavigate();
   const token = useAuthStore((s) => s.token);
@@ -1000,6 +1283,8 @@ export const ProjectsTable = ({
     useState<Project | null>(null);
   const [deleteConfirmIds, setDeleteConfirmIds] = useState<string[] | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [allWorkstationsProject, setAllWorkstationsProject] =
+    useState<Project | null>(null);
   const [isMobile] = useMediaQuery(['(max-width: 768px)']);
 
   const designStationIds = useMemo(() => {
@@ -1039,7 +1324,7 @@ export const ProjectsTable = ({
       openSuccessPopup('Project resumed successfully.');
       queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
       queryClient.invalidateQueries({ queryKey: ['projects-all'] });
-      fetchProjects(token);
+      await fetchProjects(token, { force: true });
       setSelectedIds([]);
     } catch (err) {
       openSuccessPopup(
@@ -1066,7 +1351,7 @@ export const ProjectsTable = ({
       openSuccessPopup('Project marked as delivered.');
       queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
       queryClient.invalidateQueries({ queryKey: ['projects-all'] });
-      await fetchProjects(token);
+      await fetchProjects(token, { force: true });
       setSelectedIds([]);
     } catch (err) {
       openSuccessPopup(
@@ -1083,7 +1368,7 @@ export const ProjectsTable = ({
       openSuccessPopup('Project archived.');
       queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
       queryClient.invalidateQueries({ queryKey: ['projects-all'] });
-      await fetchProjects(token);
+      await fetchProjects(token, { force: true });
       setSelectedIds([]);
     } catch (err) {
       openSuccessPopup(
@@ -1100,7 +1385,7 @@ export const ProjectsTable = ({
       openSuccessPopup('Project marked as production ready.');
       queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
       queryClient.invalidateQueries({ queryKey: ['projects-all'] });
-      await fetchProjects(token);
+      await fetchProjects(token, { force: true });
       setSelectedIds([]);
     } catch (err) {
       openSuccessPopup(
@@ -1193,7 +1478,7 @@ export const ProjectsTable = ({
     openSuccessPopup('Project updated successfully.');
     queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
     queryClient.invalidateQueries({ queryKey: ['projects-all'] });
-    fetchProjects(token ?? undefined);
+    await fetchProjects(token ?? undefined, { force: true });
     setIsEditing(false);
     setSelectedIds([]);
   };
@@ -1352,28 +1637,65 @@ export const ProjectsTable = ({
                       </Text>
                     ) : null}
                   </Text>
-                  <Flex flexWrap="wrap" gap={2} mb={2}>
-                    {(showOnlyProductionWorkstations && designStationIds
-                      ? (item.workstations ?? [])
-                          .filter((ws) => !designStationIds.has(ws.id))
-                          .filter((ws) => (ws.quantity ?? 0) > 0)
-                      : (item.workstations ?? [])
-                    ).map((ws) => (
-                      <Box
-                        key={ws.id}
-                        as="span"
-                        px={2}
-                        py={1}
-                        bg="#E9EEF9"
-                        color="#101828"
-                        fontSize="xs"
-                        fontWeight={500}
-                        borderRadius="6px"
+                  <Flex
+                    align="center"
+                    justify="space-between"
+                    gap={1.5}
+                    mb={2}
+                    w="100%"
+                  >
+                    {(() => {
+                      const wList = getDisplayedWorkstations(item, {
+                        designStationIds,
+                        showOnlyProductionWorkstations,
+                        hideZeroQuantityWorkstationsForProductionProjects,
+                      });
+                      const { visible, showEllipsis } = getWorkstationsPreview(wList);
+                      return wList.length > 0 ? (
+                        <WorkstationChipsStackedColumns
+                          workstations={visible}
+                          hideQuantityColumn={hideQuantityColumn}
+                          density="mobile"
+                          showTrailingEllipsis={showEllipsis}
+                        />
+                      ) : (
+                        <Box flex="1" minW={0} />
+                      );
+                    })()}
+                    {(item.workstations ?? []).length > 0 ? (
+                      <button
+                        type="button"
+                        aria-label="View all workstations"
+                        title="View all workstations"
+                        style={{
+                          flexShrink: 0,
+                          padding: 4,
+                          lineHeight: 0,
+                          borderRadius: 6,
+                          background: 'transparent',
+                          border: 'none',
+                          cursor: 'pointer',
+                        }}
+                        onMouseEnter={(e) => {
+                          e.currentTarget.style.background = '#F1F5F9';
+                        }}
+                        onMouseLeave={(e) => {
+                          e.currentTarget.style.background = 'transparent';
+                        }}
+                        onClick={(e: React.MouseEvent) => {
+                          e.stopPropagation();
+                          setAllWorkstationsProject(item);
+                        }}
                       >
-                        {ws.name}
-                        {hideQuantityColumn ? '' : ` (${ws.quantity ?? 0})`}
-                      </Box>
-                    ))}
+                        <img
+                          src={expandIcon}
+                          alt=""
+                          width={18}
+                          height={18}
+                          style={{ display: 'block' }}
+                        />
+                      </button>
+                    ) : null}
                   </Flex>
                   <Box
                     as="span"
@@ -1395,17 +1717,29 @@ export const ProjectsTable = ({
         <Meta4ERPTable
           data={data}
           columns={getColumns(navigate, {
-            designStationIds: showOnlyProductionWorkstations
-              ? designStationIds
-              : undefined,
+            designStationIds:
+              showOnlyProductionWorkstations ||
+              hideZeroQuantityWorkstationsForProductionProjects
+                ? designStationIds
+                : undefined,
             showOnlyProductionWorkstations,
             hideQuantityColumn,
+            hideZeroQuantityWorkstationsForProductionProjects,
+            onOpenAllWorkstations: setAllWorkstationsProject,
           })}
           actions={tableActions}
           showCheckboxes
           onSelectionChange={handleSelectionChange}
           onRowClick={(item) => navigate(`/projects/${item.id}`)}
           pageSize={10}
+        />
+      )}
+
+      {allWorkstationsProject && (
+        <AllWorkstationsModal
+          project={allWorkstationsProject}
+          hideQuantityColumn={hideQuantityColumn}
+          onClose={() => setAllWorkstationsProject(null)}
         />
       )}
 
@@ -1569,7 +1903,7 @@ export const ProjectsTable = ({
         <PauseProjectModal
           project={pauseTarget}
           onClose={() => setPauseTarget(null)}
-          onSuccess={() => {
+          onSuccess={async () => {
             openSuccessPopup(
               isAdminOrManager
                 ? 'Project paused successfully.'
@@ -1577,7 +1911,7 @@ export const ProjectsTable = ({
             );
             queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
             queryClient.invalidateQueries({ queryKey: ['projects-all'] });
-            fetchProjects(token ?? undefined);
+            await fetchProjects(token ?? undefined, { force: true });
             setPauseTarget(null);
           }}
         />
@@ -1590,8 +1924,6 @@ export const ProjectsTable = ({
           onClose={() => setReadyForProductionTarget(null)}
           onSuccess={() => {
             queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
-            queryClient.invalidateQueries({ queryKey: ['projects-all'] });
-            fetchProjects(token ?? undefined);
             setReadyForProductionTarget(null);
           }}
         />
@@ -1610,7 +1942,7 @@ export const ProjectsTable = ({
               setDeleteConfirmIds(null);
               queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
               queryClient.invalidateQueries({ queryKey: ['projects-all'] });
-              fetchProjects(token ?? undefined);
+              await fetchProjects(token ?? undefined, { force: true });
             } catch {
               setDeleteConfirmIds(null);
             } finally {
