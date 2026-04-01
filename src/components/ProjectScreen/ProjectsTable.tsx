@@ -42,6 +42,12 @@ import { usePersonnelStore } from '../../store/personnelStore';
 import { formatDate } from '../../utils/dateFormat';
 import { SelectDate } from '../NewProjectPopup/SelectDate';
 import { assignStaffToStation } from '../../api/workstations';
+import type { ProjectDisplayStatus } from '../../utils/projectStatus';
+
+const DELIVER_ALLOWED_STATUSES = new Set<ProjectDisplayStatus>([
+  'Active',
+  'Production done',
+]);
 
 interface ProjectsTableProps {
   data: Project[];
@@ -1052,11 +1058,7 @@ export const ProjectsTable = ({
   };
 
   const handleDeliverProject = async (p: Project) => {
-    if (
-      (p.status !== 'Active' && p.status !== 'Production done') ||
-      !token
-    )
-      return;
+    if (!DELIVER_ALLOWED_STATUSES.has(p.status) || !token) return;
     try {
       const raw =
         p.quantityOrdered ?? p.quantityProduced ?? p.quantity;

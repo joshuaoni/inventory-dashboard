@@ -117,7 +117,7 @@ export const AdminDashboard = () => {
     fetchWorkstations,
   ]);
 
-  const allProjects = useMemo(() => {
+  const allProjects = useMemo((): ProjectApiResponse[] => {
     if (!projectsData) return [];
     if (Array.isArray(projectsData)) return projectsData;
     if (projectsData.projects) return projectsData.projects;
