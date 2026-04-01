@@ -20,12 +20,12 @@ import searchIcon from '../assets/icons/search.svg';
 import { Meta4ERPInputField } from '../components/ui/Meta4ERPInputField';
 import { SubmitDesign } from '../components/SubmitDesign';
 import { fetchStationById } from '../api/workstations';
-import { fetchProjectsByStation } from '../api/projects';
 import { fetchTransfers, isTransferAwaitingApproval } from '../api/transfers';
 import type { WorkstationData } from '../store/workstationStore';
 import type { StationApiResponse } from '../api/workstations';
 import { WorkstationMobileView } from './WorkstationMobileView';
 import { useMediaQuery } from '@chakra-ui/react';
+import { projectKeys, projectsByStationQueryOptions } from '../queries/projects';
 
 const STANDARD_TABS = [
   'All',
@@ -138,8 +138,7 @@ export const Workstation = () => {
     data: projectsByStationResponse,
     isLoading: isLoadingProjectsByStation,
   } = useQuery({
-    queryKey: ['projectsByStation', workstationId, token],
-    queryFn: () => fetchProjectsByStation(workstationId!, token ?? undefined),
+    ...projectsByStationQueryOptions(workstationId ?? '', token ?? undefined),
     enabled: !!workstationId && !!token,
   });
 
@@ -753,7 +752,9 @@ export const Workstation = () => {
               setSubmitDesignProjectId(undefined);
             }}
             onSuccess={() => {
-              void queryClient.invalidateQueries({ queryKey: ['projectsByStation', workstationId] });
+              void queryClient.invalidateQueries({
+                queryKey: projectKeys.byStation(workstationId!, token ?? undefined),
+              });
             }}
           />
         )}
@@ -950,7 +951,9 @@ export const Workstation = () => {
             setSubmitDesignProjectId(undefined);
           }}
           onSuccess={() => {
-            void queryClient.invalidateQueries({ queryKey: ['projectsByStation', workstationId] });
+            void queryClient.invalidateQueries({
+              queryKey: projectKeys.byStation(workstationId!, token ?? undefined),
+            });
           }}
         />
       )}

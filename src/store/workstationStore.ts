@@ -1,13 +1,9 @@
 import { create } from 'zustand';
+import { queryClient } from '../lib/queryClient';
 import {
-  fetchAllWorkstations,
-  fetchStationsActivityAggregated,
-  fetchStationsActivityByTransfers,
-  type StationApiResponse,
-  type StationActivityData,
-  type StationActivityItem,
-  type StationActivityByTransfersItem,
-} from '../api/workstations';
+  type WorkstationData,
+  workstationsListQueryOptions,
+} from '../queries/workstations';
 
 function activityItemToData(item: StationActivityItem): StationActivityData {
   // Normalise station id for activity items - some backends use _id, others id
@@ -124,7 +120,7 @@ interface WorkstationStore {
   workstationsError: string | null;
 
   // Actions
-  fetchWorkstations: (token?: string) => Promise<void>;
+  fetchWorkstations: (token?: string, forceRefresh?: boolean) => Promise<void>;
 }
 
 export const useWorkstationStore = create<WorkstationStore>((set) => ({
@@ -134,77 +130,34 @@ export const useWorkstationStore = create<WorkstationStore>((set) => ({
   workstationsError: null,
 
   // Actions
-  fetchWorkstations: async (token?: string) => {
+  fetchWorkstations: async (token?: string, forceRefresh = false) => {
     set({ isLoadingWorkstations: true, workstationsError: null });
-    try {
-      // Fetch workstations, old aggregated activity, and new transfer-based activity in parallel
-      const [workstationsResponse, activityResponse, transfersActivityResponse] =
-        await Promise.all([
-          fetchAllWorkstations(token),
-          fetchStationsActivityAggregated(token).catch((err) => {
-            console.error('Failed to fetch activity data:', err);
-            return null;
-          }), // Don't fail if activity endpoint fails
-          fetchStationsActivityByTransfers(token).catch((err) => {
-            console.error('Failed to fetch transfer-based activity data:', err);
-            return null;
-          }), // Don't fail if transfer activity endpoint fails
-        ]);
+    const queryOptions = workstationsListQueryOptions(token);
+    const cachedWorkstations = queryClient.getQueryData<WorkstationData[]>(
+      queryOptions.queryKey
+    );
 
-      // Build activity map from old aggregated activity (for backward compatibility)
-      const activityMap = new Map<string, StationActivityData>();
-      if (
-        activityResponse?.stationsActivity &&
-        Array.isArray(activityResponse.stationsActivity)
-      ) {
-        for (const item of activityResponse.stationsActivity) {
-          const data = activityItemToData(item);
-          activityMap.set(data.stationId, data);
-        }
-      }
-
-      // Build transfer-based activity map (new - preferred)
-      const transfersActivityMap = new Map<string, StationActivityByTransfersItem>();
-      if (
-        transfersActivityResponse?.stationsActivity &&
-        Array.isArray(transfersActivityResponse.stationsActivity)
-      ) {
-        for (const item of transfersActivityResponse.stationsActivity) {
-          const rawId = (item.station as any)._id ?? (item.station as any).id;
-          const stationId = String(rawId);
-          transfersActivityMap.set(stationId, item);
-        }
-        console.log('Transfer-based activity data:', transfersActivityResponse.stationsActivity);
-      } else {
-        console.warn('No transfer-based activity data received:', transfersActivityResponse);
-      }
-
-      const mappedWorkstations = workstationsResponse.stations.map((station) => {
-        const rawId = (station as any)._id ?? (station as any).id;
-        const stationId = String(rawId);
-        const activityData = activityMap.get(stationId);
-        const transfersActivity = transfersActivityMap.get(stationId);
-        const workstation = mapApiStationToWorkstation(station, activityData);
-
-        // Prefer transfer-based counts (matches workstation detail page: Incoming / In Progress / Paused).
-        // Paused = projects with status PAUSED that have presence at this station (not from aggregated).
-        if (transfersActivity) {
-          workstation.incoming = transfersActivity.counts.incoming ?? 0;
-          workstation.inProgress = transfersActivity.counts.inProgress ?? 0;
-          workstation.completed = transfersActivity.counts.completed ?? 0;
-          workstation.onHold = transfersActivity.counts.paused ?? 0;
-        } else {
-          workstation.incoming = 0;
-          workstation.inProgress = workstation.inProgress ?? 0;
-          workstation.completed = workstation.completed ?? 0;
-          workstation.onHold = 0;
-        }
-
-        return workstation;
+    if (!forceRefresh && cachedWorkstations?.length) {
+      set({
+        workstations: cachedWorkstations,
+        isLoadingWorkstations: false,
       });
+      void queryClient.prefetchQuery(queryOptions);
+      return;
+    }
+
+    try {
+      if (forceRefresh) {
+        await queryClient.invalidateQueries({
+          queryKey: queryOptions.queryKey,
+          exact: true,
+        });
+      }
+
+      const workstations = await queryClient.fetchQuery(queryOptions);
 
       set({
-        workstations: mappedWorkstations,
+        workstations,
         isLoadingWorkstations: false,
       });
     } catch (error) {

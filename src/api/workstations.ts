@@ -17,6 +17,64 @@ export interface WorkstationsApiResponse {
   stations: StationApiResponse[];
 }
 
+export interface StationSummaryData {
+  activeProjects: number;
+  pendingProjects: number;
+  pausedProjects: number;
+  completedProjects: number;
+  activeQuantity?: number;
+  pendingQuantity?: number;
+  pausedQuantity?: number;
+  completedQuantity?: number;
+  totalProjects: number;
+  totalQuantity: number;
+}
+
+export interface StationTransferCounts {
+  incoming: number;
+  inProgress: number;
+  paused?: number;
+  completed: number;
+}
+
+export interface StationSummaryApiResponse extends StationApiResponse {
+  teamLeads?: Array<{
+    _id: string;
+    firstName?: string;
+    lastName?: string;
+    email?: string;
+  }>;
+  staff?: Array<{
+    _id: string;
+    firstName?: string;
+    lastName?: string;
+    email?: string;
+    role?: string;
+    isActive?: boolean;
+  }>;
+  staffCount?: number;
+  summary: StationSummaryData;
+  counts: StationTransferCounts;
+  totals: {
+    totalProjects: number;
+    totalQuantity: number;
+  };
+}
+
+export interface WorkstationsSummaryResponse {
+  success: boolean;
+  stations: StationSummaryApiResponse[];
+  overallTotals?: {
+    totalStations: number;
+    totalProjects: number;
+    totalQuantity: number;
+    incoming: number;
+    inProgress: number;
+    paused: number;
+    completed: number;
+  };
+}
+
 export async function fetchAllWorkstations(token?: string): Promise<WorkstationsApiResponse> {
   const headers: HeadersInit = {
     'Content-Type': 'application/json',
@@ -37,6 +95,34 @@ export async function fetchAllWorkstations(token?: string): Promise<Workstations
     throw new Error(
       errorData.message ||
         `Failed to fetch workstations: ${response.statusText}`
+    );
+  }
+
+  return response.json();
+}
+
+export async function fetchWorkstationsSummary(
+  token?: string
+): Promise<WorkstationsSummaryResponse> {
+  const headers: HeadersInit = {
+    'Content-Type': 'application/json',
+  };
+
+  const authToken = token || API_TOKEN;
+  if (authToken) {
+    headers['Authorization'] = `Bearer ${authToken}`;
+  }
+
+  const response = await fetch(`${API_BASE_URL}/api/stations/summary`, {
+    method: 'GET',
+    headers,
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(
+      errorData.message ||
+        `Failed to fetch workstations summary: ${response.statusText}`
     );
   }
 
