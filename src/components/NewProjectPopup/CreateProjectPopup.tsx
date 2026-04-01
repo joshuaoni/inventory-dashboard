@@ -163,12 +163,11 @@ export const CreateProjectPopup = ({ onClose }: CreateProjectPopupProps) => {
     return [];
   }, [startPoint, selectedDesign, selectedProduction, designWorkstations, workstations]);
 
-  /** Step 3: per station, due >= start when both set. For design, every workstation must have assigned staff; for production, staff is optional. */
+  /** Step 3: every selected workstation must have start and due dates; due >= start. Assignee is optional for all flows. */
   const workstationDatesValid = useMemo(() => {
     return selectedWorkstations.every((ws) => {
       const d = workstationDates[ws.id];
-      if (!d?.startDate && !d?.endDate) return true;
-      if (!d.startDate || !d.endDate) return true;
+      if (!d?.startDate || !d?.endDate) return false;
       if (d.endDate < d.startDate) return false;
       return true;
     });
@@ -176,9 +175,8 @@ export const CreateProjectPopup = ({ onClose }: CreateProjectPopupProps) => {
 
   const isStep3Valid = useMemo(() => {
     if (selectedWorkstations.length === 0 || !workstationDatesValid) return false;
-    if (startPoint === 'production') return true;
-    return selectedWorkstations.every((ws) => (assignedStaff[ws.id] ?? '').trim().length > 0);
-  }, [selectedWorkstations, assignedStaff, workstationDatesValid, startPoint]);
+    return true;
+  }, [selectedWorkstations, workstationDatesValid]);
 
   useEffect(() => {
     if (currentStep === 0 && isStep1Valid) setAttemptedStep((a) => (a === 0 ? null : a));
@@ -188,25 +186,23 @@ export const CreateProjectPopup = ({ onClose }: CreateProjectPopupProps) => {
 
   const step3ErrorMessage = useMemo(() => {
     if (selectedWorkstations.length === 0) return null;
-    if (startPoint !== 'production') {
-      const missingStaff = selectedWorkstations.filter(
-        (ws) => !(assignedStaff[ws.id] ?? '').trim()
-      );
-      if (missingStaff.length > 0) {
-        return `Assign staff to every workstation: ${missingStaff.map((ws) => ws.name).join(', ')}.`;
-      }
+    const missingDates = selectedWorkstations.filter((ws) => {
+      const d = workstationDates[ws.id];
+      return !d?.startDate || !d?.endDate;
+    });
+    if (missingDates.length > 0) {
+      return `Set Start Date and Due Date for every workstation: ${missingDates.map((w) => w.name).join(', ')}.`;
     }
     const dateIssues: string[] = [];
     selectedWorkstations.forEach((ws) => {
       const d = workstationDates[ws.id];
-      if (!d?.startDate || !d?.endDate) return;
-      if (d.endDate < d.startDate) {
+      if (d?.startDate && d?.endDate && d.endDate < d.startDate) {
         dateIssues.push(`${ws.name}: Due Date must be on or after Start Date. `);
       }
     });
     if (dateIssues.length > 0) return dateIssues.join(' ');
     return null;
-  }, [selectedWorkstations, assignedStaff, workstationDates, startPoint]);
+  }, [selectedWorkstations, workstationDates]);
 
   const handleBackdropClick = (e: React.MouseEvent<HTMLDivElement>) => {
     if (e.target === e.currentTarget) {
@@ -471,7 +467,8 @@ export const CreateProjectPopup = ({ onClose }: CreateProjectPopupProps) => {
               onWorkstationDatesChange={setWorkstationDates}
               projectStartDate={startDate}
               projectEndDate={endDate}
-              staffOptional={startPoint === 'production'}
+              staffOptional
+              datesRequired
             />
           )}
 

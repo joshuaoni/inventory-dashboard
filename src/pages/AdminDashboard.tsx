@@ -32,8 +32,10 @@ import {
 } from 'recharts';
 import { LoadingScreen } from '../components/LoadingScreen';
 import { formatDateOnly } from '../utils/dateFormat';
-import { projectsListQueryOptions } from '../queries/projects';
-import { Meta4ERPButton } from '../components/ui/Meta4ERPButton';
+import {
+  formatProjectStatusForChip,
+  projectStatusChipColorFromApi,
+} from '../utils/projectStatus';
 
 const STATUS_COLORS: Record<string, string> = {
   Pending: '#E8A838',
@@ -200,8 +202,8 @@ export const AdminDashboard = () => {
     let totalIncoming = 0;
     let totalInProgress = 0;
     workstations.forEach((ws) => {
-      totalIncoming += ws.incoming ?? 0;
-      totalInProgress += (ws as any).inProgress ?? 0;
+      totalIncoming += ws.incoming;
+      totalInProgress += ws.inProgress;
     });
     return [
       { name: 'Incoming', value: totalIncoming, fill: '#6B8DE3' },
@@ -214,9 +216,10 @@ export const AdminDashboard = () => {
     () =>
       workstations.map((ws) => ({
         name: ws.name,
-        Incoming: ws.incoming ?? 0,
-        'In Progress': (ws as any).inProgress ?? 0,
-        Transferred: (ws as any).completed ?? 0,
+        Incoming: ws.incoming,
+        'Not started': ws.notStarted,
+        'In Progress': ws.inProgress,
+        Transferred: ws.completed,
       })),
     [workstations]
   );
@@ -226,9 +229,10 @@ export const AdminDashboard = () => {
       .map((ws) => ({
         name: ws.name,
         units:
-          (ws.incoming ?? 0) +
-          ((ws as any).inProgress ?? 0) +
-          ((ws as any).completed ?? 0),
+          ws.incoming +
+          ws.notStarted +
+          ws.inProgress +
+          ws.completed,
       }))
       .sort((a, b) => b.units - a.units);
   }, [workstations]);
@@ -452,6 +456,7 @@ export const AdminDashboard = () => {
                 fill="#6B8DE3"
                 radius={[0, 0, 0, 0]}
               />
+              <Bar dataKey="Not started" stackId="status" fill="#94A3B8" />
               <Bar dataKey="In Progress" stackId="status" fill="#E8A838" />
               <Bar
                 dataKey="Transferred"
@@ -782,36 +787,8 @@ const OverdueProjectRow = ({ project }: { project: ProjectApiResponse }) => {
 };
 
 const RecentProjectRow = ({ project }: { project: ProjectApiResponse }) => {
-  const rawStatus = (project.status ?? 'Unknown').toString();
-  const normalizedStatus = rawStatus.toUpperCase();
-  const statusLabel =
-    normalizedStatus === 'ACTIVE'
-      ? 'Active'
-      : normalizedStatus === 'PENDING'
-        ? 'In Progress'
-        : normalizedStatus === 'PAUSED'
-          ? 'On Hold'
-          : normalizedStatus === 'PRODUCTION_DONE'
-            ? 'Production Done'
-            : normalizedStatus === 'COMPLETED'
-              ? 'Completed'
-              : normalizedStatus === 'DELIVERED'
-                ? 'Delivered'
-                : normalizedStatus === 'ARCHIVED'
-                  ? 'Archived'
-                  : rawStatus;
-  const statusColor =
-    statusLabel === 'Active'
-      ? '#6B8DE3'
-      : statusLabel === 'In Progress'
-        ? '#E8A838'
-        : statusLabel === 'Production Done'
-          ? '#0F766E'
-          : statusLabel === 'Completed'
-          ? '#5CB882'
-          : statusLabel === 'On Hold'
-            ? '#E07070'
-            : '#94A3B8';
+  const chipLabel = formatProjectStatusForChip(project.status);
+  const chipColor = projectStatusChipColorFromApi(project.status);
 
   return (
     <Flex
@@ -835,11 +812,11 @@ const RecentProjectRow = ({ project }: { project: ProjectApiResponse }) => {
         px={2}
         py={0.5}
         borderRadius="6px"
-        bg={`${statusColor}15`}
+        bg={`${chipColor}15`}
         flexShrink={0}
       >
-        <Text fontSize="11px" fontWeight={500} color={statusColor}>
-          {statusLabel}
+        <Text fontSize="11px" fontWeight={500} color={chipColor}>
+          {chipLabel}
         </Text>
       </Box>
     </Flex>

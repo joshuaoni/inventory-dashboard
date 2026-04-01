@@ -71,17 +71,22 @@ const getColumns = (navigate: (path: string) => void): TableColumn<WorkstationLi
   {
     key: 'incoming' as keyof WorkstationListItem,
     label: 'Incoming',
-    render: (item) => (item as WorkstationData).incoming ?? 0,
+    render: (item) => (item as WorkstationData).incoming,
+  },
+  {
+    key: 'notStarted' as keyof WorkstationListItem,
+    label: 'Not started',
+    render: (item) => (item as WorkstationData).notStarted,
   },
   {
     key: 'inProgress' as keyof WorkstationListItem,
     label: 'In Progress',
-    render: (item) => (item as WorkstationData).inProgress ?? 0,
+    render: (item) => (item as WorkstationData).inProgress,
   },
   {
     key: 'onHold' as keyof WorkstationListItem,
     label: 'Paused',
-    render: (item) => (item as WorkstationData).onHold ?? 0,
+    render: (item) => (item as WorkstationData).onHold,
   },
   {
     key: 'teamLeadName' as keyof WorkstationListItem,

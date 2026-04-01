@@ -287,16 +287,21 @@ export interface ActivityStatusAggregate {
 export interface StationActivityItem {
   station: { id: string; name: string; location?: string; category?: string };
   aggregates: {
+    NOT_STARTED?: ActivityStatusAggregate;
     ACTIVE?: ActivityStatusAggregate;
     PENDING?: ActivityStatusAggregate;
     PAUSED?: ActivityStatusAggregate;
     COMPLETED?: ActivityStatusAggregate;
+    PRODUCTION_DONE?: ActivityStatusAggregate;
   };
   summary: {
+    notStartedProjects?: number;
     activeProjects: number;
     pendingProjects: number;
     pausedProjects: number;
     completedProjects: number;
+    productionDoneProjects?: number;
+    notStartedQuantity?: number;
     activeQuantity?: number;
     [key: string]: number | undefined;
   };
@@ -315,6 +320,8 @@ export interface StationsActivityAggregatedResponse {
 export interface StationActivityData {
   stationId: string;
   stationName?: string;
+  /** Projects with status NOT_STARTED at this station (from aggregated activity). */
+  notStarted: number;
   active: number;
   inProgress: number;
   completed: number;
@@ -382,16 +389,20 @@ export interface StationsActivityByTransfersResponse {
 export interface StationRawActivityItem {
   station: { id: string; name: string; location?: string; category?: string };
   activity: {
+    NOT_STARTED?: any[];
     ACTIVE: any[];
     PENDING: any[];
     PAUSED: any[];
     COMPLETED: any[];
+    PRODUCTION_DONE?: any[];
   };
   totals: {
+    NOT_STARTED?: number;
     ACTIVE: number;
     PENDING: number;
     PAUSED: number;
     COMPLETED: number;
+    PRODUCTION_DONE?: number;
     TOTAL: number;
   };
 }
@@ -400,10 +411,12 @@ export interface StationsActivityRawResponse {
   success: boolean;
   stationsActivity: StationRawActivityItem[];
   overallTotals?: {
+    NOT_STARTED?: number;
     ACTIVE: number;
     PENDING: number;
     PAUSED: number;
     COMPLETED: number;
+    PRODUCTION_DONE?: number;
     TOTAL: number;
   };
 }

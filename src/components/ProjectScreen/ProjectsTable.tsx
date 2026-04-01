@@ -48,7 +48,7 @@ interface ProjectsTableProps {
   data: Project[];
   /** When true, design projects show "Mark as production ready" in the action menu. */
   showReadyForProduction?: boolean;
-  /** When true, show only "Move to production" (Production ready tab – already marked ready). */
+  /** When true, rows are production-ready only; action menu shows "Move to production" (Production ready tab). */
   showAddProductionWorkstationsOnly?: boolean;
   /** When set with showOnlyProductionWorkstations, workstations column shows only production (non-design) stations. */
   designStationIds?: Set<string>;
@@ -82,9 +82,12 @@ const ThreeDotsIcon = () => (
 );
 
 const STATUS_COLORS: Record<string, string> = {
+  'Not Started': '#94A3B8',
   Active: '#1447E6',
   'In Progress': '#F59E0B',
-  'Production Done': '#0F766E',
+
+  'Production done': '#B45309',
+
   Completed: '#111723',
   'On Hold': '#EF4444',
   Delivered: '#059669',
@@ -516,6 +519,7 @@ const ProjectsActionMenu = ({
   const showPause =
     canPause &&
     hasStations &&
+    project.status !== 'Not Started' &&
     project.status !== 'On Hold' &&
     project.status !== 'Production Done' &&
     project.status !== 'Completed' &&
@@ -525,19 +529,23 @@ const ProjectsActionMenu = ({
   const showDeliver = false; // feature removed for now
   const showArchive =
     canDeliverOrArchive && project.status === 'Delivered' && onArchive;
-  const showReadyForProduction = Boolean(
-    isDesignProject && onReadyForProduction
+  const showMarkAsProductionReady = Boolean(
+    isDesignProject &&
+      onReadyForProduction &&
+      !project.productionRequired
   );
-  const showAddProductionWorkstations = Boolean(
-    isDesignProject && onAddProductionWorkstations
+  const showMoveToProduction = Boolean(
+    isDesignProject &&
+      onAddProductionWorkstations &&
+      project.productionRequired === true
   );
   if (
     !showPause &&
     !showResume &&
     !showDeliver &&
     !showArchive &&
-    !showReadyForProduction &&
-    !showAddProductionWorkstations
+    !showMarkAsProductionReady &&
+    !showMoveToProduction
   )
     return null;
 
@@ -595,7 +603,7 @@ const ProjectsActionMenu = ({
                 </Text>
               </Box>
             )}
-            {showReadyForProduction && (
+            {showMarkAsProductionReady && (
               <Box
                 px={3}
                 py={2}
@@ -612,7 +620,7 @@ const ProjectsActionMenu = ({
                 </Text>
               </Box>
             )}
-            {showAddProductionWorkstations && (
+            {showMoveToProduction && (
               <Box
                 px={3}
                 py={2}
@@ -1329,9 +1337,17 @@ export const ProjectsTable = ({
   };
 
   const handleDeliverProject = async (p: Project) => {
-    if (p.status !== 'Active' || !token) return;
+    if (
+      (p.status !== 'Active' && p.status !== 'Production done') ||
+      !token
+    )
+      return;
     try {
-      await deliverProject(p.id, token);
+      const raw =
+        p.quantityOrdered ?? p.quantityProduced ?? p.quantity;
+      const quantityDelivered =
+        raw != null && Number(raw) > 0 ? Math.floor(Number(raw)) : 1;
+      await deliverProject(p.id, quantityDelivered, token);
       openSuccessPopup('Project marked as delivered.');
       queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
       queryClient.invalidateQueries({ queryKey: ['projects-all'] });
@@ -1405,8 +1421,16 @@ export const ProjectsTable = ({
                   onResume={handleResumeProject}
                   onDeliver={handleDeliverProject}
                   onArchive={handleArchiveProject}
-                  onReadyForProduction={showAddProductionWorkstationsOnly ? undefined : handleMarkProductionReady}
-                  onAddProductionWorkstations={showAddProductionWorkstationsOnly ? setReadyForProductionTarget : undefined}
+                  onReadyForProduction={
+                    showAddProductionWorkstationsOnly
+                      ? undefined
+                      : handleMarkProductionReady
+                  }
+                  onAddProductionWorkstations={
+                    showAddProductionWorkstationsOnly || showReadyForProduction
+                      ? setReadyForProductionTarget
+                      : undefined
+                  }
                 />
               );
             },

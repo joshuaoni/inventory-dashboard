@@ -10,12 +10,10 @@ import {
   type DesignWorkflowMode,
 } from '../api/projects';
 import { formatDateOnly, formatDateTimeShort } from '../utils/dateFormat';
-import { queryClient } from '../lib/queryClient';
 import {
-  projectKeys,
-  projectsListQueryOptions,
-  sortProjectsNewestFirst,
-} from '../queries/projects';
+  mapApiProjectStatusToDisplay,
+  type ProjectDisplayStatus,
+} from '../utils/projectStatus';
 
 export interface Workstation {
   id: string;
@@ -50,14 +48,7 @@ export interface Project {
   components?: string[];
   dateStarted: string;
   workstations: Workstation[];
-  status:
-    | 'Active'
-    | 'In Progress'
-    | 'Production Done'
-    | 'Completed'
-    | 'On Hold'
-    | 'Delivered'
-    | 'Archived';
+  status: ProjectDisplayStatus;
   /** Project deadline / end date (display). */
   deadline?: string;
   /** ISO deadline for comparison (e.g. past-due styling). */
@@ -167,25 +158,8 @@ export const mapApiProjectToProject = (apiProject: ProjectApiResponse): Project 
     return `PRJ-${initials || 'PRO'}${num}`;
   };
 
-  // Map backend status (ACTIVE, PENDING, PAUSED, PRODUCTION_DONE, COMPLETED, DELIVERED, ARCHIVED) to display status
-  const determineStatus = ():
-    | 'Active'
-    | 'In Progress'
-    | 'Production Done'
-    | 'Completed'
-    | 'On Hold'
-    | 'Delivered'
-    | 'Archived' => {
-    const raw = (apiProject.status ?? '').toUpperCase();
-    if (raw === 'ACTIVE') return 'Active';
-    if (raw === 'PRODUCTION_DONE') return 'Production Done';
-    if (raw === 'COMPLETED') return 'Completed';
-    if (raw === 'PAUSED') return 'On Hold';
-    if (raw === 'PENDING') return 'In Progress';
-    if (raw === 'DELIVERED') return 'Delivered';
-    if (raw === 'ARCHIVED') return 'Archived';
-    return 'Active';
-  };
+  const determineStatus = (): ProjectDisplayStatus =>
+    mapApiProjectStatusToDisplay(apiProject.status);
 
   const dateStarted = apiProject.startDate ?? apiProject.createdAt ?? '';
   const createdByName =

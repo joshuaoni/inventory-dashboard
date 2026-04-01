@@ -25,10 +25,11 @@ interface SelectDateProps {
   /** When true, only show timeline (start/due dates). Same layout as create project, no staff section. */
   timelineOnly?: boolean;
   /**
-   * When true (production start / move to production): staff is optional and the list includes "None".
-   * When false (design start): staff is required for submit — validation lives in CreateProjectPopup.
+   * When true: staff is optional and the list includes "None" (create project uses this for all flows).
    */
   staffOptional?: boolean;
+  /** When true (e.g. create project): both station start and due dates are required — validation in parent. */
+  datesRequired?: boolean;
 }
 
 export const SelectDate = ({
@@ -41,6 +42,7 @@ export const SelectDate = ({
   projectEndDate,
   timelineOnly = false,
   staffOptional = false,
+  datesRequired = false,
 }: SelectDateProps) => {
   const [open, setOpen] = useState<Record<string, boolean>>({});
 
@@ -82,6 +84,11 @@ export const SelectDate = ({
       <Text fontWeight={600} fontSize="16px" color="#111723" mb={3}>
         Workflow Timeline
       </Text>
+      {datesRequired && (
+        <Text fontSize="13px" color="#4A5565" mb={2}>
+          Start Date and Due Date are required for each workstation. Assignee is optional.
+        </Text>
+      )}
       {(projectStartDate || projectEndDate) && (
         <Text fontSize="13px" color="#4A5565" mb={3}>
           Project timeline (reference): {projectStartDate || '—'} to {projectEndDate || '—'}. Station due
@@ -129,7 +136,7 @@ export const SelectDate = ({
               <Flex gap={4} flexWrap="wrap" mb={4}>
                 <Box flex="1" minW="140px">
                   <Text fontSize="12px" color="#2C3747" mb={1}>
-                    Start Date
+                    Start Date{datesRequired ? ' (required)' : ''}
                   </Text>
                   <Meta4ERPInputField
                     type="date"
@@ -147,7 +154,7 @@ export const SelectDate = ({
                 </Box>
                 <Box flex="1" minW="140px">
                   <Text fontSize="12px" color="#2C3747" mb={1}>
-                    Due Date
+                    Due Date{datesRequired ? ' (required)' : ''}
                   </Text>
                   <Meta4ERPInputField
                     type="date"
@@ -201,7 +208,7 @@ export const SelectDate = ({
                     </Text>
                   ) : (
                     <Text fontSize="11px" color="#718096" mt={1}>
-                      Required for design projects. Only staff assigned to this workstation (in Personnel) are shown.
+                      Only staff assigned to this workstation (in Personnel) are shown.
                     </Text>
                   )}
                 </Box>
