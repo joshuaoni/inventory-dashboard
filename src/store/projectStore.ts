@@ -1,6 +1,5 @@
 import { create } from 'zustand';
 import {
-  fetchAllProjects,
   createProject,
   updateProject,
   deleteProject,
@@ -10,7 +9,7 @@ import {
   type ProjectComponentOption,
 } from '../api/projects';
 import { queryClient } from '../queryClient';
-import { projectKeys } from '../queries/projects';
+import { projectKeys, projectsListQueryOptions } from '../queries/projects';
 import { formatDateOnly, formatDateTimeShort } from '../utils/dateFormat';
 import {
   mapApiProjectStatusToDisplay,
@@ -475,29 +474,11 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
   fetchProjects: async (token?: string) => {
     set({ isLoadingProjects: true, projectsError: null });
     try {
-      const response = await fetchAllProjects(token);
-      // Handle different possible response structures
-      let projectsArray: ProjectApiResponse[] = [];
-
-      if (Array.isArray(response)) {
-        projectsArray = response;
-      } else if (response.projects && Array.isArray(response.projects)) {
-        projectsArray = response.projects;
-      } else if (response.data && Array.isArray(response.data)) {
-        projectsArray = response.data;
-      }
-
-      // Ensure newest-first ordering before mapping
-      projectsArray.sort((a, b) => {
-        const dateA = new Date(a.createdAt ?? 0).getTime();
-        const dateB = new Date(b.createdAt ?? 0).getTime();
-        return dateB - dateA;
-      });
-
-      const mappedProjects = projectsArray.map(mapApiProjectToProject);
+      const mappedProjects = await queryClient.fetchQuery(
+        projectsListQueryOptions(token)
+      );
 
       set({ projects: mappedProjects, isLoadingProjects: false });
-      queryClient.setQueryData<Project[]>(projectKeys.all, mappedProjects);
     } catch (error) {
       set({
         projectsError:
