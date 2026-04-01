@@ -1,12 +1,33 @@
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
-import { ChakraProvider, defaultSystem, Center, Spinner } from '@chakra-ui/react';
-import { lazy, Suspense, type ComponentType, type ReactNode } from 'react';
-import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { ChakraProvider, defaultSystem } from '@chakra-ui/react';
+import type { ReactNode } from 'react';
+
+// Auth Pages
+import { Login } from './pages/Login';
+import { Register } from './pages/Register';
+import { ForgotPassword } from './pages/ForgotPassword';
+import { SetPassword } from './pages/SetPassword';
+import { SuccessScreen } from './pages/SuccessScreen';
+
+// App Pages
+import { ProjectPage } from './pages/ProjectPage';
+import { ProjectFlowPage } from './pages/ProjectFlowPage';
+import { WorkstationsPage } from './pages/WorkstationsPage';
+import { WorkstationPage } from './pages/WorkstationPage';
+import { PersonnelsPage } from './pages/Personnels';
+import { StaffNoWorkstation } from './pages/StaffNoWorkstation';
+import { TransferOrdersPage } from './pages/TransferOrdersPage';
+import { WorkstationsZigzagDemoPage } from './pages/WorkstationsZigzagDemoPage';
+import { WorkstationsStatsPage } from './pages/WorkstationsStatsPage';
+import { ActivityLogsPage } from './pages/ActivityLogsPage';
+import { AdminDashboard } from './pages/AdminDashboard';
 
 // Layout
 import { Layout } from './components/Layout';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { StaffRedirect } from './components/StaffRedirect';
+import { queryClient } from './queryClient';
 import { AuthInitializer } from './components/AuthInitializer';
 import { queryClient } from './lib/queryClient';
 import { queryPersistenceOptions } from './lib/queryPersistence';

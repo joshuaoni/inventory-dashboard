@@ -9,6 +9,8 @@ import {
   type ProjectComponentOption,
   type DesignWorkflowMode,
 } from '../api/projects';
+import { queryClient } from '../queryClient';
+import { projectKeys } from '../queries/projects';
 import { formatDateOnly, formatDateTimeShort } from '../utils/dateFormat';
 import {
   mapApiProjectStatusToDisplay,
@@ -537,6 +539,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
       );
 
       set({ projects: mappedProjects, isLoadingProjects: false });
+      queryClient.setQueryData<Project[]>(projectKeys.all, mappedProjects);
     } catch (error) {
       set({
         projectsError:
@@ -616,6 +619,10 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
       set((state) => ({
         projects: state.projects.filter((p) => !ids.includes(p.id)),
       }));
+      queryClient.setQueryData<Project[]>(projectKeys.all, (existing) => {
+        if (!existing) return existing;
+        return existing.filter((p) => !ids.includes(p.id));
+      });
       get().openSuccessPopup(
         'Deleted project(s)',
         ids.length === 1
@@ -647,6 +654,10 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
         set((state) => ({
           projects: state.projects.map((p) => (p.id === id ? updated : p)),
         }));
+        queryClient.setQueryData<Project[]>(projectKeys.all, (existing) => {
+          if (!existing) return existing;
+          return existing.map((p) => (p.id === id ? updated : p));
+        });
       }
     } catch (error) {
       console.error('Error updating project:', error);
