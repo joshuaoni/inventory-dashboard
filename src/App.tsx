@@ -1,5 +1,5 @@
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { ChakraProvider, defaultSystem } from '@chakra-ui/react';
 import type { ReactNode } from 'react';
 
@@ -28,6 +28,7 @@ import { Layout } from './components/Layout';
 import { Projects } from './pages/Projects';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { StaffRedirect } from './components/StaffRedirect';
+import { queryClient } from './queryClient';
 import { AuthInitializer } from './components/AuthInitializer';
 
 interface RouteConfig {
@@ -154,15 +155,6 @@ const appRoutes: RouteConfig[] = [
     ),
   },
 ];
-
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      staleTime: 1000 * 60 * 5, // 5 minutes
-      refetchOnWindowFocus: false,
-    },
-  },
-});
 
 function App() {
   return (
