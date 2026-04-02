@@ -147,7 +147,7 @@ export const ProjectDetailsForm = ({
 
       <Flex mt={4} gap={4}>
         <Box flex={1}>
-          <Text color="#111723">Start Date</Text>
+          <Text color="#111723">Start Date (required)</Text>
           <Meta4ERPInputField
             type="date"
             value={startDate}
@@ -156,7 +156,7 @@ export const ProjectDetailsForm = ({
         </Box>
 
         <Box flex={1}>
-          <Text color="#111723">Due Date</Text>
+          <Text color="#111723">End Date (required)</Text>
           <Meta4ERPInputField
             type="date"
             value={endDate}

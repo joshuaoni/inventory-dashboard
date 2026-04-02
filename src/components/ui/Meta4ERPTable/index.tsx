@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, ComponentProps } from 'react';
 import { useState, useMemo, useEffect } from 'react';
 import { Table, Box, Checkbox, Flex, Text, Button } from '@chakra-ui/react';
 
@@ -7,7 +7,10 @@ export interface TableColumn<T> {
   label: string;
   render?: (item: T) => ReactNode;
   width?: string;
+  maxWidth?: string;
   align?: 'left' | 'center' | 'right';
+  /** Extra props for `Table.Cell` (e.g. `overflow: visible` to avoid CSS ellipsis). */
+  cellProps?: Partial<ComponentProps<typeof Table.Cell>>;
 }
 
 export interface TableAction<T> {
@@ -148,6 +151,7 @@ export function Meta4ERPTable<T extends object>({
               <Table.ColumnHeader
                 key={String(column.key)}
                 width={column.width}
+                maxW={column.maxWidth}
                 textAlign={column.align || 'left'}
                 color="#111723"
                 fontSize="14px"
@@ -217,12 +221,14 @@ export function Meta4ERPTable<T extends object>({
                   <Table.Cell
                     key={String(column.key)}
                     py={4}
+                    maxW={column.maxWidth}
                     textAlign={column.align || 'left'}
                     borderRight={
                       colIndex < columns.length - 1 || actions.length > 0
                         ? '1px solid #E5E5E5'
                         : undefined
                     }
+                    {...column.cellProps}
                   >
                     {renderCell(item, column)}
                   </Table.Cell>
@@ -234,7 +240,11 @@ export function Meta4ERPTable<T extends object>({
                       {actions.map((action, actionIndex) => {
                         if (action.render) {
                           return (
-                            <Box key={actionIndex} title={action.tooltip}>
+                            <Box
+                              key={actionIndex}
+                              title={action.tooltip}
+                              onClick={(e) => e.stopPropagation()}
+                            >
                               {action.render(item)}
                             </Box>
                           );

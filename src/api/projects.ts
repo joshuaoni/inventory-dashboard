@@ -258,6 +258,42 @@ export async function updateProject(
   return response.json();
 }
 
+export interface UpdateProjectQuantitiesRequest {
+  quantity?: number;
+  totalQuantity?: number;
+  stationQuantities?: Array<{ stationId: string; quantity: number }>;
+}
+
+/** PATCH /api/projects/:id/quantities — total and/or per production station quantities. */
+export async function updateProjectQuantities(
+  projectId: string,
+  data: UpdateProjectQuantitiesRequest,
+  token?: string
+): Promise<UpdateProjectResponse> {
+  const headers: HeadersInit = { 'Content-Type': 'application/json' };
+  const authToken = token || API_TOKEN;
+  if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+
+  const response = await fetch(
+    `${API_BASE_URL}/api/projects/${projectId}/quantities`,
+    {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify(data),
+    }
+  );
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(
+      errorData.message ||
+        `Failed to update project quantities: ${response.statusText}`
+    );
+  }
+
+  return response.json();
+}
+
 export interface StartProjectAtStationResponse {
   success: boolean;
   message?: string;

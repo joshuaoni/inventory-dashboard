@@ -115,8 +115,10 @@ export const CreateProjectPopup = ({ onClose }: CreateProjectPopupProps) => {
     if (!projectName.trim()) parts.push('Project name');
     if (startPoint === 'production' && !quantity.trim()) parts.push('Quantity');
     if (!startDate) parts.push('Start Date');
-    if (!endDate) parts.push('Due Date');
-    if (startDate && endDate && endDate < startDate) parts.push('Due Date must be on or after Start Date');
+    if (!endDate) parts.push('End Date');
+    if (startDate && endDate && endDate < startDate) {
+      parts.push('End Date must be on or after Start Date');
+    }
     return parts.length > 0 ? `Complete all required fields: ${parts.join(', ')}.` : null;
   }, [isStep1Valid, projectType, startPoint, projectName, quantity, startDate, endDate]);
 
@@ -163,7 +165,7 @@ export const CreateProjectPopup = ({ onClose }: CreateProjectPopupProps) => {
     return [];
   }, [startPoint, selectedDesign, selectedProduction, designWorkstations, workstations]);
 
-  /** Step 3: every selected workstation must have start and due dates; due >= start. Assignee is optional for all flows. */
+  /** Step 3: every selected workstation must have start and due dates; due >= start. */
   const workstationDatesValid = useMemo(() => {
     return selectedWorkstations.every((ws) => {
       const d = workstationDates[ws.id];
@@ -173,10 +175,19 @@ export const CreateProjectPopup = ({ onClose }: CreateProjectPopupProps) => {
     });
   }, [selectedWorkstations, workstationDates]);
 
+  /** Design start point: assign a staff member for every selected workstation. Production: optional. */
+  const designStaffComplete = useMemo(() => {
+    if (startPoint !== 'design') return true;
+    return selectedWorkstations.every(
+      (ws) => (assignedStaff[ws.id] ?? '').trim() !== ''
+    );
+  }, [startPoint, selectedWorkstations, assignedStaff]);
+
   const isStep3Valid = useMemo(() => {
     if (selectedWorkstations.length === 0 || !workstationDatesValid) return false;
+    if (!designStaffComplete) return false;
     return true;
-  }, [selectedWorkstations, workstationDatesValid]);
+  }, [selectedWorkstations, workstationDatesValid, designStaffComplete]);
 
   useEffect(() => {
     if (currentStep === 0 && isStep1Valid) setAttemptedStep((a) => (a === 0 ? null : a));
@@ -191,18 +202,26 @@ export const CreateProjectPopup = ({ onClose }: CreateProjectPopupProps) => {
       return !d?.startDate || !d?.endDate;
     });
     if (missingDates.length > 0) {
-      return `Set Start Date and Due Date for every workstation: ${missingDates.map((w) => w.name).join(', ')}.`;
+      return `Set Start Date and End Date for every workstation: ${missingDates.map((w) => w.name).join(', ')}.`;
     }
     const dateIssues: string[] = [];
     selectedWorkstations.forEach((ws) => {
       const d = workstationDates[ws.id];
       if (d?.startDate && d?.endDate && d.endDate < d.startDate) {
-        dateIssues.push(`${ws.name}: Due Date must be on or after Start Date. `);
+        dateIssues.push(`${ws.name}: End Date must be on or after Start Date. `);
       }
     });
     if (dateIssues.length > 0) return dateIssues.join(' ');
+    if (startPoint === 'design') {
+      const missingStaff = selectedWorkstations.filter(
+        (ws) => !(assignedStaff[ws.id] ?? '').trim()
+      );
+      if (missingStaff.length > 0) {
+        return `Assign staff for every workstation: ${missingStaff.map((w) => w.name).join(', ')}.`;
+      }
+    }
     return null;
-  }, [selectedWorkstations, workstationDates]);
+  }, [selectedWorkstations, workstationDates, startPoint, assignedStaff]);
 
   const handleBackdropClick = (e: React.MouseEvent<HTMLDivElement>) => {
     if (e.target === e.currentTarget) {
@@ -462,7 +481,7 @@ export const CreateProjectPopup = ({ onClose }: CreateProjectPopupProps) => {
               onWorkstationDatesChange={setWorkstationDates}
               projectStartDate={startDate}
               projectEndDate={endDate}
-              staffOptional
+              staffOptional={startPoint === 'production'}
               datesRequired
             />
           )}

@@ -1,5 +1,5 @@
 import { Box, Text, Flex } from '@chakra-ui/react';
-import { useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { formatDateTimeShort } from '../../utils/dateFormat';
 
 export interface FlowStep {
@@ -38,10 +38,13 @@ const statusLabels: Record<string, string> = {
 };
 
 export const FlowBox = ({ step }: FlowBoxProps) => {
-  const navigate = useNavigate();
-
   return (
     <Box
+      as={Link}
+      to={`/workstation/${step.stationId}`}
+      display="block"
+      textDecoration="none"
+      color="inherit"
       border={step.isCurrent ? '3px solid #1447E6' : '3px solid #E4E7EC'}
       borderRadius="2xl"
       px={6}
@@ -50,7 +53,6 @@ export const FlowBox = ({ step }: FlowBoxProps) => {
       maxW="250px"
       bg={step.isCurrent ? '#F0F7FF' : 'white'}
       cursor="pointer"
-      onClick={() => navigate(`/workstation/${step.stationId}`)}
       _hover={{ borderColor: '#1447E6', transform: 'translateY(-2px)' }}
       transition="all 0.2s"
     >

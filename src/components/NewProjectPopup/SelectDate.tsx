@@ -86,13 +86,14 @@ export const SelectDate = ({
       </Text>
       {datesRequired && (
         <Text fontSize="13px" color="#4A5565" mb={2}>
-          Start Date and Due Date are required for each workstation. Assignee is optional.
+          {staffOptional
+            ? 'Start Date and End Date are required for each workstation. Staff assignment is optional.'
+            : 'Start Date, End Date, and staff assignment are required for each workstation.'}
         </Text>
       )}
       {(projectStartDate || projectEndDate) && (
         <Text fontSize="13px" color="#4A5565" mb={3}>
-          Project timeline (reference): {projectStartDate || '—'} to {projectEndDate || '—'}. Station due
-          dates must be on or after that station's start date.
+          {`Project timeline (reference): ${projectStartDate || '—'} to ${projectEndDate || '—'}. Each workstation's end date must be on or after that station's start date.`}
         </Text>
       )}
 
@@ -154,7 +155,7 @@ export const SelectDate = ({
                 </Box>
                 <Box flex="1" minW="140px">
                   <Text fontSize="12px" color="#2C3747" mb={1}>
-                    Due Date{datesRequired ? ' (required)' : ''}
+                    End Date{datesRequired ? ' (required)' : ''}
                   </Text>
                   <Meta4ERPInputField
                     type="date"
@@ -179,10 +180,10 @@ export const SelectDate = ({
                     label={
                       staffOptional
                         ? 'Assigned staff (optional)'
-                        : 'Assigned staff'
+                        : 'Assigned staff (required)'
                     }
                     placeholder={
-                      staffOptional ? 'No staff assigned' : 'Select one'
+                      staffOptional ? 'No staff assigned' : 'Select staff'
                     }
                     options={staffOptions}
                     value={assignedStaff[ws.id] ?? ''}
