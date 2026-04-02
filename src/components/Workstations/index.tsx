@@ -81,11 +81,6 @@ const getColumns = (): TableColumn<WorkstationListItem>[] => [
     render: (item) => (item as WorkstationData).incoming,
   },
   {
-    key: 'notStarted' as keyof WorkstationListItem,
-    label: 'Not started',
-    render: (item) => (item as WorkstationData).notStarted,
-  },
-  {
     key: 'inProgress' as keyof WorkstationListItem,
     label: 'In Progress',
     render: (item) => (item as WorkstationData).inProgress,

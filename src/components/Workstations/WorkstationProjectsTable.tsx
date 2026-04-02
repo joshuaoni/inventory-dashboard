@@ -141,7 +141,7 @@ const getColumns = (
 
     // 4) Design (or any) project assigned to this station with 0 quantity and no transfers
     const isAssignedToThisStation =
-      project.workstations?.some((ws) => ws.id === workstationId) ?? false;
+      project.workstations?.some((ws) => String(ws.id) === String(workstationId)) ?? false;
     if (
       isAssignedToThisStation &&
       quantityAtStation === 0 &&
@@ -238,7 +238,9 @@ const getColumns = (
             label: 'Assigned to',
             render: (item: Project) => {
               if (!workstationId) return <Text color="#4A5565">—</Text>;
-              const ws = item.workstations?.find((w: Workstation) => w.id === workstationId);
+              const ws = item.workstations?.find(
+                (w: Workstation) => String(w.id) === String(workstationId)
+              );
               const names = ws?.assignedTo?.length ? ws.assignedTo.join(', ') : null;
               return <Text color="#4A5565" fontSize="sm">{names ?? '—'}</Text>;
             },
@@ -793,7 +795,7 @@ export const WorkstationProjectsTable = ({
     if (quantityAtStation > 0) return 'In Progress';
 
     const isAssignedToThisStation =
-      project.workstations?.some((ws) => ws.id === workstationId) ?? false;
+      project.workstations?.some((ws) => String(ws.id) === String(workstationId)) ?? false;
     if (
       isAssignedToThisStation &&
       quantityAtStation === 0 &&
