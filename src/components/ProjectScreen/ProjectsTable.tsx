@@ -44,6 +44,7 @@ import { formatDate } from '../../utils/dateFormat';
 import { SelectDate } from '../NewProjectPopup/SelectDate';
 import { assignStaffToStation } from '../../api/workstations';
 import expandIcon from '../../assets/icons/expand-icon.svg';
+import { routerLinkBlockStyle } from '../RouterLinkChakra';
 import { EditProjectQuantityModal } from '../ProjectOverview/EditProjectQuantityModal';
 import type {
   EditProjectQuantitySection,
@@ -244,56 +245,54 @@ const getColumns = (
       key: 'name',
       label: 'Project',
       render: (item) => (
-        <Box
-          as={Link}
+        <Link
           to={`/projects/${item.id}`}
-          display="block"
-          textDecoration="none"
-          color="inherit"
-          cursor="pointer"
+          style={routerLinkBlockStyle}
           onClick={(e) => e.stopPropagation()}
         >
-          <Flex alignItems="center" gap={2} flexWrap="wrap">
-            <Text
-              color="#111723"
-              fontWeight={500}
-              _hover={{ textDecoration: 'underline' }}
-            >
-              {item.name}
+          <Box cursor="pointer">
+            <Flex alignItems="center" gap={2} flexWrap="wrap">
+              <Text
+                color="#111723"
+                fontWeight={500}
+                _hover={{ textDecoration: 'underline' }}
+              >
+                {item.name}
+              </Text>
+              {item.projectTag === 'PROTOTYPE' && (
+                <Box
+                  as="span"
+                  px={2}
+                  py={0.5}
+                  borderRadius="6px"
+                  bg="#E0F2F1"
+                  color="#0D9488"
+                  fontSize="xs"
+                  fontWeight={600}
+                >
+                  PT
+                </Box>
+              )}
+              {item.projectTag === 'MASS_PRODUCTION' && (
+                <Box
+                  as="span"
+                  px={2}
+                  py={0.5}
+                  borderRadius="6px"
+                  bg="#DBEAFE"
+                  color="#1D4ED8"
+                  fontSize="xs"
+                  fontWeight={600}
+                >
+                  MP
+                </Box>
+              )}
+            </Flex>
+            <Text fontSize="xs" color="#4A5565" mt={0.5}>
+              {item.idTag}
             </Text>
-            {item.projectTag === 'PROTOTYPE' && (
-              <Box
-                as="span"
-                px={2}
-                py={0.5}
-                borderRadius="6px"
-                bg="#E0F2F1"
-                color="#0D9488"
-                fontSize="xs"
-                fontWeight={600}
-              >
-                PT
-              </Box>
-            )}
-            {item.projectTag === 'MASS_PRODUCTION' && (
-              <Box
-                as="span"
-                px={2}
-                py={0.5}
-                borderRadius="6px"
-                bg="#DBEAFE"
-                color="#1D4ED8"
-                fontSize="xs"
-                fontWeight={600}
-              >
-                MP
-              </Box>
-            )}
-          </Flex>
-          <Text fontSize="xs" color="#4A5565" mt={0.5}>
-            {item.idTag}
-          </Text>
-        </Box>
+          </Box>
+        </Link>
       ),
     },
     ...(hideQuantityColumn
@@ -1728,21 +1727,20 @@ export const ProjectsTable = ({
       {isMobile ? (
         <Box display="flex" flexDirection="column" gap={3}>
           {data.map((item) => (
-            <Box
+            <Link
               key={item.id}
-              as={Link}
               to={`/projects/${item.id}`}
-              display="block"
-              textDecoration="none"
-              color="inherit"
-              border="1px solid #E4E7EC"
-              borderRadius="xl"
-              p={4}
-              bg="white"
-              cursor="pointer"
-              _hover={{ borderColor: '#1447E6', boxShadow: 'sm' }}
-              transition="all 0.2s"
+              style={routerLinkBlockStyle}
             >
+              <Box
+                border="1px solid #E4E7EC"
+                borderRadius="xl"
+                p={4}
+                bg="white"
+                cursor="pointer"
+                _hover={{ borderColor: '#1447E6', boxShadow: 'sm' }}
+                transition="all 0.2s"
+              >
               <Flex alignItems="flex-start" gap={3}>
                 <Box
                   mt={1}
@@ -1912,7 +1910,8 @@ export const ProjectsTable = ({
                   {renderActionsForProject(item)}
                 </Box>
               </Flex>
-            </Box>
+              </Box>
+            </Link>
           ))}
         </Box>
       ) : (

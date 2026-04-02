@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import { Box, Grid, Flex, Text } from '@chakra-ui/react';
 import { Link } from 'react-router-dom';
+import { LinkFlex } from '../components/RouterLinkChakra';
 import { useQuery } from '@tanstack/react-query';
 import { useAuthStore } from '../store/authStore';
 import { useWorkstationStore } from '../store/workstationStore';
@@ -733,8 +734,7 @@ const ActivityLogRow = ({
 const OverdueProjectRow = ({ project }: { project: ProjectApiResponse }) => {
   const dueDisplay = project.deadline ? formatDateOnly(project.deadline) : '—';
   return (
-    <Flex
-      as={Link}
+    <LinkFlex
       to={`/projects/${project._id}`}
       justifyContent="space-between"
       alignItems="center"
@@ -744,8 +744,6 @@ const OverdueProjectRow = ({ project }: { project: ProjectApiResponse }) => {
       _last={{ borderBottomWidth: 0 }}
       _hover={{ bg: 'gray.50' }}
       cursor="pointer"
-      textDecoration="none"
-      color="inherit"
     >
       <Box flex={1} mr={2}>
         <Text fontSize="13px" fontWeight={500} color="#111723" lineClamp={1}>
@@ -758,7 +756,7 @@ const OverdueProjectRow = ({ project }: { project: ProjectApiResponse }) => {
       <Text fontSize="12px" color="#718096">
         View →
       </Text>
-    </Flex>
+    </LinkFlex>
   );
 };
 
@@ -767,8 +765,7 @@ const RecentProjectRow = ({ project }: { project: ProjectApiResponse }) => {
   const chipColor = projectStatusChipColorFromApi(project.status);
 
   return (
-    <Flex
-      as={Link}
+    <LinkFlex
       to={`/projects/${project._id}`}
       justifyContent="space-between"
       alignItems="center"
@@ -778,8 +775,6 @@ const RecentProjectRow = ({ project }: { project: ProjectApiResponse }) => {
       _last={{ borderBottomWidth: 0 }}
       _hover={{ bg: 'gray.50' }}
       cursor="pointer"
-      textDecoration="none"
-      color="inherit"
     >
       <Box flex={1} mr={2}>
         <Text fontSize="13px" fontWeight={500} color="#111723" lineClamp={1}>
@@ -801,7 +796,7 @@ const RecentProjectRow = ({ project }: { project: ProjectApiResponse }) => {
           {chipLabel}
         </Text>
       </Box>
-    </Flex>
+    </LinkFlex>
   );
 };
 

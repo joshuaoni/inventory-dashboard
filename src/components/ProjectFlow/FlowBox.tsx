@@ -1,5 +1,6 @@
 import { Box, Text, Flex } from '@chakra-ui/react';
 import { Link } from 'react-router-dom';
+import { routerLinkBlockStyle } from '../RouterLinkChakra';
 import { formatDateTimeShort } from '../../utils/dateFormat';
 
 export interface FlowStep {
@@ -39,23 +40,22 @@ const statusLabels: Record<string, string> = {
 
 export const FlowBox = ({ step }: FlowBoxProps) => {
   return (
-    <Box
-      as={Link}
+    <Link
       to={`/workstation/${step.stationId}`}
-      display="block"
-      textDecoration="none"
-      color="inherit"
-      border={step.isCurrent ? '3px solid #1447E6' : '3px solid #E4E7EC'}
-      borderRadius="2xl"
-      px={6}
-      py={4}
-      minW="220px"
-      maxW="250px"
-      bg={step.isCurrent ? '#F0F7FF' : 'white'}
-      cursor="pointer"
-      _hover={{ borderColor: '#1447E6', transform: 'translateY(-2px)' }}
-      transition="all 0.2s"
+      style={routerLinkBlockStyle}
     >
+      <Box
+        border={step.isCurrent ? '3px solid #1447E6' : '3px solid #E4E7EC'}
+        borderRadius="2xl"
+        px={6}
+        py={4}
+        minW="220px"
+        maxW="250px"
+        bg={step.isCurrent ? '#F0F7FF' : 'white'}
+        cursor="pointer"
+        _hover={{ borderColor: '#1447E6', transform: 'translateY(-2px)' }}
+        transition="all 0.2s"
+      >
       <Text
         fontSize="14px"
         fontWeight={600}
@@ -107,6 +107,7 @@ export const FlowBox = ({ step }: FlowBoxProps) => {
           </Text>
         </Box>
       )}
-    </Box>
+      </Box>
+    </Link>
   );
 };

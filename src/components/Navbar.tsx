@@ -164,15 +164,19 @@ export const Navbar = ({ onOpenSidebar }: NavbarProps) => {
               return (
                 <Flex key={crumb.path} alignItems="center" gap={2}>
                   {!isLast ? (
-                    <Text
-                      as={Link}
+                    <Link
                       to={crumb.path}
-                      fontSize="16px"
-                      color="#1447E6"
-                      _hover={{ textDecoration: 'underline' }}
+                      style={{ textDecoration: 'none' }}
                     >
-                      {crumb.label}
-                    </Text>
+                      <Text
+                        as="span"
+                        fontSize="16px"
+                        color="#1447E6"
+                        _hover={{ textDecoration: 'underline' }}
+                      >
+                        {crumb.label}
+                      </Text>
+                    </Link>
                   ) : (
                     <Text fontSize="16px" color="#4A5565">
                       {crumb.label}

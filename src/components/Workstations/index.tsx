@@ -11,7 +11,7 @@ import {
 import { Meta4ERPInputField } from '../ui/Meta4ERPInputField';
 import { Meta4ERPSelect } from '../ui/Meta4ERPSelect';
 import { Meta4ERPTable, type TableColumn } from '../ui/Meta4ERPTable';
-import { Meta4ERPButton } from '../ui/Meta4ERPButton';
+import { routerLinkBlockStyle } from '../RouterLinkChakra';
 import searchIcon from '../../assets/icons/search.svg';
 import { LoadingScreen } from '../LoadingScreen';
 
@@ -30,43 +30,49 @@ const getColumns = (): TableColumn<WorkstationListItem>[] => [
     label: 'Station Name',
     render: (item) =>
       'isDesign' in item && item.isDesign ? (
-        <Text
-          as={Link}
+        <Link
           to={`/workstation/${item.id}`}
-          color="#1447E6"
-          fontWeight={500}
-          textDecoration="none"
-          _hover={{ textDecoration: 'underline' }}
+          style={{ textDecoration: 'none' }}
           onClick={(e) => e.stopPropagation()}
         >
-          <Flex alignItems="center" gap={2} as="span">
-            {item.name}
-            <Box
-              as="span"
-              px={2}
-              py={0.5}
-              fontSize="xs"
-              fontWeight={600}
-              borderRadius="full"
-              bg="#E9EEF9"
-              color="#4A5565"
-            >
-              Design
-            </Box>
-          </Flex>
-        </Text>
+          <Text
+            as="span"
+            color="#1447E6"
+            fontWeight={500}
+            _hover={{ textDecoration: 'underline' }}
+          >
+            <Flex alignItems="center" gap={2} as="span">
+              {item.name}
+              <Box
+                as="span"
+                px={2}
+                py={0.5}
+                fontSize="xs"
+                fontWeight={600}
+                borderRadius="full"
+                bg="#E9EEF9"
+                color="#4A5565"
+              >
+                Design
+              </Box>
+            </Flex>
+          </Text>
+        </Link>
       ) : (
-        <Text
-          as={Link}
+        <Link
           to={`/workstation/${item.id}`}
-          color="#1447E6"
-          fontWeight={500}
-          textDecoration="none"
-          _hover={{ textDecoration: 'underline' }}
+          style={{ textDecoration: 'none' }}
           onClick={(e) => e.stopPropagation()}
         >
-          {item.name}
-        </Text>
+          <Text
+            as="span"
+            color="#1447E6"
+            fontWeight={500}
+            _hover={{ textDecoration: 'underline' }}
+          >
+            {item.name}
+          </Text>
+        </Link>
       ),
   },
   {
@@ -219,13 +225,31 @@ export const Workstations = () => {
               Search for workstation
             </Text>
           </Box>
-          <Meta4ERPButton
-            as={Link}
+          <Link
             to="/workstations/stats"
-            width={isMobile ? '100%' : 'auto'}
+            style={{
+              ...routerLinkBlockStyle,
+              width: isMobile ? '100%' : 'auto',
+            }}
           >
-            View stats
-          </Meta4ERPButton>
+            <Box
+              as="span"
+              display="inline-flex"
+              alignItems="center"
+              justifyContent="center"
+              borderRadius="8px"
+              w={isMobile ? '100%' : 'contain'}
+              bg="#111723"
+              color="white"
+              py="12px"
+              px={4}
+              fontWeight={500}
+              fontSize="sm"
+              cursor="pointer"
+            >
+              View stats
+            </Box>
+          </Link>
         </Flex>
 
         <Flex

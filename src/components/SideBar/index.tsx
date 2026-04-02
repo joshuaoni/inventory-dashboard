@@ -1,4 +1,5 @@
-import { Link, useNavigate, useParams, useLocation } from 'react-router-dom';
+import { useNavigate, useParams, useLocation } from 'react-router-dom';
+import { LinkBox, LinkFlex } from '../RouterLinkChakra';
 import { useState, type MouseEvent } from 'react';
 import { Box, Text, Image, Flex } from '@chakra-ui/react';
 // import meta4logo from '../../assets/4-logo.png';
@@ -12,10 +13,7 @@ import { useRecentItemsStore } from '../../store/recentItemsStore';
 import { useAuthStore } from '../../store/authStore';
 
 /** Plain left-click only: keep SPA toggle/expand; modifier/middle-click uses real navigation. */
-function sameTabOnly(
-  e: MouseEvent<HTMLAnchorElement>,
-  action: () => void
-) {
+function sameTabOnly(e: MouseEvent<Element>, action: () => void) {
   if (e.button !== 0) return;
   if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   e.preventDefault();
@@ -119,13 +117,9 @@ export const SideBar = ({ isMobile = false }: SideBarProps) => {
                   {assignedWorkstations.map((workstation) => {
                     const isActive = activeWorkstationId === workstation.id;
                     return (
-                      <Box
+                      <LinkBox
                         key={workstation.id}
-                        as={Link}
                         to={`/workstation/${workstation.id}`}
-                        display="block"
-                        textDecoration="none"
-                        color="inherit"
                         cursor="pointer"
                       >
                         <Flex
@@ -142,7 +136,7 @@ export const SideBar = ({ isMobile = false }: SideBarProps) => {
                             {workstation.name}
                           </Text>
                         </Flex>
-                      </Box>
+                      </LinkBox>
                     );
                   })}
                 </Box>
@@ -150,14 +144,11 @@ export const SideBar = ({ isMobile = false }: SideBarProps) => {
 
               {isTeamLead && (
                 <Box mt={6}>
-                  <Flex
-                    as={Link}
+                  <LinkFlex
                     to="/pending-requests"
                     gap={3}
                     alignItems="center"
                     cursor="pointer"
-                    textDecoration="none"
-                    color="inherit"
                     _hover={{ opacity: 0.7 }}
                     bg={
                       location.pathname === '/pending-requests'
@@ -181,7 +172,7 @@ export const SideBar = ({ isMobile = false }: SideBarProps) => {
                     >
                       Pending requests
                     </Text>
-                  </Flex>
+                  </LinkFlex>
                 </Box>
               )}
             </Box>
@@ -191,14 +182,11 @@ export const SideBar = ({ isMobile = false }: SideBarProps) => {
               {/* Dashboard (ADMIN only) */}
               {isAdmin && (
                 <Box mb={5}>
-                  <Flex
-                    as={Link}
+                  <LinkFlex
                     to="/dashboard"
                     gap={3}
                     alignItems="center"
                     cursor="pointer"
-                    textDecoration="none"
-                    color="inherit"
                     _hover={{ opacity: 0.7 }}
                     bg={
                       location.pathname === '/dashboard' ? '#F5F5F5' : undefined
@@ -220,20 +208,17 @@ export const SideBar = ({ isMobile = false }: SideBarProps) => {
                     >
                       Dashboard
                     </Text>
-                  </Flex>
+                  </LinkFlex>
                 </Box>
               )}
 
               {/* Workstations - expandable with workstation subitems */}
               <Box>
-                <Flex
-                  as={Link}
+                <LinkFlex
                   to="/workstations"
                   gap={3}
                   alignItems="center"
                   cursor="pointer"
-                  textDecoration="none"
-                  color="inherit"
                   onClick={(e) => sameTabOnly(e, handleWorkstationsToggle)}
                   _hover={{ opacity: 0.7 }}
                 >
@@ -282,7 +267,7 @@ export const SideBar = ({ isMobile = false }: SideBarProps) => {
                       cursor="pointer"
                     />
                   </Flex>
-                </Flex>
+                </LinkFlex>
 
                 {(isWorkstationsOpen || activeWorkstationId) && (
                   <Box spaceY={3} mt={4}>
@@ -292,13 +277,9 @@ export const SideBar = ({ isMobile = false }: SideBarProps) => {
                         ? '/workstations'
                         : `/workstation/${workstation.id}`;
                       return (
-                        <Box
+                        <LinkBox
                           key={workstation.id}
-                          as={Link}
                           to={wsTo}
-                          display="block"
-                          textDecoration="none"
-                          color="inherit"
                           cursor="pointer"
                         >
                           <Flex
@@ -317,7 +298,7 @@ export const SideBar = ({ isMobile = false }: SideBarProps) => {
                               {workstation.name}
                             </Text>
                           </Flex>
-                        </Box>
+                        </LinkBox>
                       );
                     })}
                   </Box>
@@ -326,14 +307,11 @@ export const SideBar = ({ isMobile = false }: SideBarProps) => {
 
               {/* All projects - expandable with project subitems */}
               <Box>
-                <Flex
-                  as={Link}
+                <LinkFlex
                   to="/projects"
                   gap={3}
                   alignItems="center"
                   cursor="pointer"
-                  textDecoration="none"
-                  color="inherit"
                   onClick={(e) => sameTabOnly(e, handleProjectsToggle)}
                   _hover={{ opacity: 0.7 }}
                 >
@@ -376,7 +354,7 @@ export const SideBar = ({ isMobile = false }: SideBarProps) => {
                       cursor="pointer"
                     />
                   </Flex>
-                </Flex>
+                </LinkFlex>
 
                 {(isProjectsOpen || activeProjectId) && (
                   <Box spaceY={3} mt={4}>
@@ -386,13 +364,9 @@ export const SideBar = ({ isMobile = false }: SideBarProps) => {
                         ? '/projects'
                         : `/projects/${project.id}`;
                       return (
-                        <Box
+                        <LinkBox
                           key={project.id}
-                          as={Link}
                           to={projectTo}
-                          display="block"
-                          textDecoration="none"
-                          color="inherit"
                           cursor="pointer"
                         >
                           <Flex
@@ -411,7 +385,7 @@ export const SideBar = ({ isMobile = false }: SideBarProps) => {
                               {project.name}
                             </Text>
                           </Flex>
-                        </Box>
+                        </LinkBox>
                       );
                     })}
                   </Box>
@@ -420,14 +394,11 @@ export const SideBar = ({ isMobile = false }: SideBarProps) => {
 
               {/* Pending requests for admins/managers */}
               <Box mt={7}>
-                <Flex
-                  as={Link}
+                <LinkFlex
                   to="/pending-requests"
                   gap={3}
                   alignItems="center"
                   cursor="pointer"
-                  textDecoration="none"
-                  color="inherit"
                   _hover={{ opacity: 0.7 }}
                   bg={
                     location.pathname === '/pending-requests'
@@ -451,21 +422,18 @@ export const SideBar = ({ isMobile = false }: SideBarProps) => {
                   >
                     Pending requests
                   </Text>
-                </Flex>
+                </LinkFlex>
               </Box>
 
               {/* Personnel & Activity Logs (ADMIN only) */}
               {isAdmin && (
                 <>
                   <Box mt={7}>
-                    <Flex
-                      as={Link}
+                    <LinkFlex
                       to="/personnels"
                       gap={3}
                       alignItems="center"
                       cursor="pointer"
-                      textDecoration="none"
-                      color="inherit"
                       _hover={{ opacity: 0.7 }}
                       bg={
                         location.pathname === '/personnels'
@@ -489,18 +457,15 @@ export const SideBar = ({ isMobile = false }: SideBarProps) => {
                       >
                         Personnel
                       </Text>
-                    </Flex>
+                    </LinkFlex>
                   </Box>
 
                   <Box mt={5}>
-                    <Flex
-                      as={Link}
+                    <LinkFlex
                       to="/activity-logs"
                       gap={3}
                       alignItems="center"
                       cursor="pointer"
-                      textDecoration="none"
-                      color="inherit"
                       _hover={{ opacity: 0.7 }}
                       bg={
                         location.pathname === '/activity-logs'
@@ -524,7 +489,7 @@ export const SideBar = ({ isMobile = false }: SideBarProps) => {
                       >
                         Activity logs
                       </Text>
-                    </Flex>
+                    </LinkFlex>
                   </Box>
                 </>
               )}
