@@ -89,15 +89,20 @@ export const mapApiProjectToProject = (apiProject: ProjectApiResponse): Project 
               ? (station as any).quantity
               : 0;
           const assignedToRaw = (station as any).assignedTo;
-          const assignedTo: string[] = Array.isArray(assignedToRaw)
-            ? assignedToRaw.map((u: any) => {
-                if (typeof u === 'string') return u;
-                const first = u?.firstName ?? '';
-                const last = u?.lastName ?? '';
-                const name = `${first} ${last}`.trim();
-                return name || (u?.email ?? '');
-              }).filter(Boolean)
-            : [];
+          const assignedToItems = Array.isArray(assignedToRaw)
+            ? assignedToRaw
+            : assignedToRaw != null
+              ? [assignedToRaw]
+              : [];
+          const assignedTo: string[] = assignedToItems
+            .map((u: any) => {
+              if (typeof u === 'string') return u;
+              const first = u?.firstName ?? '';
+              const last = u?.lastName ?? '';
+              const name = `${first} ${last}`.trim();
+              return name || (u?.email ?? '');
+            })
+            .filter(Boolean);
           const dueDate = (station as any).dueDate != null
             ? (typeof (station as any).dueDate === 'string'
                 ? (station as any).dueDate

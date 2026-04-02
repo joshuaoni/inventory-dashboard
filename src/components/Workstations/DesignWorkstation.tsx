@@ -10,7 +10,6 @@ interface DesignWorkstationProps {
 export const DesignWorkstation = ({ workstation }: DesignWorkstationProps) => {
   const projectCounts = {
     incoming: workstation.incoming ?? 0,
-    notStarted: workstation.notStarted ?? 0,
     inProgress: workstation.inProgress ?? 0,
     paused: workstation.onHold ?? 0,
   };
@@ -59,9 +58,6 @@ export const DesignWorkstation = ({ workstation }: DesignWorkstationProps) => {
             Incoming
           </Text>
           <Text fontSize="14px" color="#111723" mb={1}>
-            Not started
-          </Text>
-          <Text fontSize="14px" color="#111723" mb={1}>
             In Progress
           </Text>
           <Text fontSize="14px" color="#111723" mb={1}>
@@ -70,7 +66,6 @@ export const DesignWorkstation = ({ workstation }: DesignWorkstationProps) => {
         </Box>
         <Box color="#4A5565" fontSize="14px">
           <Text mb={1}>{projectCounts.incoming}</Text>
-          <Text mb={1}>{projectCounts.notStarted}</Text>
           <Text mb={1}>{projectCounts.inProgress}</Text>
           <Text mb={1}>{projectCounts.paused}</Text>
         </Box>
