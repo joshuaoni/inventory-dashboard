@@ -1,5 +1,6 @@
 import { Box, Text, Flex } from '@chakra-ui/react';
 import { Link } from 'react-router-dom';
+import { routerLinkBlockStyle } from '../RouterLinkChakra';
 import type { WorkstationData } from '../../store/workstationStore';
 
 interface DesignWorkstationProps {
@@ -15,27 +16,26 @@ export const DesignWorkstation = ({ workstation }: DesignWorkstationProps) => {
   };
 
   return (
-    <Box
-      as={Link}
+    <Link
       to={`/workstation/${workstation.id}`}
-      display="block"
-      textDecoration="none"
-      color="inherit"
-      border="1px solid #E4E7EC"
-      borderRadius="xl"
-      boxShadow="sm"
-      bg="white"
-      px={5}
-      py={4}
-      maxW="100%"
-      minW={0}
-      w="100%"
-      h="100%"
-      minH="200px"
-      cursor="pointer"
-      _hover={{ borderColor: '#1447E6', boxShadow: 'md', transform: 'translateY(-2px)' }}
-      transition="all 0.2s"
+      style={routerLinkBlockStyle}
     >
+      <Box
+        border="1px solid #E4E7EC"
+        borderRadius="xl"
+        boxShadow="sm"
+        bg="white"
+        px={5}
+        py={4}
+        maxW="100%"
+        minW={0}
+        w="100%"
+        h="100%"
+        minH="200px"
+        cursor="pointer"
+        _hover={{ borderColor: '#1447E6', boxShadow: 'md', transform: 'translateY(-2px)' }}
+        transition="all 0.2s"
+      >
       <Flex alignItems="center" gap={2} mb={2} pb={2} borderBottom="0.903px solid rgba(214, 234, 245, 0.50)">
         <Text fontSize="14px" fontWeight={600} color="#111723">
           {workstation.name}
@@ -84,6 +84,7 @@ export const DesignWorkstation = ({ workstation }: DesignWorkstationProps) => {
           {workstation.teamLeadName || '—'}
         </Text>
       </Box>
-    </Box>
+      </Box>
+    </Link>
   );
 };

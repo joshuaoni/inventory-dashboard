@@ -194,17 +194,20 @@ const getColumns = (
         isStaff ? (
           <Text color="#111723">{item.name}</Text>
         ) : (
-          <Text
-            as={Link}
+          <Link
             to={`/projects/${item.id}`}
-            cursor="pointer"
-            color="#111723"
-            textDecoration="none"
-            _hover={{ textDecoration: 'underline' }}
+            style={{ textDecoration: 'none' }}
             onClick={(e) => e.stopPropagation()}
           >
-            {item.name}
-          </Text>
+            <Text
+              as="span"
+              cursor="pointer"
+              color="#111723"
+              _hover={{ textDecoration: 'underline' }}
+            >
+              {item.name}
+            </Text>
+          </Link>
         ),
     },
     { key: 'idTag', label: 'ID Tag' },
