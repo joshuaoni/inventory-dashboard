@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { Box, Text, Flex, Button, Textarea, Portal } from '@chakra-ui/react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   Meta4ERPTable,
@@ -47,7 +47,6 @@ const ThreeDotsIcon = () => (
 );
 
 const getColumns = (
-  navigate: (path: string) => void,
   isStaff: boolean,
   activeTab?: string,
   outgoingTransfers?: TransferApiResponse[],
@@ -196,10 +195,13 @@ const getColumns = (
           <Text color="#111723">{item.name}</Text>
         ) : (
           <Text
+            as={Link}
+            to={`/projects/${item.id}`}
             cursor="pointer"
             color="#111723"
+            textDecoration="none"
             _hover={{ textDecoration: 'underline' }}
-            onClick={() => navigate(`/projects/${item.id}`)}
+            onClick={(e) => e.stopPropagation()}
           >
             {item.name}
           </Text>
@@ -946,7 +948,6 @@ export const WorkstationProjectsTable = ({
       <Meta4ERPTable
         data={data}
         columns={getColumns(
-          navigate,
           isStaff,
           activeTab,
           outgoingTransfers,

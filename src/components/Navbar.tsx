@@ -1,5 +1,5 @@
 import { Box, Flex, Text, Image } from '@chakra-ui/react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 // import { useAuthStore } from '../store/authStore';
 import { useProjectStore } from '../store/projectStore';
 import { useWorkstationStore } from '../store/workstationStore';
@@ -165,8 +165,8 @@ export const Navbar = ({ onOpenSidebar }: NavbarProps) => {
                 <Flex key={crumb.path} alignItems="center" gap={2}>
                   {!isLast ? (
                     <Text
-                      as="button"
-                      onClick={() => navigate(crumb.path)}
+                      as={Link}
+                      to={crumb.path}
                       fontSize="16px"
                       color="#1447E6"
                       _hover={{ textDecoration: 'underline' }}

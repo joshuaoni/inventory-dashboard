@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import { Box, Grid, Flex, Text } from '@chakra-ui/react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useAuthStore } from '../store/authStore';
 import { useWorkstationStore } from '../store/workstationStore';
@@ -731,10 +731,11 @@ const ActivityLogRow = ({
 };
 
 const OverdueProjectRow = ({ project }: { project: ProjectApiResponse }) => {
-  const navigate = useNavigate();
   const dueDisplay = project.deadline ? formatDateOnly(project.deadline) : '—';
   return (
     <Flex
+      as={Link}
+      to={`/projects/${project._id}`}
       justifyContent="space-between"
       alignItems="center"
       py={2}
@@ -743,7 +744,8 @@ const OverdueProjectRow = ({ project }: { project: ProjectApiResponse }) => {
       _last={{ borderBottomWidth: 0 }}
       _hover={{ bg: 'gray.50' }}
       cursor="pointer"
-      onClick={() => navigate(`/projects/${project._id}`)}
+      textDecoration="none"
+      color="inherit"
     >
       <Box flex={1} mr={2}>
         <Text fontSize="13px" fontWeight={500} color="#111723" lineClamp={1}>
@@ -766,12 +768,18 @@ const RecentProjectRow = ({ project }: { project: ProjectApiResponse }) => {
 
   return (
     <Flex
+      as={Link}
+      to={`/projects/${project._id}`}
       justifyContent="space-between"
       alignItems="center"
       py={2}
       borderBottomWidth="1px"
       borderColor="#F0F0F0"
       _last={{ borderBottomWidth: 0 }}
+      _hover={{ bg: 'gray.50' }}
+      cursor="pointer"
+      textDecoration="none"
+      color="inherit"
     >
       <Box flex={1} mr={2}>
         <Text fontSize="13px" fontWeight={500} color="#111723" lineClamp={1}>

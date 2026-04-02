@@ -1,5 +1,5 @@
 import { Box, Text, Flex } from '@chakra-ui/react';
-import { useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import type { WorkstationData } from '../../store/workstationStore';
 
 interface DesignWorkstationProps {
@@ -7,8 +7,6 @@ interface DesignWorkstationProps {
 }
 
 export const DesignWorkstation = ({ workstation }: DesignWorkstationProps) => {
-  const navigate = useNavigate();
-
   const projectCounts = {
     incoming: workstation.incoming ?? 0,
     notStarted: workstation.notStarted ?? 0,
@@ -18,18 +16,23 @@ export const DesignWorkstation = ({ workstation }: DesignWorkstationProps) => {
 
   return (
     <Box
+      as={Link}
+      to={`/workstation/${workstation.id}`}
+      display="block"
+      textDecoration="none"
+      color="inherit"
       border="1px solid #E4E7EC"
       borderRadius="xl"
       boxShadow="sm"
       bg="white"
       px={5}
       py={4}
-      maxW={{ base: '100%', md: '260px' }}
-      minW={{ base: '0', md: '220px' }}
-      w={{ base: '100%', md: '260px' }}
+      maxW="100%"
+      minW={0}
+      w="100%"
+      h="100%"
       minH="200px"
       cursor="pointer"
-      onClick={() => navigate(`/workstation/${workstation.id}`)}
       _hover={{ borderColor: '#1447E6', boxShadow: 'md', transform: 'translateY(-2px)' }}
       transition="all 0.2s"
     >
