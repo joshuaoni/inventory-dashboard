@@ -1,14 +1,17 @@
-import { Box, Flex, Text, useMediaQuery } from '@chakra-ui/react';
-import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Box, Flex, Grid, Text, useMediaQuery } from '@chakra-ui/react';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { Workstation } from './Workstation';
 import { DesignWorkstation } from './DesignWorkstation';
 import { useWorkstationStore, useProjectStore, useAuthStore } from '../../store';
-import type { WorkstationData } from '../../store/workstationStore';
+import {
+  type WorkstationData,
+  toWorkstationData,
+} from '../../store/workstationStore';
 import { Meta4ERPInputField } from '../ui/Meta4ERPInputField';
 import { Meta4ERPSelect } from '../ui/Meta4ERPSelect';
 import { Meta4ERPTable, type TableColumn } from '../ui/Meta4ERPTable';
-import { Meta4ERPButton } from '../ui/Meta4ERPButton';
+import { routerLinkBlockStyle } from '../RouterLinkChakra';
 import searchIcon from '../../assets/icons/search.svg';
 import { LoadingScreen } from '../LoadingScreen';
 
@@ -21,67 +24,71 @@ const VIEW_OPTIONS = [
 
 type WorkstationListItem = WorkstationData | DesignWorkstationListItem;
 
-const getColumns = (navigate: (path: string) => void): TableColumn<WorkstationListItem>[] => [
+const getColumns = (): TableColumn<WorkstationListItem>[] => [
   {
     key: 'name',
     label: 'Station Name',
     render: (item) =>
       'isDesign' in item && item.isDesign ? (
-        <Text
-          as="button"
-          color="#1447E6"
-          fontWeight={500}
-          _hover={{ textDecoration: 'underline' }}
-          onClick={(e) => {
-            e.stopPropagation();
-            navigate(`/workstation/${item.id}`);
-          }}
+        <Link
+          to={`/workstation/${item.id}`}
+          style={{ textDecoration: 'none' }}
+          onClick={(e) => e.stopPropagation()}
         >
-          <Flex alignItems="center" gap={2} as="span">
-            {item.name}
-            <Box
-              as="span"
-              px={2}
-              py={0.5}
-              fontSize="xs"
-              fontWeight={600}
-              borderRadius="full"
-              bg="#E9EEF9"
-              color="#4A5565"
-            >
-              Design
-            </Box>
-          </Flex>
-        </Text>
+          <Text
+            as="span"
+            color="#1447E6"
+            fontWeight={500}
+            _hover={{ textDecoration: 'underline' }}
+          >
+            <Flex alignItems="center" gap={2} as="span">
+              {item.name}
+              <Box
+                as="span"
+                px={2}
+                py={0.5}
+                fontSize="xs"
+                fontWeight={600}
+                borderRadius="full"
+                bg="#E9EEF9"
+                color="#4A5565"
+              >
+                Design
+              </Box>
+            </Flex>
+          </Text>
+        </Link>
       ) : (
-        <Text
-          as="button"
-          color="#1447E6"
-          fontWeight={500}
-          _hover={{ textDecoration: 'underline' }}
-          onClick={(e) => {
-            e.stopPropagation();
-            navigate(`/workstation/${item.id}`);
-          }}
+        <Link
+          to={`/workstation/${item.id}`}
+          style={{ textDecoration: 'none' }}
+          onClick={(e) => e.stopPropagation()}
         >
-          {item.name}
-        </Text>
+          <Text
+            as="span"
+            color="#1447E6"
+            fontWeight={500}
+            _hover={{ textDecoration: 'underline' }}
+          >
+            {item.name}
+          </Text>
+        </Link>
       ),
   },
   {
     key: 'incoming' as keyof WorkstationListItem,
     label: 'Incoming',
-    render: (item) => (item as WorkstationData).incoming ?? 0,
+    render: (item) => (item as WorkstationData).incoming,
   },
   {
     key: 'inProgress' as keyof WorkstationListItem,
     label: 'In Progress',
-    render: (item) => (item as WorkstationData).inProgress ?? 0,
+    render: (item) => (item as WorkstationData).inProgress,
   },
   {
     key: 'onHold' as keyof WorkstationListItem,
     label: 'Paused',
-    render: (item) => (item as WorkstationData).onHold ?? 0,
+    render: (item) => (item as WorkstationData).onHold,
   },
   {
     key: 'teamLeadName' as keyof WorkstationListItem,
@@ -92,11 +99,16 @@ const getColumns = (navigate: (path: string) => void): TableColumn<WorkstationLi
 
 export const Workstations = () => {
   const {
-    workstations,
+    workstations: workstationsRaw,
     fetchWorkstations,
     isLoadingWorkstations,
     workstationsError,
   } = useWorkstationStore();
+
+  const workstations = useMemo(
+    () => workstationsRaw.map((ws) => toWorkstationData(ws)),
+    [workstationsRaw]
+  );
   const { fetchProjects, projects } = useProjectStore();
   const { currentUserProfile } = useAuthStore();
   const token = useAuthStore((s) => s.token);
@@ -104,6 +116,17 @@ export const Workstations = () => {
   const [search, setSearch] = useState('');
   const navigate = useNavigate();
   const [isMobile] = useMediaQuery(['(max-width: 768px)']);
+  const [isAtLeastSm] = useMediaQuery(['(min-width: 480px)']);
+  const [isAtLeastLg] = useMediaQuery(['(min-width: 992px)']);
+  /** 4 columns only when viewport is wider than 1440px; 1440px and below stays at 3. */
+  const [isWiderThan1440] = useMediaQuery(['(min-width: 1441px)']);
+
+  const workstationGridTemplateColumns = useMemo(() => {
+    if (!isAtLeastSm) return 'minmax(0, 1fr)';
+    if (!isAtLeastLg) return 'repeat(2, minmax(0, 1fr))';
+    if (!isWiderThan1440) return 'repeat(3, minmax(0, 1fr))';
+    return 'repeat(4, minmax(0, 1fr))';
+  }, [isAtLeastSm, isAtLeastLg, isWiderThan1440]);
 
   // Redirect staff away from workstations overview page
   useEffect(() => {
@@ -179,15 +202,6 @@ export const Workstations = () => {
     ...filteredProductionStations,
   ];
 
-  // Desktop: group into rows of 4 for zigzag. Mobile: single column (no rows).
-  const rowSize = 4;
-  const rows: (typeof allWorkstations)[] = [];
-  if (!isMobile) {
-    for (let i = 0; i < allWorkstations.length; i += rowSize) {
-      rows.push(allWorkstations.slice(i, i + rowSize));
-    }
-  }
-
   return (
     <Box maxW={{ base: '100%', xl: '1400px' }} w="100%">
       <Box mb={8}>
@@ -206,12 +220,31 @@ export const Workstations = () => {
               Search for workstation
             </Text>
           </Box>
-          <Meta4ERPButton
-            width={isMobile ? '100%' : 'auto'}
-            onClick={() => navigate('/workstations/stats')}
+          <Link
+            to="/workstations/stats"
+            style={{
+              ...routerLinkBlockStyle,
+              width: isMobile ? '100%' : 'auto',
+            }}
           >
-            View stats
-          </Meta4ERPButton>
+            <Box
+              as="span"
+              display="inline-flex"
+              alignItems="center"
+              justifyContent="center"
+              borderRadius="8px"
+              w={isMobile ? '100%' : 'contain'}
+              bg="#111723"
+              color="white"
+              py="12px"
+              px={4}
+              fontWeight={500}
+              fontSize="sm"
+              cursor="pointer"
+            >
+              View stats
+            </Box>
+          </Link>
         </Flex>
 
         <Flex
@@ -239,73 +272,29 @@ export const Workstations = () => {
 
       {allWorkstations.length === 0 ? (
         <Text color="#4A5565" mt={8}>No workstations found.</Text>
-      ) : view === 'grid' && isMobile ? (
-        <Box mt={6} display="flex" flexDirection="column" alignItems="center">
-          {allWorkstations.map((ws, index) => (
-            <Box key={ws.id} width="100%" display="flex" flexDirection="column" alignItems="center">
+      ) : view === 'grid' ? (
+        <Grid
+          mt={6}
+          w="100%"
+          templateColumns={workstationGridTemplateColumns}
+          gap={{ base: 4, md: 5 }}
+          alignItems="stretch"
+        >
+          {allWorkstations.map((ws) => (
+            <Box key={ws.id} minW={0} h="100%">
               {'isDesign' in ws && ws.isDesign ? (
                 <DesignWorkstation workstation={ws as WorkstationData & { isDesign: true }} />
               ) : (
                 <Workstation workstation={ws as WorkstationData} />
               )}
-              {index < allWorkstations.length - 1 && (
-                <Text fontSize="24px" color="#A0AEC0" my={3}>
-                  ↓
-                </Text>
-              )}
             </Box>
           ))}
-        </Box>
-      ) : view === 'grid' ? (
-        <Box maxW={{ base: '100%', lg: '1100px' }} w="100%" ml={0} mt={6}>
-          {rows.map((row, rowIndex) => {
-            const isEvenRow = rowIndex % 2 === 0;
-            const orderedRow = isEvenRow ? row : [...row].reverse();
-            const horizontalArrow = isEvenRow ? '→' : '←';
-
-            return (
-              <Box key={rowIndex} mb={5}>
-                <Flex justifyContent="space-between" alignItems="center">
-                  {orderedRow.map((ws, idx) => (
-                    <Flex key={ws.id} alignItems="center">
-                      {'isDesign' in ws && ws.isDesign ? (
-                        <DesignWorkstation workstation={ws as WorkstationData & { isDesign: true }} />
-                      ) : (
-                        <Workstation workstation={ws as WorkstationData} />
-                      )}
-                      {idx < orderedRow.length - 1 && (
-                        <Flex alignItems="center" justifyContent="center" mx={6} minW="48px">
-                          <Text fontSize="24px" color="#A0AEC0">
-                            {horizontalArrow}
-                          </Text>
-                        </Flex>
-                      )}
-                    </Flex>
-                  ))}
-                </Flex>
-
-                {rowIndex < rows.length - 1 && (
-                  <Flex
-                    justifyContent={isEvenRow ? 'flex-end' : 'flex-start'}
-                    mt={3}
-                    mb={2}
-                    pr={isEvenRow ? 6 : 0}
-                    pl={!isEvenRow ? 6 : 0}
-                  >
-                    <Text fontSize="24px" color="#A0AEC0">
-                      ↓
-                    </Text>
-                  </Flex>
-                )}
-              </Box>
-            );
-          })}
-        </Box>
+        </Grid>
       ) : (
         <Box mt={6} overflowX="auto">
           <Meta4ERPTable
             data={allWorkstations}
-            columns={getColumns(navigate)}
+            columns={getColumns()}
             idKey="id"
             pageSize={10}
             onRowClick={(item) => {

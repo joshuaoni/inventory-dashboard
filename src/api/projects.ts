@@ -40,13 +40,16 @@ export interface ProjectApiResponse {
   processes?: string[];
   startDate?: string;
   deadline?: string;
+  /** Backend enum (uppercase); UI maps via `mapApiProjectStatusToDisplay`. */
   status?:
-    | 'Active'
-    | 'In Progress'
-    | 'Completed'
-    | 'On Hold'
-    | 'Delivered'
-    | 'Archived';
+    | 'NOT_STARTED'
+    | 'ACTIVE'
+    | 'PENDING'
+    | 'PAUSED'
+    | 'COMPLETED'
+    | 'PRODUCTION_DONE'
+    | 'DELIVERED'
+    | 'ARCHIVED';
   createdAt?: string;
   updatedAt?: string;
   createdBy?: string | { _id: string; firstName?: string; lastName?: string };
@@ -204,6 +207,9 @@ export interface UpdateProjectRequest {
   clientName?: string;
   clientDetails?: string;
   quantity?: number;
+  projectTag?: 'PROTOTYPE' | 'MASS_PRODUCTION';
+  /** Sent list replaces the server value (including `[]` to clear). */
+  components?: ProjectComponentOption[];
   stations?: Array<{
     station: string;
     index: number;
@@ -246,6 +252,42 @@ export async function updateProject(
     const errorData = await response.json().catch(() => ({}));
     throw new Error(
       errorData.message || `Failed to update project: ${response.statusText}`
+    );
+  }
+
+  return response.json();
+}
+
+export interface UpdateProjectQuantitiesRequest {
+  quantity?: number;
+  totalQuantity?: number;
+  stationQuantities?: Array<{ stationId: string; quantity: number }>;
+}
+
+/** PATCH /api/projects/:id/quantities — total and/or per production station quantities. */
+export async function updateProjectQuantities(
+  projectId: string,
+  data: UpdateProjectQuantitiesRequest,
+  token?: string
+): Promise<UpdateProjectResponse> {
+  const headers: HeadersInit = { 'Content-Type': 'application/json' };
+  const authToken = token || API_TOKEN;
+  if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+
+  const response = await fetch(
+    `${API_BASE_URL}/api/projects/${projectId}/quantities`,
+    {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify(data),
+    }
+  );
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(
+      errorData.message ||
+        `Failed to update project quantities: ${response.statusText}`
     );
   }
 
@@ -438,6 +480,41 @@ export async function resumeProject(
   return response.json();
 }
 
+export interface DeliverProjectResponse {
+  success?: boolean;
+  message?: string;
+  project?: ProjectApiResponse;
+}
+
+/** Mark project as delivered (manager or admin only). */
+export async function deliverProject(
+  projectId: string,
+  quantityDelivered: number,
+  token?: string
+): Promise<DeliverProjectResponse> {
+  const headers: HeadersInit = { 'Content-Type': 'application/json' };
+  const authToken = token || API_TOKEN;
+  if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+
+  const response = await fetch(
+    `${API_BASE_URL}/api/projects/${projectId}/deliver`,
+    {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ quantityDelivered }),
+    }
+  );
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(
+      errorData.message ||
+        `Failed to mark project as delivered: ${response.statusText}`
+    );
+  }
+  return response.json();
+}
+
 export async function rejectPauseProject(
   projectId: string,
   reason?: string,
@@ -463,27 +540,7 @@ export async function rejectPauseProject(
   return response.json();
 }
 
-// ── Deliver & Archive (project lifecycle) ──
-
-export async function deliverProject(
-  projectId: string,
-  token?: string
-): Promise<PauseProjectResponse> {
-  const headers: HeadersInit = { 'Content-Type': 'application/json' };
-  const authToken = token || API_TOKEN;
-  if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
-
-  const response = await fetch(
-    `${API_BASE_URL}/api/projects/${projectId}/deliver`,
-    { method: 'POST', headers }
-  );
-
-  if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}));
-    throw new Error(errorData.message || 'Failed to mark project as delivered');
-  }
-  return response.json();
-}
+// ── Archive (project lifecycle) ──
 
 export async function archiveProject(
   projectId: string,
@@ -505,12 +562,13 @@ export async function archiveProject(
   return response.json();
 }
 
-/** Station entry for add-production-stations (optional start/due dates per station). */
+/** Station entry for add-production-stations (optional start/due dates and staff per station). */
 export interface AddProductionStationEntry {
   station: string;
   index: number;
   startDate?: string;
   dueDate?: string;
+  assignedTo?: string | string[];
 }
 
 /** Add production workstations to a design project (Ready for production). PATCH add-production-stations. */

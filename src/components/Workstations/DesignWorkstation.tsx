@@ -1,5 +1,6 @@
 import { Box, Text, Flex } from '@chakra-ui/react';
-import { useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
+import { routerLinkBlockStyle } from '../RouterLinkChakra';
 import type { WorkstationData } from '../../store/workstationStore';
 
 interface DesignWorkstationProps {
@@ -7,8 +8,6 @@ interface DesignWorkstationProps {
 }
 
 export const DesignWorkstation = ({ workstation }: DesignWorkstationProps) => {
-  const navigate = useNavigate();
-
   const projectCounts = {
     incoming: workstation.incoming ?? 0,
     inProgress: workstation.inProgress ?? 0,
@@ -16,22 +15,26 @@ export const DesignWorkstation = ({ workstation }: DesignWorkstationProps) => {
   };
 
   return (
-    <Box
-      border="1px solid #E4E7EC"
-      borderRadius="xl"
-      boxShadow="sm"
-      bg="white"
-      px={5}
-      py={4}
-      maxW={{ base: '100%', md: '260px' }}
-      minW={{ base: '0', md: '220px' }}
-      w={{ base: '100%', md: '260px' }}
-      minH="176px"
-      cursor="pointer"
-      onClick={() => navigate(`/workstation/${workstation.id}`)}
-      _hover={{ borderColor: '#1447E6', boxShadow: 'md', transform: 'translateY(-2px)' }}
-      transition="all 0.2s"
+    <Link
+      to={`/workstation/${workstation.id}`}
+      style={routerLinkBlockStyle}
     >
+      <Box
+        border="1px solid #E4E7EC"
+        borderRadius="xl"
+        boxShadow="sm"
+        bg="white"
+        px={5}
+        py={4}
+        maxW="100%"
+        minW={0}
+        w="100%"
+        h="100%"
+        minH="200px"
+        cursor="pointer"
+        _hover={{ borderColor: '#1447E6', boxShadow: 'md', transform: 'translateY(-2px)' }}
+        transition="all 0.2s"
+      >
       <Flex alignItems="center" gap={2} mb={2} pb={2} borderBottom="0.903px solid rgba(214, 234, 245, 0.50)">
         <Text fontSize="14px" fontWeight={600} color="#111723">
           {workstation.name}
@@ -76,6 +79,7 @@ export const DesignWorkstation = ({ workstation }: DesignWorkstationProps) => {
           {workstation.teamLeadName || '—'}
         </Text>
       </Box>
-    </Box>
+      </Box>
+    </Link>
   );
 };

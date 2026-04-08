@@ -1,0 +1,231 @@
+import { useEffect, useState } from 'react';
+import { Box, Flex, Text, Textarea, Input } from '@chakra-ui/react';
+import type { Project } from '../../store/projectStore';
+import { Meta4ERPButton } from '../ui/Meta4ERPButton';
+import { Meta4ERPInputField } from '../ui/Meta4ERPInputField';
+import { Meta4ERPSelect } from '../ui/Meta4ERPSelect';
+import {
+  COMPONENT_OPTIONS,
+  PROJECT_TAG_OPTIONS,
+} from '../NewProjectPopup/ProjectDetailsForm';
+import type { ProjectComponentOption } from '../../api/projects';
+import { updateProject } from '../../api/projects';
+
+export interface EditProjectModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  project: Project | null;
+  token: string | undefined;
+  /** Called after a successful API update (invalidate queries, refetch, toast, etc.). */
+  onAfterSave: () => void | Promise<void>;
+}
+
+export function EditProjectModal({
+  isOpen,
+  onClose,
+  project,
+  token,
+  onAfterSave,
+}: EditProjectModalProps) {
+  const [editName, setEditName] = useState('');
+  const [editDescription, setEditDescription] = useState('');
+  const [editProjectType, setEditProjectType] = useState<'INTERNAL' | 'CLIENT'>(
+    'INTERNAL'
+  );
+  const [editDeadline, setEditDeadline] = useState('');
+  const [editProjectTag, setEditProjectTag] = useState('');
+  const [editComponents, setEditComponents] = useState<
+    ProjectComponentOption[]
+  >([]);
+  const [isSaving, setIsSaving] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen || !project) return;
+    setEditName(project.name);
+    setEditDescription(project.description ?? '');
+    setEditProjectType(
+      (project.projectType as 'INTERNAL' | 'CLIENT') ?? 'INTERNAL'
+    );
+    setEditDeadline(project.rawDeadline?.slice(0, 10) ?? '');
+    setEditProjectTag(project.projectTag ?? '');
+    setEditComponents((project.components ?? []) as ProjectComponentOption[]);
+  }, [isOpen, project]);
+
+  const handleSave = async () => {
+    if (!project?.id || !editName.trim() || !token) return;
+    setIsSaving(true);
+    try {
+      await updateProject(
+        project.id,
+        {
+          projectName: editName.trim(),
+          description: editDescription.trim() || undefined,
+          projectType: editProjectType,
+          deadline: editDeadline || undefined,
+          ...(editProjectTag === 'PROTOTYPE' ||
+          editProjectTag === 'MASS_PRODUCTION'
+            ? { projectTag: editProjectTag }
+            : {}),
+          components: editComponents,
+        },
+        token
+      );
+      await onAfterSave();
+      onClose();
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  if (!isOpen || !project) return null;
+
+  return (
+    <Box
+      position="fixed"
+      top={0}
+      left={0}
+      right={0}
+      bottom={0}
+      bg="rgba(0,0,0,0.4)"
+      zIndex={1500}
+      display="flex"
+      alignItems="center"
+      justifyContent="center"
+      p={4}
+      overflowY="auto"
+      onClick={onClose}
+    >
+      <Box
+        bg="white"
+        p={5}
+        borderRadius="12px"
+        border="1px solid #D1D5DC"
+        minW={{ base: '280px', sm: '420px' }}
+        maxW={{ base: 'calc(100vw - 32px)', sm: '520px' }}
+        w="100%"
+        maxH="90vh"
+        overflowY="auto"
+        my="auto"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <Text fontSize="18px" fontWeight={500} mb={4} color="#111723">
+          Edit project
+        </Text>
+        <Flex flexDirection="column" gap={3}>
+          <Meta4ERPInputField
+            label="Project name"
+            type="text"
+            placeholder="Project name"
+            value={editName}
+            onChange={(e) => setEditName(e.target.value)}
+          />
+          <Box>
+            <Text fontSize="12px" fontWeight={500} color="#4A5565" mb={1}>
+              Description
+            </Text>
+            <Textarea
+              placeholder="Description"
+              value={editDescription}
+              onChange={(e) => setEditDescription(e.target.value)}
+              size="sm"
+              borderColor="#E2E8F0"
+              borderRadius="6px"
+              minH="60px"
+              color="#111723"
+            />
+          </Box>
+          <Box>
+            <Text fontSize="12px" fontWeight={500} color="#4A5565" mb={1}>
+              Project type
+            </Text>
+            <select
+              value={editProjectType}
+              onChange={(e) =>
+                setEditProjectType(e.target.value as 'INTERNAL' | 'CLIENT')
+              }
+              style={{
+                width: '100%',
+                height: '36px',
+                padding: '0 10px',
+                fontSize: '14px',
+                border: '1px solid #E2E8F0',
+                borderRadius: '6px',
+                backgroundColor: 'white',
+                color: '#111723',
+              }}
+            >
+              <option value="INTERNAL">Internal</option>
+              <option value="CLIENT">Client</option>
+            </select>
+          </Box>
+          <Box>
+            <Text fontSize="12px" fontWeight={500} color="#4A5565" mb={1}>
+              Due Date
+            </Text>
+            <Input
+              type="date"
+              size="sm"
+              value={editDeadline}
+              onChange={(e) => setEditDeadline(e.target.value)}
+              borderColor="#E2E8F0"
+              borderRadius="6px"
+              color="#111723"
+            />
+          </Box>
+          <Box>
+            <Text fontSize="12px" fontWeight={500} color="#4A5565" mb={1}>
+              Project tag
+            </Text>
+            <Meta4ERPSelect
+              placeholder="Select project tag"
+              options={PROJECT_TAG_OPTIONS}
+              value={editProjectTag}
+              zIndex={1600}
+              onChange={(v) =>
+                setEditProjectTag(typeof v === 'string' ? v : (v?.[0] ?? ''))
+              }
+            />
+          </Box>
+          <Box>
+            <Text fontSize="12px" fontWeight={500} color="#4A5565" mb={1}>
+              Components
+            </Text>
+            <Meta4ERPSelect
+              placeholder="Select components"
+              options={COMPONENT_OPTIONS}
+              value={editComponents}
+              zIndex={1600}
+              onChange={(v) =>
+                setEditComponents(
+                  (Array.isArray(v) ? v : v ? [v] : []) as ProjectComponentOption[]
+                )
+              }
+              multiple
+            />
+          </Box>
+        </Flex>
+        <Flex mt={5} justifyContent="flex-end" gap={3}>
+          <Meta4ERPButton
+            width="auto"
+            py="8px"
+            bg="white"
+            color="#111723"
+            _hover={{ bg: '#F5F5F5' }}
+            onClick={onClose}
+            disabled={isSaving}
+          >
+            Cancel
+          </Meta4ERPButton>
+          <Meta4ERPButton
+            width="auto"
+            py="8px"
+            onClick={handleSave}
+            loading={isSaving}
+          >
+            Save
+          </Meta4ERPButton>
+        </Flex>
+      </Box>
+    </Box>
+  );
+}

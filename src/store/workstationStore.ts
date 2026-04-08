@@ -18,6 +18,7 @@ function activityItemToData(item: StationActivityItem): StationActivityData {
   return {
     stationId,
     stationName: item.station.name,
+    notStarted: s.notStartedProjects ?? a.NOT_STARTED?.count ?? 0,
     active: s.activeProjects ?? a.ACTIVE?.count ?? 0,
     inProgress: s.pendingProjects ?? a.PENDING?.count ?? 0,
     onHold: s.pausedProjects ?? a.PAUSED?.count ?? 0,
@@ -35,19 +36,48 @@ export interface WorkstationData {
   pausedProjects: number;
   adminName: string;
   adminRole: string;
-  // Project counts from aggregated activity endpoint (old - based on project.status)
-  active?: number;
-  inProgress?: number;
-  completed?: number;
-  onHold?: number;
-  // Project counts from transfer-based activity endpoint (new - based on transfers)
-  incoming?: number;
-  // Additional fields from API
+  /** Aggregated activity: NOT_STARTED project count at this station. */
+  notStarted: number;
+  /** Aggregated activity: ACTIVE count (when used). */
+  active: number;
+  inProgress: number;
+  completed: number;
+  onHold: number;
+  /** Transfer-based activity: incoming to this station. */
+  incoming: number;
   location?: string;
   description?: string;
   category?: string;
   teamLeadId?: string;
   teamLeadName?: string;
+}
+
+/**
+ * Normalizes partial station rows (e.g. from React Query) to full {@link WorkstationData}.
+ */
+export function toWorkstationData(
+  ws: Partial<WorkstationData> & Pick<WorkstationData, 'id' | 'name'>
+): WorkstationData {
+  return {
+    id: ws.id,
+    name: ws.name,
+    status: ws.status ?? 'Active',
+    activeProjects: ws.activeProjects ?? 0,
+    pausedProjects: ws.pausedProjects ?? 0,
+    adminName: ws.adminName ?? '',
+    adminRole: ws.adminRole ?? '',
+    notStarted: ws.notStarted ?? 0,
+    active: ws.active ?? 0,
+    inProgress: ws.inProgress ?? 0,
+    completed: ws.completed ?? 0,
+    onHold: ws.onHold ?? 0,
+    incoming: ws.incoming ?? 0,
+    location: ws.location,
+    description: ws.description,
+    category: ws.category,
+    teamLeadId: ws.teamLeadId,
+    teamLeadName: ws.teamLeadName,
+  };
 }
 
 // Map API response to WorkstationData format
@@ -67,10 +97,12 @@ const mapApiStationToWorkstation = (
     adminName: '', // Default, can be fetched separately if available
     adminRole: '', // Default, can be fetched separately if available
     // Project counts from aggregated activity
-    active: activityData?.active || 0,
-    inProgress: activityData?.inProgress || 0,
-    completed: activityData?.completed || 0,
-    onHold: activityData?.onHold || 0,
+    notStarted: activityData?.notStarted ?? 0,
+    active: activityData?.active ?? 0,
+    inProgress: activityData?.inProgress ?? 0,
+    completed: activityData?.completed ?? 0,
+    onHold: activityData?.onHold ?? 0,
+    incoming: 0,
     location: apiStation.location,
     description: apiStation.description,
     category: apiStation.category,

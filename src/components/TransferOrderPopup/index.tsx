@@ -35,6 +35,10 @@ export const TransferOrderPopup = () => {
       setError('Project, destination station and quantity are required.');
       return;
     }
+    if (!reason.trim()) {
+      setError('Description is required.');
+      return;
+    }
     const qty = Number(quantity);
     if (!Number.isInteger(qty) || qty <= 0) {
       setError('Quantity must be a positive number.');
@@ -58,7 +62,7 @@ export const TransferOrderPopup = () => {
           fromStation: workstationId || undefined,
           toStation: toStationId,
           quantity: qty,
-          reason: reason.trim() || undefined,
+          reason: reason.trim(),
         },
         token ?? undefined
       );
@@ -251,7 +255,7 @@ export const TransferOrderPopup = () => {
 
               <Box>
                 <Text mb={2} fontSize="14px" color="#111723">
-                  Description
+                  Description <Text as="span" color="red.500">*</Text>
                 </Text>
                 <Textarea
                   placeholder="Enter description of transfer here"
@@ -276,7 +280,7 @@ export const TransferOrderPopup = () => {
                 icon={plusIcon}
                 width="100%"
                 onClick={handleSubmit}
-                disabled={isSubmitting || !toStationId || !quantity.trim()}
+                disabled={isSubmitting || !toStationId || !quantity.trim() || !reason.trim()}
               >
                 {isSubmitting ? 'Creating...' : 'Make transfer'}
               </Meta4ERPButton>

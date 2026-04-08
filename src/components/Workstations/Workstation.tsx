@@ -1,5 +1,6 @@
 import { Box, Text, Flex } from '@chakra-ui/react';
-import { useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
+import { routerLinkBlockStyle } from '../RouterLinkChakra';
 import type { WorkstationData } from '../../store/workstationStore';
 
 interface WorkstationProps {
@@ -7,8 +8,6 @@ interface WorkstationProps {
 }
 
 export const Workstation = ({ workstation }: WorkstationProps) => {
-  const navigate = useNavigate();
-
   // Use transfer-based counts: Incoming, In Progress, Paused (only projects in pipeline at this station)
   const projectCounts = {
     incoming: workstation.incoming ?? 0,
@@ -17,21 +16,25 @@ export const Workstation = ({ workstation }: WorkstationProps) => {
   };
 
   return (
-    <Box
-      border="1px solid #E4E7EC"
-      borderRadius="xl"
-      boxShadow="sm"
-      bg="white"
-      px={5}
-      py={4}
-      maxW={{ base: '100%', md: '260px' }}
-      minW={{ base: '0', md: '220px' }}
-      w={{ base: '100%', md: '260px' }}
-      cursor="pointer"
-      onClick={() => navigate(`/workstation/${workstation.id}`)}
-      _hover={{ borderColor: '#1447E6', boxShadow: 'md', transform: 'translateY(-2px)' }}
-      transition="all 0.2s"
+    <Link
+      to={`/workstation/${workstation.id}`}
+      style={routerLinkBlockStyle}
     >
+      <Box
+        border="1px solid #E4E7EC"
+        borderRadius="xl"
+        boxShadow="sm"
+        bg="white"
+        px={5}
+        py={4}
+        maxW="100%"
+        minW={0}
+        w="100%"
+        h="100%"
+        cursor="pointer"
+        _hover={{ borderColor: '#1447E6', boxShadow: 'md', transform: 'translateY(-2px)' }}
+        transition="all 0.2s"
+      >
       <Text
         fontSize="14px"
         fontWeight={600}
@@ -69,6 +72,7 @@ export const Workstation = ({ workstation }: WorkstationProps) => {
           {workstation.teamLeadName || '—'}
         </Text>
       </Box>
-    </Box>
+      </Box>
+    </Link>
   );
 };

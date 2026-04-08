@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { Box, Text, Flex, Button, Textarea, Portal } from '@chakra-ui/react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   Meta4ERPTable,
@@ -23,6 +23,8 @@ interface WorkstationProjectsTableProps {
   isDesignWorkstation?: boolean;
   /** Open submit design popup with the given project (from row action). */
   onOpenSubmitDesign?: (projectId: string) => void;
+  /** Completed tab: admin/manager opens deliver flow (parent hosts modal). */
+  onRequestDeliver?: (project: Project) => void;
 }
 
 // 3-dots menu icon component
@@ -45,7 +47,6 @@ const ThreeDotsIcon = () => (
 );
 
 const getColumns = (
-  navigate: (path: string) => void,
   isStaff: boolean,
   activeTab?: string,
   outgoingTransfers?: TransferApiResponse[],
@@ -98,7 +99,7 @@ const getColumns = (
   const getStatus = (project: Project): string => {
     if (!workstationId) return activeTab === 'Transferred' ? 'Transferred' : activeTab || '';
 
-    // If we are in a specific tab, that tab's label is the status
+    // If we are in a specific tab, that tab's label is the status (All uses derived status)
     if (activeTab && activeTab !== 'All') {
       return activeTab;
     }
@@ -140,7 +141,7 @@ const getColumns = (
 
     // 4) Design (or any) project assigned to this station with 0 quantity and no transfers
     const isAssignedToThisStation =
-      project.workstations?.some((ws) => ws.id === workstationId) ?? false;
+      project.workstations?.some((ws) => String(ws.id) === String(workstationId)) ?? false;
     if (
       isAssignedToThisStation &&
       quantityAtStation === 0 &&
@@ -193,14 +194,20 @@ const getColumns = (
         isStaff ? (
           <Text color="#111723">{item.name}</Text>
         ) : (
-          <Text
-            cursor="pointer"
-            color="#111723"
-            _hover={{ textDecoration: 'underline' }}
-            onClick={() => navigate(`/projects/${item.id}`)}
+          <Link
+            to={`/projects/${item.id}`}
+            style={{ textDecoration: 'none' }}
+            onClick={(e) => e.stopPropagation()}
           >
-            {item.name}
-          </Text>
+            <Text
+              as="span"
+              cursor="pointer"
+              color="#111723"
+              _hover={{ textDecoration: 'underline' }}
+            >
+              {item.name}
+            </Text>
+          </Link>
         ),
     },
     { key: 'idTag', label: 'ID Tag' },
@@ -231,7 +238,9 @@ const getColumns = (
             label: 'Assigned to',
             render: (item: Project) => {
               if (!workstationId) return <Text color="#4A5565">—</Text>;
-              const ws = item.workstations?.find((w: Workstation) => w.id === workstationId);
+              const ws = item.workstations?.find(
+                (w: Workstation) => String(w.id) === String(workstationId)
+              );
               const names = ws?.assignedTo?.length ? ws.assignedTo.join(', ') : null;
               return <Text color="#4A5565" fontSize="sm">{names ?? '—'}</Text>;
             },
@@ -240,7 +249,7 @@ const getColumns = (
       : []),
   ];
 
-  // Status column: on All tab (shows Paused/On Hold for paused projects, otherwise workstation state)
+  // Status column: on All tab
   if (activeTab === 'All') {
     columns.splice(2, 0, {
       key: 'status',
@@ -725,6 +734,7 @@ export const WorkstationProjectsTable = ({
   workstationId,
   isDesignWorkstation = false,
   onOpenSubmitDesign,
+  onRequestDeliver,
 }: WorkstationProjectsTableProps) => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -785,7 +795,7 @@ export const WorkstationProjectsTable = ({
     if (quantityAtStation > 0) return 'In Progress';
 
     const isAssignedToThisStation =
-      project.workstations?.some((ws) => ws.id === workstationId) ?? false;
+      project.workstations?.some((ws) => String(ws.id) === String(workstationId)) ?? false;
     if (
       isAssignedToThisStation &&
       quantityAtStation === 0 &&
@@ -865,6 +875,32 @@ export const WorkstationProjectsTable = ({
     });
   }
 
+  if (
+    activeTab === 'Completed' &&
+    isAdminOrManager &&
+    onRequestDeliver
+  ) {
+    actions.push({
+      tooltip: 'Deliver',
+      render: (item) => (
+        <Button
+          size="sm"
+          fontSize="13px"
+          variant="outline"
+          borderColor="#059669"
+          color="#059669"
+          _hover={{ bg: '#ECFDF5' }}
+          onClick={(e) => {
+            e.stopPropagation();
+            onRequestDeliver(item);
+          }}
+        >
+          Deliver
+        </Button>
+      ),
+    });
+  }
+
   if (activeTab === 'All') {
     actions.push({
       render: (item) => {
@@ -917,7 +953,6 @@ export const WorkstationProjectsTable = ({
       <Meta4ERPTable
         data={data}
         columns={getColumns(
-          navigate,
           isStaff,
           activeTab,
           outgoingTransfers,

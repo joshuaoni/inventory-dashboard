@@ -5,10 +5,22 @@ import searchIcon from '../../assets/icons/search.svg';
 import { Meta4ERPButton } from '../ui/Meta4ERPButton';
 import plusIcon from '../../assets/icons/plus.svg';
 import { ProjectsTable } from './ProjectsTable';
+import { ExportProjectsMenu } from './ExportProjectsMenu';
+import { ProjectTableFiltersBar } from './ProjectTableFiltersBar';
 import { LoadingScreen } from '../LoadingScreen';
 import { useProjectStore } from '../../store';
 import { useAuthStore } from '../../store/authStore';
 import { useWorkstationStore } from '../../store/workstationStore';
+import {
+  applyProjectTableFilters,
+  defaultProjectTableFilters,
+  type ProjectTableFiltersState,
+} from '../../utils/projectTableFilters';
+
+type ProjectsTabFilterProps = {
+  tableFilters: ProjectTableFiltersState;
+  onTableFiltersChange: (next: ProjectTableFiltersState) => void;
+};
 
 const TABS = ['All', 'Design', 'Production ready', 'Production'] as const;
 type TabKey = (typeof TABS)[number];
@@ -40,7 +52,7 @@ function isFulfillmentStation(ws: { name?: string }): boolean {
 }
 
 /** All tab: every project (search and role filters only). */
-const AllProjects = () => {
+const AllProjects = ({ tableFilters, onTableFiltersChange }: ProjectsTabFilterProps) => {
   const {
     openNewProject,
     projects,
@@ -93,22 +105,35 @@ const AllProjects = () => {
       assignedProjectIds !== null
         ? projects.filter((p) => assignedProjectIds.has(p.id))
         : projects;
-    if (normalizedSearch.length === 0) return baseList;
-    return baseList.filter((p) => {
-      const name = p.name?.toLowerCase() ?? '';
-      const idTag = p.idTag?.toLowerCase() ?? '';
-      const status = p.status?.toLowerCase() ?? '';
-      const workstationNames = p.workstations
-        .map((ws) => ws.name.toLowerCase())
-        .join(' ');
-      return (
-        name.includes(normalizedSearch) ||
-        idTag.includes(normalizedSearch) ||
-        status.includes(normalizedSearch) ||
-        workstationNames.includes(normalizedSearch)
-      );
-    });
-  }, [projects, normalizedSearch, assignedProjectIds]);
+    const searchFiltered =
+      normalizedSearch.length === 0
+        ? baseList
+        : baseList.filter((p) => {
+            const name = p.name?.toLowerCase() ?? '';
+            const idTag = p.idTag?.toLowerCase() ?? '';
+            const status = p.status?.toLowerCase() ?? '';
+            const workstationNames = p.workstations
+              .map((ws) => ws.name.toLowerCase())
+              .join(' ');
+            return (
+              name.includes(normalizedSearch) ||
+              idTag.includes(normalizedSearch) ||
+              status.includes(normalizedSearch) ||
+              workstationNames.includes(normalizedSearch)
+            );
+          });
+    return applyProjectTableFilters(
+      searchFiltered,
+      tableFilters,
+      designStationIds
+    );
+  }, [
+    projects,
+    normalizedSearch,
+    assignedProjectIds,
+    tableFilters,
+    designStationIds,
+  ]);
 
   if (isLoadingProjects) {
     return <LoadingScreen message="Loading projects..." />;
@@ -137,31 +162,58 @@ const AllProjects = () => {
         <Flex
           flexDirection={isMobile ? 'column' : 'row'}
           justifyContent="space-between"
+          alignItems={isMobile ? 'stretch' : 'flex-start'}
           gap={4}
         >
-          <Meta4ERPInputField
-            icon={searchIcon}
-            type="text"
-            placeholder="Search for project"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            width={isMobile ? '100%' : undefined}
-          />
-
-          <Meta4ERPButton
-            icon={plusIcon}
-            color="#D6EAF5"
-            onClick={openNewProject}
-            width={isMobile ? '100%' : undefined}
+          <Box
+            flex={isMobile ? undefined : 1}
+            maxW={isMobile ? undefined : '420px'}
+            w={isMobile ? '100%' : undefined}
           >
-            Create Project
-          </Meta4ERPButton>
+            <Meta4ERPInputField
+              icon={searchIcon}
+              type="text"
+              placeholder="Search for project"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              width="100%"
+            />
+          </Box>
+
+          <Flex
+            gap={3}
+            flexDirection={isMobile ? 'column' : 'row'}
+            width={isMobile ? '100%' : 'auto'}
+            alignItems={isMobile ? 'stretch' : 'center'}
+            flexWrap="wrap"
+          >
+            <Meta4ERPButton
+              icon={plusIcon}
+              color="#D6EAF5"
+              onClick={openNewProject}
+              width={isMobile ? '100%' : 'auto'}
+            >
+              Create Project
+            </Meta4ERPButton>
+            <ProjectTableFiltersBar
+              filters={tableFilters}
+              onChange={onTableFiltersChange}
+              isMobile={isMobile}
+              inline
+            />
+            <ExportProjectsMenu
+              projects={filteredProjects}
+              filenameSlug="all"
+              isMobile={isMobile}
+            />
+          </Flex>
         </Flex>
       </Box>
 
       <Box mt={{ base: 5, md: 7 }}>
         <ProjectsTable
           data={filteredProjects}
+          projectsTab="all"
           designStationIds={designStationIds}
           showReadyForProduction
         />
@@ -171,7 +223,7 @@ const AllProjects = () => {
 };
 
 /** Design tab: projects that only have design workstations (or none). Assigning production workstations moves them to Production tab. */
-const DesignProjects = () => {
+const DesignProjects = ({ tableFilters, onTableFiltersChange }: ProjectsTabFilterProps) => {
   const {
     openNewProject,
     projects,
@@ -245,19 +297,18 @@ const DesignProjects = () => {
 
   // Design-only projects that are not yet marked production ready (still in design phase).
   // Exclude Fulfillment from "non-design": design + Fulfillment only still counts as design-only.
-  const designProjects = useMemo(
-    () =>
-      filteredProjects.filter((p) => {
-        const isDesignOnly =
-          p.workstations.length === 0 ||
-          p.workstations.every(
-            (ws) => designStationIds.has(ws.id) || isFulfillmentStation(ws)
-          );
-        const notMarkedProductionReady = !p.productionRequired;
-        return isDesignOnly && notMarkedProductionReady;
-      }),
-    [filteredProjects, designStationIds]
-  );
+  const designProjects = useMemo(() => {
+    const slice = filteredProjects.filter((p) => {
+      const isDesignOnly =
+        p.workstations.length === 0 ||
+        p.workstations.every(
+          (ws) => designStationIds.has(ws.id) || isFulfillmentStation(ws)
+        );
+      const notMarkedProductionReady = !p.productionRequired;
+      return isDesignOnly && notMarkedProductionReady;
+    });
+    return applyProjectTableFilters(slice, tableFilters, designStationIds);
+  }, [filteredProjects, designStationIds, tableFilters]);
 
   if (isLoadingProjects) {
     return <LoadingScreen message="Loading projects..." />;
@@ -286,36 +337,67 @@ const DesignProjects = () => {
         <Flex
           flexDirection={isMobile ? 'column' : 'row'}
           justifyContent="space-between"
+          alignItems={isMobile ? 'stretch' : 'flex-start'}
           gap={4}
         >
-          <Meta4ERPInputField
-            icon={searchIcon}
-            type="text"
-            placeholder="Search for project"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            width={isMobile ? '100%' : undefined}
-          />
-
-          <Meta4ERPButton
-            icon={plusIcon}
-            color="#D6EAF5"
-            onClick={openNewProject}
-            width={isMobile ? '100%' : undefined}
+          <Box
+            flex={isMobile ? undefined : 1}
+            maxW={isMobile ? undefined : '420px'}
+            w={isMobile ? '100%' : undefined}
           >
-            Create Project
-          </Meta4ERPButton>
+            <Meta4ERPInputField
+              icon={searchIcon}
+              type="text"
+              placeholder="Search for project"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              width="100%"
+            />
+          </Box>
+
+          <Flex
+            gap={3}
+            flexDirection={isMobile ? 'column' : 'row'}
+            width={isMobile ? '100%' : 'auto'}
+            alignItems={isMobile ? 'stretch' : 'center'}
+            flexWrap="wrap"
+          >
+            <Meta4ERPButton
+              icon={plusIcon}
+              color="#D6EAF5"
+              onClick={openNewProject}
+              width={isMobile ? '100%' : 'auto'}
+            >
+              Create Project
+            </Meta4ERPButton>
+            <ProjectTableFiltersBar
+              filters={tableFilters}
+              onChange={onTableFiltersChange}
+              isMobile={isMobile}
+              inline
+            />
+            <ExportProjectsMenu
+              projects={designProjects}
+              filenameSlug="design"
+              isMobile={isMobile}
+            />
+          </Flex>
         </Flex>
       </Box>
 
       <Box mt={{ base: 5, md: 7 }}>
-        <ProjectsTable data={designProjects} showReadyForProduction hideQuantityColumn />
+        <ProjectsTable
+          data={designProjects}
+          projectsTab="design"
+          showReadyForProduction
+          hideQuantityColumn
+        />
       </Box>
     </Box>
   );
 };
 
-const ProductionProjects = () => {
+const ProductionProjects = ({ tableFilters, onTableFiltersChange }: ProjectsTabFilterProps) => {
   const {
     openNewProject,
     projects,
@@ -389,18 +471,17 @@ const ProductionProjects = () => {
 
   // Projects that have at least one production workstation (full production workflow).
   // Fulfillment does not count as production; only real production workstations do.
-  const productionProjects = useMemo(
-    () =>
-      filteredProjects.filter(
-        (p) =>
-          p.workstations.length > 0 &&
-          p.workstations.some(
-            (ws) =>
-              !designStationIds.has(ws.id) && !isFulfillmentStation(ws)
-          )
-      ),
-    [filteredProjects, designStationIds]
-  );
+  const productionProjects = useMemo(() => {
+    const slice = filteredProjects.filter(
+      (p) =>
+        p.workstations.length > 0 &&
+        p.workstations.some(
+          (ws) =>
+            !designStationIds.has(ws.id) && !isFulfillmentStation(ws)
+        )
+    );
+    return applyProjectTableFilters(slice, tableFilters, designStationIds);
+  }, [filteredProjects, designStationIds, tableFilters]);
 
   if (isLoadingProjects) {
     return <LoadingScreen message="Loading projects..." />;
@@ -429,31 +510,58 @@ const ProductionProjects = () => {
         <Flex
           flexDirection={isMobile ? 'column' : 'row'}
           justifyContent="space-between"
+          alignItems={isMobile ? 'stretch' : 'flex-start'}
           gap={4}
         >
-          <Meta4ERPInputField
-            icon={searchIcon}
-            type="text"
-            placeholder="Search for project"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            width={isMobile ? '100%' : undefined}
-          />
-
-          <Meta4ERPButton
-            icon={plusIcon}
-            color="#D6EAF5"
-            onClick={openNewProject}
-            width={isMobile ? '100%' : undefined}
+          <Box
+            flex={isMobile ? undefined : 1}
+            maxW={isMobile ? undefined : '420px'}
+            w={isMobile ? '100%' : undefined}
           >
-            Create Project
-          </Meta4ERPButton>
+            <Meta4ERPInputField
+              icon={searchIcon}
+              type="text"
+              placeholder="Search for project"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              width="100%"
+            />
+          </Box>
+
+          <Flex
+            gap={3}
+            flexDirection={isMobile ? 'column' : 'row'}
+            width={isMobile ? '100%' : 'auto'}
+            alignItems={isMobile ? 'stretch' : 'center'}
+            flexWrap="wrap"
+          >
+            <Meta4ERPButton
+              icon={plusIcon}
+              color="#D6EAF5"
+              onClick={openNewProject}
+              width={isMobile ? '100%' : 'auto'}
+            >
+              Create Project
+            </Meta4ERPButton>
+            <ProjectTableFiltersBar
+              filters={tableFilters}
+              onChange={onTableFiltersChange}
+              isMobile={isMobile}
+              inline
+            />
+            <ExportProjectsMenu
+              projects={productionProjects}
+              filenameSlug="production"
+              isMobile={isMobile}
+            />
+          </Flex>
         </Flex>
       </Box>
 
       <Box mt={{ base: 5, md: 7 }}>
         <ProjectsTable
           data={productionProjects}
+          projectsTab="production"
           designStationIds={designStationIds}
           showOnlyProductionWorkstations
         />
@@ -463,7 +571,10 @@ const ProductionProjects = () => {
 };
 
 /** Production ready tab: design-only projects marked production ready; admin/team lead assigns production workstations here. */
-const ProductionReadyProjects = () => {
+const ProductionReadyProjects = ({
+  tableFilters,
+  onTableFiltersChange,
+}: ProjectsTabFilterProps) => {
   const {
     projects,
     fetchProjects,
@@ -514,18 +625,17 @@ const ProductionReadyProjects = () => {
 
   // Design-only projects that have been marked production ready (awaiting workstation assignment).
   // Exclude Fulfillment from "non-design" so design + Fulfillment only counts as design-only.
-  const productionReadyProjects = useMemo(
-    () =>
-      filteredProjects.filter((p) => {
-        const isDesignOnly =
-          p.workstations.length === 0 ||
-          p.workstations.every(
-            (ws) => designStationIds.has(ws.id) || isFulfillmentStation(ws)
-          );
-        return isDesignOnly && p.productionRequired === true;
-      }),
-    [filteredProjects, designStationIds]
-  );
+  const productionReadyProjects = useMemo(() => {
+    const slice = filteredProjects.filter((p) => {
+      const isDesignOnly =
+        p.workstations.length === 0 ||
+        p.workstations.every(
+          (ws) => designStationIds.has(ws.id) || isFulfillmentStation(ws)
+        );
+      return isDesignOnly && p.productionRequired === true;
+    });
+    return applyProjectTableFilters(slice, tableFilters, designStationIds);
+  }, [filteredProjects, designStationIds, tableFilters]);
 
   if (isLoadingProjects) {
     return <LoadingScreen message="Loading projects..." />;
@@ -551,19 +661,52 @@ const ProductionReadyProjects = () => {
       </Text>
 
       <Box pt={5}>
-        <Meta4ERPInputField
-          icon={searchIcon}
-          type="text"
-          placeholder="Search for project"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          width={isMobile ? '100%' : undefined}
-        />
+        <Flex
+          flexDirection={isMobile ? 'column' : 'row'}
+          justifyContent="space-between"
+          alignItems={isMobile ? 'stretch' : 'flex-start'}
+          gap={4}
+        >
+          <Box
+            flex={isMobile ? undefined : 1}
+            maxW={isMobile ? undefined : '420px'}
+            w={isMobile ? '100%' : undefined}
+          >
+            <Meta4ERPInputField
+              icon={searchIcon}
+              type="text"
+              placeholder="Search for project"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              width="100%"
+            />
+          </Box>
+          <Flex
+            gap={3}
+            flexDirection={isMobile ? 'column' : 'row'}
+            width={isMobile ? '100%' : 'auto'}
+            alignItems={isMobile ? 'stretch' : 'center'}
+            flexWrap="wrap"
+          >
+            <ProjectTableFiltersBar
+              filters={tableFilters}
+              onChange={onTableFiltersChange}
+              isMobile={isMobile}
+              inline
+            />
+            <ExportProjectsMenu
+              projects={productionReadyProjects}
+              filenameSlug="production-ready"
+              isMobile={isMobile}
+            />
+          </Flex>
+        </Flex>
       </Box>
 
       <Box mt={{ base: 5, md: 7 }}>
         <ProjectsTable
           data={productionReadyProjects}
+          projectsTab="production_ready"
           designStationIds={designStationIds}
           showAddProductionWorkstationsOnly
           hideQuantityColumn
@@ -575,6 +718,7 @@ const ProductionReadyProjects = () => {
 
 export const ProjectScreen = () => {
   const [activeTab, setActiveTab] = useState<TabKey>('All');
+  const [tableFilters, setTableFilters] = useState(defaultProjectTableFilters);
 
   return (
     <Box>
@@ -603,10 +747,30 @@ export const ProjectScreen = () => {
         })}
       </Flex>
 
-      {activeTab === 'All' && <AllProjects />}
-      {activeTab === 'Design' && <DesignProjects />}
-      {activeTab === 'Production ready' && <ProductionReadyProjects />}
-      {activeTab === 'Production' && <ProductionProjects />}
+      {activeTab === 'All' && (
+        <AllProjects
+          tableFilters={tableFilters}
+          onTableFiltersChange={setTableFilters}
+        />
+      )}
+      {activeTab === 'Design' && (
+        <DesignProjects
+          tableFilters={tableFilters}
+          onTableFiltersChange={setTableFilters}
+        />
+      )}
+      {activeTab === 'Production ready' && (
+        <ProductionReadyProjects
+          tableFilters={tableFilters}
+          onTableFiltersChange={setTableFilters}
+        />
+      )}
+      {activeTab === 'Production' && (
+        <ProductionProjects
+          tableFilters={tableFilters}
+          onTableFiltersChange={setTableFilters}
+        />
+      )}
     </Box>
   );
 };

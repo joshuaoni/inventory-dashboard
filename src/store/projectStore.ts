@@ -1,6 +1,5 @@
 import { create } from 'zustand';
 import {
-  fetchAllProjects,
   createProject,
   updateProject,
   deleteProject,
@@ -9,7 +8,13 @@ import {
   type UpdateProjectRequest,
   type ProjectComponentOption,
 } from '../api/projects';
+import { queryClient } from '../queryClient';
+import { projectKeys, projectsListQueryOptions } from '../queries/projects';
 import { formatDateOnly, formatDateTimeShort } from '../utils/dateFormat';
+import {
+  mapApiProjectStatusToDisplay,
+  type ProjectDisplayStatus,
+} from '../utils/projectStatus';
 
 export interface Workstation {
   id: string;
@@ -43,7 +48,7 @@ export interface Project {
   components?: string[];
   dateStarted: string;
   workstations: Workstation[];
-  status: 'Active' | 'In Progress' | 'Completed' | 'On Hold' | 'Delivered' | 'Archived';
+  status: ProjectDisplayStatus;
   /** Project deadline / end date (display). */
   deadline?: string;
   /** ISO deadline for comparison (e.g. past-due styling). */
@@ -84,15 +89,20 @@ export const mapApiProjectToProject = (apiProject: ProjectApiResponse): Project 
               ? (station as any).quantity
               : 0;
           const assignedToRaw = (station as any).assignedTo;
-          const assignedTo: string[] = Array.isArray(assignedToRaw)
-            ? assignedToRaw.map((u: any) => {
-                if (typeof u === 'string') return u;
-                const first = u?.firstName ?? '';
-                const last = u?.lastName ?? '';
-                const name = `${first} ${last}`.trim();
-                return name || (u?.email ?? '');
-              }).filter(Boolean)
-            : [];
+          const assignedToItems = Array.isArray(assignedToRaw)
+            ? assignedToRaw
+            : assignedToRaw != null
+              ? [assignedToRaw]
+              : [];
+          const assignedTo: string[] = assignedToItems
+            .map((u: any) => {
+              if (typeof u === 'string') return u;
+              const first = u?.firstName ?? '';
+              const last = u?.lastName ?? '';
+              const name = `${first} ${last}`.trim();
+              return name || (u?.email ?? '');
+            })
+            .filter(Boolean);
           const dueDate = (station as any).dueDate != null
             ? (typeof (station as any).dueDate === 'string'
                 ? (station as any).dueDate
@@ -144,23 +154,8 @@ export const mapApiProjectToProject = (apiProject: ProjectApiResponse): Project 
     return `PRJ-${initials || 'PRO'}${num}`;
   };
 
-  // Map backend status (ACTIVE, PENDING, PAUSED, COMPLETED, DELIVERED, ARCHIVED) to display status
-  const determineStatus = ():
-    | 'Active'
-    | 'In Progress'
-    | 'Completed'
-    | 'On Hold'
-    | 'Delivered'
-    | 'Archived' => {
-    const raw = (apiProject.status ?? '').toUpperCase();
-    if (raw === 'ACTIVE') return 'Active';
-    if (raw === 'COMPLETED') return 'Completed';
-    if (raw === 'PAUSED') return 'On Hold';
-    if (raw === 'PENDING') return 'In Progress';
-    if (raw === 'DELIVERED') return 'Delivered';
-    if (raw === 'ARCHIVED') return 'Archived';
-    return 'Active';
-  };
+  const determineStatus = (): ProjectDisplayStatus =>
+    mapApiProjectStatusToDisplay(apiProject.status);
 
   const dateStarted = apiProject.startDate ?? apiProject.createdAt ?? '';
   const createdByName =
@@ -484,26 +479,9 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
   fetchProjects: async (token?: string) => {
     set({ isLoadingProjects: true, projectsError: null });
     try {
-      const response = await fetchAllProjects(token);
-      // Handle different possible response structures
-      let projectsArray: ProjectApiResponse[] = [];
-
-      if (Array.isArray(response)) {
-        projectsArray = response;
-      } else if (response.projects && Array.isArray(response.projects)) {
-        projectsArray = response.projects;
-      } else if (response.data && Array.isArray(response.data)) {
-        projectsArray = response.data;
-      }
-
-      // Ensure newest-first ordering before mapping
-      projectsArray.sort((a, b) => {
-        const dateA = new Date(a.createdAt ?? 0).getTime();
-        const dateB = new Date(b.createdAt ?? 0).getTime();
-        return dateB - dateA;
-      });
-
-      const mappedProjects = projectsArray.map(mapApiProjectToProject);
+      const mappedProjects = await queryClient.fetchQuery(
+        projectsListQueryOptions(token)
+      );
 
       set({ projects: mappedProjects, isLoadingProjects: false });
     } catch (error) {
@@ -545,6 +523,10 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
       set((state) => ({
         projects: state.projects.filter((p) => !ids.includes(p.id)),
       }));
+      queryClient.setQueryData<Project[]>(projectKeys.all, (existing) => {
+        if (!existing) return existing;
+        return existing.filter((p) => !ids.includes(p.id));
+      });
       get().openSuccessPopup(
         'Deleted project(s)',
         ids.length === 1
@@ -563,6 +545,10 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
         set((state) => ({
           projects: state.projects.map((p) => (p.id === id ? updated : p)),
         }));
+        queryClient.setQueryData<Project[]>(projectKeys.all, (existing) => {
+          if (!existing) return existing;
+          return existing.map((p) => (p.id === id ? updated : p));
+        });
       }
     } catch (error) {
       console.error('Error updating project:', error);

@@ -13,14 +13,14 @@ const START_POINT_OPTIONS = [
   { label: 'Production', value: 'production' },
 ];
 
-const PROJECT_TAG_OPTIONS = [
+export const PROJECT_TAG_OPTIONS = [
   { label: 'None', value: '' },
   { label: 'Prototype', value: 'PROTOTYPE' },
   { label: 'Mass production', value: 'MASS_PRODUCTION' },
 ];
 
 /** Backend enum: exactly these values. */
-const COMPONENT_OPTIONS = [
+export const COMPONENT_OPTIONS = [
   { label: 'UV Print/Sticker', value: 'UV Print/Sticker' },
   { label: 'Nameplate', value: 'Nameplate' },
   { label: 'Box', value: 'Box' },
@@ -147,17 +147,16 @@ export const ProjectDetailsForm = ({
 
       <Flex mt={4} gap={4}>
         <Box flex={1}>
-          <Text color="#111723">Start Date</Text>
+          <Text color="#111723">Start Date (required)</Text>
           <Meta4ERPInputField
             type="date"
             value={startDate}
-            min={new Date().toISOString().slice(0, 10)}
             onChange={(e) => onStartDateChange(e.target.value)}
           />
         </Box>
 
         <Box flex={1}>
-          <Text color="#111723">Due Date</Text>
+          <Text color="#111723">End Date (required)</Text>
           <Meta4ERPInputField
             type="date"
             value={endDate}

@@ -8,15 +8,15 @@ import {
   Portal,
   Input,
 } from '@chakra-ui/react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   Meta4ERPTable,
   type TableColumn,
   type TableAction,
 } from '../ui/Meta4ERPTable';
-import type { Project } from '../../store/projectStore';
-import { useState, useRef, useEffect, useMemo } from 'react';
+import type { Project, Workstation } from '../../store/projectStore';
+import { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { Meta4ERPInputField } from '../ui/Meta4ERPInputField';
 import { Meta4ERPButton } from '../ui/Meta4ERPButton';
 import { useProjectStore } from '../../store';
@@ -30,13 +30,38 @@ import {
   addProductionStationsToProject,
   markProjectProductionReady,
   updateProject,
+  updateProjectQuantities,
+  type ProjectComponentOption,
 } from '../../api/projects';
+import { Meta4ERPSelect } from '../ui/Meta4ERPSelect';
+import {
+  COMPONENT_OPTIONS,
+  PROJECT_TAG_OPTIONS,
+} from '../NewProjectPopup/ProjectDetailsForm';
 import { useWorkstationStore } from '../../store/workstationStore';
+import { usePersonnelStore } from '../../store/personnelStore';
 import { formatDate } from '../../utils/dateFormat';
 import { SelectDate } from '../NewProjectPopup/SelectDate';
+import { assignStaffToStation } from '../../api/workstations';
+import expandIcon from '../../assets/icons/expand-icon.svg';
+import { routerLinkBlockStyle } from '../RouterLinkChakra';
+import { EditProjectQuantityModal } from '../ProjectOverview/EditProjectQuantityModal';
+import type {
+  EditProjectQuantitySection,
+  EditProjectQuantityValues,
+} from '../NewProjectPopup/EditProjectQuantityPopup';
+
+/** Parent projects screen tab — row actions are filtered by tab + project state. */
+export type ProjectsScreenTab =
+  | 'all'
+  | 'design'
+  | 'production_ready'
+  | 'production';
 
 interface ProjectsTableProps {
   data: Project[];
+  /** Current tab on the projects screen; controls which actions appear per row. */
+  projectsTab?: ProjectsScreenTab;
   /** When true, design projects show "Mark as production ready" in the action menu. */
   showReadyForProduction?: boolean;
   /** When true, show only "Move to production" (Production ready tab – already marked ready). */
@@ -70,76 +95,204 @@ const ThreeDotsIcon = () => (
 const STATUS_COLORS: Record<string, string> = {
   Active: '#1447E6',
   'In Progress': '#F59E0B',
+  'Production done': '#0F766E',
   Completed: '#111723',
   'On Hold': '#EF4444',
   Delivered: '#059669',
   Archived: '#6B7280',
 };
 
+function isFulfillmentWorkstation(ws: { name?: string }): boolean {
+  return ws.name?.trim().toLowerCase() === 'fulfillment';
+}
+
+/** Same shape as Project Overview → EditProjectQuantityModal. */
+function buildEditQuantitySectionsFromProject(
+  project: Project
+): EditProjectQuantitySection[] {
+  return (project.workstations ?? []).map((ws) => ({
+    id: ws.id,
+    name: ws.name,
+    incomingQuantity: ws.incomingQuantity ?? ws.quantity ?? 0,
+  }));
+}
+
+/** Matches Production tab: project has at least one non-design, non-fulfillment workstation. */
+function isProductionProjectForDisplay(
+  project: Project,
+  designStationIds: Set<string>
+): boolean {
+  if (designStationIds.size === 0) return false;
+  const list = project.workstations ?? [];
+  if (list.length === 0) return false;
+  return list.some(
+    (w) => !designStationIds.has(w.id) && !isFulfillmentWorkstation(w)
+  );
+}
+
+function getDisplayedWorkstations(
+  item: Project,
+  options: {
+    designStationIds?: Set<string>;
+    showOnlyProductionWorkstations?: boolean;
+  }
+): Project['workstations'] {
+  const { designStationIds, showOnlyProductionWorkstations } = options;
+  const rawList = item.workstations?.length ? item.workstations : [];
+  const filterToProduction = Boolean(
+    showOnlyProductionWorkstations && designStationIds
+  );
+  let list =
+    filterToProduction && designStationIds
+      ? rawList.filter((ws) => !designStationIds.has(ws.id))
+      : rawList;
+  // Workstations column: only stations with quantity > 0 (same value shown in chip parens).
+  list = list.filter((ws) => (ws.quantity ?? 0) > 0);
+  return list;
+}
+
+/** At most 2 stations with quantity in the cell (expand shows full list). All tabs including design. */
+function getWorkstationsPreview(list: Workstation[]): Workstation[] {
+  if (list.length > 2) return list.slice(0, 2);
+  return list;
+}
+
+/** Preview shows at most 2 chips, stacked in one column. */
+function splitPreviewIntoColumns(visible: Workstation[]): Workstation[][] {
+  if (visible.length === 0) return [];
+  return [visible];
+}
+
+function WorkstationChipsStackedColumns({
+  workstations,
+  hideQuantityColumn,
+  density,
+}: {
+  workstations: Workstation[];
+  hideQuantityColumn: boolean;
+  density: 'table' | 'mobile';
+}) {
+  const gapY = density === 'table' ? 1.5 : 1;
+  const gapX = density === 'table' ? 2 : 1.5;
+  const cols = splitPreviewIntoColumns(workstations);
+  const px = density === 'table' ? 2 : 1.5;
+  const py = density === 'table' ? 1 : 0.5;
+  const fontSize = density === 'table' ? 'sm' : 'xs';
+  const borderRadius = density === 'table' ? '6px' : '6px';
+
+  const chip = (ws: Workstation) => (
+    <Box
+      key={ws.id}
+      as="span"
+      display="inline-block"
+      w="fit-content"
+      maxW="100%"
+      px={px}
+      py={py}
+      bg="#E9EEF9"
+      color="#101828"
+      fontSize={fontSize}
+      fontWeight={500}
+      textAlign="center"
+      lineHeight="1.25"
+      borderRadius={borderRadius}
+      whiteSpace="normal"
+      wordBreak="break-word"
+      overflow="visible"
+      textOverflow="clip"
+    >
+      {ws.name}
+      {hideQuantityColumn ? '' : ` (${ws.quantity ?? 0})`}
+    </Box>
+  );
+
+  return (
+    <Flex
+      align="center"
+      gap={gapX}
+      w="fit-content"
+      maxW="100%"
+      minW={0}
+      flexWrap="wrap"
+      overflow="visible"
+    >
+      {cols.map((col, idx) => (
+        <Flex key={idx} direction="column" gap={gapY} alignItems="flex-start">
+          {col.map(chip)}
+        </Flex>
+      ))}
+    </Flex>
+  );
+}
+
 const getColumns = (
-  navigate: (path: string) => void,
   options: {
     designStationIds?: Set<string>;
     showOnlyProductionWorkstations?: boolean;
     hideQuantityColumn?: boolean;
+    onOpenAllWorkstations?: (project: Project) => void;
   } = {}
 ): TableColumn<Project>[] => {
   const {
     designStationIds,
     showOnlyProductionWorkstations,
-    hideQuantityColumn,
+    hideQuantityColumn = false,
+    onOpenAllWorkstations,
   } = options;
-  const filterToProduction = Boolean(
-    showOnlyProductionWorkstations && designStationIds
-  );
 
   const columns: TableColumn<Project>[] = [
     {
       key: 'name',
       label: 'Project',
       render: (item) => (
-        <Box onClick={() => navigate(`/projects/${item.id}`)} cursor="pointer">
-          <Flex alignItems="center" gap={2} flexWrap="wrap">
-            <Text
-              color="#111723"
-              fontWeight={500}
-              _hover={{ textDecoration: 'underline' }}
-            >
-              {item.name}
+        <Link
+          to={`/projects/${item.id}`}
+          style={routerLinkBlockStyle}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <Box cursor="pointer">
+            <Flex alignItems="center" gap={2} flexWrap="wrap">
+              <Text
+                color="#111723"
+                fontWeight={500}
+                _hover={{ textDecoration: 'underline' }}
+              >
+                {item.name}
+              </Text>
+              {item.projectTag === 'PROTOTYPE' && (
+                <Box
+                  as="span"
+                  px={2}
+                  py={0.5}
+                  borderRadius="6px"
+                  bg="#E0F2F1"
+                  color="#0D9488"
+                  fontSize="xs"
+                  fontWeight={600}
+                >
+                  PT
+                </Box>
+              )}
+              {item.projectTag === 'MASS_PRODUCTION' && (
+                <Box
+                  as="span"
+                  px={2}
+                  py={0.5}
+                  borderRadius="6px"
+                  bg="#DBEAFE"
+                  color="#1D4ED8"
+                  fontSize="xs"
+                  fontWeight={600}
+                >
+                  MP
+                </Box>
+              )}
+            </Flex>
+            <Text fontSize="xs" color="#4A5565" mt={0.5}>
+              {item.idTag}
             </Text>
-            {item.projectTag === 'PROTOTYPE' && (
-              <Box
-                as="span"
-                px={2}
-                py={0.5}
-                borderRadius="6px"
-                bg="#E0F2F1"
-                color="#0D9488"
-                fontSize="xs"
-                fontWeight={600}
-              >
-                PT
-              </Box>
-            )}
-            {item.projectTag === 'MASS_PRODUCTION' && (
-              <Box
-                as="span"
-                px={2}
-                py={0.5}
-                borderRadius="6px"
-                bg="#DBEAFE"
-                color="#1D4ED8"
-                fontSize="xs"
-                fontWeight={600}
-              >
-                MP
-              </Box>
-            )}
-          </Flex>
-          <Text fontSize="xs" color="#4A5565" mt={0.5}>
-            {item.idTag}
-          </Text>
-        </Box>
+          </Box>
+        </Link>
       ),
     },
     ...(hideQuantityColumn
@@ -176,42 +329,76 @@ const getColumns = (
     {
       key: 'workstations',
       label: 'Workstations',
+      maxWidth: '320px',
+      width: '20%',
+      cellProps: {
+        overflow: 'visible',
+        whiteSpace: 'normal',
+        verticalAlign: 'middle',
+      },
       render: (item) => {
-        const rawList = item.workstations?.length ? item.workstations : [];
-        let list =
-          filterToProduction && designStationIds
-            ? rawList.filter((ws) => !designStationIds.has(ws.id))
-            : rawList;
-        // On Production tab, only show workstations that have quantity in their pipeline
-        if (filterToProduction) {
-          list = list.filter((ws) => (ws.quantity ?? 0) > 0);
-        }
-        if (list.length === 0) return null;
+        const allWs = item.workstations ?? [];
+        if (allWs.length === 0) return null;
+        const list = getDisplayedWorkstations(item, {
+          designStationIds,
+          showOnlyProductionWorkstations,
+        });
+        const visible = getWorkstationsPreview(list);
         return (
-          <Box
-            display="grid"
-            gridTemplateColumns={list.length > 2 ? '1fr 1fr' : '1fr'}
-            gap={3}
-            maxW="fit-content"
+          <Flex
+            align="center"
+            justify="space-between"
+            gap={1.5}
+            w="100%"
+            minW={0}
+            maxW="100%"
+            flexWrap="wrap"
+            overflow="visible"
           >
-            {list.map((ws) => (
-              <Box
-                key={ws.id}
-                as="span"
-                px={3}
-                py={1.5}
-                bg="#E9EEF9"
-                color="#101828"
-                fontSize="sm"
-                fontWeight={500}
-                textAlign="center"
-                borderRadius="8px"
+            {list.length > 0 ? (
+              <WorkstationChipsStackedColumns
+                workstations={visible}
+                hideQuantityColumn={hideQuantityColumn}
+                density="table"
+              />
+            ) : (
+              <Box flex="1" minW={0} />
+            )}
+            {onOpenAllWorkstations ? (
+              <button
+                type="button"
+                aria-label="View all workstations"
+                title="View all workstations"
+                style={{
+                  flexShrink: 0,
+                  padding: 4,
+                  lineHeight: 0,
+                  borderRadius: 6,
+                  background: 'transparent',
+                  border: 'none',
+                  cursor: 'pointer',
+                }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.background = '#F1F5F9';
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.background = 'transparent';
+                }}
+                onClick={(e: React.MouseEvent) => {
+                  e.stopPropagation();
+                  onOpenAllWorkstations(item);
+                }}
               >
-                {ws.name}
-                {hideQuantityColumn ? '' : ` (${ws.quantity ?? 0})`}
-              </Box>
-            ))}
-          </Box>
+                <img
+                  src={expandIcon}
+                  alt=""
+                  width={18}
+                  height={18}
+                  style={{ display: 'block' }}
+                />
+              </button>
+            ) : null}
+          </Flex>
         );
       },
     },
@@ -264,34 +451,84 @@ const getColumns = (
   return columns;
 };
 
-// Action menu for project rows – Pause / Resume / Archive / Mark as production ready / Move to production
-const ProjectsActionMenu = ({
+function isDesignOnlyRow(
+  project: Project,
+  designStationIds: Set<string>
+): boolean {
+  if (designStationIds.size === 0) {
+    return (project.workstations ?? []).length === 0;
+  }
+  const list = project.workstations ?? [];
+  if (list.length === 0) return true;
+  return list.every(
+    (w) => designStationIds.has(w.id) || isFulfillmentWorkstation(w)
+  );
+}
+
+function ActionMenuRow({
+  label,
+  color = '#111723',
+  hoverBg = '#F3F4F6',
+  onPick,
+}: {
+  label: string;
+  color?: string;
+  hoverBg?: string;
+  onPick: () => void;
+}) {
+  return (
+    <Box
+      px={3}
+      py={2}
+      cursor="pointer"
+      _hover={{ bg: hoverBg }}
+      onClick={(e: React.MouseEvent) => {
+        e.stopPropagation();
+        onPick();
+      }}
+    >
+      <Text fontSize="13px" color={color}>
+        {label}
+      </Text>
+    </Box>
+  );
+}
+
+/** Row ⋮ menu: contextual actions by tab + project state (pause/archive kept below workflow items). */
+const ProjectRowActionsMenu = ({
   project,
+  projectsTab,
+  designStationIds,
+  isAdmin,
+  isAdminOrManager,
+  isTeamLead,
   canPause,
-  canResume,
-  isDirectPause,
-  isDesignProject,
-  canDeliverOrArchive,
+  onEditDetails,
+  onEditQuantities,
+  onDelete,
+  onMarkProductionReady,
+  onMoveToProduction,
+  onMarkDelivered,
   onPause,
   onResume,
-  // onDeliver: _onDeliver,
   onArchive,
-  onReadyForProduction,
-  onAddProductionWorkstations,
 }: {
   project: Project;
+  projectsTab: ProjectsScreenTab;
+  designStationIds: Set<string>;
+  isAdmin: boolean;
+  isAdminOrManager: boolean;
+  isTeamLead: boolean;
   canPause: boolean;
-  canResume: boolean;
-  isDirectPause: boolean;
-  isDesignProject?: boolean;
-  canDeliverOrArchive: boolean;
-  onPause: (project: Project) => void;
-  onResume: (project: Project) => void;
-  onDeliver?: (project: Project) => void;
-  onArchive?: (project: Project) => void;
-  onReadyForProduction?: (project: Project) => void;
-  /** Opens modal to move project to production (quantity + station selection). */
-  onAddProductionWorkstations?: (project: Project) => void;
+  onEditDetails: (p: Project) => void;
+  onEditQuantities: (p: Project) => void;
+  onDelete: (p: Project) => void;
+  onMarkProductionReady: (p: Project) => void;
+  onMoveToProduction: (p: Project) => void;
+  onMarkDelivered: (p: Project) => void;
+  onPause: (p: Project) => void;
+  onResume: (p: Project) => void;
+  onArchive: (p: Project) => void;
 }) => {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
@@ -318,42 +555,89 @@ const ProjectsActionMenu = ({
     e.stopPropagation();
     if (!open && triggerRef.current) {
       const rect = triggerRef.current.getBoundingClientRect();
-      setPos({ top: rect.bottom + 4, left: rect.left - 80 });
+      const menuWidth = 220;
+      const left = Math.min(rect.left - 40, window.innerWidth - menuWidth - 8);
+      setPos({ top: rect.bottom + 4, left: Math.max(8, left) });
     }
     setOpen((v) => !v);
   };
+
+  const designOnly = isDesignOnlyRow(project, designStationIds);
+  const hasProduction = isProductionProjectForDisplay(project, designStationIds);
+  const terminal =
+    project.status === 'Delivered' || project.status === 'Archived';
+
+  const showEditDetails = isAdmin;
+
+  const showEditQuantities =
+    (isAdminOrManager || isTeamLead) &&
+    !terminal &&
+    (projectsTab === 'all' ||
+      projectsTab === 'design' ||
+      projectsTab === 'production_ready' ||
+      projectsTab === 'production');
+
+  const showDelete = isAdmin && project.status !== 'Archived';
+
+  const showMarkProductionReady =
+    designStationIds.size > 0 &&
+    designOnly &&
+    !project.productionRequired &&
+    (projectsTab === 'all' || projectsTab === 'design') &&
+    !terminal &&
+    project.status !== 'Production done';
+
+  const showMoveToProduction =
+    designStationIds.size > 0 &&
+    designOnly &&
+    project.productionRequired === true &&
+    (projectsTab === 'all' || projectsTab === 'production_ready');
+
+  const showMarkDelivered =
+    isAdminOrManager &&
+    project.status === 'Completed' &&
+    hasProduction &&
+    (projectsTab === 'all' || projectsTab === 'production');
 
   const hasStations = (project.workstations?.length ?? 0) > 0;
   const showPause =
     canPause &&
     hasStations &&
     project.status !== 'On Hold' &&
+    project.status !== 'Production done' &&
     project.status !== 'Completed' &&
     project.status !== 'Delivered' &&
     project.status !== 'Archived';
-  const showResume = canResume && project.status === 'On Hold';
-  const showDeliver = false; // feature removed for now
-  const showArchive =
-    canDeliverOrArchive && project.status === 'Delivered' && onArchive;
-  const showReadyForProduction = Boolean(
-    isDesignProject && onReadyForProduction
-  );
-  const showAddProductionWorkstations = Boolean(
-    isDesignProject && onAddProductionWorkstations
-  );
-  if (
-    !showPause &&
-    !showResume &&
-    !showDeliver &&
-    !showArchive &&
-    !showReadyForProduction &&
-    !showAddProductionWorkstations
-  )
-    return null;
+  const showResume = isAdminOrManager && project.status === 'On Hold';
+  const showArchive = isAdminOrManager && project.status === 'Delivered';
+
+  const hasPrimary =
+    showEditDetails ||
+    showEditQuantities ||
+    showMarkProductionReady ||
+    showMoveToProduction ||
+    showMarkDelivered;
+  const hasLifecycle = showPause || showResume || showArchive;
+
+  const hasAny = hasPrimary || hasLifecycle || showDelete;
+
+  if (!hasAny) {
+    return (
+      <Text fontSize="12px" color="#94A3B8" onClick={(e) => e.stopPropagation()}>
+        —
+      </Text>
+    );
+  }
+
+  const close = () => setOpen(false);
 
   return (
     <>
-      <Box ref={triggerRef} onClick={toggle}>
+      <Box
+        ref={triggerRef}
+        onClick={toggle}
+        onPointerDown={(e) => e.stopPropagation()}
+      >
         <ThreeDotsIcon />
       </Box>
       {open && pos && (
@@ -368,93 +652,112 @@ const ProjectsActionMenu = ({
             borderRadius="8px"
             boxShadow="0 4px 12px rgba(0,0,0,0.1)"
             zIndex={9999}
-            minW="140px"
+            minW="200px"
             py={1}
+            onClick={(e) => e.stopPropagation()}
           >
+            {showEditDetails && (
+              <ActionMenuRow
+                label="Edit project details"
+                onPick={() => {
+                  close();
+                  onEditDetails(project);
+                }}
+              />
+            )}
+            {showEditQuantities && (
+              <ActionMenuRow
+                label="Edit project quantities"
+                onPick={() => {
+                  close();
+                  onEditQuantities(project);
+                }}
+              />
+            )}
+            {showMarkProductionReady && (
+              <ActionMenuRow
+                label="Mark as production-ready"
+                color="#1447E6"
+                hoverBg="#E3F2FD"
+                onPick={() => {
+                  close();
+                  onMarkProductionReady(project);
+                }}
+              />
+            )}
+            {showMoveToProduction && (
+              <ActionMenuRow
+                label="Move to production"
+                color="#2E7D32"
+                hoverBg="#E8F5E9"
+                onPick={() => {
+                  close();
+                  onMoveToProduction(project);
+                }}
+              />
+            )}
+            {showMarkDelivered && (
+              <ActionMenuRow
+                label="Mark as delivered"
+                color="#059669"
+                hoverBg="#D1FAE5"
+                onPick={() => {
+                  close();
+                  onMarkDelivered(project);
+                }}
+              />
+            )}
+            {hasLifecycle && hasPrimary && (
+              <Box borderTop="1px solid #E5E7EB" my={1} />
+            )}
             {showPause && (
-              <Box
-                px={3}
-                py={2}
-                cursor="pointer"
-                _hover={{ bg: '#FEF3C7' }}
-                onClick={(e: React.MouseEvent) => {
-                  e.stopPropagation();
-                  setOpen(false);
+              <ActionMenuRow
+                label={isAdminOrManager ? 'Pause project' : 'Request pause'}
+                color="#92400E"
+                hoverBg="#FEF3C7"
+                onPick={() => {
+                  close();
                   onPause(project);
                 }}
-              >
-                <Text fontSize="13px" color="#92400E">
-                  {isDirectPause ? 'Pause project' : 'Request pause'}
-                </Text>
-              </Box>
+              />
             )}
             {showResume && (
-              <Box
-                px={3}
-                py={2}
-                cursor="pointer"
-                _hover={{ bg: '#E8F5E9' }}
-                onClick={(e: React.MouseEvent) => {
-                  e.stopPropagation();
-                  setOpen(false);
+              <ActionMenuRow
+                label="Resume project"
+                color="#2E7D32"
+                hoverBg="#E8F5E9"
+                onPick={() => {
+                  close();
                   onResume(project);
                 }}
-              >
-                <Text fontSize="13px" color="#2E7D32">
-                  Resume project
-                </Text>
-              </Box>
-            )}
-            {showReadyForProduction && (
-              <Box
-                px={3}
-                py={2}
-                cursor="pointer"
-                _hover={{ bg: '#E3F2FD' }}
-                onClick={(e: React.MouseEvent) => {
-                  e.stopPropagation();
-                  setOpen(false);
-                  onReadyForProduction?.(project);
-                }}
-              >
-                <Text fontSize="13px" color="#1447E6">
-                  Mark as production ready
-                </Text>
-              </Box>
-            )}
-            {showAddProductionWorkstations && (
-              <Box
-                px={3}
-                py={2}
-                cursor="pointer"
-                _hover={{ bg: '#E8F5E9' }}
-                onClick={(e: React.MouseEvent) => {
-                  e.stopPropagation();
-                  setOpen(false);
-                  onAddProductionWorkstations?.(project);
-                }}
-              >
-                <Text fontSize="13px" color="#2E7D32">
-                  Move to production
-                </Text>
-              </Box>
+              />
             )}
             {showArchive && (
-              <Box
-                px={3}
-                py={2}
-                cursor="pointer"
-                _hover={{ bg: '#F3F4F6' }}
-                onClick={(e: React.MouseEvent) => {
-                  e.stopPropagation();
-                  setOpen(false);
-                  onArchive?.(project);
+              <ActionMenuRow
+                label="Archive"
+                color="#6B7280"
+                hoverBg="#F3F4F6"
+                onPick={() => {
+                  close();
+                  onArchive(project);
                 }}
-              >
-                <Text fontSize="13px" color="#6B7280">
-                  Archive
-                </Text>
-              </Box>
+              />
+            )}
+            {showDelete && (
+              <>
+                {(hasPrimary || hasLifecycle) && (
+                  <Box borderTop="1px solid #E5E7EB" my={1} />
+                )}
+                <ActionMenuRow
+                  label="Delete project"
+                  color="#B91C1C"
+                  hoverBg="#FEE2E2"
+                  onPick={() => {
+                    close();
+                    onDelete(project);
+                  }}
+                />
+              </>
             )}
           </Box>
         </Portal>
@@ -464,7 +767,7 @@ const ProjectsActionMenu = ({
 };
 
 // Modal: select production workstations then assign timeline (backend: PATCH add-production-stations)
-const ReadyForProductionModal = ({
+export const ReadyForProductionModal = ({
   project,
   designStationIds,
   onClose,
@@ -485,10 +788,13 @@ const ReadyForProductionModal = ({
   const [workstationDates, setWorkstationDates] = useState<
     Record<string, { startDate: string; endDate: string }>
   >({});
+  const [assignedStaff, setAssignedStaff] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const token = useAuthStore((s) => s.token);
+  const queryClient = useQueryClient();
   const { workstations, fetchWorkstations } = useWorkstationStore();
+  const { fetchPersonnels } = usePersonnelStore();
   const { fetchProjects, openSuccessPopup } = useProjectStore();
 
   const productionWorkstations = useMemo(
@@ -513,15 +819,19 @@ const ReadyForProductionModal = ({
       if (!d?.startDate && !d?.endDate) return true;
       if (!d.startDate || !d.endDate) return true;
       if (d.endDate < d.startDate) return false;
-      if (projectStartDate && d.startDate < projectStartDate) return false;
-      if (projectEndDate && d.endDate > projectEndDate) return false;
       return true;
     });
-  }, [selectedWorkstations, workstationDates, projectStartDate, projectEndDate]);
+  }, [selectedWorkstations, workstationDates]);
 
   useEffect(() => {
     if (token && workstations.length === 0) fetchWorkstations(token);
   }, [token, workstations.length, fetchWorkstations]);
+
+  useEffect(() => {
+    if (step === 1 && token) {
+      void fetchPersonnels(token);
+    }
+  }, [step, token, fetchPersonnels]);
 
   const handleNext = () => {
     const selectedIds = selectedWorkstations.map((ws) => ws.id);
@@ -551,11 +861,13 @@ const ReadyForProductionModal = ({
       await updateProject(project.id, { quantity: qty }, token ?? undefined);
       const stationEntries = selectedWorkstations.map((ws, index) => {
         const d = workstationDates[ws.id];
+        const userId = (assignedStaff[ws.id] ?? '').trim();
         return {
           station: ws.id,
           index,
           ...(d?.startDate ? { startDate: d.startDate } : {}),
           ...(d?.endDate ? { dueDate: d.endDate } : {}),
+          ...(userId ? { assignedTo: [userId] } : {}),
         };
       });
       await addProductionStationsToProject(
@@ -563,6 +875,26 @@ const ReadyForProductionModal = ({
         stationEntries,
         token ?? undefined
       );
+      queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
+      if (token && stationEntries.length > 0) {
+        const assignPromises: Promise<unknown>[] = [];
+        for (const entry of stationEntries) {
+          const userIds = Array.isArray(entry.assignedTo)
+            ? entry.assignedTo
+            : entry.assignedTo
+              ? [entry.assignedTo]
+              : [];
+          for (const userId of userIds) {
+            if (userId) {
+              assignPromises.push(
+                assignStaffToStation(entry.station, userId, token).catch(() => {})
+              );
+            }
+          }
+        }
+        await Promise.all(assignPromises);
+        await fetchPersonnels(token);
+      }
       await fetchProjects(token ?? undefined);
       openSuccessPopup('Project is now ready for production.');
       onSuccess();
@@ -597,7 +929,7 @@ const ReadyForProductionModal = ({
           bg="white"
           borderRadius="12px"
           p={6}
-          maxW={{ base: 'calc(100vw - 32px)', sm: '440px' }}
+          maxW={{ base: 'calc(100vw - 32px)', sm: '520px' }}
           w="100%"
           maxH="90vh"
           overflowY="auto"
@@ -612,7 +944,7 @@ const ReadyForProductionModal = ({
           {step === 0 && (
             <>
               <Text fontSize="13px" color="#4A5565" mb={4}>
-                Move <strong>{project.name}</strong> to production. Enter quantity, then select workstations.
+                Move <strong>{project.name}</strong> to production. Next step: timeline and optional staff per workstation (same as create project).
               </Text>
               <Box mb={4}>
                 <Text fontSize="13px" fontWeight={500} color="#111723" mb={2}>
@@ -664,13 +996,13 @@ const ReadyForProductionModal = ({
           {step === 1 && (
             <SelectDate
               selectedWorkstations={selectedWorkstations}
-              assignedStaff={{}}
-              onAssignedStaffChange={() => {}}
+              assignedStaff={assignedStaff}
+              onAssignedStaffChange={setAssignedStaff}
               workstationDates={workstationDates}
               onWorkstationDatesChange={setWorkstationDates}
               projectStartDate={projectStartDate}
               projectEndDate={projectEndDate}
-              timelineOnly
+              staffOptional
             />
           )}
 
@@ -791,6 +1123,103 @@ const DeleteProjectConfirmModal = ({
               disabled={isDeleting}
             >
               {isDeleting ? 'Deleting…' : `Delete ${count === 1 ? 'project' : 'projects'}`}
+            </Button>
+          </Flex>
+        </Box>
+      </Box>
+    </Portal>
+  );
+};
+
+const AllWorkstationsModal = ({
+  project,
+  onClose,
+  hideQuantityColumn,
+}: {
+  project: Project;
+  onClose: () => void;
+  hideQuantityColumn: boolean;
+}) => {
+  const list = project.workstations ?? [];
+  return (
+    <Portal>
+      <Box
+        position="fixed"
+        top={0}
+        left={0}
+        right={0}
+        bottom={0}
+        bg="rgba(0,0,0,0.35)"
+        zIndex={10000}
+        display="flex"
+        alignItems="center"
+        justifyContent="center"
+        p={4}
+        overflowY="auto"
+        onClick={onClose}
+      >
+        <Box
+          bg="white"
+          borderRadius="12px"
+          p={6}
+          maxW={{ base: 'calc(100vw - 32px)', sm: '480px' }}
+          w="100%"
+          maxH="min(70vh, 560px)"
+          display="flex"
+          flexDirection="column"
+          boxShadow="0 8px 30px rgba(0,0,0,0.15)"
+          onClick={(e: React.MouseEvent) => e.stopPropagation()}
+          my="auto"
+        >
+          <Text fontSize="16px" fontWeight={600} color="#111723" mb={1}>
+            All workstations
+          </Text>
+          <Text fontSize="13px" color="#4A5565" mb={4}>
+            {project.name}
+            {project.idTag ? ` · ${project.idTag}` : ''}
+          </Text>
+          <Box flex="1" minH={0} overflowY="auto" pr={1}>
+            <Flex direction="column" gap={2}>
+              {list.map((ws) => (
+                <Box
+                  key={ws.id}
+                  px={3}
+                  py={2.5}
+                  bg="#F8FAFC"
+                  borderRadius="8px"
+                  border="1px solid #E2E8F0"
+                >
+                  <Text fontSize="sm" fontWeight={600} color="#101828">
+                    {ws.name}
+                  </Text>
+                  {!hideQuantityColumn ? (
+                    <Text fontSize="xs" color="#4A5565" mt={1}>
+                      Quantity: {ws.quantity ?? 0}
+                      {ws.inProgressQuantity != null && ws.inProgressQuantity > 0
+                        ? ` · In progress: ${ws.inProgressQuantity}`
+                        : ''}
+                      {ws.incomingQuantity != null && ws.incomingQuantity > 0
+                        ? ` · Incoming: ${ws.incomingQuantity}`
+                        : ''}
+                    </Text>
+                  ) : null}
+                  {ws.teamLeadName ? (
+                    <Text fontSize="xs" color="#4A5565" mt={0.5}>
+                      Team lead: {ws.teamLeadName}
+                    </Text>
+                  ) : null}
+                  {ws.assignedTo && ws.assignedTo.length > 0 ? (
+                    <Text fontSize="xs" color="#4A5565" mt={0.5}>
+                      Assigned: {ws.assignedTo.join(', ')}
+                    </Text>
+                  ) : null}
+                </Box>
+              ))}
+            </Flex>
+          </Box>
+          <Flex gap={2} justifyContent="flex-end" mt={4} flexShrink={0}>
+            <Button variant="ghost" size="sm" onClick={onClose}>
+              Close
             </Button>
           </Flex>
         </Box>
@@ -920,6 +1349,7 @@ const PauseProjectModal = ({
 
 export const ProjectsTable = ({
   data,
+  projectsTab = 'all',
   showReadyForProduction = false,
   showAddProductionWorkstationsOnly = false,
   designStationIds: designStationIdsProp,
@@ -947,7 +1377,10 @@ export const ProjectsTable = ({
   const [editProjectType, setEditProjectType] = useState<'INTERNAL' | 'CLIENT'>('INTERNAL');
   const [editClientName, setEditClientName] = useState('');
   const [editClientDetails, setEditClientDetails] = useState('');
-  const [editStartDate, setEditStartDate] = useState('');
+  const [editProjectTag, setEditProjectTag] = useState('');
+  const [editComponents, setEditComponents] = useState<ProjectComponentOption[]>(
+    []
+  );
   const [editDeadline, setEditDeadline] = useState('');
   const [isResuming, setIsResuming] = useState(false);
   const [pauseTarget, setPauseTarget] = useState<Project | null>(null);
@@ -955,6 +1388,12 @@ export const ProjectsTable = ({
     useState<Project | null>(null);
   const [deleteConfirmIds, setDeleteConfirmIds] = useState<string[] | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [quantityEditProject, setQuantityEditProject] = useState<Project | null>(
+    null
+  );
+  const [isUpdatingQuantity, setIsUpdatingQuantity] = useState(false);
+  const [allWorkstationsProject, setAllWorkstationsProject] =
+    useState<Project | null>(null);
   const [isMobile] = useMediaQuery(['(max-width: 768px)']);
 
   const designStationIds = useMemo(() => {
@@ -994,7 +1433,7 @@ export const ProjectsTable = ({
       openSuccessPopup('Project resumed successfully.');
       queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
       queryClient.invalidateQueries({ queryKey: ['projects-all'] });
-      fetchProjects(token);
+      await fetchProjects(token);
       setSelectedIds([]);
     } catch (err) {
       openSuccessPopup(
@@ -1007,9 +1446,13 @@ export const ProjectsTable = ({
   };
 
   const handleDeliverProject = async (p: Project) => {
-    if (p.status !== 'Active' || !token) return;
+    if (p.status !== 'Completed' || !token) return;
     try {
-      await deliverProject(p.id, token);
+      await deliverProject(
+        p.id,
+        p.quantityDelivered ?? p.quantity ?? p.quantityOrdered ?? 0,
+        token
+      );
       openSuccessPopup('Project marked as delivered.');
       queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
       queryClient.invalidateQueries({ queryKey: ['projects-all'] });
@@ -1057,40 +1500,126 @@ export const ProjectsTable = ({
     }
   };
 
+  const handleEditQuantityUpdate = useCallback(
+    async (values: EditProjectQuantityValues[]) => {
+      const p = quantityEditProject;
+      if (!p || !token) return;
+      setIsUpdatingQuantity(true);
+      try {
+        const byId = Object.fromEntries(
+          values.map((v) => [v.sectionId, v.newQuantity.trim()])
+        );
+        const getQty = (sectionId: string, fallback: number) => {
+          const raw = byId[sectionId];
+          if (raw === undefined || raw === '') return fallback;
+          return Math.max(0, parseInt(raw, 10) || 0);
+        };
+
+        const wss = p.workstations ?? [];
+        const productionStationIds =
+          designStationIds.size > 0
+            ? wss
+                .filter(
+                  (ws) =>
+                    !designStationIds.has(ws.id) &&
+                    !isFulfillmentWorkstation(ws)
+                )
+                .map((ws) => ws.id)
+            : [];
+
+        if (productionStationIds.length > 0) {
+          const stationQuantities = productionStationIds.map((stationId) => {
+            const ws = wss.find((w) => w.id === stationId);
+            return {
+              stationId,
+              quantity: getQty(stationId, ws?.quantity ?? 0),
+            };
+          });
+          await updateProjectQuantities(
+            p.id,
+            {
+              totalQuantity: p.quantityOrdered ?? p.quantity ?? 0,
+              stationQuantities,
+            },
+            token
+          );
+        } else {
+          const primary = wss[0];
+          const q = primary
+            ? getQty(primary.id, p.quantityOrdered ?? p.quantity ?? 0)
+            : p.quantityOrdered ?? p.quantity ?? 0;
+          await updateProject(p.id, { quantity: q }, token);
+        }
+
+        openSuccessPopup('Quantities updated.');
+        queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
+        queryClient.invalidateQueries({ queryKey: ['projects-all'] });
+        await fetchProjects(token);
+        setQuantityEditProject(null);
+      } catch (err) {
+        openSuccessPopup(
+          'Error',
+          err instanceof Error ? err.message : 'Failed to update quantities'
+        );
+      } finally {
+        setIsUpdatingQuantity(false);
+      }
+    },
+    [
+      quantityEditProject,
+      token,
+      designStationIds,
+      openSuccessPopup,
+      queryClient,
+      fetchProjects,
+      updateProject,
+    ]
+  );
+
   const handleSelectionChange = (selectedIds: string[]) => {
     setSelectedIds(selectedIds);
   };
 
-  const tableActions: TableAction<Project>[] =
-    canPause || isAdminOrManager || showReadyForProduction || showAddProductionWorkstationsOnly
-      ? [
-          {
-            tooltip: 'Actions',
-            render: (item) => {
-              const isDesignProject =
-                (showReadyForProduction || showAddProductionWorkstationsOnly) &&
-                (item.workstations.length === 0 ||
-                  item.workstations.every((ws) => designStationIds.has(ws.id)));
-              return (
-                <ProjectsActionMenu
-                  project={item}
-                  canPause={canPause}
-                  canResume={isAdminOrManager}
-                  isDirectPause={isAdminOrManager}
-                  isDesignProject={isDesignProject}
-                  canDeliverOrArchive={isAdminOrManager}
-                  onPause={(p) => setPauseTarget(p)}
-                  onResume={handleResumeProject}
-                  onDeliver={handleDeliverProject}
-                  onArchive={handleArchiveProject}
-                  onReadyForProduction={showAddProductionWorkstationsOnly ? undefined : handleMarkProductionReady}
-                  onAddProductionWorkstations={showAddProductionWorkstationsOnly ? setReadyForProductionTarget : undefined}
-                />
-              );
-            },
-          },
-        ]
-      : [];
+  const renderActionsForProject = (p: Project) => (
+    <ProjectRowActionsMenu
+      project={p}
+      projectsTab={projectsTab}
+      designStationIds={designStationIds}
+      isAdmin={Boolean(isAdmin)}
+      isAdminOrManager={isAdminOrManager}
+      isTeamLead={isTeamLead}
+      canPause={canPause}
+      onEditDetails={(proj) => {
+        setSelectedIds([proj.id]);
+        setEditName(proj.name);
+        setEditDescription(proj.description ?? '');
+        setEditProjectType(proj.projectType ?? 'INTERNAL');
+        setEditClientName(proj.clientName ?? '');
+        setEditClientDetails(proj.clientDetails ?? '');
+        setEditProjectTag(proj.projectTag ?? '');
+        setEditComponents((proj.components ?? []) as ProjectComponentOption[]);
+        setEditDeadline(
+          proj.rawDeadline ? proj.rawDeadline.slice(0, 10) : ''
+        );
+        setIsEditing(true);
+      }}
+      onEditQuantities={(proj) => setQuantityEditProject(proj)}
+      onDelete={(proj) => setDeleteConfirmIds([proj.id])}
+      onMarkProductionReady={handleMarkProductionReady}
+      onMoveToProduction={(proj) => setReadyForProductionTarget(proj)}
+      onMarkDelivered={handleDeliverProject}
+      onPause={(proj) => setPauseTarget(proj)}
+      onResume={handleResumeProject}
+      onArchive={handleArchiveProject}
+    />
+  );
+
+  const tableActions: TableAction<Project>[] = [
+    {
+      tooltip: 'Actions',
+      render: (item) => renderActionsForProject(item),
+    },
+  ];
 
   const openEdit = () => {
     if (!selectedProject) return;
@@ -1099,10 +1628,9 @@ export const ProjectsTable = ({
     setEditProjectType(selectedProject.projectType ?? 'INTERNAL');
     setEditClientName(selectedProject.clientName ?? '');
     setEditClientDetails(selectedProject.clientDetails ?? '');
-    setEditStartDate(
-      selectedProject.rawStartDate
-        ? selectedProject.rawStartDate.slice(0, 10)
-        : ''
+    setEditProjectTag(selectedProject.projectTag ?? '');
+    setEditComponents(
+      (selectedProject.components ?? []) as ProjectComponentOption[]
     );
     setEditDeadline(
       selectedProject.rawDeadline
@@ -1123,14 +1651,17 @@ export const ProjectsTable = ({
       projectType: editProjectType,
       clientName: editClientName.trim() || undefined,
       clientDetails: editClientDetails.trim() || undefined,
-      startDate: editStartDate || undefined,
       deadline: editDeadline || undefined,
+      ...(editProjectTag === 'PROTOTYPE' || editProjectTag === 'MASS_PRODUCTION'
+        ? { projectTag: editProjectTag }
+        : {}),
+      components: editComponents,
     };
     await updateProject(selectedProject.id, payload, token ?? undefined);
     openSuccessPopup('Project updated successfully.');
     queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
     queryClient.invalidateQueries({ queryKey: ['projects-all'] });
-    fetchProjects(token ?? undefined);
+    await fetchProjects(token ?? undefined);
     setIsEditing(false);
     setSelectedIds([]);
   };
@@ -1174,7 +1705,7 @@ export const ProjectsTable = ({
                   py="8px"
                   onClick={openEdit}
                 >
-                  Edit project
+                  Edit project details
                 </Meta4ERPButton>
               )}
               {isAdmin && (
@@ -1196,19 +1727,28 @@ export const ProjectsTable = ({
       {isMobile ? (
         <Box display="flex" flexDirection="column" gap={3}>
           {data.map((item) => (
-            <Box
+            <Link
               key={item.id}
-              border="1px solid #E4E7EC"
-              borderRadius="xl"
-              p={4}
-              bg="white"
-              cursor="pointer"
-              onClick={() => navigate(`/projects/${item.id}`)}
-              _hover={{ borderColor: '#1447E6', boxShadow: 'sm' }}
-              transition="all 0.2s"
+              to={`/projects/${item.id}`}
+              style={routerLinkBlockStyle}
             >
+              <Box
+                border="1px solid #E4E7EC"
+                borderRadius="xl"
+                p={4}
+                bg="white"
+                cursor="pointer"
+                _hover={{ borderColor: '#1447E6', boxShadow: 'sm' }}
+                transition="all 0.2s"
+              >
               <Flex alignItems="flex-start" gap={3}>
-                <Box mt={1} onClick={(e) => e.stopPropagation()}>
+                <Box
+                  mt={1}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                  }}
+                >
                   <Checkbox.Root
                     checked={selectedIds.includes(item.id)}
                     onCheckedChange={(e) => {
@@ -1289,28 +1829,64 @@ export const ProjectsTable = ({
                       </Text>
                     ) : null}
                   </Text>
-                  <Flex flexWrap="wrap" gap={2} mb={2}>
-                    {(showOnlyProductionWorkstations && designStationIds
-                      ? (item.workstations ?? [])
-                          .filter((ws) => !designStationIds.has(ws.id))
-                          .filter((ws) => (ws.quantity ?? 0) > 0)
-                      : (item.workstations ?? [])
-                    ).map((ws) => (
-                      <Box
-                        key={ws.id}
-                        as="span"
-                        px={2}
-                        py={1}
-                        bg="#E9EEF9"
-                        color="#101828"
-                        fontSize="xs"
-                        fontWeight={500}
-                        borderRadius="6px"
+                  <Flex
+                    align="center"
+                    justify="space-between"
+                    gap={1.5}
+                    mb={2}
+                    w="100%"
+                  >
+                    {(() => {
+                      const wList = getDisplayedWorkstations(item, {
+                        designStationIds,
+                        showOnlyProductionWorkstations,
+                      });
+                      const visible = getWorkstationsPreview(wList);
+                      return wList.length > 0 ? (
+                        <WorkstationChipsStackedColumns
+                          workstations={visible}
+                          hideQuantityColumn={hideQuantityColumn}
+                          density="mobile"
+                        />
+                      ) : (
+                        <Box flex="1" minW={0} />
+                      );
+                    })()}
+                    {(item.workstations ?? []).length > 0 ? (
+                      <button
+                        type="button"
+                        aria-label="View all workstations"
+                        title="View all workstations"
+                        style={{
+                          flexShrink: 0,
+                          padding: 4,
+                          lineHeight: 0,
+                          borderRadius: 6,
+                          background: 'transparent',
+                          border: 'none',
+                          cursor: 'pointer',
+                        }}
+                        onMouseEnter={(e) => {
+                          e.currentTarget.style.background = '#F1F5F9';
+                        }}
+                        onMouseLeave={(e) => {
+                          e.currentTarget.style.background = 'transparent';
+                        }}
+                        onClick={(e: React.MouseEvent) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          setAllWorkstationsProject(item);
+                        }}
                       >
-                        {ws.name}
-                        {hideQuantityColumn ? '' : ` (${ws.quantity ?? 0})`}
-                      </Box>
-                    ))}
+                        <img
+                          src={expandIcon}
+                          alt=""
+                          width={18}
+                          height={18}
+                          style={{ display: 'block' }}
+                        />
+                      </button>
+                    ) : null}
                   </Flex>
                   <Box
                     as="span"
@@ -1324,25 +1900,44 @@ export const ProjectsTable = ({
                     {item.status}
                   </Box>
                 </Box>
+                <Box
+                  flexShrink={0}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                  }}
+                >
+                  {renderActionsForProject(item)}
+                </Box>
               </Flex>
-            </Box>
+              </Box>
+            </Link>
           ))}
         </Box>
       ) : (
         <Meta4ERPTable
           data={data}
-          columns={getColumns(navigate, {
+          columns={getColumns({
             designStationIds: showOnlyProductionWorkstations
               ? designStationIds
               : undefined,
             showOnlyProductionWorkstations,
             hideQuantityColumn,
+            onOpenAllWorkstations: setAllWorkstationsProject,
           })}
           actions={tableActions}
           showCheckboxes
           onSelectionChange={handleSelectionChange}
           onRowClick={(item) => navigate(`/projects/${item.id}`)}
           pageSize={10}
+        />
+      )}
+
+      {allWorkstationsProject && (
+        <AllWorkstationsModal
+          project={allWorkstationsProject}
+          hideQuantityColumn={hideQuantityColumn}
+          onClose={() => setAllWorkstationsProject(null)}
         />
       )}
 
@@ -1376,7 +1971,7 @@ export const ProjectsTable = ({
             onClick={(e) => e.stopPropagation()}
           >
             <Text fontSize="18px" fontWeight={500} mb={4} color="#111723">
-              Edit project
+              Edit project details
             </Text>
             <Flex flexDirection="column" gap={3}>
               <Meta4ERPInputField
@@ -1440,15 +2035,33 @@ export const ProjectsTable = ({
               />
               <Box>
                 <Text fontSize="12px" fontWeight={500} color="#4A5565" mb={1}>
-                  Start Date
+                  Project tag
                 </Text>
-                <Input
-                  type="date"
-                  size="sm"
-                  value={editStartDate}
-                  onChange={(e) => setEditStartDate(e.target.value)}
-                  borderColor="#E2E8F0"
-                  borderRadius="6px"
+                <Meta4ERPSelect
+                  placeholder="Select project tag"
+                  options={PROJECT_TAG_OPTIONS}
+                  value={editProjectTag}
+                  onChange={(v) =>
+                    setEditProjectTag(
+                      typeof v === 'string' ? v : v?.[0] ?? ''
+                    )
+                  }
+                />
+              </Box>
+              <Box>
+                <Text fontSize="12px" fontWeight={500} color="#4A5565" mb={1}>
+                  Components
+                </Text>
+                <Meta4ERPSelect
+                  placeholder="Select components"
+                  options={COMPONENT_OPTIONS}
+                  value={editComponents}
+                  onChange={(v) =>
+                    setEditComponents(
+                      (Array.isArray(v) ? v : v ? [v] : []) as ProjectComponentOption[]
+                    )
+                  }
+                  multiple
                 />
               </Box>
               <Box>
@@ -1488,7 +2101,7 @@ export const ProjectsTable = ({
         <PauseProjectModal
           project={pauseTarget}
           onClose={() => setPauseTarget(null)}
-          onSuccess={() => {
+          onSuccess={async () => {
             openSuccessPopup(
               isAdminOrManager
                 ? 'Project paused successfully.'
@@ -1496,7 +2109,7 @@ export const ProjectsTable = ({
             );
             queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
             queryClient.invalidateQueries({ queryKey: ['projects-all'] });
-            fetchProjects(token ?? undefined);
+            await fetchProjects(token ?? undefined);
             setPauseTarget(null);
           }}
         />
@@ -1509,10 +2122,21 @@ export const ProjectsTable = ({
           onClose={() => setReadyForProductionTarget(null)}
           onSuccess={() => {
             queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
-            queryClient.invalidateQueries({ queryKey: ['projects-all'] });
-            fetchProjects(token ?? undefined);
             setReadyForProductionTarget(null);
           }}
+        />
+      )}
+
+      {quantityEditProject && (
+        <EditProjectQuantityModal
+          key={quantityEditProject.id}
+          isOpen
+          onClose={() => {
+            if (!isUpdatingQuantity) setQuantityEditProject(null);
+          }}
+          sections={buildEditQuantitySectionsFromProject(quantityEditProject)}
+          onUpdate={handleEditQuantityUpdate}
+          isUpdating={isUpdatingQuantity}
         />
       )}
 
@@ -1529,7 +2153,7 @@ export const ProjectsTable = ({
               setDeleteConfirmIds(null);
               queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
               queryClient.invalidateQueries({ queryKey: ['projects-all'] });
-              fetchProjects(token ?? undefined);
+              await fetchProjects(token ?? undefined);
             } catch {
               setDeleteConfirmIds(null);
             } finally {

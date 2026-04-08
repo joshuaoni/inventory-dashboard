@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import { Box, Grid, Flex, Text } from '@chakra-ui/react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
+import { LinkFlex } from '../components/RouterLinkChakra';
 import { useQuery } from '@tanstack/react-query';
 import { useAuthStore } from '../store/authStore';
 import { useWorkstationStore } from '../store/workstationStore';
@@ -33,6 +34,10 @@ import {
 } from 'recharts';
 import { LoadingScreen } from '../components/LoadingScreen';
 import { formatDateOnly } from '../utils/dateFormat';
+import {
+  formatProjectStatusForChip,
+  projectStatusChipColorFromApi,
+} from '../utils/projectStatus';
 
 const STATUS_COLORS: Record<string, string> = {
   Pending: '#E8A838',
@@ -113,7 +118,7 @@ export const AdminDashboard = () => {
     fetchWorkstations,
   ]);
 
-  const allProjects = useMemo(() => {
+  const allProjects = useMemo((): ProjectApiResponse[] => {
     if (!projectsData) return [];
     if (Array.isArray(projectsData)) return projectsData;
     if (projectsData.projects) return projectsData.projects;
@@ -179,8 +184,8 @@ export const AdminDashboard = () => {
     let totalIncoming = 0;
     let totalInProgress = 0;
     workstations.forEach((ws) => {
-      totalIncoming += ws.incoming ?? 0;
-      totalInProgress += (ws as any).inProgress ?? 0;
+      totalIncoming += ws.incoming;
+      totalInProgress += ws.inProgress;
     });
     return [
       { name: 'Incoming', value: totalIncoming, fill: '#6B8DE3' },
@@ -193,9 +198,10 @@ export const AdminDashboard = () => {
     () =>
       workstations.map((ws) => ({
         name: ws.name,
-        Incoming: ws.incoming ?? 0,
-        'In Progress': (ws as any).inProgress ?? 0,
-        Transferred: (ws as any).completed ?? 0,
+        Incoming: ws.incoming,
+        'Not started': ws.notStarted,
+        'In Progress': ws.inProgress,
+        Transferred: ws.completed,
       })),
     [workstations]
   );
@@ -205,9 +211,10 @@ export const AdminDashboard = () => {
       .map((ws) => ({
         name: ws.name,
         units:
-          (ws.incoming ?? 0) +
-          ((ws as any).inProgress ?? 0) +
-          ((ws as any).completed ?? 0),
+          ws.incoming +
+          ws.notStarted +
+          ws.inProgress +
+          ws.completed,
       }))
       .sort((a, b) => b.units - a.units);
   }, [workstations]);
@@ -424,6 +431,7 @@ export const AdminDashboard = () => {
                 fill="#6B8DE3"
                 radius={[0, 0, 0, 0]}
               />
+              <Bar dataKey="Not started" stackId="status" fill="#94A3B8" />
               <Bar dataKey="In Progress" stackId="status" fill="#E8A838" />
               <Bar
                 dataKey="Transferred"
@@ -724,12 +732,10 @@ const ActivityLogRow = ({
 };
 
 const OverdueProjectRow = ({ project }: { project: ProjectApiResponse }) => {
-  const navigate = useNavigate();
-  const dueDisplay = project.deadline
-    ? formatDateOnly(project.deadline)
-    : '—';
+  const dueDisplay = project.deadline ? formatDateOnly(project.deadline) : '—';
   return (
-    <Flex
+    <LinkFlex
+      to={`/projects/${project._id}`}
       justifyContent="space-between"
       alignItems="center"
       py={2}
@@ -738,7 +744,6 @@ const OverdueProjectRow = ({ project }: { project: ProjectApiResponse }) => {
       _last={{ borderBottomWidth: 0 }}
       _hover={{ bg: 'gray.50' }}
       cursor="pointer"
-      onClick={() => navigate(`/projects/${project._id}`)}
     >
       <Box flex={1} mr={2}>
         <Text fontSize="13px" fontWeight={500} color="#111723" lineClamp={1}>
@@ -751,31 +756,25 @@ const OverdueProjectRow = ({ project }: { project: ProjectApiResponse }) => {
       <Text fontSize="12px" color="#718096">
         View →
       </Text>
-    </Flex>
+    </LinkFlex>
   );
 };
 
 const RecentProjectRow = ({ project }: { project: ProjectApiResponse }) => {
-  const status: string = project.status ?? 'Unknown';
-  const statusColor =
-    status === 'Active'
-      ? '#6B8DE3'
-      : status === 'In Progress' || status === 'PENDING'
-        ? '#E8A838'
-        : status === 'Completed' || status === 'COMPLETED'
-          ? '#5CB882'
-          : status === 'On Hold' || status === 'PAUSED'
-            ? '#E07070'
-            : '#94A3B8';
+  const chipLabel = formatProjectStatusForChip(project.status);
+  const chipColor = projectStatusChipColorFromApi(project.status);
 
   return (
-    <Flex
+    <LinkFlex
+      to={`/projects/${project._id}`}
       justifyContent="space-between"
       alignItems="center"
       py={2}
       borderBottomWidth="1px"
       borderColor="#F0F0F0"
       _last={{ borderBottomWidth: 0 }}
+      _hover={{ bg: 'gray.50' }}
+      cursor="pointer"
     >
       <Box flex={1} mr={2}>
         <Text fontSize="13px" fontWeight={500} color="#111723" lineClamp={1}>
@@ -790,14 +789,14 @@ const RecentProjectRow = ({ project }: { project: ProjectApiResponse }) => {
         px={2}
         py={0.5}
         borderRadius="6px"
-        bg={`${statusColor}15`}
+        bg={`${chipColor}15`}
         flexShrink={0}
       >
-        <Text fontSize="11px" fontWeight={500} color={statusColor}>
-          {status}
+        <Text fontSize="11px" fontWeight={500} color={chipColor}>
+          {chipLabel}
         </Text>
       </Box>
-    </Flex>
+    </LinkFlex>
   );
 };
 
