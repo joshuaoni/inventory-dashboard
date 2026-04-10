@@ -1,7 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Box, Flex, Text, Textarea, Input } from '@chakra-ui/react';
 import type { Project } from '../../store/projectStore';
-import { useWorkstationStore } from '../../store/workstationStore';
 import { Meta4ERPButton } from '../ui/Meta4ERPButton';
 import { Meta4ERPInputField } from '../ui/Meta4ERPInputField';
 import { Meta4ERPSelect } from '../ui/Meta4ERPSelect';
@@ -9,19 +8,8 @@ import {
   COMPONENT_OPTIONS,
   PROJECT_TAG_OPTIONS,
 } from '../NewProjectPopup/ProjectDetailsForm';
-import type {
-  DesignWorkflowMode,
-  ProjectComponentOption,
-} from '../../api/projects';
+import type { ProjectComponentOption } from '../../api/projects';
 import { updateProject } from '../../api/projects';
-
-const DESIGN_WORKFLOW_OPTIONS: {
-  value: DesignWorkflowMode;
-  label: string;
-}[] = [
-  { value: 'TRANSFER_REQUIRED', label: 'Sequential (transfers)' },
-  { value: 'INDEPENDENT', label: 'Parallel (independent)' },
-];
 
 export interface EditProjectModalProps {
   isOpen: boolean;
@@ -49,24 +37,7 @@ export function EditProjectModal({
   const [editComponents, setEditComponents] = useState<
     ProjectComponentOption[]
   >([]);
-  const [editDesignWorkflowMode, setEditDesignWorkflowMode] =
-    useState<DesignWorkflowMode>('TRANSFER_REQUIRED');
   const [isSaving, setIsSaving] = useState(false);
-
-  const workstationsFromStore = useWorkstationStore((s) => s.workstations);
-
-  const projectDesignStationCount = useMemo(() => {
-    if (!project?.workstations?.length) return 0;
-    return project.workstations.filter((ws) =>
-      workstationsFromStore.some(
-        (w) =>
-          w.id === ws.id &&
-          w.category?.toLowerCase().includes('design')
-      )
-    ).length;
-  }, [project, workstationsFromStore]);
-
-  const showDesignWorkflowField = projectDesignStationCount >= 2;
 
   useEffect(() => {
     if (!isOpen || !project) return;
@@ -78,11 +49,6 @@ export function EditProjectModal({
     setEditDeadline(project.rawDeadline?.slice(0, 10) ?? '');
     setEditProjectTag(project.projectTag ?? '');
     setEditComponents((project.components ?? []) as ProjectComponentOption[]);
-    setEditDesignWorkflowMode(
-      project.designWorkflowMode === 'INDEPENDENT'
-        ? 'INDEPENDENT'
-        : 'TRANSFER_REQUIRED'
-    );
   }, [isOpen, project]);
 
   const handleSave = async () => {
@@ -101,9 +67,6 @@ export function EditProjectModal({
             ? { projectTag: editProjectTag }
             : {}),
           components: editComponents,
-          ...(showDesignWorkflowField
-            ? { designWorkflowMode: editDesignWorkflowMode }
-            : {}),
         },
         token
       );
@@ -240,28 +203,6 @@ export function EditProjectModal({
               multiple
             />
           </Box>
-          {showDesignWorkflowField && (
-            <Box>
-              <Text fontSize="12px" fontWeight={500} color="#4A5565" mb={1}>
-                Design workflow
-              </Text>
-              <Meta4ERPSelect
-                placeholder="Design workflow"
-                options={DESIGN_WORKFLOW_OPTIONS}
-                value={editDesignWorkflowMode}
-                zIndex={1600}
-                onChange={(v) => {
-                  const raw = typeof v === 'string' ? v : (v?.[0] ?? '');
-                  if (raw === 'INDEPENDENT' || raw === 'TRANSFER_REQUIRED') {
-                    setEditDesignWorkflowMode(raw);
-                  }
-                }}
-              />
-              <Text fontSize="11px" color="#4A5565" mt={1}>
-                Applies when the project has multiple design workstations.
-              </Text>
-            </Box>
-          )}
         </Flex>
         <Flex mt={5} justifyContent="flex-end" gap={3}>
           <Meta4ERPButton

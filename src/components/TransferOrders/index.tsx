@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   fetchTransfers,
   isTransferAwaitingApproval,
@@ -8,6 +8,8 @@ import {
   type TransferApiResponse,
 } from '../../api/transfers';
 import {
+  fetchAllProjects,
+  fetchProjectsByStation,
   approvePauseProject,
   rejectPauseProject,
   type ProjectApiResponse,
@@ -26,17 +28,11 @@ import { useWorkstationStore } from '../../store/workstationStore';
 import { usePersonnelStore } from '../../store/personnelStore';
 import { useProjectStore } from '../../store';
 import { mapApiProjectToProject } from '../../store/projectStore';
-import type { Project, StartJobActionMode } from '../../store/projectStore';
+import type { Project } from '../../store/projectStore';
 import { Box, Flex, Text, Portal } from '@chakra-ui/react';
+import { useQueries } from '@tanstack/react-query';
 import { useMediaQuery } from '@chakra-ui/react';
 import { PendingOrdersMobile } from '../PendingOrdersMobile';
-import { ReadyForProductionModal } from '../ProjectScreen/ProjectsTable';
-import {
-  designProjectsNotStartedQueryOptions,
-  pendingJobsQueryOptions,
-  pendingProductionJobsQueryOptions,
-  projectKeys,
-} from '../../queries/projects';
 
 const ThreeDotsIcon = () => (
   <Box as="span" display="inline-block" cursor="pointer" _hover={{ opacity: 0.7 }}>
@@ -61,26 +57,20 @@ export interface PendingJobEntry {
   project: Project;
   station: { id: string; name: string };
   stationId: string;
-  stationType?: string;
   incomingTransfers: TransferApiResponse[];
-  assignedTo?: string[];
-  actionMode?: StartJobActionMode;
-  canStartJob?: boolean;
 }
 
 export function TransferOrders() {
   const token = useAuthStore((s) => s.token);
   const currentUserProfile = useAuthStore((s) => s.currentUserProfile);
-  const queryClient = useQueryClient();
   const { openSuccessPopup, openStartJobPopup } = useProjectStore();
   const [isMobile] = useMediaQuery(['(max-width: 768px)']);
   const [actingTransferId, setActingTransferId] = useState<string | null>(null);
-  const [desktopTab, setDesktopTab] = useState<DesktopTab>('Pending transfers');
+  const [desktopTab, setDesktopTab] = useState<DesktopTab>('Pending production jobs');
   const [actingPauseProjectId, setActingPauseProjectId] = useState<
     string | null
   >(null);
   const [actingDesignReviewId, setActingDesignReviewId] = useState<string | null>(null);
-  const [readyForProductionTarget, setReadyForProductionTarget] = useState<Project | null>(null);
   const [pendingJobMenuKey, setPendingJobMenuKey] = useState<string | null>(null);
   const [pendingJobMenuPos, setPendingJobMenuPos] = useState<{ top: number; left: number } | null>(null);
   const pendingJobTriggerRefs = useRef<Record<string, HTMLDivElement | null>>({});
@@ -145,23 +135,26 @@ export function TransferOrders() {
     });
   }, [allOrders]);
 
-  // ── Projects with pending pause requests — fetch only those with an open pause request ──
+  // ── Projects with pending pause requests ──
   const {
     data: projectsData,
     isLoading: isLoadingProjects,
     refetch: refetchProjects,
-  } = useQuery<ProjectApiResponse[]>({
-    queryKey: ['projects-pause-requests', token],
-    queryFn: async () => {
-      const { fetchAllProjects } = await import('../../api/projects');
-      const res = await fetchAllProjects(token ?? undefined, { hasPauseRequest: true });
-      if (Array.isArray(res)) return res;
-      return res.projects ?? res.data ?? [];
-    },
+  } = useQuery({
+    queryKey: ['projects-all', token],
+    queryFn: () => fetchAllProjects(token ?? undefined),
     enabled: !!token,
   });
 
-  const pausedProjects = useMemo(() => projectsData ?? [], [projectsData]);
+  const pausedProjects = useMemo(() => {
+    const list: ProjectApiResponse[] = [];
+    const raw = projectsData;
+    if (!raw) return list;
+    const arr = Array.isArray(raw) ? raw : (raw.projects ?? raw.data ?? []);
+    return arr.filter(
+      (p: ProjectApiResponse) => p.pauseRequest && p.pauseRequest.requestedBy
+    );
+  }, [projectsData]);
 
   // ── Pending design reviews (Manager/Admin only) ──
   const {
@@ -179,119 +172,112 @@ export function TransferOrders() {
     [designReviewsData?.reviews]
   );
 
-  // ── Pending jobs: aggregate endpoint (one request instead of per-station fan-out) ──
-  const { data: pendingJobsData, isLoading: isLoadingPendingJobsQuery } = useQuery({
-    ...pendingJobsQueryOptions(token ?? undefined),
-    enabled: !!token,
+  // ── All transfers (for Pending jobs: determine Incoming at each station) ──
+  const { data: allTransfersData } = useQuery({
+    queryKey: ['transfers-all', token],
+    queryFn: () => fetchTransfers(undefined, token ?? undefined),
+    enabled: !!token && workstations.length > 0,
+  });
+  const allTransfers = useMemo(() => allTransfersData?.transfers ?? [], [allTransfersData?.transfers]);
+
+  // ── Projects by station (for Pending jobs) ──
+  const stationProjectsQueries = useQueries({
+    queries: workstations.map((ws) => ({
+      queryKey: ['projectsByStation-pendingJobs', ws.id, token],
+      queryFn: () => fetchProjectsByStation(ws.id, token ?? undefined),
+      enabled: !!token && workstations.length > 0,
+    })),
   });
 
-  const { data: designNotStartedData, isLoading: isLoadingDesignNotStartedQuery } = useQuery({
-    ...designProjectsNotStartedQueryOptions(token ?? undefined),
-    enabled: !!token,
-  });
+  // ── Pending jobs: projects that are Incoming at any station (need Start Job) ──
+  const pendingJobs = useMemo((): PendingJobEntry[] => {
+    const list: PendingJobEntry[] = [];
+    const toStationId = (t: TransferApiResponse) =>
+      typeof t.toStation === 'string' ? t.toStation : t.toStation?._id;
+    const fromStationId = (t: TransferApiResponse) =>
+      typeof t.fromStation === 'string' ? t.fromStation : t.fromStation?._id;
+    const projectIdFrom = (t: TransferApiResponse) =>
+      t.project && (typeof t.project === 'string' ? t.project : t.project._id);
 
-  const {
-    data: pendingProductionData,
-    isLoading: isLoadingPendingProductionQuery,
-  } = useQuery({
-    ...pendingProductionJobsQueryOptions(token ?? undefined),
-    enabled: !!token,
-  });
+    workstations.forEach((ws, idx) => {
+      const res = stationProjectsQueries[idx]?.data;
+      if (!res?.projects) return;
+      const stationId = ws.id;
+      const stationName = ws.name ?? ws.id;
+      const incomingForStation = allTransfers.filter(
+        (t) =>
+          toStationId(t) === stationId &&
+          !isTransferAwaitingApproval(t) &&
+          (t.status === 'PENDING' || t.status === 'IN_TRANSIT' || t.status === 'PAUSED')
+      );
+      const outgoingFromStation = allTransfers.filter(
+        (t) => {
+          const from = fromStationId(t);
+          const to = toStationId(t);
+          return from === stationId && to !== stationId;
+        }
+      );
+      const projectIdsWithOutgoing = new Set(
+        outgoingFromStation.map((t) => projectIdFrom(t)).filter(Boolean) as string[]
+      );
 
-  const pendingStationJobs = useMemo(
-    (): PendingJobEntry[] =>
-      (pendingJobsData ?? []).map((entry) => {
-        const project = mapApiProjectToProject(entry.project);
-        return {
-          project,
-          station: entry.station,
-          stationId: entry.stationId,
-          stationType:
-            project.workstations.find((workstation) => workstation.id === entry.stationId)
-              ?.stationType,
-          incomingTransfers: entry.incomingTransfers ?? [],
-          assignedTo:
-            project.workstations.find((workstation) => workstation.id === entry.stationId)
-              ?.assignedTo ?? [],
-          actionMode: 'station',
-          canStartJob: true,
-        };
-      }),
-    [pendingJobsData]
+      res.projects.forEach((apiProject) => {
+        const project = mapApiProjectToProject(apiProject);
+        const projectId = project.id;
+        if (projectIdsWithOutgoing.has(projectId)) return;
+
+        // Exclude if job was already started at this station (COMPLETED self-transfer exists)
+        const alreadyStartedAtStation = allTransfers.some(
+          (t) =>
+            projectIdFrom(t) === projectId &&
+            fromStationId(t) === stationId &&
+            toStationId(t) === stationId &&
+            t.status === 'COMPLETED'
+        );
+        if (alreadyStartedAtStation) return;
+
+        const projectIncoming = incomingForStation.filter(
+          (t) => projectIdFrom(t) === projectId
+        );
+        const hasIncoming = projectIncoming.some(
+          (t) =>
+            t.status === 'PENDING' || t.status === 'IN_TRANSIT' || t.status === 'PAUSED'
+        );
+        const hasReceived = projectIncoming.some(
+          (t) => t.status === 'RECEIVED' || t.status === 'COMPLETED'
+        );
+        const quantityAtStation = project.quantity ?? 0;
+        const hasOutgoing = projectIdsWithOutgoing.has(projectId);
+
+        const isIncoming =
+          hasIncoming ||
+          (!hasReceived && quantityAtStation > 0 && !hasOutgoing);
+
+        if (isIncoming) {
+          list.push({
+            project,
+            station: { id: stationId, name: stationName },
+            stationId,
+            incomingTransfers: incomingForStation.filter((t) => projectIdFrom(t) === projectId),
+          });
+        }
+      });
+    });
+    return list;
+  }, [workstations, stationProjectsQueries, allTransfers]);
+
+  const designStationIds = useMemo(
+    () => new Set(workstations.filter((ws) => ws.category?.toLowerCase().includes('design')).map((ws) => ws.id)),
+    [workstations]
   );
 
   const pendingDesignJobs = useMemo(
-    (): PendingJobEntry[] =>
-      (designNotStartedData ?? []).reduce<PendingJobEntry[]>((entries, apiProject) => {
-        const project = mapApiProjectToProject(apiProject);
-        const designWorkstations = project.workstations.filter(
-          (workstation) => workstation.stationType === 'design'
-        );
-        const primaryDesignWorkstation =
-          designWorkstations[0] ?? project.workstations[0] ?? null;
-
-        if (!primaryDesignWorkstation?.id) {
-          return entries;
-        }
-
-        const assignedTo = Array.from(
-          new Set(
-            designWorkstations.flatMap((workstation) => workstation.assignedTo ?? [])
-          )
-        );
-
-        entries.push({
-          project,
-          station: {
-            id: primaryDesignWorkstation.id,
-            name:
-              designWorkstations.length > 1
-                ? `${designWorkstations.length} design stations`
-                : primaryDesignWorkstation.name,
-          },
-          stationId: primaryDesignWorkstation.id,
-          stationType: 'design',
-          incomingTransfers: [],
-          assignedTo,
-          actionMode: 'design-project',
-          canStartJob: true,
-        });
-
-        return entries;
-      }, []),
-    [designNotStartedData]
-  );
-  const designStationIds = useMemo(
-    () =>
-      new Set(
-        workstations
-          .filter((workstation) => workstation.category?.toLowerCase().includes('design'))
-          .map((workstation) => workstation.id)
-      ),
-    [workstations]
+    () => pendingJobs.filter((e) => designStationIds.has(e.stationId)),
+    [pendingJobs, designStationIds]
   );
   const pendingProductionJobs = useMemo(
-    (): PendingJobEntry[] =>
-      (pendingProductionData ?? []).map((apiProject) => {
-        const project = mapApiProjectToProject(apiProject);
-        const assignedTo = Array.from(
-          new Set(project.workstations.flatMap((workstation) => workstation.assignedTo ?? []))
-        );
-
-        return {
-          project,
-          station: {
-            id: project.id,
-            name: 'Awaiting production setup',
-          },
-          stationId: project.id,
-          stationType: 'production',
-          incomingTransfers: [],
-          assignedTo,
-          canStartJob: false,
-        };
-      }),
-    [pendingProductionData]
+    () => pendingJobs.filter((e) => !designStationIds.has(e.stationId)),
+    [pendingJobs, designStationIds]
   );
 
   const pendingJobsForTab = useMemo(() => {
@@ -301,13 +287,8 @@ export function TransferOrders() {
   }, [desktopTab, pendingDesignJobs, pendingProductionJobs]);
 
   const isLoadingPendingJobs =
-    isMobile
-      ? isLoadingPendingJobsQuery || isLoadingDesignNotStartedQuery
-      : desktopTab === 'Pending design jobs'
-        ? isLoadingDesignNotStartedQuery
-        : desktopTab === 'Pending production jobs'
-          ? isLoadingPendingProductionQuery
-          : false;
+    stationProjectsQueries.some((q) => q.isLoading) ||
+    (workstations.length > 0 && !allTransfersData);
 
   // ── Transfer mutations ──
   const approveMutation = useMutation({
@@ -318,10 +299,6 @@ export function TransferOrders() {
     onMutate: (order) => setActingTransferId(order._id),
     onSuccess: () => {
       void refetch();
-      void queryClient.invalidateQueries({
-        queryKey: projectKeys.pendingJobsRoot,
-        exact: true,
-      });
       openSuccessPopup(
         'Transfer approved',
         'The transfer order has been approved successfully.'
@@ -344,10 +321,6 @@ export function TransferOrders() {
     onMutate: ({ order }) => setActingTransferId(order._id),
     onSuccess: () => {
       void refetch();
-      void queryClient.invalidateQueries({
-        queryKey: projectKeys.pendingJobsRoot,
-        exact: true,
-      });
       openSuccessPopup(
         'Transfer rejected',
         'The transfer order has been rejected.'
@@ -419,10 +392,6 @@ export function TransferOrders() {
     onMutate: ({ review }) => setActingDesignReviewId(review._id),
     onSuccess: () => {
       void refetchDesignReviews();
-      void queryClient.invalidateQueries({
-        queryKey: projectKeys.pendingJobsRoot,
-        exact: true,
-      });
       openSuccessPopup(
         'Design approved',
         'The design has been approved and a transfer has been created.'
@@ -473,23 +442,21 @@ export function TransferOrders() {
 
   const pendingJobsForMobile = useMemo(
     () =>
-      [...pendingDesignJobs, ...pendingStationJobs].map((entry) => ({
+      pendingJobs.map((entry) => ({
         project: { id: entry.project.id, name: entry.project.name, idTag: entry.project.idTag },
         station: entry.station,
         stationId: entry.stationId,
         onStartJob: (e: React.MouseEvent) => {
-          if (entry.canStartJob === false) return;
           openStartJobPopup(
             entry.project,
             e,
             'Incoming',
             entry.incomingTransfers,
-            entry.stationId,
-            entry.actionMode
+            entry.stationId
           );
         },
       })),
-    [pendingDesignJobs, pendingStationJobs, openStartJobPopup]
+    [pendingJobs, openStartJobPopup]
   );
 
   if (isMobile) {
@@ -593,9 +560,7 @@ export function TransferOrders() {
       {(desktopTab === 'Pending design jobs' || desktopTab === 'Pending production jobs') && (
         <>
           <Text fontSize="13px" color="#4A5565" mb={3}>
-            {desktopTab === 'Pending design jobs'
-              ? 'Projects that need design work to be started. Use the action menu (⋮) to start the design project.'
-              : 'Projects that have been marked production ready and are waiting to be moved into production workstations.'}
+            Projects that need to be started at a station. Use the action menu (⋮) to start or receive the job at that station.
           </Text>
           {isLoadingPendingJobs ? (
             <Text fontSize="14px" color="#4A5565">Loading…</Text>
@@ -653,11 +618,7 @@ export function TransferOrders() {
                     </Box>
                     <Box flex="1">
                       <Text fontSize="14px" color="#4A5565">
-                        {entry.assignedTo?.join(', ') ??
-                          entry.project.workstations
-                            .find((ws) => ws.id === entry.stationId)
-                            ?.assignedTo?.join(', ') ??
-                          '—'}
+                        {entry.project.workstations.find((ws) => ws.id === entry.stationId)?.assignedTo?.join(', ') ?? '—'}
                       </Text>
                     </Box>
                     <Box w="80px" textAlign="right" position="relative" display="inline-block">
@@ -681,47 +642,29 @@ export function TransferOrders() {
                             borderRadius="8px"
                             boxShadow="0 4px 12px rgba(0,0,0,0.1)"
                             zIndex={9999}
-                            minW="160px"
+                            minW="140px"
                             py={1}
                           >
-                            {entry.canStartJob === false ? (
-                              <Box
-                                px={3}
-                                py={2}
-                                cursor="pointer"
-                                _hover={{ bg: '#F0F4FF' }}
-                                onClick={(e: React.MouseEvent) => {
-                                  e.stopPropagation();
-                                  setPendingJobMenuKey(null);
-                                  setPendingJobMenuPos(null);
-                                  setReadyForProductionTarget(entry.project);
-                                }}
-                              >
-                                <Text fontSize="13px" color="#1447E6">Move to production</Text>
-                              </Box>
-                            ) : (
-                              <Box
-                                px={3}
-                                py={2}
-                                cursor="pointer"
-                                _hover={{ bg: '#F0F4FF' }}
-                                onClick={(e: React.MouseEvent) => {
-                                  e.stopPropagation();
-                                  setPendingJobMenuKey(null);
-                                  setPendingJobMenuPos(null);
-                                  openStartJobPopup(
-                                    entry.project,
-                                    e,
-                                    'Incoming',
-                                    entry.incomingTransfers,
-                                    entry.stationId,
-                                    entry.actionMode
-                                  );
-                                }}
-                              >
-                                <Text fontSize="13px" color="#1447E6">Start job</Text>
-                              </Box>
-                            )}
+                            <Box
+                              px={3}
+                              py={2}
+                              cursor="pointer"
+                              _hover={{ bg: '#F0F4FF' }}
+                              onClick={(e: React.MouseEvent) => {
+                                e.stopPropagation();
+                                setPendingJobMenuKey(null);
+                                setPendingJobMenuPos(null);
+                                openStartJobPopup(
+                                  entry.project,
+                                  e,
+                                  'Incoming',
+                                  entry.incomingTransfers,
+                                  entry.stationId
+                                );
+                              }}
+                            >
+                              <Text fontSize="13px" color="#1447E6">Start job</Text>
+                            </Box>
                           </Box>
                         </Portal>
                       )}
@@ -762,31 +705,8 @@ export function TransferOrders() {
             rejectDesignMutation.mutate({ review, reason, reassignToUserId })
           }
           actingReviewId={actingDesignReviewId}
-          workstations={workstations.map((ws) => ({
-            id: ws.id,
-            name: ws.name ?? ws.id,
-            category: ws.category,
-          }))}
+          workstations={workstations.map((ws) => ({ id: ws.id, name: ws.name ?? ws.id }))}
           personnels={personnels.map((p) => ({ id: p.id, name: p.name, workstationIds: p.workstationIds ?? [] }))}
-        />
-      )}
-
-      {readyForProductionTarget && (
-        <ReadyForProductionModal
-          project={readyForProductionTarget}
-          designStationIds={designStationIds}
-          onClose={() => setReadyForProductionTarget(null)}
-          onSuccess={() => {
-            void queryClient.invalidateQueries({
-              queryKey: projectKeys.pendingProductionJobs(token ?? undefined),
-              exact: true,
-            });
-            void queryClient.invalidateQueries({
-              queryKey: projectKeys.list(),
-              exact: true,
-            });
-            setReadyForProductionTarget(null);
-          }}
         />
       )}
     </Box>

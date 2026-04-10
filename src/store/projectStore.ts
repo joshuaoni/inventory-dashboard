@@ -7,9 +7,8 @@ import {
   type CreateProjectRequest,
   type UpdateProjectRequest,
   type ProjectComponentOption,
-  type DesignWorkflowMode,
 } from '../api/projects';
-import { queryClient } from '../lib/queryClient';
+import { queryClient } from '../queryClient';
 import { projectKeys, projectsListQueryOptions } from '../queries/projects';
 import { formatDateOnly, formatDateTimeShort } from '../utils/dateFormat';
 import {
@@ -20,7 +19,6 @@ import {
 export interface Workstation {
   id: string;
   name: string;
-  stationType?: string;
   quantity: number;
   /** Quantity in progress at this station (when backend provides it). */
   inProgressQuantity?: number;
@@ -41,8 +39,6 @@ export interface Project {
   name: string;
   idTag: string;
   quantity: number;
-  /** Quantity physically at a specific station (populated by workstation dashboard endpoint). */
-  quantityAtStation?: number;
   quantityOrdered?: number;
   quantityProduced?: number;
   quantityDelivered?: number;
@@ -70,17 +66,9 @@ export interface Project {
   currentStage?: string;
   createdBy?: string; // Display name of user who created the project
   rawCreatedAt?: string; // ISO timestamp of actual creation for correct timeline ordering
-  designStarted?: boolean;
   /** True when design-only project has been marked production ready (staging endpoint); show in Production ready tab. */
   productionRequired?: boolean;
-  /** Design phase: sequential transfers vs parallel independent design stations. */
-  designWorkflowMode?: DesignWorkflowMode;
 }
-
-export type StartJobActionMode = 'station' | 'design-project';
-
-/** Pass `{ force: true }` after mutations so the list refetches from the server instead of reusing cached React Query data. */
-export type FetchProjectsOptions = { force?: boolean };
 
 // Map API response to Project format
 export const mapApiProjectToProject = (apiProject: ProjectApiResponse): Project => {
@@ -137,7 +125,6 @@ export const mapApiProjectToProject = (apiProject: ProjectApiResponse): Project 
           return {
             id: stationId,
             name: stationName || 'Unknown Station',
-            ...(stationObj?.stationType && { stationType: stationObj.stationType }),
             quantity,
             ...(st.inProgressQuantity != null && { inProgressQuantity: st.inProgressQuantity }),
             ...(st.incomingQuantity != null && { incomingQuantity: st.incomingQuantity }),
@@ -192,7 +179,6 @@ export const mapApiProjectToProject = (apiProject: ProjectApiResponse): Project 
     name: apiProject.projectName || apiProject._id,
     idTag: apiProject.projectCode || generateIdTag(apiProject.projectName || '', apiProject._id),
     quantity: mappedQuantity,
-    ...(typeof apiProject.quantityAtStation === 'number' && { quantityAtStation: apiProject.quantityAtStation }),
     quantityOrdered: apiProject.quantityOrdered ?? mappedQuantity,
     quantityProduced: apiProject.quantityProduced ?? 0,
     quantityDelivered: apiProject.quantityDelivered ?? 0,
@@ -234,14 +220,7 @@ export const mapApiProjectToProject = (apiProject: ProjectApiResponse): Project 
       : undefined,
     currentStage: '1st stage of production', // Default, can be calculated based on stations
     rawCreatedAt: apiProject.createdAt,
-    designStarted: apiProject.designStarted === true,
     productionRequired: (apiProject as { productionRequired?: boolean }).productionRequired === true,
-    designWorkflowMode:
-      apiProject.designWorkflowMode === 'INDEPENDENT'
-        ? 'INDEPENDENT'
-        : apiProject.designWorkflowMode === 'TRANSFER_REQUIRED'
-          ? 'TRANSFER_REQUIRED'
-          : undefined,
   };
 };
 
@@ -262,8 +241,6 @@ export interface CreateProjectDraft {
   projectTag: string;
   selectedComponents: ProjectComponentOption[];
   attemptedStep: number | null;
-  /** When creating a design project with multiple design stations. */
-  designWorkflowMode?: DesignWorkflowMode;
 }
 
 interface ProjectStore {
@@ -277,7 +254,6 @@ interface ProjectStore {
   startJobActiveTab: string;
   startJobIncomingTransfers: any[];
   startJobWorkstationId: string | undefined;
-  startJobActionMode: StartJobActionMode;
   projects: Project[];
   isLoadingProjects: boolean;
   projectsError: string | null;
@@ -299,13 +275,12 @@ interface ProjectStore {
     event: React.MouseEvent,
     activeTab?: string,
     incomingTransfers?: any[],
-    workstationId?: string,
-    actionMode?: StartJobActionMode
+    workstationId?: string
   ) => void;
   closeStartJobPopup: (preserveProjectForTransfer?: boolean) => void;
   setProjectForTransfer: (project: Project) => void;
   getProjectById: (id: string) => Project | undefined;
-  fetchProjects: (token?: string, options?: FetchProjectsOptions) => Promise<void>;
+  fetchProjects: (token?: string) => Promise<void>;
   createNewProject: (
     data: CreateProjectRequest,
     token?: string
@@ -431,7 +406,6 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
   startJobActiveTab: 'All',
   startJobIncomingTransfers: [],
   startJobWorkstationId: undefined,
-  startJobActionMode: 'station',
   projects: [], // Start with empty array, show loading instead of hardcoded data
   isLoadingProjects: false,
   projectsError: null,
@@ -455,8 +429,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
     event: React.MouseEvent,
     activeTab = 'All',
     incomingTransfers = [],
-    workstationId?: string,
-    actionMode: StartJobActionMode = 'station'
+    workstationId?: string
   ) => {
     const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
     set({
@@ -469,7 +442,6 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
       startJobActiveTab: activeTab,
       startJobIncomingTransfers: incomingTransfers,
       startJobWorkstationId: workstationId,
-      startJobActionMode: actionMode,
     });
   },
   closeStartJobPopup: (preserveProjectForTransfer?: boolean) =>
@@ -483,7 +455,6 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
             startJobActiveTab: 'All',
             startJobIncomingTransfers: [],
             startJobWorkstationId: undefined,
-            startJobActionMode: 'station',
           }),
     }),
   setProjectForTransfer: (project: Project) =>
@@ -525,49 +496,13 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
   createNewProject: async (data: CreateProjectRequest, token?: string) => {
     set({ isCreatingProject: true, createProjectError: null });
     try {
-      const response = await createProject(data, token);
-      const createdProject = response.project ?? response.data;
+      await createProject(data, token);
 
-      if (createdProject) {
-        const mappedProject = mapApiProjectToProject(createdProject);
-        const listKey = projectsListQueryOptions(token).queryKey;
-
-        // Insert the mapped project (Project type) into the list cache so the
-        // cache stays consistent with what queryFn returns. Using the raw
-        // ProjectApiResponse here caused blank rows because field names differ
-        // (projectName vs name, _id vs id).
-        queryClient.setQueryData<Project[]>(
-          listKey,
-          (existing = []) => [
-            mappedProject,
-            ...existing.filter((p) => p.id !== mappedProject.id),
-          ]
-        );
-        queryClient.setQueryData(
-          projectKeys.detail(createdProject._id, token),
-          createdProject
-        );
-
-        set((state) => ({
-          projects: [
-            mappedProject,
-            ...state.projects.filter((project) => project.id !== mappedProject.id),
-          ],
-          isNewProjectOpen: false,
-          isCreatingProject: false,
-          createProjectDraft: null,
-        }));
-      } else {
-        await queryClient.invalidateQueries({ queryKey: projectKeys.lists() });
-        await get().fetchProjects(token, { force: true });
-        set({
-          isNewProjectOpen: false,
-          isCreatingProject: false,
-          createProjectDraft: null,
-        });
-      }
+      // Refresh projects list after successful creation
+      await get().fetchProjects(token);
 
       // Close the popup, clear draft, and show success
+      set({ isNewProjectOpen: false, isCreatingProject: false, createProjectDraft: null });
       get().openSuccessPopup(
         'Created project successfully',
         'Your project has been created and is ready for production.'
@@ -585,13 +520,6 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
     if (!ids.length) return;
     try {
       await Promise.all(ids.map((id) => deleteProject(id, token)));
-      queryClient.setQueriesData<ProjectApiResponse[]>(
-        { queryKey: projectKeys.lists() },
-        (existing) =>
-          Array.isArray(existing)
-            ? existing.filter((project) => !ids.includes(project._id))
-            : existing
-      );
       set((state) => ({
         projects: state.projects.filter((p) => !ids.includes(p.id)),
       }));
@@ -614,19 +542,6 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
       const response = await updateProject(id, data, token);
       if (response.project) {
         const updated = mapApiProjectToProject(response.project);
-        queryClient.setQueriesData<ProjectApiResponse[]>(
-          { queryKey: projectKeys.lists() },
-          (existing) =>
-            Array.isArray(existing)
-              ? existing.map((project) =>
-                  project._id === id ? response.project! : project
-                )
-              : existing
-        );
-        queryClient.setQueryData(
-          projectKeys.detail(id, token),
-          response.project
-        );
         set((state) => ({
           projects: state.projects.map((p) => (p.id === id ? updated : p)),
         }));
