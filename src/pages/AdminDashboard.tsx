@@ -1,15 +1,15 @@
-import { useEffect, useMemo } from 'react';
-import { Box, Grid, Flex, Text } from '@chakra-ui/react';
+import { useMemo, useState } from 'react';
+import { Box, Grid, Flex, Text, Skeleton } from '@chakra-ui/react';
 import { Link } from 'react-router-dom';
 import { LinkFlex } from '../components/RouterLinkChakra';
 import { useQuery } from '@tanstack/react-query';
 import { useAuthStore } from '../store/authStore';
-import { useWorkstationStore } from '../store/workstationStore';
-import { fetchAllProjects } from '../api/projects';
+import { workstationsListQueryOptions, type WorkstationData } from '../store/workstationStore';
 import { fetchTransfers } from '../api/transfers';
 import { fetchAllUsers } from '../api/personnel';
 import { fetchActivityLogs } from '../api/logs';
-import type { ProjectsApiResponse, ProjectApiResponse } from '../api/projects';
+import type { ProjectApiResponse } from '../api/projects';
+import { Meta4ERPButton } from '../components/ui/Meta4ERPButton';
 import type {
   TransfersListResponse,
   TransferApiResponse,
@@ -58,22 +58,23 @@ const TRANSFER_STATUS_LABELS: Record<string, string> = {
 export const AdminDashboard = () => {
   const token = useAuthStore((s) => s.token);
   const { currentUserProfile } = useAuthStore();
-  const {
-    workstations,
-    isLoadingWorkstations,
-    workstationsError,
-    fetchWorkstations,
-  } = useWorkstationStore();
+  const [isSyncing, setIsSyncing] = useState(false);
 
   const isAdmin = currentUserProfile?.role === 'ADMIN';
 
   const {
-    data: projectsData,
+    data: allProjects = [] as ProjectApiResponse[],
     isLoading: isLoadingProjects,
     error: projectsError,
-  } = useQuery<ProjectsApiResponse>({
+    refetch: refetchProjects,
+  } = useQuery<ProjectApiResponse[]>({
     queryKey: ['adminDashboardProjects', token],
-    queryFn: () => fetchAllProjects(token ?? undefined),
+    queryFn: async () => {
+      const { fetchAllProjects } = await import('../api/projects');
+      const res = await fetchAllProjects(token ?? undefined);
+      if (Array.isArray(res)) return res;
+      return res.projects ?? res.data ?? [];
+    },
     enabled: !!token && isAdmin,
   });
 
@@ -81,54 +82,66 @@ export const AdminDashboard = () => {
     data: transfersData,
     isLoading: isLoadingTransfers,
     error: transfersError,
+    refetch: refetchTransfers,
   } = useQuery<TransfersListResponse>({
     queryKey: ['adminDashboardTransfers', token],
     queryFn: () => fetchTransfers(undefined, token ?? undefined),
     enabled: !!token && isAdmin,
   });
 
-  const { data: usersData, isLoading: isLoadingUsers } =
+  const { data: usersData, isLoading: isLoadingUsers, refetch: refetchUsers } =
     useQuery<UsersApiResponse>({
       queryKey: ['adminDashboardUsers', token],
       queryFn: () => fetchAllUsers(token ?? undefined),
       enabled: !!token && isAdmin,
+      refetchOnWindowFocus: false,
     });
 
-  const { data: logsData, isLoading: isLoadingLogs } =
+  const { data: logsData, isLoading: isLoadingLogs, refetch: refetchLogs } =
     useQuery<ActivityLogsResponse>({
       queryKey: ['adminDashboardLogs', token],
       queryFn: () => fetchActivityLogs({ limit: 10 }, token ?? undefined),
       enabled: !!token && isAdmin,
+      refetchOnWindowFocus: false,
     });
 
-  useEffect(() => {
-    if (
-      isAdmin &&
-      token &&
-      workstations.length === 0 &&
-      !isLoadingWorkstations
-    ) {
-      void fetchWorkstations(token);
-    }
-  }, [
-    isAdmin,
-    token,
-    workstations.length,
-    isLoadingWorkstations,
-    fetchWorkstations,
-  ]);
+  const {
+    data: workstations = [] as WorkstationData[],
+    isLoading: isLoadingWorkstations,
+    error: workstationsError,
+    refetch: refetchWorkstations,
+  } = useQuery<WorkstationData[]>({
+    ...workstationsListQueryOptions(token ?? undefined),
+    enabled: !!token && isAdmin,
+  });
 
-  const allProjects = useMemo((): ProjectApiResponse[] => {
-    if (!projectsData) return [];
-    if (Array.isArray(projectsData)) return projectsData;
-    if (projectsData.projects) return projectsData.projects;
-    if (projectsData.data) return projectsData.data;
-    return [];
-  }, [projectsData]);
+  const handleSyncDashboard = async () => {
+    if (!token || !isAdmin || isSyncing) return;
+    setIsSyncing(true);
+    try {
+      await Promise.all([
+        refetchProjects(),
+        refetchTransfers(),
+        refetchUsers(),
+        refetchLogs(),
+        refetchWorkstations(),
+      ]);
+    } catch (error) {
+      console.error('Failed to sync dashboard:', error);
+    } finally {
+      setIsSyncing(false);
+    }
+  };
 
   const transfers = transfersData?.transfers ?? [];
   const users = usersData?.data ?? [];
   const logs = logsData?.logs ?? [];
+  const hasDashboardSeedData =
+    allProjects.length > 0 ||
+    workstations.length > 0 ||
+    transfers.length > 0 ||
+    users.length > 0 ||
+    logs.length > 0;
 
   // ── KPI values ──
   const totalProjects = allProjects.length;
@@ -256,9 +269,9 @@ export const AdminDashboard = () => {
 
   // ── Loading / error states ──
   const isLoading =
-    isLoadingProjects ||
-    isLoadingTransfers ||
-    isLoadingUsers ||
+    (!hasDashboardSeedData && isLoadingProjects) ||
+    (!hasDashboardSeedData && isLoadingTransfers) ||
+    (!hasDashboardSeedData && isLoadingUsers) ||
     (isLoadingWorkstations && workstations.length === 0);
 
   if (!isAdmin) {
@@ -299,7 +312,7 @@ export const AdminDashboard = () => {
         )}
         {workstationsError && (
           <Text fontSize="14px" color="#4A5565">
-            Workstations: {workstationsError}
+            Workstations: {workstationsError instanceof Error ? workstationsError.message : String(workstationsError)}
           </Text>
         )}
       </Box>
@@ -328,6 +341,13 @@ export const AdminDashboard = () => {
             Overview of projects, workstations, and transfers across the system.
           </Text>
         </Box>
+        <Meta4ERPButton
+          onClick={handleSyncDashboard}
+          disabled={isSyncing}
+          alignSelf={{ base: 'stretch', md: 'flex-start' }}
+        >
+          {isSyncing ? 'Syncing...' : 'Sync dashboard'}
+        </Meta4ERPButton>
       </Flex>
 
       {/* ── KPI cards ── */}
@@ -339,23 +359,25 @@ export const AdminDashboard = () => {
         gap={4}
         mb={8}
       >
-        <KpiCard label="Total projects" value={totalProjects} />
+        <KpiCard label="Total projects" value={totalProjects} isLoading={isLoadingProjects} />
         <KpiCard
           label="Overdue projects"
           value={overdueCount}
           color={overdueCount > 0 ? '#E53E3E' : undefined}
+          isLoading={isLoadingProjects}
         />
-        <KpiCard label="Completed projects" value={completedProjects} />
-        <KpiCard label="Paused projects" value={pausedProjects} />
-        <KpiCard label="Pending transfers" value={pendingTransfers} />
-        <KpiCard label="Units in pipeline" value={totalUnitsInPipeline} />
-        <KpiCard label="Workstations" value={totalWorkstations} />
-        <KpiCard label="Personnel" value={totalPersonnel} />
+        <KpiCard label="Completed projects" value={completedProjects} isLoading={isLoadingProjects} />
+        <KpiCard label="Paused projects" value={pausedProjects} isLoading={isLoadingProjects} />
+        <KpiCard label="Pending transfers" value={pendingTransfers} isLoading={isLoadingTransfers} />
+        <KpiCard label="Units in pipeline" value={totalUnitsInPipeline} isLoading={isLoadingProjects} />
+        <KpiCard label="Workstations" value={totalWorkstations} isLoading={isLoadingWorkstations} />
+        <KpiCard label="Personnel" value={totalPersonnel} isLoading={isLoadingUsers} />
         <KpiCard
           label="Transfers approved"
           value={
             transferApprovalRate !== null ? `${transferApprovalRate}%` : '—'
           }
+          isLoading={isLoadingTransfers}
         />
       </Grid>
 
@@ -623,9 +645,10 @@ interface KpiCardProps {
   label: string;
   value: number | string;
   color?: string;
+  isLoading?: boolean;
 }
 
-const KpiCard = ({ label, value, color }: KpiCardProps) => (
+const KpiCard = ({ label, value, color, isLoading }: KpiCardProps) => (
   <Box
     borderWidth="1px"
     borderRadius="12px"
@@ -638,13 +661,17 @@ const KpiCard = ({ label, value, color }: KpiCardProps) => (
     <Text fontSize="13px" color="#4A5565" mb={2}>
       {label}
     </Text>
-    <Text
-      fontSize={{ base: '20px', md: '24px' }}
-      fontWeight={600}
-      color={color ?? '#111723'}
-    >
-      {value}
-    </Text>
+    {isLoading ? (
+      <Skeleton height="32px" width="60%" borderRadius="6px" />
+    ) : (
+      <Text
+        fontSize={{ base: '20px', md: '24px' }}
+        fontWeight={600}
+        color={color ?? '#111723'}
+      >
+        {value}
+      </Text>
+    )}
   </Box>
 );
 

@@ -72,6 +72,8 @@ interface ProjectsTableProps {
   showOnlyProductionWorkstations?: boolean;
   /** When true, hide the Quantity column (e.g. for Design tab where quantity is not used). */
   hideQuantityColumn?: boolean;
+  /** When true and designStationIds is set, hide zero-quantity workstations for production projects. */
+  hideZeroQuantityWorkstationsForProductionProjects?: boolean;
 }
 
 const ThreeDotsIcon = () => (

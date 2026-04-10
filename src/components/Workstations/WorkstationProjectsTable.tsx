@@ -12,6 +12,7 @@ import { useProjectStore } from '../../store';
 import { useAuthStore } from '../../store/authStore';
 import type { TransferApiResponse } from '../../api/transfers';
 import { requestPauseProject, resumeProject } from '../../api/projects';
+import { projectKeys } from '../../queries/projects';
 
 interface WorkstationProjectsTableProps {
   data: Project[];
@@ -19,6 +20,8 @@ interface WorkstationProjectsTableProps {
   outgoingTransfers?: TransferApiResponse[];
   activeTab?: string;
   workstationId?: string;
+  /** Pre-computed bucket label per project id from backend — used on All tab to avoid re-deriving status */
+  projectBucketMap?: Map<string, string>;
   /** When true, In Progress rows show a "Submit design" action that calls onOpenSubmitDesign(projectId) */
   isDesignWorkstation?: boolean;
   /** Open submit design popup with the given project (from row action). */
@@ -53,132 +56,112 @@ const getColumns = (
   workstationId?: string,
   incomingTransfers?: TransferApiResponse[],
   hideQuantityColumn?: boolean,
-  isDesignWorkstation?: boolean
+  isDesignWorkstation?: boolean,
+  projectBucketMap?: Map<string, string>
 ): TableColumn<Project>[] => {
-  // Exclude "start at station" self-transfers (fromStation === toStation) - they are not real transfers out
+  // Exclude "start at station" self-transfers (fromStation === toStation) - they are not real transfers out.
+  // Dashboard outgoing transfers omit fromStation (implied as the current station), and use { id, name } shape
+  // instead of { _id, name }, so we extract both .id and ._id.
+  const getStationIdFromField = (s: any): string | undefined => {
+    if (!s) return undefined;
+    if (typeof s === 'string') return s;
+    return s._id ?? s.id; // handle both TransferApiResponse ({ _id }) and dashboard ({ id }) shapes
+  };
+
   const isRealOutgoingTransfer = (t: TransferApiResponse): boolean => {
-    const fromId = typeof t.fromStation === 'string' ? t.fromStation : t.fromStation?._id;
-    const toId = typeof t.toStation === 'string' ? t.toStation : t.toStation?._id;
+    const fromId = getStationIdFromField(t.fromStation);
+    const toId = getStationIdFromField(t.toStation);
+    if (!fromId && toId) return true; // dashboard outgoing: fromStation omitted, toStation present
     return !!fromId && !!toId && fromId !== toId;
   };
 
+  // Match a transfer to a project.
+  // Priority: explicit projectId field (added to dashboard endpoint) → ObjectId string match → project name match.
+  const transferMatchesProject = (t: TransferApiResponse, projectId: string, projectName?: string): boolean => {
+    const tAny = t as any;
+    // 1. Explicit projectId field from dashboard endpoint
+    if (tAny.projectId) return tAny.projectId === projectId;
+    if (!t.project) return false;
+    const val = typeof t.project === 'string' ? t.project : (t.project as any)?._id?.toString?.();
+    if (!val) return false;
+    // 2. Looks like a MongoDB ObjectId (24 hex chars) — match by ID
+    if (/^[0-9a-f]{24}$/i.test(val)) return val === projectId;
+    // 3. Name-based fallback (dashboard transfers store project name when projectId is absent)
+    if (projectName) return val === projectName;
+    return false;
+  };
+
   // For Incoming tab: show quantity that is actually incoming to this station.
-  // - If there are PENDING / IN_TRANSIT / PAUSED transfers TO this station for this project,
-  //   we sum those quantities.
-  // - If there are no such transfers (typical for projects initially assigned to this station),
-  //   we fall back to the project's current quantity at this station (item.quantity),
-  //   so the starting station shows its initial load as "Incoming" before Start Job.
   const getIncomingQuantity = (project: Project): number => {
     const projectId = project.id;
     if (!incomingTransfers || !workstationId) return 0;
     const sum = incomingTransfers
       .filter((t) => {
-        if (!t.project) return false;
-        const pid = typeof t.project === 'string' ? t.project : t.project._id;
-        // Only count transfers for this project in a receivable state
         const isIncomingStatus =
           t.status === 'PENDING' || t.status === 'IN_TRANSIT' || t.status === 'PAUSED';
-        return pid === projectId && isIncomingStatus;
+        return transferMatchesProject(t, projectId, project.name) && isIncomingStatus;
       })
       .reduce((sum, t) => sum + (t.quantity ?? 0), 0);
-    if (sum > 0) {
-      // Active incoming to this station
-      return sum;
-    }
-
-    // If there is stock at this station, show that
-    if (project.quantity && project.quantity > 0) {
-      return project.quantity;
-    }
-
-    // Otherwise, fallback to quantity transferred out from this station
-    return getTransferredQuantity(projectId);
+    if (sum > 0) return sum;
+    // Prefer the station-specific quantity from the backend (reflects transfers in/out).
+    if (typeof project.quantityAtStation === 'number') return project.quantityAtStation;
+    if (project.quantity && project.quantity > 0) return project.quantity;
+    return getTransferredQuantity(projectId, project.name);
   };
 
   // Derive a simple status label per project at this workstation
   const getStatus = (project: Project): string => {
     if (!workstationId) return activeTab === 'Transferred' ? 'Transferred' : activeTab || '';
+    if (activeTab && activeTab !== 'All') return activeTab;
 
-    // If we are in a specific tab, that tab's label is the status (All uses derived status)
-    if (activeTab && activeTab !== 'All') {
-      return activeTab;
+    // Trust the backend bucket if available
+    if (projectBucketMap) {
+      return projectBucketMap.get(project.id) ?? '';
     }
 
     const projectId = project.id;
     const quantityAtStation = project.quantity ?? 0;
 
-    const projectIncoming =
-      incomingTransfers?.filter((t) => {
-        if (!t.project) return false;
-        const pid = typeof t.project === 'string' ? t.project : t.project._id;
-        return pid === projectId;
-      }) || [];
+    const hasIncomingPending = incomingTransfers?.some(
+      (t) => transferMatchesProject(t, projectId) &&
+        (t.status === 'PENDING' || t.status === 'IN_TRANSIT' || t.status === 'PAUSED')
+    ) ?? false;
 
-    const hasIncomingPending = projectIncoming.some(
-      (t) => t.status === 'PENDING' || t.status === 'IN_TRANSIT' || t.status === 'PAUSED'
-    );
-
-    const hasReceived = projectIncoming.some(
-      (t) => t.status === 'RECEIVED' || t.status === 'COMPLETED'
-    );
+    const hasReceived = incomingTransfers?.some(
+      (t) => transferMatchesProject(t, projectId) &&
+        (t.status === 'RECEIVED' || t.status === 'COMPLETED')
+    ) ?? false;
 
     const hasRealOutgoing =
-      outgoingTransfers?.some((t) => {
-        if (!t.project || !isRealOutgoingTransfer(t)) return false;
-        const pid = typeof t.project === 'string' ? t.project : t.project._id;
-        return pid === projectId;
-      }) || false;
+      outgoingTransfers?.some((t) => isRealOutgoingTransfer(t) && transferMatchesProject(t, projectId)) ?? false;
 
-    // 1) Incoming: pending / in-transit / paused transfers to this station
     if (hasIncomingPending) return 'Incoming';
-
-    // 2) Incoming: newly created at this station (no transfers yet), quantity > 0
-    //    - No incoming, not yet received, no outgoing from this station
     if (!hasReceived && quantityAtStation > 0 && !hasRealOutgoing) return 'Incoming';
-
-    // 3) In Progress: quantity > 0 here (already started) and no incoming
     if (quantityAtStation > 0) return 'In Progress';
 
-    // 4) Design (or any) project assigned to this station with 0 quantity and no transfers
     const isAssignedToThisStation =
       project.workstations?.some((ws) => String(ws.id) === String(workstationId)) ?? false;
-    if (
-      isAssignedToThisStation &&
-      quantityAtStation === 0 &&
-      !hasIncomingPending &&
-      !hasRealOutgoing &&
-      !hasReceived
-    ) {
+    if (isAssignedToThisStation && quantityAtStation === 0 && !hasIncomingPending && !hasRealOutgoing && !hasReceived) {
       return 'In Progress';
     }
 
-    // 5) Transferred: no quantity here and at least one real outgoing transfer
     if (hasRealOutgoing || hasReceived) return 'Transferred';
-
     return '';
   };
 
-  // For Transferred tab: sum quantity transferred out (real transfers to other stations only; excludes self "start job").
-  const getTransferredQuantity = (projectId: string): number => {
+  // For Transferred tab: sum quantity transferred out (real transfers to other stations only)
+  const getTransferredQuantity = (projectId: string, projectName?: string): number => {
     if (!outgoingTransfers || !workstationId) return 0;
     return outgoingTransfers
-      .filter((t) => {
-        if (!t.project || !isRealOutgoingTransfer(t)) return false;
-        const pid = typeof t.project === 'string' ? t.project : t.project._id;
-        return pid === projectId;
-      })
+      .filter((t) => isRealOutgoingTransfer(t) && transferMatchesProject(t, projectId, projectName))
       .reduce((sum, t) => sum + (t.quantity ?? 0), 0);
   };
 
-  // For Transferred tab: list of destinations (station name + quantity) for this project (real transfers only)
-  const getTransferredTo = (projectId: string): { name: string; quantity: number }[] => {
+  // For Transferred tab: list of destinations (station name + quantity) for this project
+  const getTransferredTo = (projectId: string, projectName?: string): { name: string; quantity: number }[] => {
     if (!outgoingTransfers) return [];
     return outgoingTransfers
-      .filter((t) => {
-        if (!t.project || !isRealOutgoingTransfer(t)) return false;
-        const pid = typeof t.project === 'string' ? t.project : t.project._id;
-        return pid === projectId;
-      })
+      .filter((t) => isRealOutgoingTransfer(t) && transferMatchesProject(t, projectId, projectName))
       .map((t) => {
         const toName =
           typeof t.toStation === 'string' ? 'Station' : t.toStation?.name ?? 'Station';
@@ -222,13 +205,14 @@ const getColumns = (
                 : activeTab === 'Incoming'
                 ? 'Incoming'
                 : 'Quantity',
-            render: (item: Project) => (
-              <Text>
-                {activeTab === 'Transferred'
-                  ? getTransferredQuantity(item.id)
-                  : getIncomingQuantity(item)}
-              </Text>
-            ),
+            render: (item: Project) => {
+              const bucket = projectBucketMap?.get(item.id);
+              const qty =
+                activeTab === 'Transferred' || bucket === 'Transferred'
+                  ? getTransferredQuantity(item.id, item.name)
+                  : getIncomingQuantity(item);
+              return <Text>{qty}</Text>;
+            },
           },
         ]),
     ...(isDesignWorkstation
@@ -303,7 +287,7 @@ const getColumns = (
       key: 'id',
       label: 'Transferred to',
       render: (item) => {
-        const destinations = getTransferredTo(item.id);
+        const destinations = getTransferredTo(item.id, item.name);
         if (destinations.length === 0) return <Text color="#4A5565">—</Text>;
         const text = destinations
           .map((d) => (d.quantity > 0 ? `${d.name} (${d.quantity})` : d.name))
@@ -732,6 +716,7 @@ export const WorkstationProjectsTable = ({
   outgoingTransfers = [],
   activeTab = 'All',
   workstationId,
+  projectBucketMap,
   isDesignWorkstation = false,
   onOpenSubmitDesign,
   onRequestDeliver,
@@ -762,33 +747,43 @@ export const WorkstationProjectsTable = ({
     if (!workstationId) return activeTab === 'Transferred' ? 'Transferred' : activeTab || '';
     if (activeTab && activeTab !== 'All') return activeTab;
 
+    // Trust the backend bucket if available
+    if (projectBucketMap) return projectBucketMap.get(project.id) ?? '';
+
     const projectId = project.id;
     const quantityAtStation = project.quantity ?? 0;
 
-    const projectIncoming =
-      incomingTransfers?.filter((t) => {
-        if (!t.project) return false;
-        const pid = typeof t.project === 'string' ? t.project : t.project._id;
-        return pid === projectId;
-      }) || [];
+    const isRealOutgoing = (t: TransferApiResponse): boolean => {
+      const getStId = (s: any): string | undefined => {
+        if (!s) return undefined;
+        if (typeof s === 'string') return s;
+        return s._id ?? s.id;
+      };
+      const fromId = getStId(t.fromStation);
+      const toId = getStId(t.toStation);
+      if (!fromId && toId) return true;
+      return !!fromId && !!toId && fromId !== toId;
+    };
 
-    const hasIncomingPending = projectIncoming.some(
-      (t) => t.status === 'PENDING' || t.status === 'IN_TRANSIT' || t.status === 'PAUSED'
-    );
+    const matchesProject = (t: TransferApiResponse): boolean => {
+      const tAny = t as any;
+      if (tAny.projectId) return tAny.projectId === projectId;
+      if (!t.project) return false;
+      const pid = typeof t.project === 'string' ? t.project : (t.project as any)._id;
+      return pid === projectId;
+    };
 
-    const hasReceived = projectIncoming.some(
-      (t) => t.status === 'RECEIVED' || t.status === 'COMPLETED'
-    );
+    const hasIncomingPending = incomingTransfers?.some(
+      (t) => matchesProject(t) && (t.status === 'PENDING' || t.status === 'IN_TRANSIT' || t.status === 'PAUSED')
+    ) ?? false;
 
-    const hasRealOutgoing =
-      outgoingTransfers?.some((t) => {
-        if (!t.project || !(typeof t.fromStation === 'string' || typeof t.toStation === 'string' || t.fromStation || t.toStation)) return false;
-        const fromId = typeof t.fromStation === 'string' ? t.fromStation : t.fromStation?._id;
-        const toId = typeof t.toStation === 'string' ? t.toStation : t.toStation?._id;
-        if (!fromId || !toId || fromId === toId) return false;
-        const pid = typeof t.project === 'string' ? t.project : t.project._id;
-        return pid === projectId;
-      }) || false;
+    const hasReceived = incomingTransfers?.some(
+      (t) => matchesProject(t) && (t.status === 'RECEIVED' || t.status === 'COMPLETED')
+    ) ?? false;
+
+    const hasRealOutgoing = outgoingTransfers?.some(
+      (t) => isRealOutgoing(t) && matchesProject(t)
+    ) ?? false;
 
     if (hasIncomingPending) return 'Incoming';
     if (!hasReceived && quantityAtStation > 0 && !hasRealOutgoing) return 'Incoming';
@@ -796,13 +791,7 @@ export const WorkstationProjectsTable = ({
 
     const isAssignedToThisStation =
       project.workstations?.some((ws) => String(ws.id) === String(workstationId)) ?? false;
-    if (
-      isAssignedToThisStation &&
-      quantityAtStation === 0 &&
-      !hasIncomingPending &&
-      !hasRealOutgoing &&
-      !hasReceived
-    ) {
+    if (isAssignedToThisStation && quantityAtStation === 0 && !hasIncomingPending && !hasRealOutgoing && !hasReceived) {
       return 'In Progress';
     }
 
@@ -849,8 +838,8 @@ export const WorkstationProjectsTable = ({
     try {
       await resumeProject(p.id, token ?? undefined);
       openSuccessPopup('Project resumed successfully.');
-      queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
-      queryClient.invalidateQueries({ queryKey: ['projects-all'] });
+      queryClient.invalidateQueries({ queryKey: projectKeys.byStationRoot() });
+      queryClient.invalidateQueries({ queryKey: projectKeys.lists() });
     } catch (err: unknown) {
       openSuccessPopup('Error', err instanceof Error ? err.message : 'Failed to resume project');
     }
@@ -959,7 +948,8 @@ export const WorkstationProjectsTable = ({
           workstationId,
           incomingTransfers,
           isDesignWorkstation,
-          isDesignWorkstation
+          isDesignWorkstation,
+          projectBucketMap
         )}
         showCheckboxes={!isStaff}
         onSelectionChange={handleSelectionChange}
@@ -982,8 +972,8 @@ export const WorkstationProjectsTable = ({
                 ? 'Project paused successfully.'
                 : 'Request sent successfully.'
             );
-            queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
-            queryClient.invalidateQueries({ queryKey: ['projects-all'] });
+            queryClient.invalidateQueries({ queryKey: projectKeys.byStationRoot() });
+            queryClient.invalidateQueries({ queryKey: projectKeys.lists() });
           }}
         />
       )}

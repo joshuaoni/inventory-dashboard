@@ -1,7 +1,13 @@
 import {
   fetchAllProjects,
+  fetchProjectById,
+  fetchProjectsByStation,
+  fetchPendingJobs,
+  fetchDesignProjectsNotStarted,
+  fetchPendingProductionJobs,
   type ProjectApiResponse,
   type ProjectsApiResponse,
+  type PendingJobApiResponse,
 } from '../api/projects';
 
 /**
@@ -12,15 +18,22 @@ export const projectKeys = {
   /** Zustand + list views: mapped projects */
   all: ['projects-all'] as const,
   list: () => ['projects-all'] as const,
-  /** Some call sites use plural property */
-  lists: ['projects-all'] as const,
-  detail: (id: string) => [...projectKeys.root, 'detail', id] as const,
-  /** Prefix for per-station pending job queries */
+  lists: () => ['projects-all'] as const,
+  /** Prefix for all detail queries – used by queryPersistence to persist the cache. */
+  details: () => [...['projects'], 'detail'] as const,
+  detail: (id: string, _token?: string) => [...['projects'], 'detail', id] as const,
   pendingJobsRoot: ['projectsByStation-pendingJobs'] as const,
   pendingJobs: (stationId: string, token?: string | null) =>
     ['projectsByStation-pendingJobs', stationId, token] as const,
   adminDashboard: (token: string | undefined) =>
     ['adminDashboardProjects', token] as const,
+  byStationRoot: () => ['projectsByStation'] as const,
+  byStation: (stationId: string, token?: string) =>
+    ['projectsByStation', stationId, token] as const,
+  designNotStarted: (token?: string) =>
+    ['designProjectsNotStarted', token] as const,
+  pendingProductionJobs: (token?: string) =>
+    ['pendingProductionJobs', token] as const,
 };
 
 export function sortProjectsNewestFirst<T extends { createdAt?: string }>(
@@ -56,6 +69,50 @@ export function projectsListQueryOptions(token: string | undefined) {
       const response = await fetchAllProjects(token);
       const raw = sortProjectsNewestFirst(extractProjectsArray(response));
       return raw.map(mapApiProjectToProject);
+    },
+  };
+}
+
+export function projectDetailQueryOptions(projectId: string, token?: string) {
+  return {
+    queryKey: projectKeys.detail(projectId),
+    queryFn: () => fetchProjectById(projectId, token).then((r) => r.project ?? null),
+  };
+}
+
+export function projectsByStationQueryOptions(stationId: string, token?: string) {
+  return {
+    queryKey: projectKeys.byStation(stationId, token),
+    queryFn: () => fetchProjectsByStation(stationId, token),
+  };
+}
+
+export function pendingJobsQueryOptions(token?: string) {
+  return {
+    queryKey: ['pendingJobs', token] as const,
+    queryFn: async (): Promise<PendingJobApiResponse[]> => {
+      const response = await fetchPendingJobs(token);
+      return response.pendingJobs ?? [];
+    },
+  };
+}
+
+export function designProjectsNotStartedQueryOptions(token?: string) {
+  return {
+    queryKey: projectKeys.designNotStarted(token),
+    queryFn: async (): Promise<ProjectApiResponse[]> => {
+      const response = await fetchDesignProjectsNotStarted(token);
+      return response.projects ?? [];
+    },
+  };
+}
+
+export function pendingProductionJobsQueryOptions(token?: string) {
+  return {
+    queryKey: projectKeys.pendingProductionJobs(token),
+    queryFn: async (): Promise<ProjectApiResponse[]> => {
+      const response = await fetchPendingProductionJobs(token);
+      return response.projects ?? [];
     },
   };
 }
