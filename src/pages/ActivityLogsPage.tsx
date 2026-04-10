@@ -3,6 +3,7 @@ import { Box, Flex, Text, Input, Spinner } from '@chakra-ui/react';
 import { useQuery } from '@tanstack/react-query';
 import { useAuthStore } from '../store/authStore';
 import { useWorkstationStore } from '../store/workstationStore';
+import { fetchAllProjects, type ProjectsApiResponse } from '../api/projects';
 import {
   fetchActivityLogs,
   friendlyLogParts,
@@ -12,7 +13,6 @@ import {
 } from '../api/logs';
 import { Meta4ERPTable, type TableColumn } from '../components/ui/Meta4ERPTable';
 import { Meta4ERPSelect } from '../components/ui/Meta4ERPSelect';
-import { projectsListQueryOptions } from '../queries/projects';
 
 const ACTION_FILTER_OPTIONS = [
   { value: 'LOGIN', label: 'Logged in' },
@@ -68,17 +68,19 @@ export const ActivityLogsPage = () => {
     enabled: !!token,
   });
 
-  const { data: projectsData = [] } = useQuery({
-    ...projectsListQueryOptions(token ?? undefined),
+  const { data: projectsData } = useQuery<ProjectsApiResponse>({
+    queryKey: ['logsPageProjects', token],
+    queryFn: () => fetchAllProjects(token ?? undefined),
     enabled: !!token,
   });
 
   const entityNames = useMemo(() => {
     const map: Record<string, string> = {};
     workstations.forEach((ws) => { map[ws.id] = ws.name; });
-    projectsData.forEach((p) => {
-      if (p.id && p.name) map[p.id] = p.name;
-    });
+    const projects = projectsData
+      ? (Array.isArray(projectsData) ? projectsData : projectsData.projects ?? projectsData.data ?? [])
+      : [];
+    projects.forEach((p: any) => { if (p._id && p.projectName) map[p._id] = p.projectName; });
     return map;
   }, [workstations, projectsData]);
 

@@ -10,7 +10,6 @@ import { Meta4ERPSelect } from '../ui/Meta4ERPSelect';
 import { useProjectStore } from '../../store';
 import { useAuthStore } from '../../store/authStore';
 import { createTransfer } from '../../api/transfers';
-import { projectKeys } from '../../queries/projects';
 
 export const TransferOrderPopup = () => {
   const { closeTransferOrder, openSuccessPopup, selectedProjectForStartJob } =
@@ -24,64 +23,6 @@ export const TransferOrderPopup = () => {
   const [reason, setReason] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  const refreshAfterTransferCreated = async (
-    fromStationId?: string,
-    destinationStationId?: string
-  ) => {
-    const invalidations = [
-      queryClient.invalidateQueries({
-        queryKey: ['transfers-pending', token],
-        exact: true,
-      }),
-      queryClient.invalidateQueries({
-        queryKey: ['transfers-all', token],
-        exact: true,
-      }),
-      queryClient.invalidateQueries({
-        queryKey: projectKeys.pendingJobsRoot,
-        exact: true,
-      }),
-      queryClient.invalidateQueries({
-        queryKey: projectKeys.list(),
-        exact: true,
-      }),
-    ];
-
-    if (fromStationId) {
-      invalidations.push(
-        queryClient.invalidateQueries({
-          queryKey: ['transfersFromStation', fromStationId, token],
-          exact: true,
-        }),
-        queryClient.invalidateQueries({
-          queryKey: projectKeys.byStation(fromStationId, token ?? undefined),
-          exact: true,
-        }),
-        queryClient.invalidateQueries({
-          queryKey: ['stationDashboard', fromStationId],
-        })
-      );
-    }
-
-    if (destinationStationId) {
-      invalidations.push(
-        queryClient.invalidateQueries({
-          queryKey: ['transfersToStation', destinationStationId, token],
-          exact: true,
-        }),
-        queryClient.invalidateQueries({
-          queryKey: projectKeys.byStation(destinationStationId, token ?? undefined),
-          exact: true,
-        }),
-        queryClient.invalidateQueries({
-          queryKey: ['stationDashboard', destinationStationId],
-        })
-      );
-    }
-
-    await Promise.all(invalidations);
-  };
 
   // Only show workstations that are part of this project (excluding current station)
   const stationOptions =
@@ -125,7 +66,12 @@ export const TransferOrderPopup = () => {
         },
         token ?? undefined
       );
-      await refreshAfterTransferCreated(workstationId, toStationId);
+      // Invalidate all related queries to refresh data
+      queryClient.invalidateQueries({ queryKey: ['transfers'] });
+      queryClient.invalidateQueries({ queryKey: ['transfersToStation'] });
+      queryClient.invalidateQueries({ queryKey: ['transfersFromStation'] });
+      queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
+      queryClient.invalidateQueries({ queryKey: ['projects'] });
       closeTransferOrder();
       openSuccessPopup('Transfer order created successfully');
       setQuantity('');

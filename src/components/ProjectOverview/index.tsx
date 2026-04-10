@@ -23,8 +23,8 @@ import { fetchProjectById, resumeProject } from '../../api/projects';
 import { mapApiProjectToProject } from '../../store/projectStore';
 import { useAuthStore } from '../../store/authStore';
 import { formatDate } from '../../utils/dateFormat';
-import { projectKeys } from '../../queries/projects';
 import { Meta4ERPTabs } from '../ui/Meta4ERPTabs';
+// import { WorkstationsTimeline } from './WorkstationsTimeline';
 
 interface ProjectOverviewProps {
   projectId?: string;
@@ -101,9 +101,9 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
     try {
       await resumeProject(displayProject.id, token);
       openSuccessPopup('Project resumed successfully.');
-      queryClient.invalidateQueries({ queryKey: projectKeys.byStationRoot() });
-      queryClient.invalidateQueries({ queryKey: projectKeys.lists() });
-      void fetchProjects(token, { force: true });
+      queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
+      queryClient.invalidateQueries({ queryKey: ['projects-all'] });
+      fetchProjects(token);
       setProject((prev) =>
         prev ? { ...prev, status: 'Active' as const } : null
       );
@@ -324,34 +324,6 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
                 </Flex>
                 <Text flex={1} minW={0} lineClamp={1}>
                   {startPoint}
-                </Text>
-              </Flex>
-            );
-          })()}
-
-          {(() => {
-            const hasDesignStation = (displayProject.workstations ?? []).some(
-              (ws) =>
-                workstationsFromStore.some(
-                  (w) =>
-                    w.id === ws.id &&
-                    w.category?.toLowerCase().includes('design')
-                )
-            );
-            if (!hasDesignStation) return null;
-            const mode = displayProject.designWorkflowMode;
-            const label =
-              mode === 'INDEPENDENT'
-                ? 'Parallel (independent)'
-                : 'Sequential (transfers)';
-            return (
-              <Flex alignItems="center" gap={3} minW={0}>
-                <Flex gap={2} alignItems="center" flexShrink={0}>
-                  <Image src={reportIcon} alt="design workflow" />
-                  <Text>Design workflow:</Text>
-                </Flex>
-                <Text flex={1} minW={0} lineClamp={2}>
-                  {label}
                 </Text>
               </Flex>
             );

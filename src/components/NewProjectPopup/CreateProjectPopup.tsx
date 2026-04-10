@@ -350,11 +350,6 @@ export const CreateProjectPopup = ({ onClose }: CreateProjectPopupProps) => {
           // startDate is not sent: backend sets it when the project actually starts
           deadline: endDate || undefined,
           projectType: backendProjectType,
-          ...(startPoint === 'design' &&
-            stations &&
-            stations.length >= 2 && {
-              designWorkflowMode: 'TRANSFER_REQUIRED' as const,
-            }),
         },
         token || undefined
       );
