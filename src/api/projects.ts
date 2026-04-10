@@ -80,6 +80,8 @@ export interface ProjectApiResponse {
     stationId?: { _id: string; name?: string } | string;
     reason?: string;
   };
+  /** Quantity currently at the station (injected by getStationDashboard). */
+  quantityAtStation?: number;
 }
 
 export interface ProjectsApiResponse {
