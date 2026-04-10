@@ -7,7 +7,8 @@ import xCloseIcon from '../../assets/icons/x-close.svg';
 import { useProjectStore } from '../../store/projectStore';
 import { useAuthStore } from '../../store/authStore';
 import { receiveTransfer, type TransferApiResponse } from '../../api/transfers';
-import { startProjectAtStation } from '../../api/projects';
+import { startDesignProject, startProjectAtStation } from '../../api/projects';
+import { projectKeys } from '../../queries/projects';
 
 export const StartJobPopup = () => {
   const {
@@ -18,12 +19,49 @@ export const StartJobPopup = () => {
     startJobActiveTab,
     startJobIncomingTransfers,
     startJobWorkstationId,
+    startJobActionMode,
   } = useProjectStore();
   const { openSuccessPopup } = useProjectStore();
   const token = useAuthStore((s) => s.token);
   const queryClient = useQueryClient();
   const [isReceiving, setIsReceiving] = useState(false);
   const popupRef = useRef<HTMLDivElement>(null);
+
+  const refreshAfterStartJobAction = async (stationId: string) => {
+    await Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: ['transfers-pending', token],
+        exact: true,
+      }),
+      queryClient.invalidateQueries({
+        queryKey: ['transfers-all', token],
+        exact: true,
+      }),
+      queryClient.invalidateQueries({
+        queryKey: ['transfersToStation', stationId, token],
+        exact: true,
+      }),
+      queryClient.invalidateQueries({
+        queryKey: ['transfersFromStation', stationId, token],
+        exact: true,
+      }),
+      queryClient.invalidateQueries({
+        queryKey: projectKeys.byStation(stationId, token ?? undefined),
+        exact: true,
+      }),
+      queryClient.invalidateQueries({
+        queryKey: projectKeys.pendingJobsRoot,
+        exact: true,
+      }),
+      queryClient.invalidateQueries({
+        queryKey: projectKeys.designNotStarted(token ?? undefined),
+        exact: true,
+      }),
+      queryClient.invalidateQueries({
+        queryKey: ['stationDashboard', stationId],
+      }),
+    ]);
+  };
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -50,97 +88,87 @@ export const StartJobPopup = () => {
       selectedProjectForStartJob &&
       startJobWorkstationId
     ) {
-      // Group incoming transfers at THIS station for THIS project
+      // Group incoming transfers at THIS station for THIS project.
+      // Dashboard transfers use { id, projectId, project: name } shape; other endpoints use
+      // { _id, project: id | { _id } }. Check projectId first, then fall back.
+      const getTransferProjectId = (transfer: TransferApiResponse): string | undefined => {
+        const t = transfer as any;
+        if (t.projectId) return t.projectId;
+        if (!transfer.project) return undefined;
+        if (typeof transfer.project === 'string') return transfer.project;
+        return (transfer.project as any)._id;
+      };
+
       const incomingForProjectAtStation = startJobIncomingTransfers.filter(
-        (transfer: TransferApiResponse) => {
-          if (!transfer.project) return false;
-          const transferProjectId =
-            typeof transfer.project === 'string'
-              ? transfer.project
-              : transfer.project._id;
-          return transferProjectId === selectedProjectForStartJob.id;
-        }
+        (transfer: TransferApiResponse) =>
+          getTransferProjectId(transfer) === selectedProjectForStartJob.id
       );
+
+      console.log('[StartJob] project:', selectedProjectForStartJob.id, selectedProjectForStartJob.name);
+      console.log('[StartJob] allIncomingTransfers:', startJobIncomingTransfers);
+      console.log('[StartJob] incomingForProjectAtStation:', incomingForProjectAtStation);
 
       // Case 1: No incoming transfers at this station for this project → treat as "start job" without transfer
       if (incomingForProjectAtStation.length === 0) {
         setIsReceiving(true);
         try {
-          await startProjectAtStation(
-            selectedProjectForStartJob.id,
-            startJobWorkstationId,
-            token ?? undefined
-          );
-          queryClient.invalidateQueries({ queryKey: ['transfers'] });
-          queryClient.invalidateQueries({ queryKey: ['transfers-all'] });
-          queryClient.invalidateQueries({ queryKey: ['transfersToStation'] });
-          queryClient.invalidateQueries({ queryKey: ['transfersFromStation'] });
-          queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
-          queryClient.invalidateQueries({ queryKey: ['projectsByStation-pendingJobs'] });
-          if (token) {
-            await Promise.all([
-              queryClient.refetchQueries({
-                queryKey: ['transfersToStation', startJobWorkstationId, token],
-                exact: true,
-              }),
-              queryClient.refetchQueries({
-                queryKey: ['projectsByStation', startJobWorkstationId, token],
-                exact: true,
-              }),
-            ]);
+          if (startJobActionMode === 'design-project') {
+            await startDesignProject(selectedProjectForStartJob.id, token ?? undefined);
+          } else {
+            await startProjectAtStation(
+              selectedProjectForStartJob.id,
+              startJobWorkstationId,
+              token ?? undefined
+            );
           }
+          await refreshAfterStartJobAction(startJobWorkstationId);
           closeStartJobPopup();
           openSuccessPopup(
-            'Job started successfully. Project moved to In Progress.'
+            startJobActionMode === 'design-project'
+              ? 'Design project started successfully.'
+              : 'Job started successfully. Project moved to In Progress.'
           );
         } catch (err: unknown) {
-          console.error(
-            'Failed to start job at station:',
-            err instanceof Error ? err.message : String(err)
-          );
-          openSuccessPopup(
-            'Error',
-            err instanceof Error ? err.message : String(err)
-          );
+          const msg = err instanceof Error ? err.message : String(err);
+          // "Already started" means the job was started in a previous attempt —
+          // treat as success so the UI refreshes and shows In Progress.
+          if (msg.toLowerCase().includes('already started') || msg.toLowerCase().includes('already in progress')) {
+            await refreshAfterStartJobAction(startJobWorkstationId);
+            closeStartJobPopup();
+            openSuccessPopup(
+              startJobActionMode === 'design-project'
+                ? 'Design project started successfully.'
+                : 'Job started successfully. Project moved to In Progress.'
+            );
+            return;
+          }
+          console.error('Failed to start job at station:', msg);
+          openSuccessPopup('Error', msg);
         } finally {
           setIsReceiving(false);
         }
         return;
       }
 
-      // 2) Look for a receivable transfer (PENDING/IN_TRANSIT/PAUSED) for this project at this station
-      const projectTransfer = incomingForProjectAtStation.find(
-        (transfer: TransferApiResponse) => {
-          const isReceivable =
-            transfer.status === 'PENDING' ||
-            transfer.status === 'IN_TRANSIT' ||
-            transfer.status === 'PAUSED';
-          return isReceivable;
-        }
+      // 2) Receive ALL receivable transfers (PENDING/IN_TRANSIT/PAUSED) for this project at this station
+      const receivableTransfers = incomingForProjectAtStation.filter(
+        (transfer: TransferApiResponse) =>
+          transfer.status === 'PENDING' ||
+          transfer.status === 'IN_TRANSIT' ||
+          transfer.status === 'PAUSED'
       );
 
-      if (projectTransfer) {
+      if (receivableTransfers.length > 0) {
         setIsReceiving(true);
         try {
-          await receiveTransfer(projectTransfer._id, token ?? undefined);
-          queryClient.invalidateQueries({ queryKey: ['transfers'] });
-          queryClient.invalidateQueries({ queryKey: ['transfers-all'] });
-          queryClient.invalidateQueries({ queryKey: ['transfersToStation'] });
-          queryClient.invalidateQueries({ queryKey: ['transfersFromStation'] });
-          queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
-          queryClient.invalidateQueries({ queryKey: ['projectsByStation-pendingJobs'] });
-          if (startJobWorkstationId && token) {
-            await Promise.all([
-              queryClient.refetchQueries({
-                queryKey: ['transfersToStation', startJobWorkstationId, token],
-                exact: true,
-              }),
-              queryClient.refetchQueries({
-                queryKey: ['projectsByStation', startJobWorkstationId, token],
-                exact: true,
-              }),
-            ]);
-          }
+          // Receive all pending transfers in parallel
+          await Promise.all(
+            receivableTransfers.map((t) => {
+              const transferId = t._id ?? (t as any).id;
+              return receiveTransfer(transferId, token ?? undefined);
+            })
+          );
+          await refreshAfterStartJobAction(startJobWorkstationId);
           closeStartJobPopup();
           openSuccessPopup(
             'Transfer received successfully. Project moved to In Progress.'
@@ -163,6 +191,7 @@ export const StartJobPopup = () => {
       // 3) Any other transfer for this project at this station (already received / not receivable)
       const anyTransferForProject = incomingForProjectAtStation.length > 0;
       if (anyTransferForProject) {
+        await refreshAfterStartJobAction(startJobWorkstationId);
         closeStartJobPopup();
         openSuccessPopup(
           'Notice',

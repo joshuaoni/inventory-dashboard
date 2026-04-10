@@ -216,6 +216,7 @@ const AllProjects = ({ tableFilters, onTableFiltersChange }: ProjectsTabFilterPr
           projectsTab="all"
           designStationIds={designStationIds}
           showReadyForProduction
+          hideZeroQuantityWorkstationsForProductionProjects
         />
       </Box>
     </Box>
