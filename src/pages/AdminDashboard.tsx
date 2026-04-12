@@ -6,15 +6,14 @@ import { useQuery } from '@tanstack/react-query';
 import { useAuthStore } from '../store/authStore';
 import { workstationsListQueryOptions, type WorkstationData } from '../store/workstationStore';
 import { fetchTransfers } from '../api/transfers';
-import { fetchAllUsers } from '../api/personnel';
 import { fetchActivityLogs } from '../api/logs';
+import { fetchDashboardStats } from '../api/projects';
 import type { ProjectApiResponse } from '../api/projects';
 import { Meta4ERPButton } from '../components/ui/Meta4ERPButton';
 import type {
   TransfersListResponse,
   TransferApiResponse,
 } from '../api/transfers';
-import type { UsersApiResponse } from '../api/personnel';
 import type { ActivityLogsResponse, ActivityLog } from '../api/logs';
 import { friendlyLogParts } from '../api/logs';
 import {
@@ -63,18 +62,12 @@ export const AdminDashboard = () => {
   const isAdmin = currentUserProfile?.role === 'ADMIN';
 
   const {
-    data: allProjects = [] as ProjectApiResponse[],
-    isLoading: isLoadingProjects,
-    error: projectsError,
-    refetch: refetchProjects,
-  } = useQuery<ProjectApiResponse[]>({
-    queryKey: ['adminDashboardProjects', token],
-    queryFn: async () => {
-      const { fetchAllProjects } = await import('../api/projects');
-      const res = await fetchAllProjects(token ?? undefined);
-      if (Array.isArray(res)) return res;
-      return res.projects ?? res.data ?? [];
-    },
+    data: stats,
+    isLoading: isLoadingStats,
+    refetch: refetchStats,
+  } = useQuery({
+    queryKey: ['adminDashboardStats', token],
+    queryFn: () => fetchDashboardStats(token ?? undefined),
     enabled: !!token && isAdmin,
   });
 
@@ -88,14 +81,6 @@ export const AdminDashboard = () => {
     queryFn: () => fetchTransfers(undefined, token ?? undefined),
     enabled: !!token && isAdmin,
   });
-
-  const { data: usersData, isLoading: isLoadingUsers, refetch: refetchUsers } =
-    useQuery<UsersApiResponse>({
-      queryKey: ['adminDashboardUsers', token],
-      queryFn: () => fetchAllUsers(token ?? undefined),
-      enabled: !!token && isAdmin,
-      refetchOnWindowFocus: false,
-    });
 
   const { data: logsData, isLoading: isLoadingLogs, refetch: refetchLogs } =
     useQuery<ActivityLogsResponse>({
@@ -115,16 +100,31 @@ export const AdminDashboard = () => {
     enabled: !!token && isAdmin,
   });
 
+  const {
+    data: allProjects = [] as ProjectApiResponse[],
+    isLoading: isLoadingProjects,
+    refetch: refetchProjects,
+  } = useQuery<ProjectApiResponse[]>({
+    queryKey: ['adminDashboardProjects', token],
+    queryFn: async () => {
+      const { fetchAllProjects } = await import('../api/projects');
+      const res = await fetchAllProjects(token ?? undefined);
+      if (Array.isArray(res)) return res;
+      return res.projects ?? res.data ?? [];
+    },
+    enabled: !!token && isAdmin,
+  });
+
   const handleSyncDashboard = async () => {
     if (!token || !isAdmin || isSyncing) return;
     setIsSyncing(true);
     try {
       await Promise.all([
-        refetchProjects(),
+        refetchStats(),
         refetchTransfers(),
-        refetchUsers(),
         refetchLogs(),
         refetchWorkstations(),
+        refetchProjects(),
       ]);
     } catch (error) {
       console.error('Failed to sync dashboard:', error);
@@ -134,63 +134,30 @@ export const AdminDashboard = () => {
   };
 
   const transfers = transfersData?.transfers ?? [];
-  const users = usersData?.data ?? [];
   const logs = logsData?.logs ?? [];
-  const hasDashboardSeedData =
-    allProjects.length > 0 ||
-    workstations.length > 0 ||
-    transfers.length > 0 ||
-    users.length > 0 ||
-    logs.length > 0;
+  const hasDashboardSeedData = !!stats || workstations.length > 0 || transfers.length > 0;
 
-  // ── KPI values ──
-  const totalProjects = allProjects.length;
-  const completedProjects = allProjects.filter(
-    (p) => (p.status ?? '').toUpperCase() === 'COMPLETED'
-  ).length;
-  const pausedProjects = allProjects.filter(
-    (p) => (p.status ?? '').toUpperCase() === 'PAUSED'
-  ).length;
-  const pendingTransfers = transfers.filter((t) => {
-    if (t.status !== 'PENDING') return false;
-    const fromId =
-      typeof t.fromStation === 'string' ? t.fromStation : t.fromStation?._id;
-    const toId =
-      typeof t.toStation === 'string' ? t.toStation : t.toStation?._id;
-    if (fromId && toId && fromId === toId) return false;
-    return true;
-  }).length;
-  const totalWorkstations = workstations.length;
-  const totalPersonnel = users.length;
+  // ── KPI values (from the stats endpoint) ──
+  const totalProjects = stats?.totalProjects ?? 0;
+  const completedProjects = stats?.completedProjects ?? 0;
+  const pausedProjects = stats?.pausedProjects ?? 0;
+  const overdueCount = stats?.overdueProjects ?? 0;
+  const totalUnitsInPipeline = stats?.unitsInPipeline ?? 0;
+  const pendingTransfers = stats?.pendingTransfers ?? 0;
+  const totalWorkstations = stats?.totalWorkstations ?? 0;
+  const totalPersonnel = stats?.totalPersonnel ?? 0;
+  const transferApprovalRate = stats?.transferApprovalRate ?? null;
 
-  const totalUnitsInPipeline = useMemo(() => {
-    return allProjects
-      .filter((p) => (p.status ?? '').toUpperCase() !== 'COMPLETED')
-      .reduce((sum, p) => sum + (p.quantity ?? 0), 0);
-  }, [allProjects]);
-
+  // Still needed for the overdue projects table (count comes from stats, list from allProjects)
   const overdueProjects = useMemo(() => {
     const now = new Date();
     const done = ['COMPLETED', 'DELIVERED', 'ARCHIVED'];
     return allProjects.filter((p) => {
-      const status = (p.status ?? '').toUpperCase();
-      if (done.includes(status)) return false;
-      const dl = p.deadline;
-      if (!dl || typeof dl !== 'string') return false;
-      const d = new Date(dl);
-      return !isNaN(d.getTime()) && d < now;
+      if (done.includes((p.status ?? '').toUpperCase())) return false;
+      const d = p.deadline ? new Date(p.deadline) : null;
+      return d && !isNaN(d.getTime()) && d < now;
     });
   }, [allProjects]);
-
-  const overdueCount = overdueProjects.length;
-
-  const transferApprovalRate = useMemo(() => {
-    if (transfers.length === 0) return null;
-    const approved = transfers.filter(
-      (t) => t.status === 'COMPLETED' || t.status === 'RECEIVED'
-    );
-    return Math.round((approved.length / transfers.length) * 100);
-  }, [transfers]);
 
   // ── Chart data ──
   const pipelineOverviewData = useMemo(() => {
@@ -269,9 +236,8 @@ export const AdminDashboard = () => {
 
   // ── Loading / error states ──
   const isLoading =
-    (!hasDashboardSeedData && isLoadingProjects) ||
+    (!hasDashboardSeedData && isLoadingStats) ||
     (!hasDashboardSeedData && isLoadingTransfers) ||
-    (!hasDashboardSeedData && isLoadingUsers) ||
     (isLoadingWorkstations && workstations.length === 0);
 
   if (!isAdmin) {
@@ -288,20 +254,12 @@ export const AdminDashboard = () => {
     return <LoadingScreen message="Loading admin dashboard..." />;
   }
 
-  if (projectsError || transfersError || workstationsError) {
+  if (transfersError || workstationsError) {
     return (
       <Box p={{ base: 4, md: 5 }} bg="white" minH="100vh">
         <Text fontSize="18px" color="red.500" mb={2}>
           Failed to load dashboard data.
         </Text>
-        {projectsError && (
-          <Text fontSize="14px" color="#4A5565">
-            Projects:{' '}
-            {projectsError instanceof Error
-              ? projectsError.message
-              : String(projectsError)}
-          </Text>
-        )}
         {transfersError && (
           <Text fontSize="14px" color="#4A5565">
             Transfers:{' '}
@@ -371,7 +329,7 @@ export const AdminDashboard = () => {
         <KpiCard label="Pending transfers" value={pendingTransfers} isLoading={isLoadingTransfers} />
         <KpiCard label="Units in pipeline" value={totalUnitsInPipeline} isLoading={isLoadingProjects} />
         <KpiCard label="Workstations" value={totalWorkstations} isLoading={isLoadingWorkstations} />
-        <KpiCard label="Personnel" value={totalPersonnel} isLoading={isLoadingUsers} />
+        <KpiCard label="Personnel" value={totalPersonnel} isLoading={isLoadingStats} />
         <KpiCard
           label="Transfers approved"
           value={

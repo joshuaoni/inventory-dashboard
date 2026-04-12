@@ -11,6 +11,7 @@ import {
 } from '../api/projects';
 import { queryClient } from '../lib/queryClient';
 import { projectKeys, projectsListQueryOptions } from '../queries/projects';
+import { useAuthStore } from './authStore';
 import { formatDateOnly, formatDateTimeShort } from '../utils/dateFormat';
 import {
   mapApiProjectStatusToDisplay,
@@ -505,12 +506,14 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
   getProjectById: (id: string) => {
     return get().projects.find((project) => project.id === id);
   },
-  fetchProjects: async (token?: string) => {
+  fetchProjects: async (token?: string, options?: FetchProjectsOptions) => {
     set({ isLoadingProjects: true, projectsError: null });
     try {
-      const mappedProjects = await queryClient.fetchQuery(
-        projectsListQueryOptions(token)
-      );
+      const profile = useAuthStore.getState().currentUserProfile;
+      const mappedProjects = await queryClient.fetchQuery({
+        ...projectsListQueryOptions(token, profile?.role, profile?._id),
+        ...(options?.force && { staleTime: 0 }),
+      });
 
       set({ projects: mappedProjects, isLoadingProjects: false });
     } catch (error) {
@@ -528,44 +531,23 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
       const response = await createProject(data, token);
       const createdProject = response.project ?? response.data;
 
-      if (createdProject) {
-        const mappedProject = mapApiProjectToProject(createdProject);
-        const listKey = projectsListQueryOptions(token).queryKey;
+      // Refetch first so the list is up to date before the popup closes and the
+      // table re-renders. The create response returns stations as bare IDs so we
+      // always need a real server round-trip to get populated station names.
+      await get().fetchProjects(token, { force: true });
 
-        // Insert the mapped project (Project type) into the list cache so the
-        // cache stays consistent with what queryFn returns. Using the raw
-        // ProjectApiResponse here caused blank rows because field names differ
-        // (projectName vs name, _id vs id).
-        queryClient.setQueryData<Project[]>(
-          listKey,
-          (existing = []) => [
-            mappedProject,
-            ...existing.filter((p) => p.id !== mappedProject.id),
-          ]
-        );
+      if (createdProject) {
         queryClient.setQueryData(
           projectKeys.detail(createdProject._id, token),
           createdProject
         );
-
-        set((state) => ({
-          projects: [
-            mappedProject,
-            ...state.projects.filter((project) => project.id !== mappedProject.id),
-          ],
-          isNewProjectOpen: false,
-          isCreatingProject: false,
-          createProjectDraft: null,
-        }));
-      } else {
-        await queryClient.invalidateQueries({ queryKey: projectKeys.lists() });
-        await get().fetchProjects(token, { force: true });
-        set({
-          isNewProjectOpen: false,
-          isCreatingProject: false,
-          createProjectDraft: null,
-        });
       }
+
+      set({
+        isNewProjectOpen: false,
+        isCreatingProject: false,
+        createProjectDraft: null,
+      });
 
       // Close the popup, clear draft, and show success
       get().openSuccessPopup(
@@ -634,6 +616,9 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
           if (!existing) return existing;
           return existing.map((p) => (p.id === id ? updated : p));
         });
+        // Invalidate the pending-pause-requests query so the Pending Approvals
+        // page re-fetches and shows the updated assignee immediately.
+        queryClient.invalidateQueries({ queryKey: projectKeys.pauseRequests() });
       }
     } catch (error) {
       console.error('Error updating project:', error);

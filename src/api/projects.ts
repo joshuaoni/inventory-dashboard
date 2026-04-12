@@ -129,6 +129,51 @@ export interface CreateProjectResponse {
   data?: ProjectApiResponse;
 }
 
+export interface DashboardStats {
+  totalProjects: number;
+  completedProjects: number;
+  pausedProjects: number;
+  overdueProjects: number;
+  unitsInPipeline: number;
+  pendingTransfers: number;
+  totalWorkstations: number;
+  totalPersonnel: number;
+  transferApprovalRate: number | null;
+}
+
+/** GET /api/projects/dashboard-stats — lightweight KPI aggregation for the admin dashboard. */
+export async function fetchDashboardStats(token?: string): Promise<DashboardStats> {
+  const headers: HeadersInit = { 'Content-Type': 'application/json' };
+  const authToken = token || API_TOKEN;
+  if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+  const response = await fetch(`${API_BASE_URL}/api/projects/dashboard-stats`, {
+    method: 'GET',
+    headers,
+  });
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(errorData.message || `Failed to fetch dashboard stats: ${response.statusText}`);
+  }
+  const data = await response.json();
+  return data.stats as DashboardStats;
+}
+
+/** GET /api/projects/personnel/me — projects where the logged-in user is assigned to at least one station. */
+export async function fetchProjectsByPersonnel(token?: string): Promise<ProjectsApiResponse> {
+  const headers: HeadersInit = { 'Content-Type': 'application/json' };
+  const authToken = token || API_TOKEN;
+  if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+  const response = await fetch(`${API_BASE_URL}/api/projects/personnel/me`, {
+    method: 'GET',
+    headers,
+  });
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(errorData.message || `Failed to fetch assigned projects: ${response.statusText}`);
+  }
+  return response.json();
+}
+
 export async function fetchAllProjects(
   token?: string,
   params?: { hasPauseRequest?: boolean }

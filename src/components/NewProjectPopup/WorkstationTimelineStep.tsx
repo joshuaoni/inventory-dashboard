@@ -64,6 +64,8 @@ export const WorkstationTimelineStep = ({
               <Meta4ERPInputField
                 type="date"
                 value={workstationDates[ws.id]?.startDate ?? ''}
+                min={projectStartDate || undefined}
+                max={projectEndDate || undefined}
                 onChange={(e) =>
                   onWorkstationDatesChange({
                     ...workstationDates,
@@ -82,7 +84,8 @@ export const WorkstationTimelineStep = ({
               <Meta4ERPInputField
                 type="date"
                 value={workstationDates[ws.id]?.endDate ?? ''}
-                min={workstationDates[ws.id]?.startDate || undefined}
+                min={workstationDates[ws.id]?.startDate || projectStartDate || undefined}
+                max={projectEndDate || undefined}
                 onChange={(e) =>
                   onWorkstationDatesChange({
                     ...workstationDates,

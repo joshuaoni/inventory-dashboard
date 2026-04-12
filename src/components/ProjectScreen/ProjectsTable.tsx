@@ -799,8 +799,12 @@ export const ReadyForProductionModal = ({
   const { fetchPersonnels } = usePersonnelStore();
   const { fetchProjects, openSuccessPopup } = useProjectStore();
 
+  const SPECIAL_STATIONS = ['omole-finished-store', 'fulfillment'];
   const productionWorkstations = useMemo(
-    () => workstations.filter((ws) => !designStationIds.has(ws.id)),
+    () => workstations.filter(
+      (ws) => !designStationIds.has(ws.id) &&
+        !SPECIAL_STATIONS.includes(ws.name?.trim().toLowerCase())
+    ),
     [workstations, designStationIds]
   );
 

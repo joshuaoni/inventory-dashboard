@@ -32,9 +32,9 @@ const STANDARD_TABS = [
   'Transferred',
 ] as const;
 
-const FULFILLMENT_TABS = ['Completed', 'Delivered'] as const;
+const FULFILLMENT_TABS = ['Pending Delivery', 'Delivered'] as const;
 
-const OMOLE_FINISHED_STORE_TABS = ['In Progress', 'Completed'] as const;
+const OMOLE_FINISHED_STORE_TABS = ['In Progress'] as const;
 
 function isFulfillmentWorkstationName(name: string | undefined): boolean {
   return name?.trim().toLowerCase() === 'fulfillment';
@@ -87,7 +87,7 @@ export const Workstation = () => {
 
   useLayoutEffect(() => {
     if (!station?.name) return;
-    if (isFulfillmentWorkstationName(station.name)) setActiveTab('Completed');
+    if (isFulfillmentWorkstationName(station.name)) setActiveTab('Pending Delivery');
     else if (isOmoleFinishedStoreName(station.name)) setActiveTab('In Progress');
     else setActiveTab('All');
   }, [workstationId, station?.name]);
@@ -113,6 +113,26 @@ export const Workstation = () => {
     }
   }, [currentUserProfile, workstationId, navigate]);
 
+  const sortNewestFirst = (projects: ReturnType<typeof mapApiProjectToProject>[]) =>
+    [...projects].sort((a, b) => (b.rawCreatedAt ?? '').localeCompare(a.rawCreatedAt ?? ''));
+
+  // For STAFF on design workstations: only show projects they are assigned to
+  const assignedProjectIds = useMemo(() => {
+    if (currentUserProfile?.role !== 'STAFF') return null;
+    const assigned = currentUserProfile.assignedProjects;
+    if (!assigned?.length) return new Set<string>();
+    return new Set(assigned.map((p) => p._id));
+  }, [currentUserProfile]);
+
+  const filterForStaffDesign = <T extends { id: string }>(projects: T[], ws: typeof station): T[] => {
+    if (!assignedProjectIds || !ws) return projects;
+    const isDesign =
+      (ws.category && String(ws.category).toLowerCase().includes('design')) ||
+      (ws.name && String(ws.name).toLowerCase().includes('design'));
+    if (!isDesign) return projects;
+    return projects.filter((p) => assignedProjectIds.has(p.id));
+  };
+
   // Map bucketed API projects to Project objects, sorted newest-first by when they entered Incoming
   const incomingProjects = useMemo(() => {
     const rawProjects = dashboard?.projects.incoming ?? [];
@@ -136,43 +156,29 @@ export const Workstation = () => {
       }
     }
 
-    return [...projects].sort((a, b) => {
+    const sorted = [...projects].sort((a, b) => {
       const da = latestTransferDate.get(a.id) ?? projectCreatedAt.get(a.id) ?? '';
       const db = latestTransferDate.get(b.id) ?? projectCreatedAt.get(b.id) ?? '';
       return db.localeCompare(da); // newest first
     });
-  }, [dashboard]);
+    return filterForStaffDesign(sorted, station);
+  }, [dashboard, assignedProjectIds, station]);
+
   const inProgressProjects = useMemo(
-    () => (dashboard?.projects.inProgress ?? []).map(mapApiProjectToProject),
-    [dashboard]
+    () => filterForStaffDesign(sortNewestFirst((dashboard?.projects.inProgress ?? []).map(mapApiProjectToProject)), station),
+    [dashboard, assignedProjectIds, station]
   );
   const pausedProjects = useMemo(
-    () => (dashboard?.projects.paused ?? []).map(mapApiProjectToProject),
-    [dashboard]
+    () => filterForStaffDesign(sortNewestFirst((dashboard?.projects.paused ?? []).map(mapApiProjectToProject)), station),
+    [dashboard, assignedProjectIds, station]
   );
-  const transferredProjects = useMemo(() => {
-    const projects = (dashboard?.projects.transferred ?? []).map(mapApiProjectToProject);
-
-    // Map projectId → most recent outgoing transfer createdAt for sort
-    const latestOutgoingDate = new Map<string, string>();
-    for (const t of (dashboard?.transfers.outgoing ?? [])) {
-      const pid = (t as any).projectId ?? null;
-      if (!pid) continue;
-      const existing = latestOutgoingDate.get(pid);
-      if (!existing || (t as any).createdAt > existing) {
-        latestOutgoingDate.set(pid, (t as any).createdAt);
-      }
-    }
-
-    return [...projects].sort((a, b) => {
-      const da = latestOutgoingDate.get(a.id) ?? '';
-      const db = latestOutgoingDate.get(b.id) ?? '';
-      return db.localeCompare(da); // newest first
-    });
-  }, [dashboard]);
+  const transferredProjects = useMemo(
+    () => filterForStaffDesign(sortNewestFirst((dashboard?.projects.transferred ?? []).map(mapApiProjectToProject)), station),
+    [dashboard, assignedProjectIds, station]
+  );
   const completedProjects = useMemo(
-    () => (dashboard?.projects.completed ?? []).map(mapApiProjectToProject),
-    [dashboard]
+    () => filterForStaffDesign(sortNewestFirst((dashboard?.projects.completed ?? []).map(mapApiProjectToProject)), station),
+    [dashboard, assignedProjectIds, station]
   );
 
   // Shape transfer lists for WorkstationProjectsTable
@@ -187,18 +193,23 @@ export const Workstation = () => {
     [dashboard]
   );
 
+  const fulfillmentPipelineProjects = useMemo(() => {
+    if (!isFulfillmentWorkstation) return [];
+    return [...incomingProjects, ...inProgressProjects, ...pausedProjects, ...transferredProjects];
+  }, [isFulfillmentWorkstation, incomingProjects, inProgressProjects, pausedProjects, transferredProjects]);
+
   const tabCounts = useMemo(() => {
     if (isFulfillmentWorkstation) {
+      const fulfilledNotDelivered = completedProjects.filter((p) => p.status === 'Completed');
+      const completedIds = new Set(fulfilledNotDelivered.map((p) => p.id));
       return {
-        Completed: completedProjects.filter((p) => p.status === 'Completed').length,
+        'Pending Delivery': fulfillmentPipelineProjects.filter((p) => p.status !== 'Delivered' && !completedIds.has(p.id)).length + fulfilledNotDelivered.length,
         Delivered: completedProjects.filter((p) => p.status === 'Delivered').length,
       };
     }
     if (isOmoleFinishedStore) {
       return {
-        // Backend places Omole projects in the "transferred" bucket (no Incoming state).
         'In Progress': transferredProjects.length,
-        Completed: completedProjects.length,
       };
     }
     return {
@@ -208,19 +219,21 @@ export const Workstation = () => {
       Paused: pausedProjects.length,
       Transferred: transferredProjects.length,
     };
-  }, [isFulfillmentWorkstation, isOmoleFinishedStore, incomingProjects, inProgressProjects, pausedProjects, transferredProjects, completedProjects]);
+  }, [isFulfillmentWorkstation, isOmoleFinishedStore, incomingProjects, inProgressProjects, pausedProjects, transferredProjects, completedProjects, fulfillmentPipelineProjects]);
 
   const workstationProjects = useMemo(() => {
     if (isFulfillmentWorkstation) {
-      if (activeTab === 'Completed') return completedProjects.filter((p) => p.status === 'Completed');
+      if (activeTab === 'Pending Delivery') {
+        const completedNotDelivered = completedProjects.filter((p) => p.status === 'Completed');
+        const completedIds = new Set(completedNotDelivered.map((p) => p.id));
+        const pipeline = fulfillmentPipelineProjects.filter((p) => p.status !== 'Delivered' && !completedIds.has(p.id));
+        return [...pipeline, ...completedNotDelivered];
+      }
       if (activeTab === 'Delivered') return completedProjects.filter((p) => p.status === 'Delivered');
       return [];
     }
     if (isOmoleFinishedStore) {
-      if (activeTab === 'Completed') return completedProjects;
-      // Backend places Omole active projects in the "transferred" bucket (skips Incoming).
-      if (activeTab === 'In Progress') return transferredProjects;
-      return [];
+      return transferredProjects;
     }
     if (activeTab === 'All') return [...incomingProjects, ...inProgressProjects, ...pausedProjects, ...transferredProjects];
     if (activeTab === 'Incoming') return incomingProjects;
@@ -228,12 +241,7 @@ export const Workstation = () => {
     if (activeTab === 'Paused') return pausedProjects;
     if (activeTab === 'Transferred') return transferredProjects;
     return [];
-  }, [activeTab, isFulfillmentWorkstation, isOmoleFinishedStore, incomingProjects, inProgressProjects, pausedProjects, transferredProjects, completedProjects]);
-
-  const fulfillmentPipelineProjects = useMemo(() => {
-    if (!isFulfillmentWorkstation) return [];
-    return [...incomingProjects, ...inProgressProjects, ...pausedProjects, ...transferredProjects];
-  }, [isFulfillmentWorkstation, incomingProjects, inProgressProjects, pausedProjects, transferredProjects]);
+  }, [activeTab, isFulfillmentWorkstation, isOmoleFinishedStore, incomingProjects, inProgressProjects, pausedProjects, transferredProjects, completedProjects, fulfillmentPipelineProjects]);
 
   // Map project id → bucket label so WorkstationProjectsTable doesn't re-derive status.
   // completedProjects are not shown in the All tab, so exclude them to avoid overwriting active buckets.
@@ -243,8 +251,10 @@ export const Workstation = () => {
     inProgressProjects.forEach((p) => map.set(p.id, 'In Progress'));
     pausedProjects.forEach((p) => map.set(p.id, 'Paused'));
     transferredProjects.forEach((p) => map.set(p.id, 'Transferred'));
+    completedProjects.filter((p) => p.status === 'Completed').forEach((p) => map.set(p.id, 'Completed'));
+    completedProjects.filter((p) => p.status === 'Delivered').forEach((p) => map.set(p.id, 'Delivered'));
     return map;
-  }, [incomingProjects, inProgressProjects, pausedProjects, transferredProjects]);
+  }, [incomingProjects, inProgressProjects, pausedProjects, transferredProjects, completedProjects]);
 
   const submitDesignInProgressOptions = useMemo(
     () => inProgressProjects.map((p) => ({ id: p.id, name: p.name })),
@@ -316,7 +326,6 @@ export const Workstation = () => {
           fulfillmentCanDeliverCompleted={canDeliverCompleted}
           onDeliverCompletedProject={(p) => setDeliverTarget(p)}
           omoleFinishedStore={isOmoleFinishedStore}
-          omoleCompletedProjects={isOmoleFinishedStore ? completedProjects : []}
         />
         {submitDesignOpen && (
           <SubmitDesign
@@ -409,31 +418,6 @@ export const Workstation = () => {
         borderBottom="1px solid #D1D5DC"
         p={{ base: 4, md: 5 }}
       >
-        {isFulfillmentWorkstation && (
-          <Box mb={8}>
-            <Text color="#4A5565" mb={2} fontWeight={500}>
-              Work at this station
-            </Text>
-            {fulfillmentPipelineProjects.length > 0 ? (
-              <WorkstationProjectsTable
-                data={fulfillmentPipelineProjects}
-                incomingTransfers={incomingTransfers}
-                outgoingTransfers={outgoingTransfers}
-                activeTab="All"
-                workstationId={workstationId}
-                projectBucketMap={projectBucketMap}
-                isDesignWorkstation={isDesignWorkstation}
-                onOpenSubmitDesign={(projectId) => {
-                  setSubmitDesignProjectId(projectId);
-                  setSubmitDesignOpen(true);
-                }}
-              />
-            ) : (
-              <Text color="#4A5565" fontSize="14px">No active projects at this station.</Text>
-            )}
-          </Box>
-        )}
-
         <Box mb={6}>
           <Text color="#4A5565" mb={2}>
             Search {activeTab === 'All' ? 'all' : activeTab.toLowerCase()} projects

@@ -102,7 +102,10 @@ export const useWorkstationStore = create<WorkstationStore>((set) => ({
 
     if (!forceRefresh && cachedWorkstations?.length) {
       set({ workstations: cachedWorkstations, isLoadingWorkstations: false });
-      void queryClient.prefetchQuery(queryOptions);
+      // Refetch in background and update Zustand when done so the page shows fresh counts.
+      void queryClient.fetchQuery({ ...queryOptions, staleTime: 0 }).then((fresh) => {
+        set({ workstations: fresh });
+      });
       return;
     }
 
