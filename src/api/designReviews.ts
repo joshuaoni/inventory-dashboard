@@ -97,7 +97,8 @@ export async function updateDesignReviewStatus(
 export async function assignDesignReviewToUser(
   reviewId: string,
   userId: string,
-  token: string
+  token: string,
+  toStationId?: string
 ): Promise<{ success: boolean; review?: unknown }> {
   const response = await fetch(
     `${API_BASE_URL}/api/design-reviews/${reviewId}/assign`,
@@ -107,7 +108,7 @@ export async function assignDesignReviewToUser(
         'Content-Type': 'application/json',
         Authorization: `Bearer ${token}`,
       },
-      body: JSON.stringify({ userId }),
+      body: JSON.stringify({ userId, ...(toStationId && { toStationId }) }),
     }
   );
   const data = await response.json().catch(() => ({}));

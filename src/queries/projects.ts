@@ -1,5 +1,6 @@
 import {
   fetchAllProjects,
+  fetchProjectsByPersonnel,
   fetchProjectById,
   fetchProjectsByStation,
   fetchPendingJobs,
@@ -34,6 +35,7 @@ export const projectKeys = {
     ['designProjectsNotStarted', token] as const,
   pendingProductionJobs: (token?: string) =>
     ['pendingProductionJobs', token] as const,
+  pauseRequests: () => ['projects-pause-requests'] as const,
 };
 
 export function sortProjectsNewestFirst<T extends { createdAt?: string }>(
@@ -57,15 +59,57 @@ function extractProjectsArray(
   return [];
 }
 
+/** Returns true if every station on a project is a design station (no production stations). */
+function isDesignOnlyProject(project: ProjectApiResponse): boolean {
+  const stations = project.stations;
+  if (!stations?.length) return false;
+  return stations.every((s) => {
+    const st = typeof s.station === 'object' && s.station !== null
+      ? (s.station as { stationType?: string }).stationType
+      : undefined;
+    // Fulfillment stations have no stationType or stationType !== 'design' — treat as non-design
+    return st === 'design';
+  });
+}
+
 /**
  * Shared list query (used by {@link useQuery} and the project zustand store).
- * Uses dynamic import of the mapper to avoid a static import cycle with `projectStore`.
+ * For STAFF users: fetches all projects but hides design-only projects they are not assigned to.
+ * Admins, managers, and team leads always see everything.
  */
-export function projectsListQueryOptions(token: string | undefined) {
+export function projectsListQueryOptions(
+  token: string | undefined,
+  userRole?: string | null,
+  userId?: string | null
+) {
   return {
     queryKey: projectKeys.all,
     queryFn: async () => {
       const { mapApiProjectToProject } = await import('../store/projectStore');
+
+      const isStaff = userRole === 'STAFF';
+
+      if (isStaff && userId) {
+        // Fetch all projects and assigned projects in parallel.
+        const [allResponse, assignedResponse] = await Promise.all([
+          fetchAllProjects(token),
+          fetchProjectsByPersonnel(token),
+        ]);
+
+        const allProjects = extractProjectsArray(allResponse);
+        const assignedIds = new Set(
+          extractProjectsArray(assignedResponse).map((p) => p._id)
+        );
+
+        // Show production projects to everyone; design-only projects only if assigned.
+        const filtered = allProjects.filter((p) =>
+          !isDesignOnlyProject(p) || assignedIds.has(p._id)
+        );
+
+        const raw = sortProjectsNewestFirst(filtered);
+        return raw.map(mapApiProjectToProject);
+      }
+
       const response = await fetchAllProjects(token);
       const raw = sortProjectsNewestFirst(extractProjectsArray(response));
       return raw.map(mapApiProjectToProject);

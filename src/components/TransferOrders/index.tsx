@@ -151,7 +151,7 @@ export function TransferOrders() {
     isLoading: isLoadingProjects,
     refetch: refetchProjects,
   } = useQuery<ProjectApiResponse[]>({
-    queryKey: ['projects-pause-requests', token],
+    queryKey: [...projectKeys.pauseRequests(), token],
     queryFn: async () => {
       const { fetchAllProjects } = await import('../../api/projects');
       const res = await fetchAllProjects(token ?? undefined, { hasPauseRequest: true });
@@ -227,35 +227,23 @@ export function TransferOrders() {
         const designWorkstations = project.workstations.filter(
           (workstation) => workstation.stationType === 'design'
         );
-        const primaryDesignWorkstation =
-          designWorkstations[0] ?? project.workstations[0] ?? null;
+        const stationsToShow =
+          designWorkstations.length > 0 ? designWorkstations : project.workstations.slice(0, 1);
 
-        if (!primaryDesignWorkstation?.id) {
-          return entries;
+        // One row per design station so the user can start each independently.
+        for (const ws of stationsToShow) {
+          if (!ws.id) continue;
+          entries.push({
+            project,
+            station: { id: ws.id, name: ws.name },
+            stationId: ws.id,
+            stationType: 'design',
+            incomingTransfers: [],
+            assignedTo: ws.assignedTo ?? [],
+            actionMode: 'design-project',
+            canStartJob: true,
+          });
         }
-
-        const assignedTo = Array.from(
-          new Set(
-            designWorkstations.flatMap((workstation) => workstation.assignedTo ?? [])
-          )
-        );
-
-        entries.push({
-          project,
-          station: {
-            id: primaryDesignWorkstation.id,
-            name:
-              designWorkstations.length > 1
-                ? `${designWorkstations.length} design stations`
-                : primaryDesignWorkstation.name,
-          },
-          stationId: primaryDesignWorkstation.id,
-          stationType: 'design',
-          incomingTransfers: [],
-          assignedTo,
-          actionMode: 'design-project',
-          canStartJob: true,
-        });
 
         return entries;
       }, []),
@@ -408,7 +396,9 @@ export function TransferOrders() {
     }) => {
       if (!token) throw new Error('Not authenticated');
       if (reassignToUserId) {
-        await assignDesignReviewToUser(review._id, reassignToUserId, token);
+        // Pass toStationId so the backend updates the target station's assignedTo,
+        // not the source station — the reassignee works at the destination.
+        await assignDesignReviewToUser(review._id, reassignToUserId, token, toStationId);
       }
       return updateDesignReviewStatus(
         review._id,

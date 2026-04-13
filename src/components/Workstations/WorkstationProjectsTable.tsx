@@ -207,10 +207,16 @@ const getColumns = (
                 : 'Quantity',
             render: (item: Project) => {
               const bucket = projectBucketMap?.get(item.id);
-              const qty =
-                activeTab === 'Transferred' || bucket === 'Transferred'
-                  ? getTransferredQuantity(item.id, item.name)
-                  : getIncomingQuantity(item);
+              let qty: number;
+              if (activeTab === 'Transferred') {
+                qty = getTransferredQuantity(item.id, item.name);
+              } else if (bucket === 'Transferred' && typeof item.quantityAtStation === 'number') {
+                // Omole Finished Store: projects sit in the "transferred" backend bucket.
+                // quantityAtStation reflects transfers-in minus transfers-out (the balance at Omole).
+                qty = item.quantityAtStation;
+              } else {
+                qty = getIncomingQuantity(item);
+              }
               return <Text>{qty}</Text>;
             },
           },
@@ -279,6 +285,51 @@ const getColumns = (
     });
   }
 
+  // Status column: Pending Delivery tab (Fulfillment) – shows pipeline stage or "Ready to deliver"
+  if (activeTab === 'Pending Delivery') {
+    columns.splice(2, 0, {
+      key: 'status',
+      label: 'Status',
+      render: (item) => {
+        const bucket = projectBucketMap?.get(item.id) ?? getStatus(item);
+        if (bucket === 'Completed') {
+          return (
+            <Box as="span" px={2} py={0.5} fontSize="sm" fontWeight={600} borderRadius="full" bg="#ECFDF5" color="#059669">
+              Ready to deliver
+            </Box>
+          );
+        }
+        if (bucket === 'Incoming') {
+          return (
+            <Box as="span" px={2} py={0.5} fontSize="sm" fontWeight={600} borderRadius="full" bg="#EFF6FF" color="#3B82F6">
+              Incoming
+            </Box>
+          );
+        }
+        if (bucket === 'Paused') {
+          return (
+            <Box as="span" px={2} py={0.5} fontSize="sm" fontWeight={600} borderRadius="full" bg="#FEF2F2" color="#EF4444">
+              Paused
+            </Box>
+          );
+        }
+        if (bucket === 'Transferred') {
+          return (
+            <Box as="span" px={2} py={0.5} fontSize="sm" fontWeight={600} borderRadius="full" bg="#F3F4F6" color="#6B7280">
+              Partial — awaiting more
+            </Box>
+          );
+        }
+        // In Progress
+        return (
+          <Box as="span" px={2} py={0.5} fontSize="sm" fontWeight={600} borderRadius="full" bg="#F0FDF4" color="#16A34A">
+            In Progress
+          </Box>
+        );
+      },
+    });
+  }
+
   // Transferred to column: only on Transferred tab
   if (activeTab === 'Transferred') {
     columns.splice(3, 0, {
@@ -298,6 +349,83 @@ const getColumns = (
   }
 
   return columns;
+};
+
+const DeliverActionMenu = ({
+  project,
+  onDeliver,
+}: {
+  project: Project;
+  onDeliver: (project: Project) => void;
+}) => {
+  const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const triggerRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const handleClick = (e: MouseEvent) => {
+      if (
+        menuRef.current &&
+        !menuRef.current.contains(e.target as Node) &&
+        triggerRef.current &&
+        !triggerRef.current.contains(e.target as Node)
+      ) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClick);
+    return () => document.removeEventListener('mousedown', handleClick);
+  }, [open]);
+
+  const toggle = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!open && triggerRef.current) {
+      const rect = triggerRef.current.getBoundingClientRect();
+      setPos({ top: rect.bottom + 4, left: rect.left - 120 });
+    }
+    setOpen((v) => !v);
+  };
+
+  return (
+    <>
+      <Box ref={triggerRef} onClick={toggle}>
+        <ThreeDotsIcon />
+      </Box>
+      {open && pos && (
+        <Portal>
+          <Box
+            ref={menuRef}
+            position="fixed"
+            top={`${pos.top}px`}
+            left={`${pos.left}px`}
+            bg="white"
+            border="1px solid #E2E8F0"
+            borderRadius="8px"
+            boxShadow="0 4px 12px rgba(0,0,0,0.1)"
+            zIndex={9999}
+            minW="160px"
+            py={1}
+          >
+            <Box
+              px={3}
+              py={2}
+              cursor="pointer"
+              _hover={{ bg: '#ECFDF5' }}
+              onClick={(e: React.MouseEvent) => {
+                e.stopPropagation();
+                setOpen(false);
+                onDeliver(project);
+              }}
+            >
+              <Text fontSize="13px" color="#059669">Mark as delivered</Text>
+            </Box>
+          </Box>
+        </Portal>
+      )}
+    </>
+  );
 };
 
 // Action menu for "Incoming" rows – offers Start Job + Pause for admin/manager/team lead
@@ -865,28 +993,17 @@ export const WorkstationProjectsTable = ({
   }
 
   if (
-    activeTab === 'Completed' &&
+    (activeTab === 'Completed' || activeTab === 'Pending Delivery') &&
     isAdminOrManager &&
     onRequestDeliver
   ) {
     actions.push({
       tooltip: 'Deliver',
-      render: (item) => (
-        <Button
-          size="sm"
-          fontSize="13px"
-          variant="outline"
-          borderColor="#059669"
-          color="#059669"
-          _hover={{ bg: '#ECFDF5' }}
-          onClick={(e) => {
-            e.stopPropagation();
-            onRequestDeliver(item);
-          }}
-        >
-          Deliver
-        </Button>
-      ),
+      render: (item) => {
+        const bucket = projectBucketMap?.get(item.id);
+        if (activeTab === 'Pending Delivery' && bucket !== 'Completed') return <Text color="#4A5565" fontSize="13px">—</Text>;
+        return <DeliverActionMenu project={item} onDeliver={onRequestDeliver} />;
+      },
     });
   }
 
