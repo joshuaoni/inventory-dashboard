@@ -587,14 +587,23 @@ export function PendingDesignsTable({
         )}
       </Box>
 
-      {rejectTarget && (
-        <RejectReasonModal
-          projectName={getProjectName(rejectTarget)}
-          personnels={personnels}
-          onClose={() => setRejectTarget(null)}
-          onConfirm={(reason, reassignToUserId) => onReject(rejectTarget, reason, reassignToUserId)}
-        />
-      )}
+      {rejectTarget && (() => {
+        const stationId = getStationId(rejectTarget.station);
+        // Only show personnel who belong to the review's workstation
+        const stationPersonnels = stationId
+          ? personnels.filter((p) => p.workstationIds?.includes(stationId) ?? false)
+          : personnels;
+        return (
+          <RejectReasonModal
+            projectName={getProjectName(rejectTarget)}
+            personnels={stationPersonnels}
+            onClose={() => setRejectTarget(null)}
+            onConfirm={(reason, reassignToUserId) =>
+              onReject(rejectTarget, reason, reassignToUserId)
+            }
+          />
+        );
+      })()}
 
       {acceptTarget && (() => {
         const projectStationIds = getProjectStationIds(acceptTarget);
