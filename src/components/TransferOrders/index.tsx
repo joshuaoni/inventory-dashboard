@@ -32,9 +32,7 @@ import { useMediaQuery } from '@chakra-ui/react';
 import { PendingOrdersMobile } from '../PendingOrdersMobile';
 import { ReadyForProductionModal } from '../ProjectScreen/ProjectsTable';
 import {
-  designProjectsNotStartedQueryOptions,
   pendingJobsQueryOptions,
-  pendingProductionJobsQueryOptions,
   projectKeys,
 } from '../../queries/projects';
 
@@ -185,19 +183,6 @@ export function TransferOrders() {
     enabled: !!token,
   });
 
-  const { data: designNotStartedData, isLoading: isLoadingDesignNotStartedQuery } = useQuery({
-    ...designProjectsNotStartedQueryOptions(token ?? undefined),
-    enabled: !!token,
-  });
-
-  const {
-    data: pendingProductionData,
-    isLoading: isLoadingPendingProductionQuery,
-  } = useQuery({
-    ...pendingProductionJobsQueryOptions(token ?? undefined),
-    enabled: !!token,
-  });
-
   const pendingStationJobs = useMemo(
     (): PendingJobEntry[] =>
       (pendingJobsData ?? []).map((entry) => {
@@ -220,34 +205,12 @@ export function TransferOrders() {
     [pendingJobsData]
   );
 
+  // Design jobs: all stations with stationType === 'design' from the pending-jobs endpoint.
+  // This covers the first station (initially assigned, not yet started) as well as subsequent
+  // design stations that have an incoming transfer — so the whole sequential chain is visible.
   const pendingDesignJobs = useMemo(
-    (): PendingJobEntry[] =>
-      (designNotStartedData ?? []).reduce<PendingJobEntry[]>((entries, apiProject) => {
-        const project = mapApiProjectToProject(apiProject);
-        const designWorkstations = project.workstations.filter(
-          (workstation) => workstation.stationType === 'design'
-        );
-        const stationsToShow =
-          designWorkstations.length > 0 ? designWorkstations : project.workstations.slice(0, 1);
-
-        // One row per design station so the user can start each independently.
-        for (const ws of stationsToShow) {
-          if (!ws.id) continue;
-          entries.push({
-            project,
-            station: { id: ws.id, name: ws.name },
-            stationId: ws.id,
-            stationType: 'design',
-            incomingTransfers: [],
-            assignedTo: ws.assignedTo ?? [],
-            actionMode: 'design-project',
-            canStartJob: true,
-          });
-        }
-
-        return entries;
-      }, []),
-    [designNotStartedData]
+    () => pendingStationJobs.filter((entry) => entry.stationType === 'design'),
+    [pendingStationJobs]
   );
   const designStationIds = useMemo(
     () =>
@@ -258,44 +221,21 @@ export function TransferOrders() {
       ),
     [workstations]
   );
-  const pendingProductionJobs = useMemo(
-    (): PendingJobEntry[] =>
-      (pendingProductionData ?? []).map((apiProject) => {
-        const project = mapApiProjectToProject(apiProject);
-        const assignedTo = Array.from(
-          new Set(project.workstations.flatMap((workstation) => workstation.assignedTo ?? []))
-        );
 
-        return {
-          project,
-          station: {
-            id: project.id,
-            name: 'Awaiting production setup',
-          },
-          stationId: project.id,
-          stationType: 'production',
-          incomingTransfers: [],
-          assignedTo,
-          canStartJob: false,
-        };
-      }),
-    [pendingProductionData]
+  // Production station jobs: projects with incoming transfers at production stations
+  // that still need a "Start job" action from the team lead.
+  const pendingProductionStationJobs = useMemo(
+    () => pendingStationJobs.filter((entry) => entry.stationType !== 'design'),
+    [pendingStationJobs]
   );
 
   const pendingJobsForTab = useMemo(() => {
     if (desktopTab === 'Pending design jobs') return pendingDesignJobs;
-    if (desktopTab === 'Pending production jobs') return pendingProductionJobs;
+    if (desktopTab === 'Pending production jobs') return pendingProductionStationJobs;
     return [];
-  }, [desktopTab, pendingDesignJobs, pendingProductionJobs]);
+  }, [desktopTab, pendingDesignJobs, pendingProductionStationJobs]);
 
-  const isLoadingPendingJobs =
-    isMobile
-      ? isLoadingPendingJobsQuery || isLoadingDesignNotStartedQuery
-      : desktopTab === 'Pending design jobs'
-        ? isLoadingDesignNotStartedQuery
-        : desktopTab === 'Pending production jobs'
-          ? isLoadingPendingProductionQuery
-          : false;
+  const isLoadingPendingJobs = isLoadingPendingJobsQuery;
 
   // ── Transfer mutations ──
   const approveMutation = useMutation({
@@ -463,7 +403,7 @@ export function TransferOrders() {
 
   const pendingJobsForMobile = useMemo(
     () =>
-      [...pendingDesignJobs, ...pendingStationJobs].map((entry) => ({
+      pendingStationJobs.map((entry) => ({
         project: { id: entry.project.id, name: entry.project.name, idTag: entry.project.idTag },
         station: entry.station,
         stationId: entry.stationId,
@@ -479,7 +419,7 @@ export function TransferOrders() {
           );
         },
       })),
-    [pendingDesignJobs, pendingStationJobs, openStartJobPopup]
+    [pendingStationJobs, openStartJobPopup]
   );
 
   if (isMobile) {
@@ -533,7 +473,7 @@ export function TransferOrders() {
               : tab === 'Pending design jobs'
                 ? pendingDesignJobs.length
                 : tab === 'Pending production jobs'
-                  ? pendingProductionJobs.length
+                  ? pendingProductionStationJobs.length
                   : tab === 'Paused projects'
                     ? pausedProjects.length
                     : tab === 'Pending designs'
@@ -585,7 +525,7 @@ export function TransferOrders() {
           <Text fontSize="13px" color="#4A5565" mb={3}>
             {desktopTab === 'Pending design jobs'
               ? 'Projects that need design work to be started. Use the action menu (⋮) to start the design project.'
-              : 'Projects that have been marked production ready and are waiting to be moved into production workstations.'}
+              : 'Production projects awaiting a start: either newly production-ready (from design) or stations with incoming transfers that need work begun.'}
           </Text>
           {isLoadingPendingJobs ? (
             <Text fontSize="14px" color="#4A5565">Loading…</Text>
@@ -709,7 +649,9 @@ export function TransferOrders() {
                                   );
                                 }}
                               >
-                                <Text fontSize="13px" color="#1447E6">Start job</Text>
+                                <Text fontSize="13px" color="#1447E6">
+                                  {entry.incomingTransfers.length > 0 ? 'Receive' : 'Start job'}
+                                </Text>
                               </Box>
                             )}
                           </Box>
