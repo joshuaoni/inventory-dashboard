@@ -23,6 +23,12 @@ const DESIGN_WORKFLOW_OPTIONS: {
   { value: 'INDEPENDENT', label: 'Parallel (independent)' },
 ];
 
+const SPECIAL_STATION_NAMES = ['omole-finished-store', 'fulfillment'];
+
+function isSpecialStation(name?: string) {
+  return SPECIAL_STATION_NAMES.includes(name?.trim().toLowerCase() ?? '');
+}
+
 export interface EditProjectModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -46,22 +52,28 @@ export function EditProjectModal({
   );
   const [editDeadline, setEditDeadline] = useState('');
   const [editProjectTag, setEditProjectTag] = useState('');
-  const [editComponents, setEditComponents] = useState<
-    ProjectComponentOption[]
-  >([]);
+  const [editComponents, setEditComponents] = useState<ProjectComponentOption[]>([]);
   const [editDesignWorkflowMode, setEditDesignWorkflowMode] =
     useState<DesignWorkflowMode>('TRANSFER_REQUIRED');
+  const [editWorkstationIds, setEditWorkstationIds] = useState<string[]>([]);
   const [isSaving, setIsSaving] = useState(false);
 
-  const workstationsFromStore = useWorkstationStore((s) => s.workstations);
+  const { workstations: workstationsFromStore, fetchWorkstations } = useWorkstationStore();
+
+  // Workstation options excluding special auto-managed stations
+  const workstationOptions = useMemo(
+    () =>
+      workstationsFromStore
+        .filter((ws) => !isSpecialStation(ws.name))
+        .map((ws) => ({ value: ws.id, label: ws.name })),
+    [workstationsFromStore]
+  );
 
   const projectDesignStationCount = useMemo(() => {
     if (!project?.workstations?.length) return 0;
     return project.workstations.filter((ws) =>
       workstationsFromStore.some(
-        (w) =>
-          w.id === ws.id &&
-          w.category?.toLowerCase().includes('design')
+        (w) => w.id === ws.id && w.category?.toLowerCase().includes('design')
       )
     ).length;
   }, [project, workstationsFromStore]);
@@ -79,11 +91,19 @@ export function EditProjectModal({
     setEditProjectTag(project.projectTag ?? '');
     setEditComponents((project.components ?? []) as ProjectComponentOption[]);
     setEditDesignWorkflowMode(
-      project.designWorkflowMode === 'INDEPENDENT'
-        ? 'INDEPENDENT'
-        : 'TRANSFER_REQUIRED'
+      project.designWorkflowMode === 'INDEPENDENT' ? 'INDEPENDENT' : 'TRANSFER_REQUIRED'
     );
-  }, [isOpen, project]);
+    // Pre-select current workstations, excluding auto-managed special stations
+    setEditWorkstationIds(
+      (project.workstations ?? [])
+        .filter((ws) => !isSpecialStation(ws.name))
+        .map((ws) => ws.id)
+    );
+    // Ensure workstations are loaded for the dropdown
+    if (token && workstationsFromStore.length === 0) {
+      void fetchWorkstations(token);
+    }
+  }, [isOpen, project]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleSave = async () => {
     if (!project?.id || !editName.trim() || !token) return;
@@ -96,14 +116,14 @@ export function EditProjectModal({
           description: editDescription.trim() || undefined,
           projectType: editProjectType,
           deadline: editDeadline || undefined,
-          ...(editProjectTag === 'PROTOTYPE' ||
-          editProjectTag === 'MASS_PRODUCTION'
+          ...(editProjectTag === 'PROTOTYPE' || editProjectTag === 'MASS_PRODUCTION'
             ? { projectTag: editProjectTag }
             : {}),
           components: editComponents,
           ...(showDesignWorkflowField
             ? { designWorkflowMode: editDesignWorkflowMode }
             : {}),
+          stations: editWorkstationIds.map((id, index) => ({ station: id, index })),
         },
         token
       );
@@ -239,6 +259,24 @@ export function EditProjectModal({
               }
               multiple
             />
+          </Box>
+          <Box>
+            <Text fontSize="12px" fontWeight={500} color="#4A5565" mb={1}>
+              Workstations
+            </Text>
+            <Meta4ERPSelect
+              placeholder="Select workstations"
+              options={workstationOptions}
+              value={editWorkstationIds}
+              zIndex={1600}
+              onChange={(v) =>
+                setEditWorkstationIds(Array.isArray(v) ? v : v ? [v] : [])
+              }
+              multiple
+            />
+            <Text fontSize="11px" color="#4A5565" mt={1}>
+              Fulfillment is managed automatically and not shown here.
+            </Text>
           </Box>
           {showDesignWorkflowField && (
             <Box>

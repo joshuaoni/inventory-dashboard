@@ -879,11 +879,25 @@ export const ReadyForProductionModal = ({
           ...(userId ? { assignedTo: [userId] } : {}),
         };
       });
-      await addProductionStationsToProject(
+      const stationResult = (await addProductionStationsToProject(
         project.id,
         stationEntries,
         token ?? undefined,
-      );
+      )) as { addedCount?: number; message?: string; success?: boolean };
+      // addedCount is only present when stations were actually added; its absence
+      // means the backend returned a silent success with no changes (e.g. all
+      // submitted stations were filtered out as non-production or already assigned).
+      if (
+        stationEntries.length > 0 &&
+        typeof stationResult.addedCount !== "number"
+      ) {
+        setError(
+          stationResult.message ??
+            "No production workstations were added. The selected stations may not be valid production stations — please contact support.",
+        );
+        setLoading(false);
+        return;
+      }
       queryClient.invalidateQueries({ queryKey: ["projectsByStation"] });
       if (token && stationEntries.length > 0) {
         const assignPromises: Promise<unknown>[] = [];
