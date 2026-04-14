@@ -116,21 +116,28 @@ export const Workstation = () => {
   const sortNewestFirst = (projects: ReturnType<typeof mapApiProjectToProject>[]) =>
     [...projects].sort((a, b) => (b.rawCreatedAt ?? '').localeCompare(a.rawCreatedAt ?? ''));
 
-  // For STAFF on design workstations: only show projects they are assigned to
-  const assignedProjectIds = useMemo(() => {
-    if (currentUserProfile?.role !== 'STAFF') return null;
-    const assigned = currentUserProfile.assignedProjects;
-    if (!assigned?.length) return new Set<string>();
-    return new Set(assigned.map((p) => p._id));
-  }, [currentUserProfile]);
+  // For STAFF on design workstations: only show projects where the current user is in
+  // the per-station assignedToIds. Uses live project data (not a stale profile snapshot)
+  // so reassignment immediately removes the project from the original assignee's view.
+  const isDesignStation = useMemo(() => {
+    if (!station) return false;
+    return (
+      (station.category && String(station.category).toLowerCase().includes('design')) ||
+      (station.name && String(station.name).toLowerCase().includes('design'))
+    );
+  }, [station]);
 
-  const filterForStaffDesign = <T extends { id: string }>(projects: T[], ws: typeof station): T[] => {
-    if (!assignedProjectIds || !ws) return projects;
-    const isDesign =
-      (ws.category && String(ws.category).toLowerCase().includes('design')) ||
-      (ws.name && String(ws.name).toLowerCase().includes('design'));
-    if (!isDesign) return projects;
-    return projects.filter((p) => assignedProjectIds.has(p.id));
+  const filterForStaff = (projects: Project[]): Project[] => {
+    if (currentUserProfile?.role !== 'STAFF') return projects;
+    if (!isDesignStation || !workstationId) return projects;
+    const userId = currentUserProfile._id;
+    return projects.filter((p) => {
+      const ws = p.workstations.find((w) => w.id === workstationId);
+      if (!ws) return false; // station not in project's stations — hide from staff
+      const ids = ws.assignedToIds;
+      if (!ids?.length) return false; // no explicit assignment — hide from staff
+      return ids.includes(userId);
+    });
   };
 
   // Map bucketed API projects to Project objects, sorted newest-first by when they entered Incoming
@@ -161,24 +168,24 @@ export const Workstation = () => {
       const db = latestTransferDate.get(b.id) ?? projectCreatedAt.get(b.id) ?? '';
       return db.localeCompare(da); // newest first
     });
-    return filterForStaffDesign(sorted, station);
-  }, [dashboard, assignedProjectIds, station]);
+    return filterForStaff(sorted);
+  }, [dashboard, isDesignStation, workstationId, currentUserProfile]);
 
   const inProgressProjects = useMemo(
-    () => filterForStaffDesign(sortNewestFirst((dashboard?.projects.inProgress ?? []).map(mapApiProjectToProject)), station),
-    [dashboard, assignedProjectIds, station]
+    () => filterForStaff(sortNewestFirst((dashboard?.projects.inProgress ?? []).map(mapApiProjectToProject))),
+    [dashboard, isDesignStation, workstationId, currentUserProfile]
   );
   const pausedProjects = useMemo(
-    () => filterForStaffDesign(sortNewestFirst((dashboard?.projects.paused ?? []).map(mapApiProjectToProject)), station),
-    [dashboard, assignedProjectIds, station]
+    () => filterForStaff(sortNewestFirst((dashboard?.projects.paused ?? []).map(mapApiProjectToProject))),
+    [dashboard, isDesignStation, workstationId, currentUserProfile]
   );
   const transferredProjects = useMemo(
-    () => filterForStaffDesign(sortNewestFirst((dashboard?.projects.transferred ?? []).map(mapApiProjectToProject)), station),
-    [dashboard, assignedProjectIds, station]
+    () => filterForStaff(sortNewestFirst((dashboard?.projects.transferred ?? []).map(mapApiProjectToProject))),
+    [dashboard, isDesignStation, workstationId, currentUserProfile]
   );
   const completedProjects = useMemo(
-    () => filterForStaffDesign(sortNewestFirst((dashboard?.projects.completed ?? []).map(mapApiProjectToProject)), station),
-    [dashboard, assignedProjectIds, station]
+    () => filterForStaff(sortNewestFirst((dashboard?.projects.completed ?? []).map(mapApiProjectToProject))),
+    [dashboard, isDesignStation, workstationId, currentUserProfile]
   );
 
   // Shape transfer lists for WorkstationProjectsTable

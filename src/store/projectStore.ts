@@ -31,6 +31,8 @@ export interface Workstation {
   teamLeadName?: string;
   /** Assigned staff (e.g. for design projects). Display names. */
   assignedTo?: string[];
+  /** Assigned staff IDs (ObjectId strings). Use for permission checks; `assignedTo` has display names. */
+  assignedToIds?: string[];
   /** Workstation end/due date (display). */
   dueDate?: string;
   startDate?: string;
@@ -116,6 +118,12 @@ export const mapApiProjectToProject = (apiProject: ProjectApiResponse): Project 
               return name || (u?.email ?? '');
             })
             .filter(Boolean);
+          const assignedToIds: string[] = assignedToItems
+            .map((u: any) => {
+              if (typeof u === 'string') return u; // already an ID string
+              return u?._id?.toString() ?? u?.id?.toString() ?? null;
+            })
+            .filter((id: string | null): id is string => id !== null);
           const dueDate = (station as any).dueDate != null
             ? (typeof (station as any).dueDate === 'string'
                 ? (station as any).dueDate
@@ -144,6 +152,7 @@ export const mapApiProjectToProject = (apiProject: ProjectApiResponse): Project 
             ...(st.incomingQuantity != null && { incomingQuantity: st.incomingQuantity }),
             ...(teamLeadName && { teamLeadName }),
             ...(assignedTo.length > 0 && { assignedTo }),
+            ...(assignedToIds.length > 0 && { assignedToIds }),
             ...(dueDate && { dueDate }),
             ...(startDate && { startDate }),
             ...(st.estimatedDays != null && { estimatedDays: st.estimatedDays }),

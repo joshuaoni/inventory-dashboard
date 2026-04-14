@@ -771,12 +771,10 @@ const ProjectRowActionsMenu = ({
 // Modal: select production workstations then assign timeline (backend: PATCH add-production-stations)
 export const ReadyForProductionModal = ({
   project,
-  designStationIds,
   onClose,
   onSuccess,
 }: {
   project: Project;
-  designStationIds: Set<string>;
   onClose: () => void;
   onSuccess: () => void;
 }) => {
@@ -802,10 +800,10 @@ export const ReadyForProductionModal = ({
   const SPECIAL_STATIONS = ['omole-finished-store', 'fulfillment'];
   const productionWorkstations = useMemo(
     () => workstations.filter(
-      (ws) => !designStationIds.has(ws.id) &&
+      (ws) => ws.stationType !== 'design' &&
         !SPECIAL_STATIONS.includes(ws.name?.trim().toLowerCase())
     ),
-    [workstations, designStationIds]
+    [workstations]
   );
 
   const selectedWorkstations = useMemo(
@@ -901,7 +899,7 @@ export const ReadyForProductionModal = ({
         await Promise.all(assignPromises);
         await fetchPersonnels(token);
       }
-      await fetchProjects(token ?? undefined);
+      await fetchProjects(token ?? undefined, { force: true });
       openSuccessPopup('Project is now ready for production.');
       onSuccess();
       onClose();
@@ -2124,7 +2122,6 @@ export const ProjectsTable = ({
       {readyForProductionTarget && (
         <ReadyForProductionModal
           project={readyForProductionTarget}
-          designStationIds={designStationIds}
           onClose={() => setReadyForProductionTarget(null)}
           onSuccess={() => {
             queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });

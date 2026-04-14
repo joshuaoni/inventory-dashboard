@@ -99,14 +99,19 @@ function formatDate(iso?: string): string {
 
 const RejectReasonModal = ({
   projectName,
+  personnels = [],
   onClose,
   onConfirm,
 }: {
   projectName: string;
+  personnels?: { id: string; name: string }[];
   onClose: () => void;
   onConfirm: (reason?: string, reassignToUserId?: string) => void;
 }) => {
   const [reason, setReason] = useState('');
+  const [reassignToUserId, setReassignToUserId] = useState('');
+
+  const staffOptions = personnels.map((p) => ({ label: p.name, value: p.id }));
 
   return (
     <Portal>
@@ -159,6 +164,23 @@ const RejectReasonModal = ({
             mb={3}
           />
 
+          {staffOptions.length > 0 && (
+            <>
+              <Text fontSize="13px" fontWeight={500} color="#111723" mb={2}>
+                Reassign to (optional)
+              </Text>
+              <Box mb={4}>
+                <Meta4ERPSelect
+                  placeholder="Select person"
+                  options={[{ label: '— No reassignment —', value: '' }, ...staffOptions]}
+                  value={reassignToUserId}
+                  onChange={(v) => setReassignToUserId(typeof v === 'string' ? v : v?.[0] ?? '')}
+                  zIndex={10001}
+                />
+              </Box>
+            </>
+          )}
+
           <Flex gap={2} justifyContent="flex-end">
             <Button variant="ghost" size="sm" onClick={onClose}>
               Cancel
@@ -169,7 +191,7 @@ const RejectReasonModal = ({
               color="white"
               _hover={{ bg: '#C55' }}
               onClick={() => {
-                onConfirm(reason || undefined);
+                onConfirm(reason || undefined, reassignToUserId.trim() || undefined);
                 onClose();
               }}
             >
@@ -568,8 +590,9 @@ export function PendingDesignsTable({
       {rejectTarget && (
         <RejectReasonModal
           projectName={getProjectName(rejectTarget)}
+          personnels={personnels}
           onClose={() => setRejectTarget(null)}
-          onConfirm={(reason) => onReject(rejectTarget, reason)}
+          onConfirm={(reason, reassignToUserId) => onReject(rejectTarget, reason, reassignToUserId)}
         />
       )}
 

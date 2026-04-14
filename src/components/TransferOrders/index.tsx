@@ -62,6 +62,7 @@ export interface PendingJobEntry {
   stationType?: string;
   incomingTransfers: TransferApiResponse[];
   assignedTo?: string[];
+  assignedToIds?: string[];
   actionMode?: StartJobActionMode;
   canStartJob?: boolean;
 }
@@ -198,6 +199,9 @@ export function TransferOrders() {
           assignedTo:
             project.workstations.find((workstation) => workstation.id === entry.stationId)
               ?.assignedTo ?? [],
+          assignedToIds:
+            project.workstations.find((workstation) => workstation.id === entry.stationId)
+              ?.assignedToIds,
           actionMode: 'station',
           canStartJob: true,
         };
@@ -208,10 +212,17 @@ export function TransferOrders() {
   // Design jobs: all stations with stationType === 'design' from the pending-jobs endpoint.
   // This covers the first station (initially assigned, not yet started) as well as subsequent
   // design stations that have an incoming transfer — so the whole sequential chain is visible.
-  const pendingDesignJobs = useMemo(
-    () => pendingStationJobs.filter((entry) => entry.stationType === 'design'),
-    [pendingStationJobs]
-  );
+  // For non-manager/admin users, only show jobs where they are explicitly assigned (or the
+  // station has no explicit assignees). This hides jobs reassigned to someone else.
+  const pendingDesignJobs = useMemo(() => {
+    const allDesignJobs = pendingStationJobs.filter((entry) => entry.stationType === 'design');
+    if (canSeePendingDesigns) return allDesignJobs; // managers/admins see all
+    const currentUserId = currentUserProfile?._id;
+    if (!currentUserId) return allDesignJobs;
+    return allDesignJobs.filter(
+      (entry) => !entry.assignedToIds?.length || entry.assignedToIds.includes(currentUserId)
+    );
+  }, [pendingStationJobs, canSeePendingDesigns, currentUserProfile?._id]);
   const designStationIds = useMemo(
     () =>
       new Set(
