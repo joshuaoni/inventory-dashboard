@@ -19,6 +19,7 @@ export interface WorkstationData {
   location?: string;
   description?: string;
   category?: string;
+  stationType?: string;
   teamLeadId?: string;
   teamLeadName?: string;
 }
@@ -43,6 +44,7 @@ export function toWorkstationData(
     location: ws.location,
     description: ws.description,
     category: ws.category,
+    stationType: ws.stationType,
     teamLeadId: ws.teamLeadId,
     teamLeadName: ws.teamLeadName,
   };
@@ -74,6 +76,7 @@ export function workstationsListQueryOptions(token?: string) {
         location: s.location ?? undefined,
         description: undefined,
         category: s.category ?? undefined,
+        stationType: s.stationType ?? undefined,
         teamLeadId: s.teamLead?.id,
         teamLeadName: s.teamLead?.name ?? undefined,
       }));
