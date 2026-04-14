@@ -2,7 +2,7 @@ import { API_BASE_URL } from './config';
 
 export interface DesignReviewApiResponse {
   _id: string;
-  project: string | { _id: string; projectName?: string; projectCode?: string };
+  project: string | { _id: string; projectName?: string; projectCode?: string; stations?: Array<{ station: string | { _id: string } }> };
   station: string | { _id: string; name?: string };
   requestedToStation?: string | { _id: string; name?: string };
   link: string;
