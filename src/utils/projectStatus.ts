@@ -3,7 +3,6 @@
  */
 export const PROJECT_DISPLAY_STATUSES = [
   'Not Started',
-  'Active',
   'In Progress',
   'Production done',
   'Completed',
@@ -19,14 +18,14 @@ export function mapApiProjectStatusToDisplay(
 ): ProjectDisplayStatus {
   const raw = (status ?? '').toUpperCase();
   if (raw === 'NOT_STARTED') return 'Not Started';
-  if (raw === 'ACTIVE') return 'Active';
+  if (raw === 'ACTIVE') return 'In Progress';
   if (raw === 'COMPLETED') return 'Completed';
   if (raw === 'PAUSED') return 'On Hold';
   if (raw === 'PENDING') return 'In Progress';
   if (raw === 'PRODUCTION_DONE') return 'Production done';
   if (raw === 'DELIVERED') return 'Delivered';
   if (raw === 'ARCHIVED') return 'Archived';
-  return 'Active';
+  return 'In Progress';
 }
 
 /** Chip / row label when showing raw API status (e.g. admin lists). */
@@ -37,7 +36,7 @@ export function formatProjectStatusForChip(status: string | undefined | null): s
 export function projectStatusChipColorFromApi(status: string | undefined | null): string {
   const raw = (status ?? '').toUpperCase();
   if (raw === 'NOT_STARTED') return '#94A3B8';
-  if (raw === 'ACTIVE') return '#6B8DE3';
+  if (raw === 'ACTIVE') return '#E8A838';
   if (raw === 'PENDING') return '#E8A838';
   if (raw === 'COMPLETED') return '#5CB882';
   if (raw === 'PAUSED') return '#E07070';

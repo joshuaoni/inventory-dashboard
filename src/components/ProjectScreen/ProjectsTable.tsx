@@ -94,7 +94,6 @@ const ThreeDotsIcon = () => (
 );
 
 const STATUS_COLORS: Record<string, string> = {
-  Active: "#1447E6",
   "In Progress": "#F59E0B",
   "Production done": "#0F766E",
   Completed: "#111723",
@@ -1397,7 +1396,8 @@ export const ProjectsTable = ({
     ProjectComponentOption[]
   >([]);
   const [editDeadline, setEditDeadline] = useState("");
-  const [isResuming, setIsResuming] = useState(false);
+  const [editWorkstationIds, setEditWorkstationIds] = useState<string[]>([]);
+  const [, setIsResuming] = useState(false);
   const [pauseTarget, setPauseTarget] = useState<Project | null>(null);
   const [readyForProductionTarget, setReadyForProductionTarget] =
     useState<Project | null>(null);
@@ -1448,14 +1448,6 @@ export const ProjectsTable = ({
     selectedIds.length === 1
       ? data.find((p) => p.id === selectedIds[0])
       : undefined;
-  const selectedProjectOnHold =
-    selectedIds.length === 1 && selectedProject?.status === "On Hold";
-
-  const handleResume = async () => {
-    if (!selectedProject || selectedProject.status !== "On Hold" || !token)
-      return;
-    await handleResumeProject(selectedProject);
-  };
 
   const handleResumeProject = async (p: Project) => {
     if (p.status !== "On Hold" || !token) return;
@@ -1633,6 +1625,18 @@ export const ProjectsTable = ({
         setEditProjectTag(proj.projectTag ?? "");
         setEditComponents((proj.components ?? []) as ProjectComponentOption[]);
         setEditDeadline(proj.rawDeadline ? proj.rawDeadline.slice(0, 10) : "");
+        setEditWorkstationIds(
+          (proj.workstations ?? [])
+            .filter((ws) =>
+              workstations.some(
+                (w) =>
+                  w.id === ws.id &&
+                  w.category?.toLowerCase().includes("design"),
+              ),
+            )
+            .map((ws) => ws.id),
+        );
+        if (token && workstations.length === 0) fetchWorkstations(token);
         setIsEditing(true);
       }}
       onEditQuantities={(proj) => setQuantityEditProject(proj)}
@@ -1653,25 +1657,6 @@ export const ProjectsTable = ({
     },
   ];
 
-  const openEdit = () => {
-    if (!selectedProject) return;
-    setEditName(selectedProject.name);
-    setEditDescription(selectedProject.description ?? "");
-    setEditProjectType(selectedProject.projectType ?? "INTERNAL");
-    setEditClientName(selectedProject.clientName ?? "");
-    setEditClientDetails(selectedProject.clientDetails ?? "");
-    setEditProjectTag(selectedProject.projectTag ?? "");
-    setEditComponents(
-      (selectedProject.components ?? []) as ProjectComponentOption[],
-    );
-    setEditDeadline(
-      selectedProject.rawDeadline
-        ? selectedProject.rawDeadline.slice(0, 10)
-        : "",
-    );
-    setIsEditing(true);
-  };
-
   const handleSave = async () => {
     if (!selectedProject || !editName.trim()) {
       setIsEditing(false);
@@ -1688,6 +1673,9 @@ export const ProjectsTable = ({
         ? { projectTag: editProjectTag }
         : {}),
       components: editComponents,
+      ...(isDesignOnlyRow(selectedProject, designStationIds)
+        ? { stations: editWorkstationIds.map((id, index) => ({ station: id, index })) }
+        : {}),
     };
     await updateProject(selectedProject.id, payload, token ?? undefined);
     openSuccessPopup("Project updated successfully.");
@@ -1700,7 +1688,7 @@ export const ProjectsTable = ({
 
   return (
     <Box>
-      {selectedIds.length > 0 && (
+      {/* {selectedIds.length > 0 && (
         <Flex
           mb={4}
           flexDirection={isMobile ? "column" : "row"}
@@ -1750,7 +1738,7 @@ export const ProjectsTable = ({
             </Flex>
           )}
         </Flex>
-      )}
+      )} */}
 
       {isMobile ? (
         <Box display="flex" flexDirection="column" gap={3}>
@@ -2082,6 +2070,27 @@ export const ProjectsTable = ({
                   multiple
                 />
               </Box>
+              {selectedProject &&
+                isDesignOnlyRow(selectedProject, designStationIds) && (
+                  <Box>
+                    <Text fontSize="12px" fontWeight={500} color="#4A5565" mb={1}>
+                      Workstations
+                    </Text>
+                    <Meta4ERPSelect
+                      placeholder="Select workstations"
+                      options={workstations
+                        .filter((ws) =>
+                          ws.category?.toLowerCase().includes("design"),
+                        )
+                        .map((ws) => ({ value: ws.id, label: ws.name }))}
+                      value={editWorkstationIds}
+                      onChange={(v) =>
+                        setEditWorkstationIds(Array.isArray(v) ? v : v ? [v] : [])
+                      }
+                      multiple
+                    />
+                  </Box>
+                )}
               <Box>
                 <Text fontSize="12px" fontWeight={500} color="#4A5565" mb={1}>
                   Due Date
