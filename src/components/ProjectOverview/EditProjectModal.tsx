@@ -55,23 +55,38 @@ export function EditProjectModal({
 
   const { workstations: workstationsFromStore, fetchWorkstations } = useWorkstationStore();
 
-  // Only design workstations are shown/selectable here
+  // Design workstations already on the project (locked — cannot be removed)
+  const existingDesignWorkstations = useMemo(
+    () =>
+      (project?.workstations ?? []).filter((ws) =>
+        workstationsFromStore.some(
+          (w) => w.id === ws.id && w.category?.toLowerCase().includes('design')
+        )
+      ),
+    [project, workstationsFromStore]
+  );
+
+  const existingDesignWsIds = useMemo(
+    () => new Set(existingDesignWorkstations.map((ws) => ws.id)),
+    [existingDesignWorkstations]
+  );
+
+  // Only design workstations NOT already on the project are selectable
   const workstationOptions = useMemo(
     () =>
       workstationsFromStore
-        .filter((ws) => ws.category?.toLowerCase().includes('design'))
+        .filter(
+          (ws) =>
+            ws.category?.toLowerCase().includes('design') &&
+            !existingDesignWsIds.has(ws.id)
+        )
         .map((ws) => ({ value: ws.id, label: ws.name })),
-    [workstationsFromStore]
+    [workstationsFromStore, existingDesignWsIds]
   );
 
   const projectDesignStationCount = useMemo(() => {
-    if (!project?.workstations?.length) return 0;
-    return project.workstations.filter((ws) =>
-      workstationsFromStore.some(
-        (w) => w.id === ws.id && w.category?.toLowerCase().includes('design')
-      )
-    ).length;
-  }, [project, workstationsFromStore]);
+    return existingDesignWorkstations.length + editWorkstationIds.length;
+  }, [existingDesignWorkstations, editWorkstationIds]);
 
   const showDesignWorkflowField = projectDesignStationCount >= 2;
 
@@ -101,14 +116,8 @@ export function EditProjectModal({
     setEditDesignWorkflowMode(
       project.designWorkflowMode === 'INDEPENDENT' ? 'INDEPENDENT' : 'TRANSFER_REQUIRED'
     );
-    // Pre-select only the design workstations already on the project
-    setEditWorkstationIds(
-      (project.workstations ?? [])
-        .filter((ws) =>
-          workstationsFromStore.some((w) => w.id === ws.id && w.category?.toLowerCase().includes('design'))
-        )
-        .map((ws) => ws.id)
-    );
+    // Start empty — user can only add new workstations, not remove existing ones
+    setEditWorkstationIds([]);
     // Ensure workstations are loaded for the dropdown
     if (token && workstationsFromStore.length === 0) {
       void fetchWorkstations(token);
@@ -133,7 +142,19 @@ export function EditProjectModal({
           ...(showDesignWorkflowField
             ? { designWorkflowMode: editDesignWorkflowMode }
             : {}),
-          stations: editWorkstationIds.map((id, index) => ({ station: id, index })),
+          stations: [
+            // Re-send existing with their assignedTo so the backend replace doesn't wipe them
+            ...existingDesignWorkstations.map((ws, i) => ({
+              station: ws.id,
+              index: i,
+              ...(ws.assignedToIds?.length ? { assignedTo: ws.assignedToIds } : {}),
+            })),
+            // Append newly selected workstations after existing
+            ...editWorkstationIds.map((id, i) => ({
+              station: id,
+              index: existingDesignWorkstations.length + i,
+            })),
+          ],
         },
         token
       );
@@ -275,16 +296,38 @@ export function EditProjectModal({
               <Text fontSize="12px" fontWeight={500} color="#4A5565" mb={1}>
                 Workstations
               </Text>
-              <Meta4ERPSelect
-                placeholder="Select workstations"
-                options={workstationOptions}
-                value={editWorkstationIds}
-                zIndex={1600}
-                onChange={(v) =>
-                  setEditWorkstationIds(Array.isArray(v) ? v : v ? [v] : [])
-                }
-                multiple
-              />
+              {existingDesignWorkstations.length > 0 && (
+                <Flex flexWrap="wrap" gap={1} mb={2}>
+                  {existingDesignWorkstations.map((ws) => (
+                    <Box
+                      key={ws.id}
+                      px={2}
+                      py={0.5}
+                      bg="#EEF2FF"
+                      borderRadius="4px"
+                      fontSize="12px"
+                      color="#4B5563"
+                    >
+                      {ws.name}
+                    </Box>
+                  ))}
+                </Flex>
+              )}
+              {workstationOptions.length > 0 && (
+                <Meta4ERPSelect
+                  placeholder="Add workstations"
+                  options={workstationOptions}
+                  value={editWorkstationIds}
+                  zIndex={1600}
+                  onChange={(v) =>
+                    setEditWorkstationIds(Array.isArray(v) ? v : v ? [v] : [])
+                  }
+                  multiple
+                />
+              )}
+              {workstationOptions.length === 0 && existingDesignWorkstations.length > 0 && (
+                <Text fontSize="12px" color="#9CA3AF">All design workstations already added.</Text>
+              )}
             </Box>
           )}
           {showDesignWorkflowField && (
