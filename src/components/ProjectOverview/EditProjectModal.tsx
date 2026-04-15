@@ -23,11 +23,6 @@ const DESIGN_WORKFLOW_OPTIONS: {
   { value: 'INDEPENDENT', label: 'Parallel (independent)' },
 ];
 
-const SPECIAL_STATION_NAMES = ['omole-finished-store', 'fulfillment'];
-
-function isSpecialStation(name?: string) {
-  return SPECIAL_STATION_NAMES.includes(name?.trim().toLowerCase() ?? '');
-}
 
 export interface EditProjectModalProps {
   isOpen: boolean;
@@ -60,11 +55,11 @@ export function EditProjectModal({
 
   const { workstations: workstationsFromStore, fetchWorkstations } = useWorkstationStore();
 
-  // Workstation options excluding special auto-managed stations
+  // Only design workstations are shown/selectable here
   const workstationOptions = useMemo(
     () =>
       workstationsFromStore
-        .filter((ws) => !isSpecialStation(ws.name))
+        .filter((ws) => ws.category?.toLowerCase().includes('design'))
         .map((ws) => ({ value: ws.id, label: ws.name })),
     [workstationsFromStore]
   );
@@ -80,6 +75,19 @@ export function EditProjectModal({
 
   const showDesignWorkflowField = projectDesignStationCount >= 2;
 
+  // Hide workstation selector for production projects (any non-design, non-fulfillment workstation present)
+  const isDesignOnlyProject = useMemo(() => {
+    if (!project?.workstations?.length) return true;
+    return project.workstations.every((ws) =>
+      workstationsFromStore.some(
+        (w) => w.id === ws.id && (
+          w.category?.toLowerCase().includes('design') ||
+          w.name?.trim().toLowerCase() === 'fulfillment'
+        )
+      ) || ws.name?.trim().toLowerCase() === 'fulfillment'
+    );
+  }, [project, workstationsFromStore]);
+
   useEffect(() => {
     if (!isOpen || !project) return;
     setEditName(project.name);
@@ -93,10 +101,12 @@ export function EditProjectModal({
     setEditDesignWorkflowMode(
       project.designWorkflowMode === 'INDEPENDENT' ? 'INDEPENDENT' : 'TRANSFER_REQUIRED'
     );
-    // Pre-select current workstations, excluding auto-managed special stations
+    // Pre-select only the design workstations already on the project
     setEditWorkstationIds(
       (project.workstations ?? [])
-        .filter((ws) => !isSpecialStation(ws.name))
+        .filter((ws) =>
+          workstationsFromStore.some((w) => w.id === ws.id && w.category?.toLowerCase().includes('design'))
+        )
         .map((ws) => ws.id)
     );
     // Ensure workstations are loaded for the dropdown
@@ -260,24 +270,23 @@ export function EditProjectModal({
               multiple
             />
           </Box>
-          <Box>
-            <Text fontSize="12px" fontWeight={500} color="#4A5565" mb={1}>
-              Workstations
-            </Text>
-            <Meta4ERPSelect
-              placeholder="Select workstations"
-              options={workstationOptions}
-              value={editWorkstationIds}
-              zIndex={1600}
-              onChange={(v) =>
-                setEditWorkstationIds(Array.isArray(v) ? v : v ? [v] : [])
-              }
-              multiple
-            />
-            <Text fontSize="11px" color="#4A5565" mt={1}>
-              Fulfillment is managed automatically and not shown here.
-            </Text>
-          </Box>
+          {isDesignOnlyProject && (
+            <Box>
+              <Text fontSize="12px" fontWeight={500} color="#4A5565" mb={1}>
+                Workstations
+              </Text>
+              <Meta4ERPSelect
+                placeholder="Select workstations"
+                options={workstationOptions}
+                value={editWorkstationIds}
+                zIndex={1600}
+                onChange={(v) =>
+                  setEditWorkstationIds(Array.isArray(v) ? v : v ? [v] : [])
+                }
+                multiple
+              />
+            </Box>
+          )}
           {showDesignWorkflowField && (
             <Box>
               <Text fontSize="12px" fontWeight={500} color="#4A5565" mb={1}>
