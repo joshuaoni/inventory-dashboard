@@ -1625,17 +1625,8 @@ export const ProjectsTable = ({
         setEditProjectTag(proj.projectTag ?? "");
         setEditComponents((proj.components ?? []) as ProjectComponentOption[]);
         setEditDeadline(proj.rawDeadline ? proj.rawDeadline.slice(0, 10) : "");
-        setEditWorkstationIds(
-          (proj.workstations ?? [])
-            .filter((ws) =>
-              workstations.some(
-                (w) =>
-                  w.id === ws.id &&
-                  w.category?.toLowerCase().includes("design"),
-              ),
-            )
-            .map((ws) => ws.id),
-        );
+        // Start empty — user can only add new workstations, not remove existing ones
+        setEditWorkstationIds([]);
         if (token && workstations.length === 0) fetchWorkstations(token);
         setIsEditing(true);
       }}
@@ -1673,8 +1664,33 @@ export const ProjectsTable = ({
         ? { projectTag: editProjectTag }
         : {}),
       components: editComponents,
-      ...(isDesignOnlyRow(selectedProject, designStationIds)
-        ? { stations: editWorkstationIds.map((id, index) => ({ station: id, index })) }
+      ...(isDesignOnlyRow(selectedProject, designStationIds) && editWorkstationIds.length > 0
+        ? {
+            stations: [
+              // Re-send existing with assignedTo preserved
+              ...(selectedProject.workstations ?? [])
+                .filter((ws) =>
+                  workstations.some(
+                    (w) => w.id === ws.id && w.category?.toLowerCase().includes("design"),
+                  ),
+                )
+                .map((ws, i) => ({
+                  station: ws.id,
+                  index: i,
+                  ...(ws.assignedToIds?.length ? { assignedTo: ws.assignedToIds } : {}),
+                })),
+              // Append newly selected
+              ...editWorkstationIds.map((id, i) => ({
+                station: id,
+                index:
+                  (selectedProject.workstations ?? []).filter((ws) =>
+                    workstations.some(
+                      (w) => w.id === ws.id && w.category?.toLowerCase().includes("design"),
+                    ),
+                  ).length + i,
+              })),
+            ],
+          }
         : {}),
     };
     await updateProject(selectedProject.id, payload, token ?? undefined);
@@ -2071,26 +2087,59 @@ export const ProjectsTable = ({
                 />
               </Box>
               {selectedProject &&
-                isDesignOnlyRow(selectedProject, designStationIds) && (
-                  <Box>
-                    <Text fontSize="12px" fontWeight={500} color="#4A5565" mb={1}>
-                      Workstations
-                    </Text>
-                    <Meta4ERPSelect
-                      placeholder="Select workstations"
-                      options={workstations
-                        .filter((ws) =>
-                          ws.category?.toLowerCase().includes("design"),
-                        )
-                        .map((ws) => ({ value: ws.id, label: ws.name }))}
-                      value={editWorkstationIds}
-                      onChange={(v) =>
-                        setEditWorkstationIds(Array.isArray(v) ? v : v ? [v] : [])
-                      }
-                      multiple
-                    />
-                  </Box>
-                )}
+                isDesignOnlyRow(selectedProject, designStationIds) && (() => {
+                  const existingDesignWs = (selectedProject.workstations ?? []).filter((ws) =>
+                    workstations.some(
+                      (w) => w.id === ws.id && w.category?.toLowerCase().includes("design"),
+                    ),
+                  );
+                  const existingIds = new Set(existingDesignWs.map((ws) => ws.id));
+                  const addableOptions = workstations
+                    .filter(
+                      (ws) =>
+                        ws.category?.toLowerCase().includes("design") &&
+                        !existingIds.has(ws.id),
+                    )
+                    .map((ws) => ({ value: ws.id, label: ws.name }));
+                  return (
+                    <Box>
+                      <Text fontSize="12px" fontWeight={500} color="#4A5565" mb={1}>
+                        Workstations
+                      </Text>
+                      {existingDesignWs.length > 0 && (
+                        <Flex flexWrap="wrap" gap={1} mb={2}>
+                          {existingDesignWs.map((ws) => (
+                            <Box
+                              key={ws.id}
+                              px={2}
+                              py={0.5}
+                              bg="#EEF2FF"
+                              borderRadius="4px"
+                              fontSize="12px"
+                              color="#4B5563"
+                            >
+                              {ws.name}
+                            </Box>
+                          ))}
+                        </Flex>
+                      )}
+                      {addableOptions.length > 0 && (
+                        <Meta4ERPSelect
+                          placeholder="Add workstations"
+                          options={addableOptions}
+                          value={editWorkstationIds}
+                          onChange={(v) =>
+                            setEditWorkstationIds(Array.isArray(v) ? v : v ? [v] : [])
+                          }
+                          multiple
+                        />
+                      )}
+                      {addableOptions.length === 0 && existingDesignWs.length > 0 && (
+                        <Text fontSize="12px" color="#9CA3AF">All design workstations already added.</Text>
+                      )}
+                    </Box>
+                  );
+                })()}
               <Box>
                 <Text fontSize="12px" fontWeight={500} color="#4A5565" mb={1}>
                   Due Date
