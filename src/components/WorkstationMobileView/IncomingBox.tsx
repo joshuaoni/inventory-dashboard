@@ -69,6 +69,10 @@ export const IncomingBox = ({
 
     const incomingForProjectAtStation = (incomingTransfers || []).filter(
       (transfer: TransferApiResponse) => {
+        const t = transfer as any;
+        // Dashboard transfers carry projectId (the real ID) and project (the name string).
+        // Always prefer projectId when available.
+        if (t.projectId) return t.projectId === project.id;
         if (!transfer.project) return false;
         const transferProjectId =
           typeof transfer.project === 'string'
@@ -90,6 +94,7 @@ export const IncomingBox = ({
         queryClient.invalidateQueries({ queryKey: ['transfersToStation'] });
         queryClient.invalidateQueries({ queryKey: ['transfersFromStation'] });
         queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
+        queryClient.invalidateQueries({ queryKey: ['stationDashboard'] });
         if (token) {
           await Promise.all([
             queryClient.refetchQueries({
@@ -98,6 +103,10 @@ export const IncomingBox = ({
             }),
             queryClient.refetchQueries({
               queryKey: ['projectsByStation', workstationId, token],
+              exact: true,
+            }),
+            queryClient.refetchQueries({
+              queryKey: ['stationDashboard', workstationId, token],
               exact: true,
             }),
           ]);
@@ -138,6 +147,7 @@ export const IncomingBox = ({
         queryClient.invalidateQueries({ queryKey: ['transfersToStation'] });
         queryClient.invalidateQueries({ queryKey: ['transfersFromStation'] });
         queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
+        queryClient.invalidateQueries({ queryKey: ['stationDashboard'] });
         if (workstationId && token) {
           await Promise.all([
             queryClient.refetchQueries({
@@ -146,6 +156,10 @@ export const IncomingBox = ({
             }),
             queryClient.refetchQueries({
               queryKey: ['projectsByStation', workstationId, token],
+              exact: true,
+            }),
+            queryClient.refetchQueries({
+              queryKey: ['stationDashboard', workstationId, token],
               exact: true,
             }),
           ]);
