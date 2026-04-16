@@ -469,6 +469,61 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
               )}
             </Flex>
           </Flex>
+
+          {(() => {
+            const stationIdToLead = new Map<string, string>();
+            workstationsFromStore.forEach((w) => {
+              if (w.teamLeadName?.trim())
+                stationIdToLead.set(w.id, w.teamLeadName.trim());
+            });
+            (displayProject.workstations ?? []).forEach((ws) => {
+              if (ws.teamLeadName?.trim())
+                stationIdToLead.set(ws.id, ws.teamLeadName!.trim());
+            });
+            const teamLeadNames = [...new Set(stationIdToLead.values())];
+            return (
+              <Flex
+                alignItems="center"
+                gap={3}
+                minW={0}
+                gridColumn={{ base: '1', sm: 'span 3' }}
+              >
+                <Flex gap={2} alignItems="center" flexShrink={0}>
+                  <Image src={reportIcon} alt="team lead" />
+                  <Text>Team lead:</Text>
+                </Flex>
+                <Text flex={1} minW={0} lineClamp={1}>
+                  {teamLeadNames.length > 0 ? teamLeadNames.join(', ') : '—'}
+                </Text>
+              </Flex>
+            );
+          })()}
+
+          {(() => {
+            const assignedNames = [
+              ...new Set(
+                (displayProject.workstations ?? []).flatMap(
+                  (ws) => ws.assignedTo ?? []
+                )
+              ),
+            ];
+            return (
+              <Flex
+                alignItems="center"
+                gap={3}
+                minW={0}
+                gridColumn={{ base: '1', sm: 'span 3' }}
+              >
+                <Flex gap={2} alignItems="center" flexShrink={0}>
+                  <Image src={reportIcon} alt="assigned staff" />
+                  <Text>Assigned staff:</Text>
+                </Flex>
+                <Text flex={1} minW={0} lineClamp={1}>
+                  {assignedNames.length > 0 ? assignedNames.join(', ') : '—'}
+                </Text>
+              </Flex>
+            );
+          })()}
         </Grid>
       </Box>
 
