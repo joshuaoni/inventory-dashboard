@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Box, Flex, Text, Textarea, Input } from '@chakra-ui/react';
 import type { Project } from '../../store/projectStore';
+import { useWorkstationStore } from '../../store/workstationStore';
 import { Meta4ERPButton } from '../ui/Meta4ERPButton';
 import { Meta4ERPInputField } from '../ui/Meta4ERPInputField';
 import { Meta4ERPSelect } from '../ui/Meta4ERPSelect';
@@ -10,6 +11,17 @@ import {
 } from '../NewProjectPopup/ProjectDetailsForm';
 import type { ProjectComponentOption } from '../../api/projects';
 import { updateProject } from '../../api/projects';
+
+type DesignWorkflowMode = 'TRANSFER_REQUIRED' | 'INDEPENDENT';
+
+const DESIGN_WORKFLOW_OPTIONS: {
+  value: DesignWorkflowMode;
+  label: string;
+}[] = [
+  { value: 'TRANSFER_REQUIRED', label: 'Sequential (transfers)' },
+  { value: 'INDEPENDENT', label: 'Parallel (independent)' },
+];
+
 
 export interface EditProjectModalProps {
   isOpen: boolean;
@@ -34,10 +46,61 @@ export function EditProjectModal({
   );
   const [editDeadline, setEditDeadline] = useState('');
   const [editProjectTag, setEditProjectTag] = useState('');
-  const [editComponents, setEditComponents] = useState<
-    ProjectComponentOption[]
-  >([]);
+  const [editComponents, setEditComponents] = useState<ProjectComponentOption[]>([]);
+  const [editDesignWorkflowMode, setEditDesignWorkflowMode] =
+    useState<DesignWorkflowMode>('TRANSFER_REQUIRED');
+  const [editWorkstationIds, setEditWorkstationIds] = useState<string[]>([]);
   const [isSaving, setIsSaving] = useState(false);
+
+  const { workstations: workstationsFromStore, fetchWorkstations } = useWorkstationStore();
+
+  // Design workstations already on the project (locked — cannot be removed)
+  const existingDesignWorkstations = useMemo(
+    () =>
+      (project?.workstations ?? []).filter((ws) =>
+        workstationsFromStore.some(
+          (w) => w.id === ws.id && w.category?.toLowerCase().includes('design')
+        )
+      ),
+    [project, workstationsFromStore]
+  );
+
+  const existingDesignWsIds = useMemo(
+    () => new Set(existingDesignWorkstations.map((ws) => ws.id)),
+    [existingDesignWorkstations]
+  );
+
+  // Only design workstations NOT already on the project are selectable
+  const workstationOptions = useMemo(
+    () =>
+      workstationsFromStore
+        .filter(
+          (ws) =>
+            ws.category?.toLowerCase().includes('design') &&
+            !existingDesignWsIds.has(ws.id)
+        )
+        .map((ws) => ({ value: ws.id, label: ws.name })),
+    [workstationsFromStore, existingDesignWsIds]
+  );
+
+  const projectDesignStationCount = useMemo(() => {
+    return existingDesignWorkstations.length + editWorkstationIds.length;
+  }, [existingDesignWorkstations, editWorkstationIds]);
+
+  const showDesignWorkflowField = projectDesignStationCount >= 2;
+
+  // Hide workstation selector for production projects (any non-design, non-fulfillment workstation present)
+  const isDesignOnlyProject = useMemo(() => {
+    if (!project?.workstations?.length) return true;
+    return project.workstations.every((ws) =>
+      workstationsFromStore.some(
+        (w) => w.id === ws.id && (
+          w.category?.toLowerCase().includes('design') ||
+          w.name?.trim().toLowerCase() === 'fulfillment'
+        )
+      ) || ws.name?.trim().toLowerCase() === 'fulfillment'
+    );
+  }, [project, workstationsFromStore]);
 
   useEffect(() => {
     if (!isOpen || !project) return;
@@ -49,7 +112,16 @@ export function EditProjectModal({
     setEditDeadline(project.rawDeadline?.slice(0, 10) ?? '');
     setEditProjectTag(project.projectTag ?? '');
     setEditComponents((project.components ?? []) as ProjectComponentOption[]);
-  }, [isOpen, project]);
+    setEditDesignWorkflowMode(
+      project.designWorkflowMode === 'INDEPENDENT' ? 'INDEPENDENT' : 'TRANSFER_REQUIRED'
+    );
+    // Start empty — user can only add new workstations, not remove existing ones
+    setEditWorkstationIds([]);
+    // Ensure workstations are loaded for the dropdown
+    if (token && workstationsFromStore.length === 0) {
+      void fetchWorkstations(token);
+    }
+  }, [isOpen, project]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleSave = async () => {
     if (!project?.id || !editName.trim() || !token) return;
@@ -62,11 +134,26 @@ export function EditProjectModal({
           description: editDescription.trim() || undefined,
           projectType: editProjectType,
           deadline: editDeadline || undefined,
-          ...(editProjectTag === 'PROTOTYPE' ||
-          editProjectTag === 'MASS_PRODUCTION'
+          ...(editProjectTag === 'PROTOTYPE' || editProjectTag === 'MASS_PRODUCTION'
             ? { projectTag: editProjectTag }
             : {}),
           components: editComponents,
+          ...(showDesignWorkflowField
+            ? { designWorkflowMode: editDesignWorkflowMode }
+            : {}),
+          stations: [
+            // Re-send existing with their assignedTo so the backend replace doesn't wipe them
+            ...existingDesignWorkstations.map((ws, i) => ({
+              station: ws.id,
+              index: i,
+              ...(ws.assignedToIds?.length ? { assignedTo: ws.assignedToIds } : {}),
+            })),
+            // Append newly selected workstations after existing
+            ...editWorkstationIds.map((id, i) => ({
+              station: id,
+              index: existingDesignWorkstations.length + i,
+            })),
+          ],
         },
         token
       );
@@ -203,6 +290,67 @@ export function EditProjectModal({
               multiple
             />
           </Box>
+          {isDesignOnlyProject && (
+            <Box>
+              <Text fontSize="12px" fontWeight={500} color="#4A5565" mb={1}>
+                Workstations
+              </Text>
+              {existingDesignWorkstations.length > 0 && (
+                <Flex flexWrap="wrap" gap={1} mb={2}>
+                  {existingDesignWorkstations.map((ws) => (
+                    <Box
+                      key={ws.id}
+                      px={2}
+                      py={0.5}
+                      bg="#EEF2FF"
+                      borderRadius="4px"
+                      fontSize="12px"
+                      color="#4B5563"
+                    >
+                      {ws.name}
+                    </Box>
+                  ))}
+                </Flex>
+              )}
+              {workstationOptions.length > 0 && (
+                <Meta4ERPSelect
+                  placeholder="Add workstations"
+                  options={workstationOptions}
+                  value={editWorkstationIds}
+                  zIndex={1600}
+                  onChange={(v) =>
+                    setEditWorkstationIds(Array.isArray(v) ? v : v ? [v] : [])
+                  }
+                  multiple
+                />
+              )}
+              {workstationOptions.length === 0 && existingDesignWorkstations.length > 0 && (
+                <Text fontSize="12px" color="#9CA3AF">All design workstations already added.</Text>
+              )}
+            </Box>
+          )}
+          {showDesignWorkflowField && (
+            <Box>
+              <Text fontSize="12px" fontWeight={500} color="#4A5565" mb={1}>
+                Design workflow
+              </Text>
+              <Meta4ERPSelect
+                placeholder="Design workflow"
+                options={DESIGN_WORKFLOW_OPTIONS}
+                value={editDesignWorkflowMode}
+                zIndex={1600}
+                onChange={(v) => {
+                  const raw = typeof v === 'string' ? v : (v?.[0] ?? '');
+                  if (raw === 'INDEPENDENT' || raw === 'TRANSFER_REQUIRED') {
+                    setEditDesignWorkflowMode(raw);
+                  }
+                }}
+              />
+              <Text fontSize="11px" color="#4A5565" mt={1}>
+                Applies when the project has multiple design workstations.
+              </Text>
+            </Box>
+          )}
         </Flex>
         <Flex mt={5} justifyContent="flex-end" gap={3}>
           <Meta4ERPButton

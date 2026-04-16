@@ -219,7 +219,6 @@ export const SideBar = ({ isMobile = false }: SideBarProps) => {
                   gap={3}
                   alignItems="center"
                   cursor="pointer"
-                  onClick={(e) => sameTabOnly(e, handleWorkstationsToggle)}
                   _hover={{ opacity: 0.7 }}
                 >
                   <Image src={workStationIcon} alt="Workstations" />

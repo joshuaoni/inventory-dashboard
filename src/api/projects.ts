@@ -1,9 +1,22 @@
+import type { TransferApiResponse } from './transfers';
 import { API_BASE_URL, API_TOKEN, STAGING_API_BASE_URL } from './config';
+
+/**
+ * Design-phase routing: sequential handoffs via transfers vs parallel lanes until all design stations complete.
+ */
+export type DesignWorkflowMode = 'TRANSFER_REQUIRED' | 'INDEPENDENT';
+
+export const DESIGN_WORKFLOW_MODE = {
+  TRANSFER_REQUIRED: 'TRANSFER_REQUIRED' as const,
+  INDEPENDENT: 'INDEPENDENT' as const,
+};
 
 export interface ProjectApiResponse {
   _id: string;
   projectName: string;
   projectCode?: string;
+  designStarted?: boolean;
+  designStartedAt?: string | null;
   description?: string;
   projectType?: string;
   clientName?: string;
@@ -11,7 +24,7 @@ export interface ProjectApiResponse {
   quantity?: number;
   /** Quantity ordered (same as quantity). */
   quantityOrdered?: number;
-  /** Quantity produced (set when status is COMPLETED or DELIVERED). */
+  /** Quantity produced (set when status reaches PRODUCTION_DONE, COMPLETED, or DELIVERED). */
   quantityProduced?: number;
   /** Quantity delivered to customer (set when status is DELIVERED). */
   quantityDelivered?: number;
@@ -23,6 +36,8 @@ export interface ProjectApiResponse {
   tags?: { projectTag?: string; projectType?: string; components?: string[] };
   /** Category IDs or populated category objects (when populated: { _id, name?, slug? }). */
   categories?: string[] | Array<{ _id: string; name?: string; slug?: string }>;
+  /** Design projects: sequential transfers vs parallel independent design stations. */
+  designWorkflowMode?: DesignWorkflowMode;
   stations?: Array<{
     station: string | { _id: string; name: string };
     index: number;
@@ -42,6 +57,7 @@ export interface ProjectApiResponse {
   deadline?: string;
   /** Backend enum (uppercase); UI maps via `mapApiProjectStatusToDisplay`. */
   status?:
+
     | 'NOT_STARTED'
     | 'ACTIVE'
     | 'PENDING'
@@ -50,6 +66,7 @@ export interface ProjectApiResponse {
     | 'PRODUCTION_DONE'
     | 'DELIVERED'
     | 'ARCHIVED';
+
   createdAt?: string;
   updatedAt?: string;
   createdBy?: string | { _id: string; firstName?: string; lastName?: string };
@@ -63,6 +80,8 @@ export interface ProjectApiResponse {
     stationId?: { _id: string; name?: string } | string;
     reason?: string;
   };
+  /** Quantity currently at the station (injected by getStationDashboard). */
+  quantityAtStation?: number;
 }
 
 export interface ProjectsApiResponse {
@@ -99,6 +118,8 @@ export interface CreateProjectRequest {
   deadline?: string;
   /** Backend expects INTERNAL or CLIENT */
   projectType?: 'INTERNAL' | 'CLIENT';
+  /** When multiple design workstations are selected: parallel vs sequential design phase. */
+  designWorkflowMode?: DesignWorkflowMode;
 }
 
 export interface CreateProjectResponse {
@@ -108,8 +129,54 @@ export interface CreateProjectResponse {
   data?: ProjectApiResponse;
 }
 
+export interface DashboardStats {
+  totalProjects: number;
+  completedProjects: number;
+  pausedProjects: number;
+  overdueProjects: number;
+  unitsInPipeline: number;
+  pendingTransfers: number;
+  totalWorkstations: number;
+  totalPersonnel: number;
+  transferApprovalRate: number | null;
+}
+
+/** GET /api/projects/dashboard-stats — lightweight KPI aggregation for the admin dashboard. */
+export async function fetchDashboardStats(token?: string): Promise<DashboardStats> {
+  const headers: HeadersInit = { 'Content-Type': 'application/json' };
+  const authToken = token || API_TOKEN;
+  if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+  const response = await fetch(`${API_BASE_URL}/api/projects/dashboard-stats`, {
+    method: 'GET',
+    headers,
+  });
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(errorData.message || `Failed to fetch dashboard stats: ${response.statusText}`);
+  }
+  const data = await response.json();
+  return data.stats as DashboardStats;
+}
+
+/** GET /api/projects/personnel/me — projects where the logged-in user is assigned to at least one station. */
+export async function fetchProjectsByPersonnel(token?: string): Promise<ProjectsApiResponse> {
+  const headers: HeadersInit = { 'Content-Type': 'application/json' };
+  const authToken = token || API_TOKEN;
+  if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+  const response = await fetch(`${API_BASE_URL}/api/projects/personnel/me`, {
+    method: 'GET',
+    headers,
+  });
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(errorData.message || `Failed to fetch assigned projects: ${response.statusText}`);
+  }
+  return response.json();
+}
+
 export async function fetchAllProjects(
-  token?: string
+  token?: string,
+  params?: { hasPauseRequest?: boolean }
 ): Promise<ProjectsApiResponse> {
   const headers: HeadersInit = {
     'Content-Type': 'application/json',
@@ -120,7 +187,13 @@ export async function fetchAllProjects(
     headers['Authorization'] = `Bearer ${authToken}`;
   }
 
-  const response = await fetch(`${API_BASE_URL}/api/projects`, {
+  const query = new URLSearchParams();
+  if (params?.hasPauseRequest != null) {
+    query.set('hasPauseRequest', String(params.hasPauseRequest));
+  }
+  const qs = query.toString();
+
+  const response = await fetch(`${API_BASE_URL}/api/projects${qs ? `?${qs}` : ''}`, {
     method: 'GET',
     headers,
   });
@@ -220,6 +293,7 @@ export interface UpdateProjectRequest {
   }>;
   startDate?: string;
   deadline?: string;
+  designWorkflowMode?: DesignWorkflowMode;
 }
 
 export interface UpdateProjectResponse {
@@ -299,6 +373,12 @@ export interface StartProjectAtStationResponse {
   message?: string;
 }
 
+export interface StartDesignProjectResponse {
+  success: boolean;
+  message?: string;
+  project?: ProjectApiResponse;
+}
+
 export async function startProjectAtStation(
   projectId: string,
   stationId: string,
@@ -327,6 +407,34 @@ export async function startProjectAtStation(
     throw new Error(
       errorData.message ||
         `Failed to start job at station: ${response.statusText}`
+    );
+  }
+
+  return response.json();
+}
+
+export async function startDesignProject(
+  projectId: string,
+  token?: string
+): Promise<StartDesignProjectResponse> {
+  const headers: HeadersInit = {
+    'Content-Type': 'application/json',
+  };
+
+  const authToken = token || API_TOKEN;
+  if (authToken) {
+    headers['Authorization'] = `Bearer ${authToken}`;
+  }
+
+  const response = await fetch(`${API_BASE_URL}/api/projects/${projectId}/start-design`, {
+    method: 'POST',
+    headers,
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(
+      errorData.message || `Failed to start design project: ${response.statusText}`
     );
   }
 
@@ -374,6 +482,31 @@ export interface ProjectsByStationApiResponse {
   count: number;
 }
 
+export interface PendingJobApiResponse {
+  project: ProjectApiResponse;
+  station: { id: string; name: string };
+  stationId: string;
+  incomingTransfers: TransferApiResponse[];
+}
+
+export interface PendingJobsApiResponse {
+  success: boolean;
+  pendingJobs: PendingJobApiResponse[];
+  count?: number;
+}
+
+export interface DesignProjectsNotStartedApiResponse {
+  success: boolean;
+  projects: ProjectApiResponse[];
+  count?: number;
+}
+
+export interface PendingProductionJobsApiResponse {
+  success: boolean;
+  projects: ProjectApiResponse[];
+  count?: number;
+}
+
 export async function fetchProjectsByStation(
   stationId: string,
   token?: string
@@ -400,6 +533,89 @@ export async function fetchProjectsByStation(
     throw new Error(
       errorData.message ||
         `Failed to fetch projects by station: ${response.statusText}`
+    );
+  }
+
+  return response.json();
+}
+
+export async function fetchPendingJobs(
+  token?: string
+): Promise<PendingJobsApiResponse> {
+  const headers: HeadersInit = {
+    'Content-Type': 'application/json',
+  };
+
+  const authToken = token || API_TOKEN;
+  if (authToken) {
+    headers['Authorization'] = `Bearer ${authToken}`;
+  }
+
+  const response = await fetch(`${API_BASE_URL}/api/projects/pending-jobs`, {
+    method: 'GET',
+    headers,
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(
+      errorData.message || `Failed to fetch pending jobs: ${response.statusText}`
+    );
+  }
+
+  return response.json();
+}
+
+export async function fetchDesignProjectsNotStarted(
+  token?: string
+): Promise<DesignProjectsNotStartedApiResponse> {
+  const headers: HeadersInit = {
+    'Content-Type': 'application/json',
+  };
+
+  const authToken = token || API_TOKEN;
+  if (authToken) {
+    headers['Authorization'] = `Bearer ${authToken}`;
+  }
+
+  const response = await fetch(`${API_BASE_URL}/api/projects/design/not-started`, {
+    method: 'GET',
+    headers,
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(
+      errorData.message ||
+        `Failed to fetch design projects not started: ${response.statusText}`
+    );
+  }
+
+  return response.json();
+}
+
+export async function fetchPendingProductionJobs(
+  token?: string
+): Promise<PendingProductionJobsApiResponse> {
+  const headers: HeadersInit = {
+    'Content-Type': 'application/json',
+  };
+
+  const authToken = token || API_TOKEN;
+  if (authToken) {
+    headers['Authorization'] = `Bearer ${authToken}`;
+  }
+
+  const response = await fetch(`${API_BASE_URL}/api/projects/pending-production-jobs`, {
+    method: 'GET',
+    headers,
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(
+      errorData.message ||
+        `Failed to fetch pending production jobs: ${response.statusText}`
     );
   }
 

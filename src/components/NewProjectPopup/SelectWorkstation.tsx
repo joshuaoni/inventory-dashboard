@@ -66,10 +66,14 @@ export const SelectProductionWorkstation = ({ selected, onSelectedChange }: Sele
     if (token) fetchWorkstations(token);
   }, [fetchWorkstations, token]);
 
+  const SPECIAL_STATIONS = ['omole-finished-store', 'fulfillment'];
+
   const productionWorkstations = useMemo(
     () =>
       workstations.filter(
-        (ws) => !ws.category?.toLowerCase().includes('design')
+        (ws) =>
+          !ws.category?.toLowerCase().includes('design') &&
+          !SPECIAL_STATIONS.includes(ws.name?.trim().toLowerCase())
       ),
     [workstations]
   );

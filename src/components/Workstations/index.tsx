@@ -1,4 +1,4 @@
-import { Box, Flex, Grid, Text, useMediaQuery } from '@chakra-ui/react';
+import { Box, Flex, Grid, Text, useMediaQuery, Skeleton } from '@chakra-ui/react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Workstation } from './Workstation';
@@ -13,7 +13,31 @@ import { Meta4ERPSelect } from '../ui/Meta4ERPSelect';
 import { Meta4ERPTable, type TableColumn } from '../ui/Meta4ERPTable';
 import { routerLinkBlockStyle } from '../RouterLinkChakra';
 import searchIcon from '../../assets/icons/search.svg';
-import { LoadingScreen } from '../LoadingScreen';
+
+const WorkstationCardSkeleton = () => (
+  <Box
+    border="1px solid #E4E7EC"
+    borderRadius="xl"
+    bg="white"
+    px={5}
+    py={4}
+    w="100%"
+    h="100%"
+    display="flex"
+    flexDirection="column"
+    gap={3}
+  >
+    <Skeleton height="16px" width="60%" borderRadius="6px" mb={1} />
+    <Box>
+      <Skeleton height="14px" width="80%" borderRadius="4px" mb={2} />
+      <Skeleton height="14px" width="70%" borderRadius="4px" mb={2} />
+    </Box>
+    <Box mt="auto" pt={3} borderTop="1px solid #E5E5E5">
+      <Skeleton height="14px" width="40%" borderRadius="4px" mb={2} />
+      <Skeleton height="14px" width="55%" borderRadius="4px" />
+    </Box>
+  </Box>
+);
 
 type DesignWorkstationListItem = WorkstationData & { isDesign: true };
 
@@ -153,10 +177,6 @@ export const Workstations = () => {
     }
   }, [fetchWorkstations, fetchProjects, currentUserProfile, token, projects.length]);
 
-  if (isLoadingWorkstations) {
-    return <LoadingScreen message="Loading workstations..." />;
-  }
-
   if (workstationsError) {
     return (
       <Box p={5} bg="white" minH="100vh">
@@ -270,7 +290,21 @@ export const Workstations = () => {
         </Flex>
       </Box>
 
-      {allWorkstations.length === 0 ? (
+      {isLoadingWorkstations && workstations.length === 0 ? (
+        <Grid
+          mt={6}
+          w="100%"
+          templateColumns={workstationGridTemplateColumns}
+          gap={{ base: 4, md: 5 }}
+          alignItems="stretch"
+        >
+          {Array.from({ length: 6 }).map((_, i) => (
+            <Box key={i} minW={0} h="100%">
+              <WorkstationCardSkeleton />
+            </Box>
+          ))}
+        </Grid>
+      ) : allWorkstations.length === 0 ? (
         <Text color="#4A5565" mt={8}>No workstations found.</Text>
       ) : view === 'grid' ? (
         <Grid

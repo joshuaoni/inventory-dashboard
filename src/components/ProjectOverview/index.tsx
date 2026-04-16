@@ -105,7 +105,7 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
       queryClient.invalidateQueries({ queryKey: ['projects-all'] });
       fetchProjects(token);
       setProject((prev) =>
-        prev ? { ...prev, status: 'Active' as const } : null
+        prev ? { ...prev, status: 'In Progress' as const } : null
       );
     } catch (err) {
       openSuccessPopup(
@@ -240,6 +240,11 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
               {displayProject.idTag}
             </Text>
           )}
+          {displayProject.description && (
+            <Text fontSize="sm" color="#4A5565" mt={1} whiteSpace="pre-wrap">
+              {displayProject.description}
+            </Text>
+          )}
         </Box>
 
         <Flex gap={2} flexWrap="wrap">
@@ -274,7 +279,7 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
           Project details
         </Text>
         <Grid
-          templateColumns={{ base: '1fr', sm: 'repeat(2, minmax(0, 1fr))' }}
+          templateColumns={{ base: '1fr', sm: 'repeat(3, minmax(0, 1fr))' }}
           gapX={{ base: 0, sm: 8 }}
           gapY={4}
         >
@@ -339,21 +344,6 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
             </Text>
           </Flex>
 
-          <Flex
-            alignItems="flex-start"
-            gap={3}
-            minW={0}
-            gridColumn={{ base: '1', sm: 'span 2' }}
-          >
-            <Flex gap={2} alignItems="center" flexShrink={0}>
-              <Image src={reportIcon} alt="description" />
-              <Text>Description:</Text>
-            </Flex>
-            <Text flex={1} minW={0} whiteSpace="pre-wrap">
-              {(displayProject.description ?? '').trim() || '—'}
-            </Text>
-          </Flex>
-
           <Flex alignItems="center" gap={3} minW={0}>
             <Flex gap={2} alignItems="center" flexShrink={0}>
               <Image src={projectsIcon} alt="quantity" />
@@ -402,11 +392,56 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
             </Text>
           </Flex>
 
+          {(() => {
+            const stationIdToLead = new Map<string, string>();
+            workstationsFromStore.forEach((w) => {
+              if (w.teamLeadName?.trim())
+                stationIdToLead.set(w.id, w.teamLeadName.trim());
+            });
+            (displayProject.workstations ?? []).forEach((ws) => {
+              if (ws.teamLeadName?.trim())
+                stationIdToLead.set(ws.id, ws.teamLeadName!.trim());
+            });
+            const teamLeadNames = [...new Set(stationIdToLead.values())];
+            return (
+              <Flex alignItems="center" gap={3} minW={0}>
+                <Flex gap={2} alignItems="center" flexShrink={0}>
+                  <Image src={reportIcon} alt="team lead" />
+                  <Text>Team lead:</Text>
+                </Flex>
+                <Text flex={1} minW={0} lineClamp={1}>
+                  {teamLeadNames.length > 0 ? teamLeadNames.join(', ') : '—'}
+                </Text>
+              </Flex>
+            );
+          })()}
+
+          {(() => {
+            const assignedNames = [
+              ...new Set(
+                (displayProject.workstations ?? []).flatMap(
+                  (ws) => ws.assignedTo ?? []
+                )
+              ),
+            ];
+            return (
+              <Flex alignItems="center" gap={3} minW={0}>
+                <Flex gap={2} alignItems="center" flexShrink={0}>
+                  <Image src={reportIcon} alt="assigned staff" />
+                  <Text>Assigned staff:</Text>
+                </Flex>
+                <Text flex={1} minW={0} lineClamp={1}>
+                  {assignedNames.length > 0 ? assignedNames.join(', ') : '—'}
+                </Text>
+              </Flex>
+            );
+          })()}
+
           <Flex
             alignItems="center"
             gap={3}
             minW={0}
-            gridColumn={{ base: '1', sm: 'span 2' }}
+            gridColumn={{ base: '1', sm: 'span 3' }}
           >
             <Flex gap={2} alignItems="center" flexShrink={0}>
               <Image src={projectsIcon} alt="components" />
@@ -434,61 +469,6 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
               )}
             </Flex>
           </Flex>
-
-          {(() => {
-            const stationIdToLead = new Map<string, string>();
-            workstationsFromStore.forEach((w) => {
-              if (w.teamLeadName?.trim())
-                stationIdToLead.set(w.id, w.teamLeadName.trim());
-            });
-            (displayProject.workstations ?? []).forEach((ws) => {
-              if (ws.teamLeadName?.trim())
-                stationIdToLead.set(ws.id, ws.teamLeadName!.trim());
-            });
-            const teamLeadNames = [...new Set(stationIdToLead.values())];
-            return (
-              <Flex
-                alignItems="center"
-                gap={3}
-                minW={0}
-                gridColumn={{ base: '1', sm: 'span 2' }}
-              >
-                <Flex gap={2} alignItems="center" flexShrink={0}>
-                  <Image src={reportIcon} alt="team lead" />
-                  <Text>Team lead:</Text>
-                </Flex>
-                <Text flex={1} minW={0} lineClamp={1}>
-                  {teamLeadNames.length > 0 ? teamLeadNames.join(', ') : '—'}
-                </Text>
-              </Flex>
-            );
-          })()}
-
-          {(() => {
-            const assignedNames = [
-              ...new Set(
-                (displayProject.workstations ?? []).flatMap(
-                  (ws) => ws.assignedTo ?? []
-                )
-              ),
-            ];
-            return (
-              <Flex
-                alignItems="center"
-                gap={3}
-                minW={0}
-                gridColumn={{ base: '1', sm: 'span 2' }}
-              >
-                <Flex gap={2} alignItems="center" flexShrink={0}>
-                  <Image src={reportIcon} alt="assigned staff" />
-                  <Text>Assigned staff:</Text>
-                </Flex>
-                <Text flex={1} minW={0} lineClamp={1}>
-                  {assignedNames.length > 0 ? assignedNames.join(', ') : '—'}
-                </Text>
-              </Flex>
-            );
-          })()}
         </Grid>
       </Box>
 
