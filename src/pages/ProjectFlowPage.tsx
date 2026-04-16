@@ -1,11 +1,10 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Box, Text, Flex, Spinner, Grid } from '@chakra-ui/react';
-import { useQuery } from '@tanstack/react-query';
 import { FlowBox, type FlowStep } from '../components/ProjectFlow/FlowBox';
-import { fetchTransfersByProject } from '../api/transfers';
+import { fetchAllProjects, type ProjectApiResponse } from '../api/projects';
+import { fetchTransfersByProject, type TransferApiResponse } from '../api/transfers';
 import { useAuthStore } from '../store/authStore';
-import { projectDetailQueryOptions } from '../queries/projects';
 
 const BOXES_PER_ROW = 4;
 
@@ -15,6 +14,11 @@ export const ProjectFlowPage = () => {
   const token = useAuthStore((s) => s.token);
   const currentUserProfile = useAuthStore((s) => s.currentUserProfile);
 
+  const [project, setProject] = useState<ProjectApiResponse | null>(null);
+  const [transfers, setTransfers] = useState<TransferApiResponse[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
   // Check authorization: only admins/managers
   const isAdminOrManager =
     currentUserProfile?.role === 'ADMIN' || currentUserProfile?.role === 'MANAGER';
@@ -22,42 +26,39 @@ export const ProjectFlowPage = () => {
   useEffect(() => {
     if (!isAdminOrManager) {
       navigate('/projects');
+      return;
     }
-  }, [isAdminOrManager, navigate]);
 
-  const {
-    data: project,
-    isLoading: isLoadingProject,
-    error: projectError,
-  } = useQuery({
-    ...projectDetailQueryOptions(projectId ?? '', token ?? undefined),
-    enabled: isAdminOrManager && !!projectId && !!token,
-  });
+    if (!projectId || !token) return;
 
-  const {
-    data: transfers = [],
-    isLoading: isLoadingTransfers,
-    error: transfersError,
-  } = useQuery({
-    queryKey: ['transfers', 'project', projectId, token ?? 'anonymous'],
-    queryFn: async () => {
-      const transfersResponse = await fetchTransfersByProject(
-        projectId!,
-        token ?? undefined
-      );
-      return [...(transfersResponse.transfers || [])].sort(
-        (a, b) =>
-          new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
-      );
-    },
-    enabled: isAdminOrManager && !!projectId && !!token,
-  });
+    const loadData = async () => {
+      setIsLoading(true);
+      setError(null);
+      try {
+        // Fetch project
+        const projectsResponse = await fetchAllProjects(token);
+        const foundProject = projectsResponse.projects?.find((p) => p._id === projectId);
+        if (!foundProject) {
+          throw new Error('Project not found');
+        }
+        setProject(foundProject);
 
-  const isLoading = isLoadingProject || isLoadingTransfers;
-  const error =
-    (projectError instanceof Error && projectError.message) ||
-    (transfersError instanceof Error && transfersError.message) ||
-    null;
+        // Fetch transfers for this project (chronological order)
+        const transfersResponse = await fetchTransfersByProject(projectId, token);
+        // Sort by createdAt ascending (oldest first)
+        const sortedTransfers = (transfersResponse.transfers || []).sort(
+          (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+        );
+        setTransfers(sortedTransfers);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Failed to load project flow');
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    loadData();
+  }, [projectId, token, isAdminOrManager, navigate]);
 
   // Build flow steps from project starting station + transfers (full history, no deduplication)
   const flowSteps = useMemo<FlowStep[]>(() => {

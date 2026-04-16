@@ -9,7 +9,7 @@ import {
   type ProjectComponentOption,
   type DesignWorkflowMode,
 } from '../api/projects';
-import { queryClient } from '../lib/queryClient';
+import { queryClient } from '../queryClient';
 import { projectKeys, projectsListQueryOptions } from '../queries/projects';
 import { useAuthStore } from './authStore';
 import { formatDateOnly, formatDateTimeShort } from '../utils/dateFormat';

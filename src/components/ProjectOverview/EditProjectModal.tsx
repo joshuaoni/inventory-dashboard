@@ -9,11 +9,10 @@ import {
   COMPONENT_OPTIONS,
   PROJECT_TAG_OPTIONS,
 } from '../NewProjectPopup/ProjectDetailsForm';
-import type {
-  DesignWorkflowMode,
-  ProjectComponentOption,
-} from '../../api/projects';
+import type { ProjectComponentOption } from '../../api/projects';
 import { updateProject } from '../../api/projects';
+
+type DesignWorkflowMode = 'TRANSFER_REQUIRED' | 'INDEPENDENT';
 
 const DESIGN_WORKFLOW_OPTIONS: {
   value: DesignWorkflowMode;

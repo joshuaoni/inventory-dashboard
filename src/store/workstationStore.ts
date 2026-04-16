@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { queryClient } from '../lib/queryClient';
+import { queryClient } from '../queryClient';
 import { fetchStationsOverview } from '../api/workstations';
 
 export interface WorkstationData {

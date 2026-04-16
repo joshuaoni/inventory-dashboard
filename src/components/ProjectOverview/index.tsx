@@ -23,8 +23,8 @@ import { fetchProjectById, resumeProject } from '../../api/projects';
 import { mapApiProjectToProject } from '../../store/projectStore';
 import { useAuthStore } from '../../store/authStore';
 import { formatDate } from '../../utils/dateFormat';
-import { projectKeys } from '../../queries/projects';
 import { Meta4ERPTabs } from '../ui/Meta4ERPTabs';
+// import { WorkstationsTimeline } from './WorkstationsTimeline';
 
 interface ProjectOverviewProps {
   projectId?: string;
@@ -101,9 +101,9 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
     try {
       await resumeProject(displayProject.id, token);
       openSuccessPopup('Project resumed successfully.');
-      queryClient.invalidateQueries({ queryKey: projectKeys.byStationRoot() });
-      queryClient.invalidateQueries({ queryKey: projectKeys.lists() });
-      void fetchProjects(token, { force: true });
+      queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
+      queryClient.invalidateQueries({ queryKey: ['projects-all'] });
+      fetchProjects(token);
       setProject((prev) =>
         prev ? { ...prev, status: 'In Progress' as const } : null
       );
@@ -334,34 +334,6 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
             );
           })()}
 
-          {(() => {
-            const hasDesignStation = (displayProject.workstations ?? []).some(
-              (ws) =>
-                workstationsFromStore.some(
-                  (w) =>
-                    w.id === ws.id &&
-                    w.category?.toLowerCase().includes('design')
-                )
-            );
-            if (!hasDesignStation) return null;
-            const mode = displayProject.designWorkflowMode;
-            const label =
-              mode === 'INDEPENDENT'
-                ? 'Parallel (independent)'
-                : 'Sequential (transfers)';
-            return (
-              <Flex alignItems="center" gap={3} minW={0}>
-                <Flex gap={2} alignItems="center" flexShrink={0}>
-                  <Image src={reportIcon} alt="design workflow" />
-                  <Text>Design workflow:</Text>
-                </Flex>
-                <Text flex={1} minW={0} lineClamp={2}>
-                  {label}
-                </Text>
-              </Flex>
-            );
-          })()}
-
           <Flex alignItems="center" gap={3} minW={0}>
             <Flex gap={2} alignItems="center" flexShrink={0}>
               <Image src={reportIcon} alt="status" />
@@ -419,6 +391,51 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
                   : '—'}
             </Text>
           </Flex>
+
+          {(() => {
+            const stationIdToLead = new Map<string, string>();
+            workstationsFromStore.forEach((w) => {
+              if (w.teamLeadName?.trim())
+                stationIdToLead.set(w.id, w.teamLeadName.trim());
+            });
+            (displayProject.workstations ?? []).forEach((ws) => {
+              if (ws.teamLeadName?.trim())
+                stationIdToLead.set(ws.id, ws.teamLeadName!.trim());
+            });
+            const teamLeadNames = [...new Set(stationIdToLead.values())];
+            return (
+              <Flex alignItems="center" gap={3} minW={0}>
+                <Flex gap={2} alignItems="center" flexShrink={0}>
+                  <Image src={reportIcon} alt="team lead" />
+                  <Text>Team lead:</Text>
+                </Flex>
+                <Text flex={1} minW={0} lineClamp={1}>
+                  {teamLeadNames.length > 0 ? teamLeadNames.join(', ') : '—'}
+                </Text>
+              </Flex>
+            );
+          })()}
+
+          {(() => {
+            const assignedNames = [
+              ...new Set(
+                (displayProject.workstations ?? []).flatMap(
+                  (ws) => ws.assignedTo ?? []
+                )
+              ),
+            ];
+            return (
+              <Flex alignItems="center" gap={3} minW={0}>
+                <Flex gap={2} alignItems="center" flexShrink={0}>
+                  <Image src={reportIcon} alt="assigned staff" />
+                  <Text>Assigned staff:</Text>
+                </Flex>
+                <Text flex={1} minW={0} lineClamp={1}>
+                  {assignedNames.length > 0 ? assignedNames.join(', ') : '—'}
+                </Text>
+              </Flex>
+            );
+          })()}
 
           <Flex
             alignItems="center"

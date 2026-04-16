@@ -15,7 +15,6 @@ import { useAuthStore } from '../../store/authStore';
 import { requestPauseProject, resumeProject } from '../../api/projects';
 import pauseIcon from '../../assets/icons/pause-icon1.svg';
 import playIcon from '../../assets/icons/play-icon.svg';
-import { projectKeys } from '../../queries/projects';
 
 interface InProgressBoxProps {
   project: Project;
@@ -69,8 +68,8 @@ export const InProgressBox = ({
       setShowPauseModal(false);
       setPauseReason('');
       // Refresh workstation project list
-      queryClient.invalidateQueries({ queryKey: projectKeys.byStationRoot() });
-      queryClient.invalidateQueries({ queryKey: projectKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
+      queryClient.invalidateQueries({ queryKey: ['projects-all'] });
     } catch (err: unknown) {
       setPauseError(
         err instanceof Error ? err.message : 'Failed to pause project'
@@ -87,8 +86,8 @@ export const InProgressBox = ({
       await resumeProject(project.id, token ?? undefined);
       openSuccessPopup('Project resumed successfully.');
       setShowResumeModal(false);
-      queryClient.invalidateQueries({ queryKey: projectKeys.byStationRoot() });
-      queryClient.invalidateQueries({ queryKey: projectKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
+      queryClient.invalidateQueries({ queryKey: ['projects-all'] });
     } catch (err: unknown) {
       setResumeError(
         err instanceof Error ? err.message : 'Failed to resume project'
