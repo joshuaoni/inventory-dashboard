@@ -131,7 +131,7 @@ export const StartJobPopup = () => {
       if (projectTransfer) {
         setIsReceiving(true);
         try {
-          await receiveTransfer(projectTransfer._id, token ?? undefined);
+          await receiveTransfer((projectTransfer as any).id ?? projectTransfer._id, token ?? undefined);
           queryClient.invalidateQueries({ queryKey: ['transfers'] });
           queryClient.invalidateQueries({ queryKey: ['transfers-all'] });
           queryClient.invalidateQueries({ queryKey: ['transfersToStation'] });
