@@ -240,6 +240,11 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
               {displayProject.idTag}
             </Text>
           )}
+          {displayProject.description && (
+            <Text fontSize="sm" color="#4A5565" mt={1} whiteSpace="pre-wrap">
+              {displayProject.description}
+            </Text>
+          )}
         </Box>
 
         <Flex gap={2} flexWrap="wrap">
@@ -274,7 +279,7 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
           Project details
         </Text>
         <Grid
-          templateColumns={{ base: '1fr', sm: 'repeat(2, minmax(0, 1fr))' }}
+          templateColumns={{ base: '1fr', sm: 'repeat(3, minmax(0, 1fr))' }}
           gapX={{ base: 0, sm: 8 }}
           gapY={4}
         >
@@ -367,21 +372,6 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
             </Text>
           </Flex>
 
-          <Flex
-            alignItems="flex-start"
-            gap={3}
-            minW={0}
-            gridColumn={{ base: '1', sm: 'span 2' }}
-          >
-            <Flex gap={2} alignItems="center" flexShrink={0}>
-              <Image src={reportIcon} alt="description" />
-              <Text>Description:</Text>
-            </Flex>
-            <Text flex={1} minW={0} whiteSpace="pre-wrap">
-              {(displayProject.description ?? '').trim() || '—'}
-            </Text>
-          </Flex>
-
           <Flex alignItems="center" gap={3} minW={0}>
             <Flex gap={2} alignItems="center" flexShrink={0}>
               <Image src={projectsIcon} alt="quantity" />
@@ -434,7 +424,7 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
             alignItems="center"
             gap={3}
             minW={0}
-            gridColumn={{ base: '1', sm: 'span 2' }}
+            gridColumn={{ base: '1', sm: 'span 3' }}
           >
             <Flex gap={2} alignItems="center" flexShrink={0}>
               <Image src={projectsIcon} alt="components" />
@@ -479,7 +469,7 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
                 alignItems="center"
                 gap={3}
                 minW={0}
-                gridColumn={{ base: '1', sm: 'span 2' }}
+                gridColumn={{ base: '1', sm: 'span 3' }}
               >
                 <Flex gap={2} alignItems="center" flexShrink={0}>
                   <Image src={reportIcon} alt="team lead" />
@@ -505,7 +495,7 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
                 alignItems="center"
                 gap={3}
                 minW={0}
-                gridColumn={{ base: '1', sm: 'span 2' }}
+                gridColumn={{ base: '1', sm: 'span 3' }}
               >
                 <Flex gap={2} alignItems="center" flexShrink={0}>
                   <Image src={reportIcon} alt="assigned staff" />
