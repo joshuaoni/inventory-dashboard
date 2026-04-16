@@ -142,7 +142,7 @@ export const IncomingBox = ({
 
     if (projectTransfer) {
       try {
-        await receiveTransfer(projectTransfer._id, token ?? undefined);
+        await receiveTransfer((projectTransfer as any).id ?? projectTransfer._id, token ?? undefined);
         queryClient.invalidateQueries({ queryKey: ['transfers'] });
         queryClient.invalidateQueries({ queryKey: ['transfersToStation'] });
         queryClient.invalidateQueries({ queryKey: ['transfersFromStation'] });
