@@ -7,21 +7,21 @@ import {
   Textarea,
   Portal,
   Input,
-} from '@chakra-ui/react';
-import { Link, useNavigate } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
+} from "@chakra-ui/react";
+import { Link, useNavigate } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   Meta4ERPTable,
   type TableColumn,
   type TableAction,
-} from '../ui/Meta4ERPTable';
-import type { Project, Workstation } from '../../store/projectStore';
-import { useState, useRef, useEffect, useMemo, useCallback } from 'react';
-import { Meta4ERPInputField } from '../ui/Meta4ERPInputField';
-import { Meta4ERPButton } from '../ui/Meta4ERPButton';
-import { useProjectStore } from '../../store';
-import { useAuthStore } from '../../store/authStore';
-import { Checkbox } from '@chakra-ui/react';
+} from "../ui/Meta4ERPTable";
+import type { Project, Workstation } from "../../store/projectStore";
+import { useState, useRef, useEffect, useMemo, useCallback } from "react";
+import { Meta4ERPInputField } from "../ui/Meta4ERPInputField";
+import { Meta4ERPButton } from "../ui/Meta4ERPButton";
+import { useProjectStore } from "../../store";
+import { useAuthStore } from "../../store/authStore";
+import { Checkbox } from "@chakra-ui/react";
 import {
   resumeProject,
   requestPauseProject,
@@ -32,31 +32,31 @@ import {
   updateProject,
   updateProjectQuantities,
   type ProjectComponentOption,
-} from '../../api/projects';
-import { Meta4ERPSelect } from '../ui/Meta4ERPSelect';
+} from "../../api/projects";
+import { Meta4ERPSelect } from "../ui/Meta4ERPSelect";
 import {
   COMPONENT_OPTIONS,
   PROJECT_TAG_OPTIONS,
-} from '../NewProjectPopup/ProjectDetailsForm';
-import { useWorkstationStore } from '../../store/workstationStore';
-import { usePersonnelStore } from '../../store/personnelStore';
-import { formatDate } from '../../utils/dateFormat';
-import { SelectDate } from '../NewProjectPopup/SelectDate';
-import { assignStaffToStation } from '../../api/workstations';
-import expandIcon from '../../assets/icons/expand-icon.svg';
-import { routerLinkBlockStyle } from '../RouterLinkChakra';
-import { EditProjectQuantityModal } from '../ProjectOverview/EditProjectQuantityModal';
+} from "../NewProjectPopup/ProjectDetailsForm";
+import { useWorkstationStore } from "../../store/workstationStore";
+import { usePersonnelStore } from "../../store/personnelStore";
+import { formatDate } from "../../utils/dateFormat";
+import { SelectDate } from "../NewProjectPopup/SelectDate";
+import { assignStaffToStation } from "../../api/workstations";
+import expandIcon from "../../assets/icons/expand-icon.svg";
+import { routerLinkBlockStyle } from "../RouterLinkChakra";
+import { EditProjectQuantityModal } from "../ProjectOverview/EditProjectQuantityModal";
 import type {
   EditProjectQuantitySection,
   EditProjectQuantityValues,
-} from '../NewProjectPopup/EditProjectQuantityPopup';
+} from "../NewProjectPopup/EditProjectQuantityPopup";
 
 /** Parent projects screen tab — row actions are filtered by tab + project state. */
 export type ProjectsScreenTab =
-  | 'all'
-  | 'design'
-  | 'production_ready'
-  | 'production';
+  | "all"
+  | "design"
+  | "production_ready"
+  | "production";
 
 interface ProjectsTableProps {
   data: Project[];
@@ -84,8 +84,7 @@ const ThreeDotsIcon = () => (
     display="flex"
     alignItems="center"
     justifyContent="center"
-    _hover={{ opacity: 0.7 }}
-  >
+    _hover={{ opacity: 0.7 }}>
     <circle cx="12" cy="5" r="2" fill="#4A5565" />
     <circle cx="12" cy="12" r="2" fill="#4A5565" />
     <circle cx="12" cy="19" r="2" fill="#4A5565" />
@@ -93,22 +92,21 @@ const ThreeDotsIcon = () => (
 );
 
 const STATUS_COLORS: Record<string, string> = {
-  Active: '#1447E6',
-  'In Progress': '#F59E0B',
-  'Production done': '#0F766E',
-  Completed: '#111723',
-  'On Hold': '#EF4444',
-  Delivered: '#059669',
-  Archived: '#6B7280',
+  "In Progress": "#F59E0B",
+  "Production done": "#0F766E",
+  Completed: "#111723",
+  "On Hold": "#EF4444",
+  Delivered: "#059669",
+  Archived: "#6B7280",
 };
 
 function isFulfillmentWorkstation(ws: { name?: string }): boolean {
-  return ws.name?.trim().toLowerCase() === 'fulfillment';
+  return ws.name?.trim().toLowerCase() === "fulfillment";
 }
 
 /** Same shape as Project Overview → EditProjectQuantityModal. */
 function buildEditQuantitySectionsFromProject(
-  project: Project
+  project: Project,
 ): EditProjectQuantitySection[] {
   return (project.workstations ?? []).map((ws) => ({
     id: ws.id,
@@ -120,13 +118,13 @@ function buildEditQuantitySectionsFromProject(
 /** Matches Production tab: project has at least one non-design, non-fulfillment workstation. */
 function isProductionProjectForDisplay(
   project: Project,
-  designStationIds: Set<string>
+  designStationIds: Set<string>,
 ): boolean {
   if (designStationIds.size === 0) return false;
   const list = project.workstations ?? [];
   if (list.length === 0) return false;
   return list.some(
-    (w) => !designStationIds.has(w.id) && !isFulfillmentWorkstation(w)
+    (w) => !designStationIds.has(w.id) && !isFulfillmentWorkstation(w),
   );
 }
 
@@ -135,12 +133,12 @@ function getDisplayedWorkstations(
   options: {
     designStationIds?: Set<string>;
     showOnlyProductionWorkstations?: boolean;
-  }
-): Project['workstations'] {
+  },
+): Project["workstations"] {
   const { designStationIds, showOnlyProductionWorkstations } = options;
   const rawList = item.workstations?.length ? item.workstations : [];
   const filterToProduction = Boolean(
-    showOnlyProductionWorkstations && designStationIds
+    showOnlyProductionWorkstations && designStationIds,
   );
   let list =
     filterToProduction && designStationIds
@@ -170,15 +168,15 @@ function WorkstationChipsStackedColumns({
 }: {
   workstations: Workstation[];
   hideQuantityColumn: boolean;
-  density: 'table' | 'mobile';
+  density: "table" | "mobile";
 }) {
-  const gapY = density === 'table' ? 1.5 : 1;
-  const gapX = density === 'table' ? 2 : 1.5;
+  const gapY = density === "table" ? 1.5 : 1;
+  const gapX = density === "table" ? 2 : 1.5;
   const cols = splitPreviewIntoColumns(workstations);
-  const px = density === 'table' ? 2 : 1.5;
-  const py = density === 'table' ? 1 : 0.5;
-  const fontSize = density === 'table' ? 'sm' : 'xs';
-  const borderRadius = density === 'table' ? '6px' : '6px';
+  const px = density === "table" ? 2 : 1.5;
+  const py = density === "table" ? 1 : 0.5;
+  const fontSize = density === "table" ? "sm" : "xs";
+  const borderRadius = density === "table" ? "6px" : "6px";
 
   const chip = (ws: Workstation) => (
     <Box
@@ -199,10 +197,9 @@ function WorkstationChipsStackedColumns({
       whiteSpace="normal"
       wordBreak="break-word"
       overflow="visible"
-      textOverflow="clip"
-    >
+      textOverflow="clip">
       {ws.name}
-      {hideQuantityColumn ? '' : ` (${ws.quantity ?? 0})`}
+      {hideQuantityColumn ? "" : ` (${ws.quantity ?? 0})`}
     </Box>
   );
 
@@ -214,8 +211,7 @@ function WorkstationChipsStackedColumns({
       maxW="100%"
       minW={0}
       flexWrap="wrap"
-      overflow="visible"
-    >
+      overflow="visible">
       {cols.map((col, idx) => (
         <Flex key={idx} direction="column" gap={gapY} alignItems="flex-start">
           {col.map(chip)}
@@ -231,7 +227,7 @@ const getColumns = (
     showOnlyProductionWorkstations?: boolean;
     hideQuantityColumn?: boolean;
     onOpenAllWorkstations?: (project: Project) => void;
-  } = {}
+  } = {},
 ): TableColumn<Project>[] => {
   const {
     designStationIds,
@@ -242,24 +238,22 @@ const getColumns = (
 
   const columns: TableColumn<Project>[] = [
     {
-      key: 'name',
-      label: 'Project',
+      key: "name",
+      label: "Project",
       render: (item) => (
         <Link
           to={`/projects/${item.id}`}
           style={routerLinkBlockStyle}
-          onClick={(e) => e.stopPropagation()}
-        >
+          onClick={(e) => e.stopPropagation()}>
           <Box cursor="pointer">
             <Flex alignItems="center" gap={2} flexWrap="wrap">
               <Text
                 color="#111723"
                 fontWeight={500}
-                _hover={{ textDecoration: 'underline' }}
-              >
+                _hover={{ textDecoration: "underline" }}>
                 {item.name}
               </Text>
-              {item.projectTag === 'PROTOTYPE' && (
+              {item.projectTag === "PROTOTYPE" && (
                 <Box
                   as="span"
                   px={2}
@@ -268,12 +262,11 @@ const getColumns = (
                   bg="#E0F2F1"
                   color="#0D9488"
                   fontSize="xs"
-                  fontWeight={600}
-                >
+                  fontWeight={600}>
                   PT
                 </Box>
               )}
-              {item.projectTag === 'MASS_PRODUCTION' && (
+              {item.projectTag === "MASS_PRODUCTION" && (
                 <Box
                   as="span"
                   px={2}
@@ -282,8 +275,7 @@ const getColumns = (
                   bg="#DBEAFE"
                   color="#1D4ED8"
                   fontSize="xs"
-                  fontWeight={600}
-                >
+                  fontWeight={600}>
                   MP
                 </Box>
               )}
@@ -299,8 +291,8 @@ const getColumns = (
       ? []
       : [
           {
-            key: 'quantityOrdered' as const,
-            label: 'Qty ordered',
+            key: "quantityOrdered" as const,
+            label: "Qty ordered",
             render: (item: Project) => (
               <Text fontSize="sm" color="#111723">
                 {item.quantityOrdered ?? item.quantity ?? 0}
@@ -308,8 +300,8 @@ const getColumns = (
             ),
           },
           {
-            key: 'quantityProduced' as const,
-            label: 'Qty produced',
+            key: "quantityProduced" as const,
+            label: "Qty produced",
             render: (item: Project) => (
               <Text fontSize="sm" color="#111723">
                 {item.quantityProduced ?? 0}
@@ -317,8 +309,8 @@ const getColumns = (
             ),
           },
           {
-            key: 'quantityDelivered' as const,
-            label: 'Qty delivered',
+            key: "quantityDelivered" as const,
+            label: "Qty delivered",
             render: (item: Project) => (
               <Text fontSize="sm" color="#111723">
                 {item.quantityDelivered ?? 0}
@@ -327,14 +319,14 @@ const getColumns = (
           },
         ]),
     {
-      key: 'workstations',
-      label: 'Workstations',
-      maxWidth: '320px',
-      width: '20%',
+      key: "workstations",
+      label: "Workstations",
+      maxWidth: "320px",
+      width: "20%",
       cellProps: {
-        overflow: 'visible',
-        whiteSpace: 'normal',
-        verticalAlign: 'middle',
+        overflow: "visible",
+        whiteSpace: "normal",
+        verticalAlign: "middle",
       },
       render: (item) => {
         const allWs = item.workstations ?? [];
@@ -353,8 +345,7 @@ const getColumns = (
             minW={0}
             maxW="100%"
             flexWrap="wrap"
-            overflow="visible"
-          >
+            overflow="visible">
             {list.length > 0 ? (
               <WorkstationChipsStackedColumns
                 workstations={visible}
@@ -374,27 +365,26 @@ const getColumns = (
                   padding: 4,
                   lineHeight: 0,
                   borderRadius: 6,
-                  background: 'transparent',
-                  border: 'none',
-                  cursor: 'pointer',
+                  background: "transparent",
+                  border: "none",
+                  cursor: "pointer",
                 }}
                 onMouseEnter={(e) => {
-                  e.currentTarget.style.background = '#F1F5F9';
+                  e.currentTarget.style.background = "#F1F5F9";
                 }}
                 onMouseLeave={(e) => {
-                  e.currentTarget.style.background = 'transparent';
+                  e.currentTarget.style.background = "transparent";
                 }}
                 onClick={(e: React.MouseEvent) => {
                   e.stopPropagation();
                   onOpenAllWorkstations(item);
-                }}
-              >
+                }}>
                 <img
                   src={expandIcon}
                   alt=""
                   width={18}
                   height={18}
-                  style={{ display: 'block' }}
+                  style={{ display: "block" }}
                 />
               </button>
             ) : null}
@@ -403,36 +393,43 @@ const getColumns = (
       },
     },
     {
-      key: 'dateStarted',
-      label: 'Start Date',
+      key: "dateStarted",
+      label: "Start Date",
       render: (item) => (
         <Text color="#111723" fontSize="sm">
-          {item.rawStartDate || item.dateStarted || item.rawCreatedAt || item.createdDate
-            ? formatDate(item.rawStartDate || item.dateStarted || item.rawCreatedAt || item.createdDate)
-            : '—'}
+          {item.rawStartDate ||
+          item.dateStarted ||
+          item.rawCreatedAt ||
+          item.createdDate
+            ? formatDate(
+                item.rawStartDate ||
+                  item.dateStarted ||
+                  item.rawCreatedAt ||
+                  item.createdDate,
+              )
+            : "—"}
         </Text>
       ),
     },
     {
-      key: 'deadline',
-      label: 'Due Date',
+      key: "deadline",
+      label: "Due Date",
       render: (item) => {
         const isOverdue =
           item.rawDeadline && new Date(item.rawDeadline) < new Date();
         return (
           <Text
-            color={isOverdue ? 'red.500' : '#111723'}
+            color={isOverdue ? "red.500" : "#111723"}
             fontSize="sm"
-            fontWeight={isOverdue ? 600 : undefined}
-          >
-            {item.deadline ?? '—'}
+            fontWeight={isOverdue ? 600 : undefined}>
+            {item.deadline ?? "—"}
           </Text>
         );
       },
     },
     {
-      key: 'status',
-      label: 'Status',
+      key: "status",
+      label: "Status",
       render: (item) => (
         <Box
           as="span"
@@ -441,8 +438,7 @@ const getColumns = (
           borderRadius="full"
           bg={`${STATUS_COLORS[item.status]}20`}
           color={STATUS_COLORS[item.status]}
-          fontSize="sm"
-        >
+          fontSize="sm">
           {item.status}
         </Box>
       ),
@@ -453,7 +449,7 @@ const getColumns = (
 
 function isDesignOnlyRow(
   project: Project,
-  designStationIds: Set<string>
+  designStationIds: Set<string>,
 ): boolean {
   if (designStationIds.size === 0) {
     return (project.workstations ?? []).length === 0;
@@ -461,14 +457,14 @@ function isDesignOnlyRow(
   const list = project.workstations ?? [];
   if (list.length === 0) return true;
   return list.every(
-    (w) => designStationIds.has(w.id) || isFulfillmentWorkstation(w)
+    (w) => designStationIds.has(w.id) || isFulfillmentWorkstation(w),
   );
 }
 
 function ActionMenuRow({
   label,
-  color = '#111723',
-  hoverBg = '#F3F4F6',
+  color = "#111723",
+  hoverBg = "#F3F4F6",
   onPick,
 }: {
   label: string;
@@ -485,8 +481,7 @@ function ActionMenuRow({
       onClick={(e: React.MouseEvent) => {
         e.stopPropagation();
         onPick();
-      }}
-    >
+      }}>
       <Text fontSize="13px" color={color}>
         {label}
       </Text>
@@ -547,8 +542,8 @@ const ProjectRowActionsMenu = ({
         setOpen(false);
       }
     };
-    document.addEventListener('mousedown', handleClick);
-    return () => document.removeEventListener('mousedown', handleClick);
+    document.addEventListener("mousedown", handleClick);
+    return () => document.removeEventListener("mousedown", handleClick);
   }, [open]);
 
   const toggle = (e: React.MouseEvent) => {
@@ -563,53 +558,56 @@ const ProjectRowActionsMenu = ({
   };
 
   const designOnly = isDesignOnlyRow(project, designStationIds);
-  const hasProduction = isProductionProjectForDisplay(project, designStationIds);
+  const hasProduction = isProductionProjectForDisplay(
+    project,
+    designStationIds,
+  );
   const terminal =
-    project.status === 'Delivered' || project.status === 'Archived';
+    project.status === "Delivered" || project.status === "Archived";
 
   const showEditDetails = isAdmin;
 
   const showEditQuantities =
     (isAdminOrManager || isTeamLead) &&
     !terminal &&
-    (projectsTab === 'all' ||
-      projectsTab === 'design' ||
-      projectsTab === 'production_ready' ||
-      projectsTab === 'production');
+    (projectsTab === "all" ||
+      projectsTab === "design" ||
+      projectsTab === "production_ready" ||
+      projectsTab === "production");
 
-  const showDelete = isAdmin && project.status !== 'Archived';
+  const showDelete = isAdmin && project.status !== "Archived";
 
   const showMarkProductionReady =
     designStationIds.size > 0 &&
     designOnly &&
     !project.productionRequired &&
-    (projectsTab === 'all' || projectsTab === 'design') &&
+    (projectsTab === "all" || projectsTab === "design") &&
     !terminal &&
-    project.status !== 'Production done';
+    project.status !== "Production done";
 
   const showMoveToProduction =
     designStationIds.size > 0 &&
     designOnly &&
     project.productionRequired === true &&
-    (projectsTab === 'all' || projectsTab === 'production_ready');
+    (projectsTab === "all" || projectsTab === "production_ready");
 
   const showMarkDelivered =
     isAdminOrManager &&
-    project.status === 'Completed' &&
+    project.status === "Completed" &&
     hasProduction &&
-    (projectsTab === 'all' || projectsTab === 'production');
+    (projectsTab === "all" || projectsTab === "production");
 
   const hasStations = (project.workstations?.length ?? 0) > 0;
   const showPause =
     canPause &&
     hasStations &&
-    project.status !== 'On Hold' &&
-    project.status !== 'Production done' &&
-    project.status !== 'Completed' &&
-    project.status !== 'Delivered' &&
-    project.status !== 'Archived';
-  const showResume = isAdminOrManager && project.status === 'On Hold';
-  const showArchive = isAdminOrManager && project.status === 'Delivered';
+    project.status !== "On Hold" &&
+    project.status !== "Production done" &&
+    project.status !== "Completed" &&
+    project.status !== "Delivered" &&
+    project.status !== "Archived";
+  const showResume = isAdminOrManager && project.status === "On Hold";
+  const showArchive = isAdminOrManager && project.status === "Delivered";
 
   const hasPrimary =
     showEditDetails ||
@@ -623,7 +621,10 @@ const ProjectRowActionsMenu = ({
 
   if (!hasAny) {
     return (
-      <Text fontSize="12px" color="#94A3B8" onClick={(e) => e.stopPropagation()}>
+      <Text
+        fontSize="12px"
+        color="#94A3B8"
+        onClick={(e) => e.stopPropagation()}>
         —
       </Text>
     );
@@ -636,8 +637,7 @@ const ProjectRowActionsMenu = ({
       <Box
         ref={triggerRef}
         onClick={toggle}
-        onPointerDown={(e) => e.stopPropagation()}
-      >
+        onPointerDown={(e) => e.stopPropagation()}>
         <ThreeDotsIcon />
       </Box>
       {open && pos && (
@@ -654,8 +654,7 @@ const ProjectRowActionsMenu = ({
             zIndex={9999}
             minW="200px"
             py={1}
-            onClick={(e) => e.stopPropagation()}
-          >
+            onClick={(e) => e.stopPropagation()}>
             {showEditDetails && (
               <ActionMenuRow
                 label="Edit project details"
@@ -712,7 +711,7 @@ const ProjectRowActionsMenu = ({
             )}
             {showPause && (
               <ActionMenuRow
-                label={isAdminOrManager ? 'Pause project' : 'Request pause'}
+                label={isAdminOrManager ? "Pause project" : "Request pause"}
                 color="#92400E"
                 hoverBg="#FEF3C7"
                 onPick={() => {
@@ -769,12 +768,10 @@ const ProjectRowActionsMenu = ({
 // Modal: select production workstations then assign timeline (backend: PATCH add-production-stations)
 export const ReadyForProductionModal = ({
   project,
-  designStationIds,
   onClose,
   onSuccess,
 }: {
   project: Project;
-  designStationIds: Set<string>;
   onClose: () => void;
   onSuccess: () => void;
 }) => {
@@ -783,23 +780,31 @@ export const ReadyForProductionModal = ({
   const [quantityInput, setQuantityInput] = useState(
     project.quantity != null && project.quantity > 0
       ? String(project.quantity)
-      : ''
+      : "",
   );
   const [workstationDates, setWorkstationDates] = useState<
     Record<string, { startDate: string; endDate: string }>
   >({});
-  const [assignedStaff, setAssignedStaff] = useState<Record<string, string>>({});
+  const [assignedStaff, setAssignedStaff] = useState<Record<string, string>>(
+    {},
+  );
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState("");
   const token = useAuthStore((s) => s.token);
   const queryClient = useQueryClient();
   const { workstations, fetchWorkstations } = useWorkstationStore();
   const { fetchPersonnels } = usePersonnelStore();
   const { fetchProjects, openSuccessPopup } = useProjectStore();
 
+  const SPECIAL_STATIONS = ["omole-finished-store", "fulfillment"];
   const productionWorkstations = useMemo(
-    () => workstations.filter((ws) => !designStationIds.has(ws.id)),
-    [workstations, designStationIds]
+    () =>
+      workstations.filter(
+        (ws) =>
+          ws.stationType !== "design" &&
+          !SPECIAL_STATIONS.includes(ws.name?.trim().toLowerCase()),
+      ),
+    [workstations],
   );
 
   const selectedWorkstations = useMemo(
@@ -807,11 +812,12 @@ export const ReadyForProductionModal = ({
       productionWorkstations
         .filter((ws) => selected[ws.id])
         .map((ws) => ({ id: ws.id, name: ws.name })),
-    [productionWorkstations, selected]
+    [productionWorkstations, selected],
   );
 
-  const projectStartDate = project.rawStartDate?.slice(0, 10) ?? '';
-  const projectEndDate = project.rawDeadline?.slice(0, 10) ?? project.deadline ?? '';
+  const projectStartDate = project.rawStartDate?.slice(0, 10) ?? "";
+  const projectEndDate =
+    project.rawDeadline?.slice(0, 10) ?? project.deadline ?? "";
 
   const timelineValid = useMemo(() => {
     return selectedWorkstations.every((ws) => {
@@ -836,15 +842,15 @@ export const ReadyForProductionModal = ({
   const handleNext = () => {
     const selectedIds = selectedWorkstations.map((ws) => ws.id);
     if (selectedIds.length === 0) {
-      setError('Select at least one production workstation.');
+      setError("Select at least one production workstation.");
       return;
     }
     const qty = quantityInput.trim() ? parseInt(quantityInput.trim(), 10) : NaN;
     if (!Number.isInteger(qty) || qty <= 0) {
-      setError('Enter a valid quantity before moving to production.');
+      setError("Enter a valid quantity before moving to production.");
       return;
     }
-    setError('');
+    setError("");
     setStep(1);
   };
 
@@ -852,16 +858,16 @@ export const ReadyForProductionModal = ({
     if (!timelineValid) return;
     const qty = quantityInput.trim() ? parseInt(quantityInput.trim(), 10) : NaN;
     if (!Number.isInteger(qty) || qty <= 0) {
-      setError('Enter a valid quantity.');
+      setError("Enter a valid quantity.");
       return;
     }
     setLoading(true);
-    setError('');
+    setError("");
     try {
       await updateProject(project.id, { quantity: qty }, token ?? undefined);
       const stationEntries = selectedWorkstations.map((ws, index) => {
         const d = workstationDates[ws.id];
-        const userId = (assignedStaff[ws.id] ?? '').trim();
+        const userId = (assignedStaff[ws.id] ?? "").trim();
         return {
           station: ws.id,
           index,
@@ -870,12 +876,26 @@ export const ReadyForProductionModal = ({
           ...(userId ? { assignedTo: [userId] } : {}),
         };
       });
-      await addProductionStationsToProject(
+      const stationResult = (await addProductionStationsToProject(
         project.id,
         stationEntries,
-        token ?? undefined
-      );
-      queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
+        token ?? undefined,
+      )) as { addedCount?: number; message?: string; success?: boolean };
+      // addedCount is only present when stations were actually added; its absence
+      // means the backend returned a silent success with no changes (e.g. all
+      // submitted stations were filtered out as non-production or already assigned).
+      if (
+        stationEntries.length > 0 &&
+        typeof stationResult.addedCount !== "number"
+      ) {
+        setError(
+          stationResult.message ??
+            "No production workstations were added. The selected stations may not be valid production stations — please contact support.",
+        );
+        setLoading(false);
+        return;
+      }
+      queryClient.invalidateQueries({ queryKey: ["projectsByStation"] });
       if (token && stationEntries.length > 0) {
         const assignPromises: Promise<unknown>[] = [];
         for (const entry of stationEntries) {
@@ -887,7 +907,9 @@ export const ReadyForProductionModal = ({
           for (const userId of userIds) {
             if (userId) {
               assignPromises.push(
-                assignStaffToStation(entry.station, userId, token).catch(() => {})
+                assignStaffToStation(entry.station, userId, token).catch(
+                  () => {},
+                ),
               );
             }
           }
@@ -895,13 +917,13 @@ export const ReadyForProductionModal = ({
         await Promise.all(assignPromises);
         await fetchPersonnels(token);
       }
-      await fetchProjects(token ?? undefined);
-      openSuccessPopup('Project is now ready for production.');
+      await fetchProjects(token ?? undefined, { force: true });
+      openSuccessPopup("Project is now ready for production.");
       onSuccess();
       onClose();
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : 'Failed to move to production'
+        err instanceof Error ? err.message : "Failed to move to production",
       );
     } finally {
       setLoading(false);
@@ -923,20 +945,18 @@ export const ReadyForProductionModal = ({
         justifyContent="center"
         p={4}
         overflowY="auto"
-        onClick={onClose}
-      >
+        onClick={onClose}>
         <Box
           bg="white"
           borderRadius="12px"
           p={6}
-          maxW={{ base: 'calc(100vw - 32px)', sm: '520px' }}
+          maxW={{ base: "calc(100vw - 32px)", sm: "520px" }}
           w="100%"
           maxH="90vh"
           overflowY="auto"
           boxShadow="0 8px 30px rgba(0,0,0,0.15)"
           onClick={(e: React.MouseEvent) => e.stopPropagation()}
-          my="auto"
-        >
+          my="auto">
           <Text fontSize="16px" fontWeight={600} color="#111723" mb={1}>
             Move to production
           </Text>
@@ -944,7 +964,9 @@ export const ReadyForProductionModal = ({
           {step === 0 && (
             <>
               <Text fontSize="13px" color="#4A5565" mb={4}>
-                Move <strong>{project.name}</strong> to production. Next step: timeline and optional staff per workstation (same as create project).
+                Move <strong>{project.name}</strong> to production. Next step:
+                timeline and optional staff per workstation (same as create
+                project).
               </Text>
               <Box mb={4}>
                 <Text fontSize="13px" fontWeight={500} color="#111723" mb={2}>
@@ -964,8 +986,7 @@ export const ReadyForProductionModal = ({
                 display="grid"
                 gridTemplateColumns="repeat(2, 1fr)"
                 gap={2}
-                mb={4}
-              >
+                mb={4}>
                 {productionWorkstations.map((ws) => (
                   <Checkbox.Root
                     key={ws.id}
@@ -975,8 +996,7 @@ export const ReadyForProductionModal = ({
                         ...prev,
                         [ws.id]: e.checked === true,
                       }))
-                    }
-                  >
+                    }>
                     <Checkbox.HiddenInput />
                     <Checkbox.Control borderRadius="4px" />
                     <Checkbox.Label fontSize="13px" color="#111723">
@@ -987,7 +1007,8 @@ export const ReadyForProductionModal = ({
               </Box>
               {productionWorkstations.length === 0 && (
                 <Text fontSize="13px" color="#4A5565" mb={4}>
-                  No production workstations found. Ensure workstations are loaded.
+                  No production workstations found. Ensure workstations are
+                  loaded.
                 </Text>
               )}
             </>
@@ -1016,17 +1037,15 @@ export const ReadyForProductionModal = ({
               variant="ghost"
               size="sm"
               onClick={step === 0 ? onClose : () => setStep(0)}
-              disabled={loading}
-            >
-              {step === 0 ? 'Cancel' : 'Back'}
+              disabled={loading}>
+              {step === 0 ? "Cancel" : "Back"}
             </Button>
             {step === 0 ? (
               <Meta4ERPButton
                 width="auto"
                 py="8px"
                 onClick={handleNext}
-                disabled={productionWorkstations.length === 0}
-              >
+                disabled={productionWorkstations.length === 0}>
                 Next
               </Meta4ERPButton>
             ) : (
@@ -1034,9 +1053,8 @@ export const ReadyForProductionModal = ({
                 width="auto"
                 py="8px"
                 onClick={handleSubmit}
-                disabled={loading || !timelineValid}
-              >
-                {loading ? 'Updating…' : 'Move to production'}
+                disabled={loading || !timelineValid}>
+                {loading ? "Updating…" : "Move to production"}
               </Meta4ERPButton>
             )}
           </Flex>
@@ -1066,9 +1084,9 @@ const DeleteProjectConfirmModal = ({
     .filter(Boolean) as string[];
   const summary =
     count === 0
-      ? ''
+      ? ""
       : count === 1
-        ? names[0] || 'this project'
+        ? names[0] || "this project"
         : `${count} projects`;
 
   return (
@@ -1086,23 +1104,21 @@ const DeleteProjectConfirmModal = ({
         justifyContent="center"
         p={4}
         overflowY="auto"
-        onClick={onClose}
-      >
+        onClick={onClose}>
         <Box
           bg="white"
           borderRadius="12px"
           p={6}
-          maxW={{ base: 'calc(100vw - 32px)', sm: '440px' }}
+          maxW={{ base: "calc(100vw - 32px)", sm: "440px" }}
           w="100%"
           boxShadow="0 8px 30px rgba(0,0,0,0.15)"
           onClick={(e: React.MouseEvent) => e.stopPropagation()}
-          my="auto"
-        >
+          my="auto">
           <Text fontSize="16px" fontWeight={600} color="#111723" mb={1}>
-            Delete {count === 1 ? 'project' : 'projects'}?
+            Delete {count === 1 ? "project" : "projects"}?
           </Text>
           <Text fontSize="13px" color="#4A5565" mb={4}>
-            This action cannot be undone. You are about to permanently delete{' '}
+            This action cannot be undone. You are about to permanently delete{" "}
             <strong>{summary}</strong>. All related data will be removed.
           </Text>
           <Flex gap={2} justifyContent="flex-end">
@@ -1110,19 +1126,19 @@ const DeleteProjectConfirmModal = ({
               variant="ghost"
               size="sm"
               onClick={onClose}
-              disabled={isDeleting}
-            >
+              disabled={isDeleting}>
               Cancel
             </Button>
             <Button
               size="sm"
               bg="#EF4444"
               color="white"
-              _hover={{ bg: '#DC2626' }}
+              _hover={{ bg: "#DC2626" }}
               onClick={onConfirm}
-              disabled={isDeleting}
-            >
-              {isDeleting ? 'Deleting…' : `Delete ${count === 1 ? 'project' : 'projects'}`}
+              disabled={isDeleting}>
+              {isDeleting
+                ? "Deleting…"
+                : `Delete ${count === 1 ? "project" : "projects"}`}
             </Button>
           </Flex>
         </Box>
@@ -1156,27 +1172,25 @@ const AllWorkstationsModal = ({
         justifyContent="center"
         p={4}
         overflowY="auto"
-        onClick={onClose}
-      >
+        onClick={onClose}>
         <Box
           bg="white"
           borderRadius="12px"
           p={6}
-          maxW={{ base: 'calc(100vw - 32px)', sm: '480px' }}
+          maxW={{ base: "calc(100vw - 32px)", sm: "480px" }}
           w="100%"
           maxH="min(70vh, 560px)"
           display="flex"
           flexDirection="column"
           boxShadow="0 8px 30px rgba(0,0,0,0.15)"
           onClick={(e: React.MouseEvent) => e.stopPropagation()}
-          my="auto"
-        >
+          my="auto">
           <Text fontSize="16px" fontWeight={600} color="#111723" mb={1}>
             All workstations
           </Text>
           <Text fontSize="13px" color="#4A5565" mb={4}>
             {project.name}
-            {project.idTag ? ` · ${project.idTag}` : ''}
+            {project.idTag ? ` · ${project.idTag}` : ""}
           </Text>
           <Box flex="1" minH={0} overflowY="auto" pr={1}>
             <Flex direction="column" gap={2}>
@@ -1187,20 +1201,20 @@ const AllWorkstationsModal = ({
                   py={2.5}
                   bg="#F8FAFC"
                   borderRadius="8px"
-                  border="1px solid #E2E8F0"
-                >
+                  border="1px solid #E2E8F0">
                   <Text fontSize="sm" fontWeight={600} color="#101828">
                     {ws.name}
                   </Text>
                   {!hideQuantityColumn ? (
                     <Text fontSize="xs" color="#4A5565" mt={1}>
                       Quantity: {ws.quantity ?? 0}
-                      {ws.inProgressQuantity != null && ws.inProgressQuantity > 0
+                      {ws.inProgressQuantity != null &&
+                      ws.inProgressQuantity > 0
                         ? ` · In progress: ${ws.inProgressQuantity}`
-                        : ''}
+                        : ""}
                       {ws.incomingQuantity != null && ws.incomingQuantity > 0
                         ? ` · Incoming: ${ws.incomingQuantity}`
-                        : ''}
+                        : ""}
                     </Text>
                   ) : null}
                   {ws.teamLeadName ? (
@@ -1210,7 +1224,7 @@ const AllWorkstationsModal = ({
                   ) : null}
                   {ws.assignedTo && ws.assignedTo.length > 0 ? (
                     <Text fontSize="xs" color="#4A5565" mt={0.5}>
-                      Assigned: {ws.assignedTo.join(', ')}
+                      Assigned: {ws.assignedTo.join(", ")}
                     </Text>
                   ) : null}
                 </Box>
@@ -1238,30 +1252,30 @@ const PauseProjectModal = ({
   onClose: () => void;
   onSuccess: () => void;
 }) => {
-  const [reason, setReason] = useState('');
+  const [reason, setReason] = useState("");
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState("");
   const { token } = useAuthStore();
   const stationId = project.workstations?.[0]?.id ?? null;
 
   const handleSubmit = async () => {
     if (!stationId) {
-      setError('Project has no stations assigned.');
+      setError("Project has no stations assigned.");
       return;
     }
     setLoading(true);
-    setError('');
+    setError("");
     try {
       await requestPauseProject(
         project.id,
         stationId,
         reason || undefined,
-        token ?? undefined
+        token ?? undefined,
       );
       onSuccess();
       onClose();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to pause project');
+      setError(err instanceof Error ? err.message : "Failed to pause project");
     } finally {
       setLoading(false);
     }
@@ -1282,20 +1296,18 @@ const PauseProjectModal = ({
         justifyContent="center"
         p={4}
         overflowY="auto"
-        onClick={onClose}
-      >
+        onClick={onClose}>
         <Box
           bg="white"
           borderRadius="12px"
           p={6}
-          maxW={{ base: 'calc(100vw - 32px)', sm: '440px' }}
+          maxW={{ base: "calc(100vw - 32px)", sm: "440px" }}
           w="100%"
           maxH="90vh"
           overflowY="auto"
           boxShadow="0 8px 30px rgba(0,0,0,0.15)"
           onClick={(e: React.MouseEvent) => e.stopPropagation()}
-          my="auto"
-        >
+          my="auto">
           <Text fontSize="16px" fontWeight={600} color="#111723" mb={1}>
             Pause project
           </Text>
@@ -1312,7 +1324,7 @@ const PauseProjectModal = ({
             fontSize="13px"
             borderColor="#E2E8F0"
             color="#111723"
-            _focus={{ borderColor: '#3182CE' }}
+            _focus={{ borderColor: "#3182CE" }}
             rows={3}
             mb={3}
           />
@@ -1326,19 +1338,17 @@ const PauseProjectModal = ({
               variant="ghost"
               size="sm"
               onClick={onClose}
-              disabled={loading}
-            >
+              disabled={loading}>
               Cancel
             </Button>
             <Button
               size="sm"
               bg="#E8A838"
               color="white"
-              _hover={{ bg: '#D09730' }}
+              _hover={{ bg: "#D09730" }}
               onClick={handleSubmit}
-              disabled={loading}
-            >
-              {loading ? 'Processing…' : 'Pause project'}
+              disabled={loading}>
+              {loading ? "Processing…" : "Pause project"}
             </Button>
           </Flex>
         </Box>
@@ -1349,7 +1359,7 @@ const PauseProjectModal = ({
 
 export const ProjectsTable = ({
   data,
-  projectsTab = 'all',
+  projectsTab = "all",
   showReadyForProduction = false,
   showAddProductionWorkstationsOnly = false,
   designStationIds: designStationIdsProp,
@@ -1360,11 +1370,11 @@ export const ProjectsTable = ({
   const token = useAuthStore((s) => s.token);
   const currentUser = useAuthStore((s) => s.currentUserProfile);
   const queryClient = useQueryClient();
-  const isAdmin = currentUser?.role === 'ADMIN';
+  const isAdmin = currentUser?.role === "ADMIN";
   const isAdminOrManager =
-    currentUser?.role === 'ADMIN' || currentUser?.role === 'MANAGER';
+    currentUser?.role === "ADMIN" || currentUser?.role === "MANAGER";
   const isTeamLead =
-    currentUser?.role === 'STAFF' &&
+    currentUser?.role === "STAFF" &&
     (currentUser?.leadingStations?.length ?? 0) > 0;
   const canPause = isAdminOrManager || isTeamLead;
   const { updateProject, deleteProjects, fetchProjects, openSuccessPopup } =
@@ -1372,73 +1382,85 @@ export const ProjectsTable = ({
   const { workstations, fetchWorkstations } = useWorkstationStore();
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [isEditing, setIsEditing] = useState(false);
-  const [editName, setEditName] = useState('');
-  const [editDescription, setEditDescription] = useState('');
-  const [editProjectType, setEditProjectType] = useState<'INTERNAL' | 'CLIENT'>('INTERNAL');
-  const [editClientName, setEditClientName] = useState('');
-  const [editClientDetails, setEditClientDetails] = useState('');
-  const [editProjectTag, setEditProjectTag] = useState('');
-  const [editComponents, setEditComponents] = useState<ProjectComponentOption[]>(
-    []
+  const [editName, setEditName] = useState("");
+  const [editDescription, setEditDescription] = useState("");
+  const [editProjectType, setEditProjectType] = useState<"INTERNAL" | "CLIENT">(
+    "INTERNAL",
   );
-  const [editDeadline, setEditDeadline] = useState('');
-  const [isResuming, setIsResuming] = useState(false);
+  const [editClientName, setEditClientName] = useState("");
+  const [editClientDetails, setEditClientDetails] = useState("");
+  const [editProjectTag, setEditProjectTag] = useState("");
+  const [editComponents, setEditComponents] = useState<
+    ProjectComponentOption[]
+  >([]);
+  const [editDeadline, setEditDeadline] = useState("");
+  const [editWorkstationIds, setEditWorkstationIds] = useState<string[]>([]);
+  const [, setIsResuming] = useState(false);
   const [pauseTarget, setPauseTarget] = useState<Project | null>(null);
   const [readyForProductionTarget, setReadyForProductionTarget] =
     useState<Project | null>(null);
-  const [deleteConfirmIds, setDeleteConfirmIds] = useState<string[] | null>(null);
-  const [isDeleting, setIsDeleting] = useState(false);
-  const [quantityEditProject, setQuantityEditProject] = useState<Project | null>(
-    null
+  const [deleteConfirmIds, setDeleteConfirmIds] = useState<string[] | null>(
+    null,
   );
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [quantityEditProject, setQuantityEditProject] =
+    useState<Project | null>(null);
   const [isUpdatingQuantity, setIsUpdatingQuantity] = useState(false);
   const [allWorkstationsProject, setAllWorkstationsProject] =
     useState<Project | null>(null);
-  const [isMobile] = useMediaQuery(['(max-width: 768px)']);
+  const [isMobile] = useMediaQuery(["(max-width: 768px)"]);
 
   const designStationIds = useMemo(() => {
     if (designStationIdsProp) return designStationIdsProp;
-    if (!showReadyForProduction && !showAddProductionWorkstationsOnly) return new Set<string>();
+    if (!showReadyForProduction && !showAddProductionWorkstationsOnly)
+      return new Set<string>();
     return new Set(
       workstations
-        .filter((ws) => ws.category?.toLowerCase().includes('design'))
-        .map((ws) => ws.id)
+        .filter((ws) => ws.category?.toLowerCase().includes("design"))
+        .map((ws) => ws.id),
     );
-  }, [designStationIdsProp, showReadyForProduction, showAddProductionWorkstationsOnly, workstations]);
+  }, [
+    designStationIdsProp,
+    showReadyForProduction,
+    showAddProductionWorkstationsOnly,
+    workstations,
+  ]);
 
   useEffect(() => {
-    if ((showReadyForProduction || showAddProductionWorkstationsOnly) && token && workstations.length === 0) {
+    if (
+      (showReadyForProduction || showAddProductionWorkstationsOnly) &&
+      token &&
+      workstations.length === 0
+    ) {
       fetchWorkstations(token);
     }
-  }, [showReadyForProduction, showAddProductionWorkstationsOnly, token, workstations.length, fetchWorkstations]);
+  }, [
+    showReadyForProduction,
+    showAddProductionWorkstationsOnly,
+    token,
+    workstations.length,
+    fetchWorkstations,
+  ]);
 
   const selectedProject =
     selectedIds.length === 1
       ? data.find((p) => p.id === selectedIds[0])
       : undefined;
-  const selectedProjectOnHold =
-    selectedIds.length === 1 && selectedProject?.status === 'On Hold';
-
-  const handleResume = async () => {
-    if (!selectedProject || selectedProject.status !== 'On Hold' || !token)
-      return;
-    await handleResumeProject(selectedProject);
-  };
 
   const handleResumeProject = async (p: Project) => {
-    if (p.status !== 'On Hold' || !token) return;
+    if (p.status !== "On Hold" || !token) return;
     setIsResuming(true);
     try {
       await resumeProject(p.id, token);
-      openSuccessPopup('Project resumed successfully.');
-      queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
-      queryClient.invalidateQueries({ queryKey: ['projects-all'] });
+      openSuccessPopup("Project resumed successfully.");
+      queryClient.invalidateQueries({ queryKey: ["projectsByStation"] });
+      queryClient.invalidateQueries({ queryKey: ["projects-all"] });
       await fetchProjects(token);
       setSelectedIds([]);
     } catch (err) {
       openSuccessPopup(
-        'Error',
-        err instanceof Error ? err.message : 'Failed to resume project'
+        "Error",
+        err instanceof Error ? err.message : "Failed to resume project",
       );
     } finally {
       setIsResuming(false);
@@ -1446,39 +1468,39 @@ export const ProjectsTable = ({
   };
 
   const handleDeliverProject = async (p: Project) => {
-    if (p.status !== 'Completed' || !token) return;
+    if (p.status !== "Completed" || !token) return;
     try {
       await deliverProject(
         p.id,
         p.quantityDelivered ?? p.quantity ?? p.quantityOrdered ?? 0,
-        token
+        token,
       );
-      openSuccessPopup('Project marked as delivered.');
-      queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
-      queryClient.invalidateQueries({ queryKey: ['projects-all'] });
+      openSuccessPopup("Project marked as delivered.");
+      queryClient.invalidateQueries({ queryKey: ["projectsByStation"] });
+      queryClient.invalidateQueries({ queryKey: ["projects-all"] });
       await fetchProjects(token);
       setSelectedIds([]);
     } catch (err) {
       openSuccessPopup(
-        'Error',
-        err instanceof Error ? err.message : 'Failed to mark as delivered'
+        "Error",
+        err instanceof Error ? err.message : "Failed to mark as delivered",
       );
     }
   };
 
   const handleArchiveProject = async (p: Project) => {
-    if (p.status !== 'Delivered' || !token) return;
+    if (p.status !== "Delivered" || !token) return;
     try {
       await archiveProject(p.id, token);
-      openSuccessPopup('Project archived.');
-      queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
-      queryClient.invalidateQueries({ queryKey: ['projects-all'] });
+      openSuccessPopup("Project archived.");
+      queryClient.invalidateQueries({ queryKey: ["projectsByStation"] });
+      queryClient.invalidateQueries({ queryKey: ["projects-all"] });
       await fetchProjects(token);
       setSelectedIds([]);
     } catch (err) {
       openSuccessPopup(
-        'Error',
-        err instanceof Error ? err.message : 'Failed to archive project'
+        "Error",
+        err instanceof Error ? err.message : "Failed to archive project",
       );
     }
   };
@@ -1487,15 +1509,17 @@ export const ProjectsTable = ({
     if (!token) return;
     try {
       await markProjectProductionReady(p.id, token);
-      openSuccessPopup('Project marked as production ready.');
-      queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
-      queryClient.invalidateQueries({ queryKey: ['projects-all'] });
+      openSuccessPopup("Project marked as production ready.");
+      queryClient.invalidateQueries({ queryKey: ["projectsByStation"] });
+      queryClient.invalidateQueries({ queryKey: ["projects-all"] });
       await fetchProjects(token);
       setSelectedIds([]);
     } catch (err) {
       openSuccessPopup(
-        'Error',
-        err instanceof Error ? err.message : 'Failed to mark as production ready'
+        "Error",
+        err instanceof Error
+          ? err.message
+          : "Failed to mark as production ready",
       );
     }
   };
@@ -1507,11 +1531,11 @@ export const ProjectsTable = ({
       setIsUpdatingQuantity(true);
       try {
         const byId = Object.fromEntries(
-          values.map((v) => [v.sectionId, v.newQuantity.trim()])
+          values.map((v) => [v.sectionId, v.newQuantity.trim()]),
         );
         const getQty = (sectionId: string, fallback: number) => {
           const raw = byId[sectionId];
-          if (raw === undefined || raw === '') return fallback;
+          if (raw === undefined || raw === "") return fallback;
           return Math.max(0, parseInt(raw, 10) || 0);
         };
 
@@ -1522,7 +1546,7 @@ export const ProjectsTable = ({
                 .filter(
                   (ws) =>
                     !designStationIds.has(ws.id) &&
-                    !isFulfillmentWorkstation(ws)
+                    !isFulfillmentWorkstation(ws),
                 )
                 .map((ws) => ws.id)
             : [];
@@ -1541,25 +1565,25 @@ export const ProjectsTable = ({
               totalQuantity: p.quantityOrdered ?? p.quantity ?? 0,
               stationQuantities,
             },
-            token
+            token,
           );
         } else {
           const primary = wss[0];
           const q = primary
             ? getQty(primary.id, p.quantityOrdered ?? p.quantity ?? 0)
-            : p.quantityOrdered ?? p.quantity ?? 0;
+            : (p.quantityOrdered ?? p.quantity ?? 0);
           await updateProject(p.id, { quantity: q }, token);
         }
 
-        openSuccessPopup('Quantities updated.');
-        queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
-        queryClient.invalidateQueries({ queryKey: ['projects-all'] });
+        openSuccessPopup("Quantities updated.");
+        queryClient.invalidateQueries({ queryKey: ["projectsByStation"] });
+        queryClient.invalidateQueries({ queryKey: ["projects-all"] });
         await fetchProjects(token);
         setQuantityEditProject(null);
       } catch (err) {
         openSuccessPopup(
-          'Error',
-          err instanceof Error ? err.message : 'Failed to update quantities'
+          "Error",
+          err instanceof Error ? err.message : "Failed to update quantities",
         );
       } finally {
         setIsUpdatingQuantity(false);
@@ -1573,7 +1597,7 @@ export const ProjectsTable = ({
       queryClient,
       fetchProjects,
       updateProject,
-    ]
+    ],
   );
 
   const handleSelectionChange = (selectedIds: string[]) => {
@@ -1592,15 +1616,16 @@ export const ProjectsTable = ({
       onEditDetails={(proj) => {
         setSelectedIds([proj.id]);
         setEditName(proj.name);
-        setEditDescription(proj.description ?? '');
-        setEditProjectType(proj.projectType ?? 'INTERNAL');
-        setEditClientName(proj.clientName ?? '');
-        setEditClientDetails(proj.clientDetails ?? '');
-        setEditProjectTag(proj.projectTag ?? '');
+        setEditDescription(proj.description ?? "");
+        setEditProjectType(proj.projectType ?? "INTERNAL");
+        setEditClientName(proj.clientName ?? "");
+        setEditClientDetails(proj.clientDetails ?? "");
+        setEditProjectTag(proj.projectTag ?? "");
         setEditComponents((proj.components ?? []) as ProjectComponentOption[]);
-        setEditDeadline(
-          proj.rawDeadline ? proj.rawDeadline.slice(0, 10) : ''
-        );
+        setEditDeadline(proj.rawDeadline ? proj.rawDeadline.slice(0, 10) : "");
+        // Start empty — user can only add new workstations, not remove existing ones
+        setEditWorkstationIds([]);
+        if (token && workstations.length === 0) fetchWorkstations(token);
         setIsEditing(true);
       }}
       onEditQuantities={(proj) => setQuantityEditProject(proj)}
@@ -1616,29 +1641,10 @@ export const ProjectsTable = ({
 
   const tableActions: TableAction<Project>[] = [
     {
-      tooltip: 'Actions',
+      tooltip: "Actions",
       render: (item) => renderActionsForProject(item),
     },
   ];
-
-  const openEdit = () => {
-    if (!selectedProject) return;
-    setEditName(selectedProject.name);
-    setEditDescription(selectedProject.description ?? '');
-    setEditProjectType(selectedProject.projectType ?? 'INTERNAL');
-    setEditClientName(selectedProject.clientName ?? '');
-    setEditClientDetails(selectedProject.clientDetails ?? '');
-    setEditProjectTag(selectedProject.projectTag ?? '');
-    setEditComponents(
-      (selectedProject.components ?? []) as ProjectComponentOption[]
-    );
-    setEditDeadline(
-      selectedProject.rawDeadline
-        ? selectedProject.rawDeadline.slice(0, 10)
-        : ''
-    );
-    setIsEditing(true);
-  };
 
   const handleSave = async () => {
     if (!selectedProject || !editName.trim()) {
@@ -1652,15 +1658,43 @@ export const ProjectsTable = ({
       clientName: editClientName.trim() || undefined,
       clientDetails: editClientDetails.trim() || undefined,
       deadline: editDeadline || undefined,
-      ...(editProjectTag === 'PROTOTYPE' || editProjectTag === 'MASS_PRODUCTION'
+      ...(editProjectTag === "PROTOTYPE" || editProjectTag === "MASS_PRODUCTION"
         ? { projectTag: editProjectTag }
         : {}),
       components: editComponents,
+      ...(isDesignOnlyRow(selectedProject, designStationIds) && editWorkstationIds.length > 0
+        ? {
+            stations: [
+              // Re-send existing with assignedTo preserved
+              ...(selectedProject.workstations ?? [])
+                .filter((ws) =>
+                  workstations.some(
+                    (w) => w.id === ws.id && w.category?.toLowerCase().includes("design"),
+                  ),
+                )
+                .map((ws, i) => ({
+                  station: ws.id,
+                  index: i,
+                  ...(ws.assignedToIds?.length ? { assignedTo: ws.assignedToIds } : {}),
+                })),
+              // Append newly selected
+              ...editWorkstationIds.map((id, i) => ({
+                station: id,
+                index:
+                  (selectedProject.workstations ?? []).filter((ws) =>
+                    workstations.some(
+                      (w) => w.id === ws.id && w.category?.toLowerCase().includes("design"),
+                    ),
+                  ).length + i,
+              })),
+            ],
+          }
+        : {}),
     };
     await updateProject(selectedProject.id, payload, token ?? undefined);
-    openSuccessPopup('Project updated successfully.');
-    queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
-    queryClient.invalidateQueries({ queryKey: ['projects-all'] });
+    openSuccessPopup("Project updated successfully.");
+    queryClient.invalidateQueries({ queryKey: ["projectsByStation"] });
+    queryClient.invalidateQueries({ queryKey: ["projects-all"] });
     await fetchProjects(token ?? undefined);
     setIsEditing(false);
     setSelectedIds([]);
@@ -1668,18 +1702,17 @@ export const ProjectsTable = ({
 
   return (
     <Box>
-      {selectedIds.length > 0 && (
+      {/* {selectedIds.length > 0 && (
         <Flex
           mb={4}
-          flexDirection={isMobile ? 'column' : 'row'}
-          alignItems={isMobile ? 'stretch' : 'center'}
+          flexDirection={isMobile ? "column" : "row"}
+          alignItems={isMobile ? "stretch" : "center"}
           justifyContent="space-between"
           gap={3}
           border="1px solid #D1D5DC"
           borderRadius="8px"
           p={3}
-          bg="#F8FAFF"
-        >
+          bg="#F8FAFF">
           <Text fontSize="14px" color="#4A5565">
             {selectedIds.length === 1 && selectedProject
               ? `1 project selected: ${selectedProject.name}`
@@ -1689,40 +1722,37 @@ export const ProjectsTable = ({
             <Flex gap={3} flexWrap="wrap">
               {selectedProjectOnHold && isAdminOrManager && (
                 <Meta4ERPButton
-                  width={isMobile ? '100%' : 'auto'}
+                  width={isMobile ? "100%" : "auto"}
                   py="8px"
                   bg="#5CB882"
-                  _hover={{ bg: '#4AA872' }}
+                  _hover={{ bg: "#4AA872" }}
                   onClick={handleResume}
-                  loading={isResuming}
-                >
+                  loading={isResuming}>
                   Resume project
                 </Meta4ERPButton>
               )}
               {selectedIds.length === 1 && selectedProject && isAdmin && (
                 <Meta4ERPButton
-                  width={isMobile ? '100%' : 'auto'}
+                  width={isMobile ? "100%" : "auto"}
                   py="8px"
-                  onClick={openEdit}
-                >
+                  onClick={openEdit}>
                   Edit project details
                 </Meta4ERPButton>
               )}
               {isAdmin && (
                 <Meta4ERPButton
-                  width={isMobile ? '100%' : 'auto'}
+                  width={isMobile ? "100%" : "auto"}
                   py="8px"
                   bg="#EF4444"
-                  _hover={{ bg: '#DC2626' }}
-                  onClick={() => setDeleteConfirmIds(selectedIds)}
-                >
-                  Delete {selectedIds.length > 1 ? 'all' : 'project'}
+                  _hover={{ bg: "#DC2626" }}
+                  onClick={() => setDeleteConfirmIds(selectedIds)}>
+                  Delete {selectedIds.length > 1 ? "all" : "project"}
                 </Meta4ERPButton>
               )}
             </Flex>
           )}
         </Flex>
-      )}
+      )} */}
 
       {isMobile ? (
         <Box display="flex" flexDirection="column" gap={3}>
@@ -1730,186 +1760,175 @@ export const ProjectsTable = ({
             <Link
               key={item.id}
               to={`/projects/${item.id}`}
-              style={routerLinkBlockStyle}
-            >
+              style={routerLinkBlockStyle}>
               <Box
                 border="1px solid #E4E7EC"
                 borderRadius="xl"
                 p={4}
                 bg="white"
                 cursor="pointer"
-                _hover={{ borderColor: '#1447E6', boxShadow: 'sm' }}
-                transition="all 0.2s"
-              >
-              <Flex alignItems="flex-start" gap={3}>
-                <Box
-                  mt={1}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                  }}
-                >
-                  <Checkbox.Root
-                    checked={selectedIds.includes(item.id)}
-                    onCheckedChange={(e) => {
-                      const checked = e.checked === true;
-                      setSelectedIds((prev) =>
-                        checked
-                          ? prev.includes(item.id)
-                            ? prev
-                            : [...prev, item.id]
-                          : prev.filter((s) => s !== item.id)
-                      );
-                    }}
-                  >
-                    <Checkbox.HiddenInput />
-                    <Checkbox.Control borderRadius="4px" />
-                  </Checkbox.Root>
-                </Box>
-                <Box flex={1} minW={0}>
-                  <Flex alignItems="center" gap={2} flexWrap="wrap" mb={0.5}>
-                    <Text fontSize="16px" fontWeight={600} color="#111723">
-                      {item.name}
-                    </Text>
-                    {item.projectTag === 'PROTOTYPE' && (
-                      <Box
-                        as="span"
-                        px={2}
-                        py={0.5}
-                        borderRadius="6px"
-                        bg="#E0F2F1"
-                        color="#0D9488"
-                        fontSize="xs"
-                        fontWeight={600}
-                      >
-                        PT
-                      </Box>
-                    )}
-                    {item.projectTag === 'MASS_PRODUCTION' && (
-                      <Box
-                        as="span"
-                        px={2}
-                        py={0.5}
-                        borderRadius="6px"
-                        bg="#DBEAFE"
-                        color="#1D4ED8"
-                        fontSize="xs"
-                        fontWeight={600}
-                      >
-                        MP
-                      </Box>
-                    )}
-                  </Flex>
-                  <Text fontSize="xs" color="#4A5565" mb={1}>
-                    {item.idTag}
-                  </Text>
-                  <Text fontSize="13px" color="#4A5565" mb={2}>
-                    {hideQuantityColumn
-                      ? null
-                      : `Ordered: ${item.quantityOrdered ?? item.quantity ?? 0} · Produced: ${item.quantityProduced ?? 0} · Delivered: ${item.quantityDelivered ?? 0}`}
-                    {!hideQuantityColumn && item.deadline ? ' · ' : null}
-                    {item.deadline ? (
-                      <Text
-                        as="span"
-                        ml={1}
-                        color={
-                          item.rawDeadline &&
-                          new Date(item.rawDeadline) < new Date()
-                            ? 'red.500'
-                            : 'inherit'
-                        }
-                        fontWeight={
-                          item.rawDeadline &&
-                          new Date(item.rawDeadline) < new Date()
-                            ? 600
-                            : undefined
-                        }
-                      >
-                        · Due {item.deadline}
-                      </Text>
-                    ) : null}
-                  </Text>
-                  <Flex
-                    align="center"
-                    justify="space-between"
-                    gap={1.5}
-                    mb={2}
-                    w="100%"
-                  >
-                    {(() => {
-                      const wList = getDisplayedWorkstations(item, {
-                        designStationIds,
-                        showOnlyProductionWorkstations,
-                      });
-                      const visible = getWorkstationsPreview(wList);
-                      return wList.length > 0 ? (
-                        <WorkstationChipsStackedColumns
-                          workstations={visible}
-                          hideQuantityColumn={hideQuantityColumn}
-                          density="mobile"
-                        />
-                      ) : (
-                        <Box flex="1" minW={0} />
-                      );
-                    })()}
-                    {(item.workstations ?? []).length > 0 ? (
-                      <button
-                        type="button"
-                        aria-label="View all workstations"
-                        title="View all workstations"
-                        style={{
-                          flexShrink: 0,
-                          padding: 4,
-                          lineHeight: 0,
-                          borderRadius: 6,
-                          background: 'transparent',
-                          border: 'none',
-                          cursor: 'pointer',
-                        }}
-                        onMouseEnter={(e) => {
-                          e.currentTarget.style.background = '#F1F5F9';
-                        }}
-                        onMouseLeave={(e) => {
-                          e.currentTarget.style.background = 'transparent';
-                        }}
-                        onClick={(e: React.MouseEvent) => {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          setAllWorkstationsProject(item);
-                        }}
-                      >
-                        <img
-                          src={expandIcon}
-                          alt=""
-                          width={18}
-                          height={18}
-                          style={{ display: 'block' }}
-                        />
-                      </button>
-                    ) : null}
-                  </Flex>
+                _hover={{ borderColor: "#1447E6", boxShadow: "sm" }}
+                transition="all 0.2s">
+                <Flex alignItems="flex-start" gap={3}>
                   <Box
-                    as="span"
-                    px={2}
-                    py={0.5}
-                    borderRadius="full"
-                    bg={`${STATUS_COLORS[item.status]}20`}
-                    color={STATUS_COLORS[item.status]}
-                    fontSize="xs"
-                  >
-                    {item.status}
+                    mt={1}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                    }}>
+                    <Checkbox.Root
+                      checked={selectedIds.includes(item.id)}
+                      onCheckedChange={(e) => {
+                        const checked = e.checked === true;
+                        setSelectedIds((prev) =>
+                          checked
+                            ? prev.includes(item.id)
+                              ? prev
+                              : [...prev, item.id]
+                            : prev.filter((s) => s !== item.id),
+                        );
+                      }}>
+                      <Checkbox.HiddenInput />
+                      <Checkbox.Control borderRadius="4px" />
+                    </Checkbox.Root>
                   </Box>
-                </Box>
-                <Box
-                  flexShrink={0}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                  }}
-                >
-                  {renderActionsForProject(item)}
-                </Box>
-              </Flex>
+                  <Box flex={1} minW={0}>
+                    <Flex alignItems="center" gap={2} flexWrap="wrap" mb={0.5}>
+                      <Text fontSize="16px" fontWeight={600} color="#111723">
+                        {item.name}
+                      </Text>
+                      {item.projectTag === "PROTOTYPE" && (
+                        <Box
+                          as="span"
+                          px={2}
+                          py={0.5}
+                          borderRadius="6px"
+                          bg="#E0F2F1"
+                          color="#0D9488"
+                          fontSize="xs"
+                          fontWeight={600}>
+                          PT
+                        </Box>
+                      )}
+                      {item.projectTag === "MASS_PRODUCTION" && (
+                        <Box
+                          as="span"
+                          px={2}
+                          py={0.5}
+                          borderRadius="6px"
+                          bg="#DBEAFE"
+                          color="#1D4ED8"
+                          fontSize="xs"
+                          fontWeight={600}>
+                          MP
+                        </Box>
+                      )}
+                    </Flex>
+                    <Text fontSize="xs" color="#4A5565" mb={1}>
+                      {item.idTag}
+                    </Text>
+                    <Text fontSize="13px" color="#4A5565" mb={2}>
+                      {hideQuantityColumn
+                        ? null
+                        : `Ordered: ${item.quantityOrdered ?? item.quantity ?? 0} · Produced: ${item.quantityProduced ?? 0} · Delivered: ${item.quantityDelivered ?? 0}`}
+                      {!hideQuantityColumn && item.deadline ? " · " : null}
+                      {item.deadline ? (
+                        <Text
+                          as="span"
+                          ml={1}
+                          color={
+                            item.rawDeadline &&
+                            new Date(item.rawDeadline) < new Date()
+                              ? "red.500"
+                              : "inherit"
+                          }
+                          fontWeight={
+                            item.rawDeadline &&
+                            new Date(item.rawDeadline) < new Date()
+                              ? 600
+                              : undefined
+                          }>
+                          · Due {item.deadline}
+                        </Text>
+                      ) : null}
+                    </Text>
+                    <Flex
+                      align="center"
+                      justify="space-between"
+                      gap={1.5}
+                      mb={2}
+                      w="100%">
+                      {(() => {
+                        const wList = getDisplayedWorkstations(item, {
+                          designStationIds,
+                          showOnlyProductionWorkstations,
+                        });
+                        const visible = getWorkstationsPreview(wList);
+                        return wList.length > 0 ? (
+                          <WorkstationChipsStackedColumns
+                            workstations={visible}
+                            hideQuantityColumn={hideQuantityColumn}
+                            density="mobile"
+                          />
+                        ) : (
+                          <Box flex="1" minW={0} />
+                        );
+                      })()}
+                      {(item.workstations ?? []).length > 0 ? (
+                        <button
+                          type="button"
+                          aria-label="View all workstations"
+                          title="View all workstations"
+                          style={{
+                            flexShrink: 0,
+                            padding: 4,
+                            lineHeight: 0,
+                            borderRadius: 6,
+                            background: "transparent",
+                            border: "none",
+                            cursor: "pointer",
+                          }}
+                          onMouseEnter={(e) => {
+                            e.currentTarget.style.background = "#F1F5F9";
+                          }}
+                          onMouseLeave={(e) => {
+                            e.currentTarget.style.background = "transparent";
+                          }}
+                          onClick={(e: React.MouseEvent) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            setAllWorkstationsProject(item);
+                          }}>
+                          <img
+                            src={expandIcon}
+                            alt=""
+                            width={18}
+                            height={18}
+                            style={{ display: "block" }}
+                          />
+                        </button>
+                      ) : null}
+                    </Flex>
+                    <Box
+                      as="span"
+                      px={2}
+                      py={0.5}
+                      borderRadius="full"
+                      bg={`${STATUS_COLORS[item.status]}20`}
+                      color={STATUS_COLORS[item.status]}
+                      fontSize="xs">
+                      {item.status}
+                    </Box>
+                  </Box>
+                  <Box
+                    flexShrink={0}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                    }}>
+                    {renderActionsForProject(item)}
+                  </Box>
+                </Flex>
               </Box>
             </Link>
           ))}
@@ -1955,21 +1974,19 @@ export const ProjectsTable = ({
           justifyContent="center"
           p={4}
           overflowY="auto"
-          onClick={() => setIsEditing(false)}
-        >
+          onClick={() => setIsEditing(false)}>
           <Box
             bg="white"
             p={5}
             borderRadius="12px"
             border="1px solid #D1D5DC"
-            minW={{ base: '280px', sm: '420px' }}
-            maxW={{ base: 'calc(100vw - 32px)', sm: '520px' }}
+            minW={{ base: "280px", sm: "420px" }}
+            maxW={{ base: "calc(100vw - 32px)", sm: "520px" }}
             w="100%"
             maxH="90vh"
             overflowY="auto"
             my="auto"
-            onClick={(e) => e.stopPropagation()}
-          >
+            onClick={(e) => e.stopPropagation()}>
             <Text fontSize="18px" fontWeight={500} mb={4} color="#111723">
               Edit project details
             </Text>
@@ -2003,18 +2020,17 @@ export const ProjectsTable = ({
                 <select
                   value={editProjectType}
                   onChange={(e) =>
-                    setEditProjectType(e.target.value as 'INTERNAL' | 'CLIENT')
+                    setEditProjectType(e.target.value as "INTERNAL" | "CLIENT")
                   }
                   style={{
-                    width: '100%',
-                    height: '36px',
-                    padding: '0 10px',
-                    fontSize: '14px',
-                    border: '1px solid #E2E8F0',
-                    borderRadius: '6px',
-                    backgroundColor: 'white',
-                  }}
-                >
+                    width: "100%",
+                    height: "36px",
+                    padding: "0 10px",
+                    fontSize: "14px",
+                    border: "1px solid #E2E8F0",
+                    borderRadius: "6px",
+                    backgroundColor: "white",
+                  }}>
                   <option value="INTERNAL">Internal</option>
                   <option value="CLIENT">Client</option>
                 </select>
@@ -2043,7 +2059,7 @@ export const ProjectsTable = ({
                   value={editProjectTag}
                   onChange={(v) =>
                     setEditProjectTag(
-                      typeof v === 'string' ? v : v?.[0] ?? ''
+                      typeof v === "string" ? v : (v?.[0] ?? ""),
                     )
                   }
                 />
@@ -2058,12 +2074,70 @@ export const ProjectsTable = ({
                   value={editComponents}
                   onChange={(v) =>
                     setEditComponents(
-                      (Array.isArray(v) ? v : v ? [v] : []) as ProjectComponentOption[]
+                      (Array.isArray(v)
+                        ? v
+                        : v
+                          ? [v]
+                          : []) as ProjectComponentOption[],
                     )
                   }
                   multiple
                 />
               </Box>
+              {selectedProject &&
+                isDesignOnlyRow(selectedProject, designStationIds) && (() => {
+                  const existingDesignWs = (selectedProject.workstations ?? []).filter((ws) =>
+                    workstations.some(
+                      (w) => w.id === ws.id && w.category?.toLowerCase().includes("design"),
+                    ),
+                  );
+                  const existingIds = new Set(existingDesignWs.map((ws) => ws.id));
+                  const addableOptions = workstations
+                    .filter(
+                      (ws) =>
+                        ws.category?.toLowerCase().includes("design") &&
+                        !existingIds.has(ws.id),
+                    )
+                    .map((ws) => ({ value: ws.id, label: ws.name }));
+                  return (
+                    <Box>
+                      <Text fontSize="12px" fontWeight={500} color="#4A5565" mb={1}>
+                        Workstations
+                      </Text>
+                      {existingDesignWs.length > 0 && (
+                        <Flex flexWrap="wrap" gap={1} mb={2}>
+                          {existingDesignWs.map((ws) => (
+                            <Box
+                              key={ws.id}
+                              px={2}
+                              py={0.5}
+                              bg="#EEF2FF"
+                              borderRadius="4px"
+                              fontSize="12px"
+                              color="#4B5563"
+                            >
+                              {ws.name}
+                            </Box>
+                          ))}
+                        </Flex>
+                      )}
+                      {addableOptions.length > 0 && (
+                        <Meta4ERPSelect
+                          placeholder="Add workstations"
+                          options={addableOptions}
+                          value={editWorkstationIds}
+                          onChange={(v) =>
+                            setEditWorkstationIds(Array.isArray(v) ? v : v ? [v] : [])
+                          }
+                          multiple
+                        />
+                      )}
+                      {addableOptions.length === 0 && existingDesignWs.length > 0 && (
+                        <Text fontSize="12px" color="#9CA3AF">All design workstations already added.</Text>
+                      )}
+                    </Box>
+                  );
+                })()}
               <Box>
                 <Text fontSize="12px" fontWeight={500} color="#4A5565" mb={1}>
                   Due Date
@@ -2084,9 +2158,8 @@ export const ProjectsTable = ({
                 py="8px"
                 bg="white"
                 color="#111723"
-                _hover={{ bg: '#F5F5F5' }}
-                onClick={() => setIsEditing(false)}
-              >
+                _hover={{ bg: "#F5F5F5" }}
+                onClick={() => setIsEditing(false)}>
                 Cancel
               </Meta4ERPButton>
               <Meta4ERPButton width="auto" py="8px" onClick={handleSave}>
@@ -2104,11 +2177,11 @@ export const ProjectsTable = ({
           onSuccess={async () => {
             openSuccessPopup(
               isAdminOrManager
-                ? 'Project paused successfully.'
-                : 'Request sent successfully.'
+                ? "Project paused successfully."
+                : "Request sent successfully.",
             );
-            queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
-            queryClient.invalidateQueries({ queryKey: ['projects-all'] });
+            queryClient.invalidateQueries({ queryKey: ["projectsByStation"] });
+            queryClient.invalidateQueries({ queryKey: ["projects-all"] });
             await fetchProjects(token ?? undefined);
             setPauseTarget(null);
           }}
@@ -2118,10 +2191,9 @@ export const ProjectsTable = ({
       {readyForProductionTarget && (
         <ReadyForProductionModal
           project={readyForProductionTarget}
-          designStationIds={designStationIds}
           onClose={() => setReadyForProductionTarget(null)}
           onSuccess={() => {
-            queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
+            queryClient.invalidateQueries({ queryKey: ["projectsByStation"] });
             setReadyForProductionTarget(null);
           }}
         />
@@ -2151,8 +2223,10 @@ export const ProjectsTable = ({
               await deleteProjects(deleteConfirmIds, token || undefined);
               setSelectedIds([]);
               setDeleteConfirmIds(null);
-              queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
-              queryClient.invalidateQueries({ queryKey: ['projects-all'] });
+              queryClient.invalidateQueries({
+                queryKey: ["projectsByStation"],
+              });
+              queryClient.invalidateQueries({ queryKey: ["projects-all"] });
               await fetchProjects(token ?? undefined);
             } catch {
               setDeleteConfirmIds(null);

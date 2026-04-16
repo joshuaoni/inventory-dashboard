@@ -74,43 +74,53 @@ export const WorkstationsStatsPage = () => {
       </Box>
 
       <Flex direction="column" gap={2}>
-        {workstations.map((ws) => (
-          <Flex
-            key={ws.id}
-            justifyContent="space-between"
-            borderWidth="1px"
-            borderRadius="8px"
-            px={4}
-            py={3}
-          >
-            <Box>
-              <Text fontWeight={600} color="#111723">
-                {ws.name}
-              </Text>
-              <Text fontSize="12px" color="#4A5565">
-                {ws.location || 'No location specified'}
-              </Text>
-            </Box>
-            <Flex gap={6} fontSize="13px">
+        {workstations.map((ws) => {
+          const name = ws.name?.trim().toLowerCase();
+          const isSpecial = name === 'omole-finished-store' || name === 'fulfillment';
+
+          return (
+            <Flex
+              key={ws.id}
+              justifyContent="space-between"
+              alignItems="center"
+              borderWidth="1px"
+              borderRadius="8px"
+              px={4}
+              py={3}
+            >
               <Box>
-                <Text color="#4A5565">Incoming</Text>
-                <Text fontWeight={600}>{ws.incoming}</Text>
+                <Text fontWeight={600} color="#111723">{ws.name}</Text>
+                <Text fontSize="12px" color="#4A5565">
+                  {ws.location || 'No location specified'}
+                </Text>
               </Box>
-              <Box>
-                <Text color="#4A5565">Not started</Text>
-                <Text fontWeight={600}>{ws.notStarted}</Text>
-              </Box>
-              <Box>
-                <Text color="#4A5565">In Progress</Text>
-                <Text fontWeight={600}>{ws.inProgress}</Text>
-              </Box>
-              <Box>
-                <Text color="#4A5565">Transferred</Text>
-                <Text fontWeight={600}>{ws.completed}</Text>
-              </Box>
+              {isSpecial ? (
+                <Text fontSize="13px" color="#4A5565" fontStyle="italic">
+                  View station for accurate stats
+                </Text>
+              ) : (
+                <Flex gap={6} fontSize="13px">
+                  <Box>
+                    <Text color="#4A5565">Incoming</Text>
+                    <Text fontWeight={600}>{ws.incoming}</Text>
+                  </Box>
+                  <Box>
+                    <Text color="#4A5565">Not started</Text>
+                    <Text fontWeight={600}>{ws.notStarted}</Text>
+                  </Box>
+                  <Box>
+                    <Text color="#4A5565">In Progress</Text>
+                    <Text fontWeight={600}>{ws.inProgress}</Text>
+                  </Box>
+                  <Box>
+                    <Text color="#4A5565">Transferred</Text>
+                    <Text fontWeight={600}>{ws.completed}</Text>
+                  </Box>
+                </Flex>
+              )}
             </Flex>
-          </Flex>
-        ))}
+          );
+        })}
       </Flex>
     </Box>
   );

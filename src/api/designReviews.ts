@@ -2,7 +2,7 @@ import { API_BASE_URL } from './config';
 
 export interface DesignReviewApiResponse {
   _id: string;
-  project: string | { _id: string; projectName?: string; projectCode?: string };
+  project: string | { _id: string; projectName?: string; projectCode?: string; stations?: Array<{ station: string | { _id: string } }> };
   station: string | { _id: string; name?: string };
   requestedToStation?: string | { _id: string; name?: string };
   link: string;
@@ -97,7 +97,8 @@ export async function updateDesignReviewStatus(
 export async function assignDesignReviewToUser(
   reviewId: string,
   userId: string,
-  token: string
+  token: string,
+  toStationId?: string
 ): Promise<{ success: boolean; review?: unknown }> {
   const response = await fetch(
     `${API_BASE_URL}/api/design-reviews/${reviewId}/assign`,
@@ -107,7 +108,7 @@ export async function assignDesignReviewToUser(
         'Content-Type': 'application/json',
         Authorization: `Bearer ${token}`,
       },
-      body: JSON.stringify({ userId }),
+      body: JSON.stringify({ userId, ...(toStationId && { toStationId }) }),
     }
   );
   const data = await response.json().catch(() => ({}));

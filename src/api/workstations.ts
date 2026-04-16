@@ -17,6 +17,64 @@ export interface WorkstationsApiResponse {
   stations: StationApiResponse[];
 }
 
+export interface StationSummaryData {
+  activeProjects: number;
+  pendingProjects: number;
+  pausedProjects: number;
+  completedProjects: number;
+  activeQuantity?: number;
+  pendingQuantity?: number;
+  pausedQuantity?: number;
+  completedQuantity?: number;
+  totalProjects: number;
+  totalQuantity: number;
+}
+
+export interface StationTransferCounts {
+  incoming: number;
+  inProgress: number;
+  paused?: number;
+  completed: number;
+}
+
+export interface StationSummaryApiResponse extends StationApiResponse {
+  teamLeads?: Array<{
+    _id: string;
+    firstName?: string;
+    lastName?: string;
+    email?: string;
+  }>;
+  staff?: Array<{
+    _id: string;
+    firstName?: string;
+    lastName?: string;
+    email?: string;
+    role?: string;
+    isActive?: boolean;
+  }>;
+  staffCount?: number;
+  summary: StationSummaryData;
+  counts: StationTransferCounts;
+  totals: {
+    totalProjects: number;
+    totalQuantity: number;
+  };
+}
+
+export interface WorkstationsSummaryResponse {
+  success: boolean;
+  stations: StationSummaryApiResponse[];
+  overallTotals?: {
+    totalStations: number;
+    totalProjects: number;
+    totalQuantity: number;
+    incoming: number;
+    inProgress: number;
+    paused: number;
+    completed: number;
+  };
+}
+
 export async function fetchAllWorkstations(token?: string): Promise<WorkstationsApiResponse> {
   const headers: HeadersInit = {
     'Content-Type': 'application/json',
@@ -37,6 +95,34 @@ export async function fetchAllWorkstations(token?: string): Promise<Workstations
     throw new Error(
       errorData.message ||
         `Failed to fetch workstations: ${response.statusText}`
+    );
+  }
+
+  return response.json();
+}
+
+export async function fetchWorkstationsSummary(
+  token?: string
+): Promise<WorkstationsSummaryResponse> {
+  const headers: HeadersInit = {
+    'Content-Type': 'application/json',
+  };
+
+  const authToken = token || API_TOKEN;
+  if (authToken) {
+    headers['Authorization'] = `Bearer ${authToken}`;
+  }
+
+  const response = await fetch(`${API_BASE_URL}/api/stations/summary`, {
+    method: 'GET',
+    headers,
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(
+      errorData.message ||
+        `Failed to fetch workstations summary: ${response.statusText}`
     );
   }
 
@@ -363,6 +449,105 @@ export async function fetchStationsActivityByTransfers(
     );
   }
 
+  return response.json();
+}
+
+export interface StationDashboardTransfer {
+  id: string;
+  projectId?: string | null;
+  project: string | null;
+  quantity: number;
+  status: string;
+  pendingApproval: boolean;
+  createdAt: string;
+  fromStation?: { id: string; name: string } | null;
+  toStation?: { id: string; name: string } | null;
+}
+
+export interface StationDashboardResponse {
+  success: boolean;
+  station: {
+    id: string;
+    name: string;
+    location: string | null;
+    category: string | null;
+    teamLead: { id: string; name?: string } | null;
+  };
+  projects: {
+    incoming: any[];
+    inProgress: any[];
+    paused: any[];
+    transferred: any[];
+    completed: any[];
+  };
+  counts: {
+    incoming: number;
+    inProgress: number;
+    paused: number;
+    transferred: number;
+    completed: number;
+  };
+  transfers: {
+    incoming: StationDashboardTransfer[];
+    outgoing: StationDashboardTransfer[];
+  };
+}
+
+export interface StationsOverviewStation {
+  id: string;
+  name: string;
+  location: string | null;
+  category: string | null;
+  stationType: string | null;
+  teamLead: { id: string; name?: string | null } | null;
+  counts: {
+    incoming: number;
+    inProgress: number;
+    paused: number;
+    transferred: number;
+    total: number;
+  };
+}
+
+export interface StationsOverviewResponse {
+  success: boolean;
+  stations: StationsOverviewStation[];
+}
+
+export async function fetchStationsOverview(token?: string): Promise<StationsOverviewResponse> {
+  const headers: HeadersInit = { 'Content-Type': 'application/json' };
+  const authToken = token || API_TOKEN;
+  if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+
+  const response = await fetch(`${API_BASE_URL}/api/projects/stations/overview`, {
+    method: 'GET',
+    headers,
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(errorData.message || `Failed to fetch stations overview: ${response.statusText}`);
+  }
+  return response.json();
+}
+
+export async function fetchStationDashboard(
+  stationId: string,
+  token?: string
+): Promise<StationDashboardResponse> {
+  const headers: HeadersInit = { 'Content-Type': 'application/json' };
+  const authToken = token || API_TOKEN;
+  if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+
+  const response = await fetch(
+    `${API_BASE_URL}/api/projects/station/${stationId}/dashboard`,
+    { method: 'GET', headers }
+  );
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(errorData.message || `Failed to fetch station dashboard: ${response.statusText}`);
+  }
   return response.json();
 }
 

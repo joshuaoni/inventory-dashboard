@@ -16,10 +16,10 @@ const STANDARD_TABS = [
 ] as const;
 type StandardTabKey = (typeof STANDARD_TABS)[number];
 
-const FULFILLMENT_TABS = ['Completed', 'Delivered'] as const;
+const FULFILLMENT_TABS = ['Pending Delivery', 'Delivered'] as const;
 type FulfillmentTabKey = (typeof FULFILLMENT_TABS)[number];
 
-const OMOLE_FINISHED_STORE_TABS = ['In Progress', 'Completed'] as const;
+const OMOLE_FINISHED_STORE_TABS = ['In Progress'] as const;
 type OmoleFinishedTabKey = (typeof OMOLE_FINISHED_STORE_TABS)[number];
 
 function FulfillmentStatusBox({
@@ -88,9 +88,8 @@ interface WorkstationMobileViewProps {
   fulfillmentDeliveredProjects?: Project[];
   fulfillmentCanDeliverCompleted?: boolean;
   onDeliverCompletedProject?: (project: Project) => void;
-  /** Omole-Finished-Store: only In Progress + Completed tabs */
+  /** Omole-Finished-Store: single In Progress tab */
   omoleFinishedStore?: boolean;
-  omoleCompletedProjects?: Project[];
 }
 
 export const WorkstationMobileView = ({
@@ -106,17 +105,16 @@ export const WorkstationMobileView = ({
   fulfillmentCanDeliverCompleted = false,
   onDeliverCompletedProject,
   omoleFinishedStore = false,
-  omoleCompletedProjects = [],
 }: WorkstationMobileViewProps) => {
   const [activeStandardTab, setActiveStandardTab] =
     useState<StandardTabKey>('Incoming');
   const [activeFulfillmentTab, setActiveFulfillmentTab] =
-    useState<FulfillmentTabKey>('Completed');
+    useState<FulfillmentTabKey>('Pending Delivery');
   const [activeOmoleTab, setActiveOmoleTab] =
     useState<OmoleFinishedTabKey>('In Progress');
 
   useLayoutEffect(() => {
-    if (fulfillmentStation) setActiveFulfillmentTab('Completed');
+    if (fulfillmentStation) setActiveFulfillmentTab('Pending Delivery');
     else if (omoleFinishedStore) setActiveOmoleTab('In Progress');
     else setActiveStandardTab('Incoming');
   }, [fulfillmentStation, omoleFinishedStore, workstationId]);
@@ -204,36 +202,28 @@ export const WorkstationMobileView = ({
     });
   }, [fulfillmentDeliveredProjects, search]);
 
-  const filteredOmoleCompleted = useMemo(() => {
-    const term = search.trim().toLowerCase();
-    if (!term) return omoleCompletedProjects;
-    return omoleCompletedProjects.filter((p) => {
-      const name = p.name?.toLowerCase() ?? '';
-      const idTag = p.idTag?.toLowerCase() ?? '';
-      return name.includes(term) || idTag.includes(term);
-    });
-  }, [omoleCompletedProjects, search]);
-
   const renderTabContent = () => {
     if (omoleFinishedStore) {
-      if (activeTab === 'In Progress') {
-        return filteredInProgress.map((p) => (
-          <InProgressBox key={p.id} project={p} workstationId={workstationId} />
-        ));
-      }
-      return filteredOmoleCompleted.map((p) => (
-        <FulfillmentStatusBox key={p.id} project={p} label="Completed" />
+      return filteredTransferred.map((p) => (
+        <InProgressBox key={p.id} project={p} workstationId={workstationId} />
       ));
     }
 
     if (fulfillmentStation) {
-      if (activeTab === 'Completed') {
-        return filteredFulfillmentCompleted.map((p) => (
+      if (activeTab === 'Pending Delivery') {
+        const pipeline = [
+          ...filteredIncoming.map((p) => ({ p, label: 'Incoming' })),
+          ...filteredInProgress.map((p) => ({ p, label: 'In Progress' })),
+          ...filteredPaused.map((p) => ({ p, label: 'Paused' })),
+          ...filteredTransferred.map((p) => ({ p, label: 'Transferred' })),
+          ...filteredFulfillmentCompleted.map((p) => ({ p, label: 'Completed' })),
+        ];
+        return pipeline.map(({ p, label }) => (
           <FulfillmentStatusBox
             key={p.id}
             project={p}
-            label="Completed"
-            showDeliverButton={fulfillmentCanDeliverCompleted}
+            label={label}
+            showDeliverButton={fulfillmentCanDeliverCompleted && label === 'Completed'}
             onDeliver={onDeliverCompletedProject}
           />
         ));
@@ -279,47 +269,6 @@ export const WorkstationMobileView = ({
           width="100%"
         />
       </Box>
-
-      {fulfillmentStation && (
-        <Box mb={5}>
-          <Text fontSize="13px" fontWeight={600} color="#4A5565" mb={2}>
-            Work at this station
-          </Text>
-          {filteredIncoming.map((p) => (
-            <IncomingBox
-              key={`in-${p.id}`}
-              project={p}
-              workstationId={workstationId}
-              incomingTransfers={incomingTransfers}
-            />
-          ))}
-          {filteredInProgress.map((p) => (
-            <InProgressBox
-              key={`ip-${p.id}`}
-              project={p}
-              workstationId={workstationId}
-            />
-          ))}
-          {filteredPaused.map((p) => (
-            <InProgressBox
-              key={`ps-${p.id}`}
-              project={p}
-              workstationId={workstationId}
-            />
-          ))}
-          {filteredTransferred.map((p) => (
-            <TransferredBox key={`tr-${p.id}`} project={p} />
-          ))}
-          {filteredIncoming.length === 0 &&
-            filteredInProgress.length === 0 &&
-            filteredPaused.length === 0 &&
-            filteredTransferred.length === 0 && (
-              <Text fontSize="14px" color="#4A5565">
-                No active projects at this station.
-              </Text>
-            )}
-        </Box>
-      )}
 
       <Flex bg="white" mb={4} borderBottom="1px solid #D1D5DC">
         {tabList.map((tab) => {
