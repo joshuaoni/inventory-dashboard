@@ -147,7 +147,7 @@ export const Workstation = () => {
   // Verify staff can only access their assigned workstations
   useEffect(() => {
     if (currentUserProfile?.role === 'STAFF' && workstationId) {
-      const assignedStationIds = currentUserProfile.stations?.map((s) => s._id) || [];
+      const assignedStationIds = currentUserProfile.stations?.map((s) => s.id) || [];
       if (!assignedStationIds.includes(workstationId)) {
         if (assignedStationIds.length > 0) {
           navigate(`/workstation/${assignedStationIds[0]}`, { replace: true });
@@ -167,7 +167,7 @@ export const Workstation = () => {
   const filterForStaff = (projects: Project[]): Project[] => {
     if (currentUserProfile?.role !== 'STAFF') return projects;
     if (!isDesignWorkstationRoute || !workstationId) return projects;
-    const userId = currentUserProfile._id;
+    const userId = currentUserProfile.id;
     return projects.filter((p) => {
       const ws = p.workstations.find((w) => w.id === workstationId);
       if (!ws) return false; // station not in project's stations — hide from staff

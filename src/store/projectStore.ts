@@ -525,7 +525,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
     try {
       const profile = useAuthStore.getState().currentUserProfile;
       const mappedProjects = await queryClient.fetchQuery({
-        ...projectsListQueryOptions(token, profile?.role, profile?._id),
+        ...projectsListQueryOptions(token, profile?.role, profile?.id),
         ...(options?.force && { staleTime: 0 }),
       });
 

@@ -157,7 +157,7 @@ export const Workstations = () => {
     if (currentUserProfile?.role === 'STAFF') {
       const assignedStations = currentUserProfile.stations || [];
       if (assignedStations.length > 0) {
-        navigate(`/workstation/${assignedStations[0]._id}`, { replace: true });
+        navigate(`/workstation/${assignedStations[0].id}`, { replace: true });
       } else {
         navigate('/staff/no-workstation', { replace: true });
       }

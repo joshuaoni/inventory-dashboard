@@ -40,7 +40,7 @@ export const SideBar = ({ isMobile = false }: SideBarProps) => {
   // Get assigned workstations for staff
   const assignedWorkstations = isStaff
     ? (currentUserProfile?.stations || []).map((station) => ({
-        id: station._id,
+        id: station.id,
         name: station.name,
       }))
     : [];

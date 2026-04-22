@@ -246,14 +246,14 @@ export function TransferOrders() {
       (entry) => entry.stationType === "design",
     );
     if (canSeePendingDesigns) return allDesignJobs; // managers/admins see all
-    const currentUserId = currentUserProfile?._id;
+    const currentUserId = currentUserProfile?.id;
     if (!currentUserId) return allDesignJobs;
     return allDesignJobs.filter(
       (entry) =>
         !entry.assignedToIds?.length ||
         entry.assignedToIds.includes(currentUserId),
     );
-  }, [pendingStationJobs, canSeePendingDesigns, currentUserProfile?._id]);
+  }, [pendingStationJobs, canSeePendingDesigns, currentUserProfile?.id]);
   // const designStationIds = useMemo(
   //   () =>
   //     new Set(
