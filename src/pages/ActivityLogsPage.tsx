@@ -6,7 +6,7 @@ import { useWorkstationStore } from '../store/workstationStore';
 import { fetchAllProjects, type ProjectsApiResponse } from '../api/projects';
 import {
   fetchActivityLogs,
-  friendlyLogParts,
+  activityTableActivityText,
   formatLogUserName,
   type ActivityLog,
   type ActivityLogsQuery,
@@ -101,18 +101,11 @@ export const ActivityLogsPage = () => {
       key: 'action',
       label: 'Activity',
       width: '360px',
-      render: (item) => {
-        const parts = friendlyLogParts(item, entityNames);
-        return (
-          <Text fontSize="14px" color="#4A5565">
-            {parts.before}
-            {parts.entity && (
-              <Text as="span" fontWeight={600}>{' '}{parts.entity}</Text>
-            )}
-            {parts.after ?? ''}
-          </Text>
-        );
-      },
+      render: (item) => (
+        <Text fontSize="14px" color="#4A5565">
+          {activityTableActivityText(item, entityNames)}
+        </Text>
+      ),
     },
     {
       key: 'createdAt',

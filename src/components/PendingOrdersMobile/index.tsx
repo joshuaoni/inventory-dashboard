@@ -49,6 +49,10 @@ interface PendingOrdersMobileProps {
   onApproveDesign?: (review: DesignReviewApiResponse) => void;
   onRejectDesign?: (review: DesignReviewApiResponse, reason?: string) => void;
   actingDesignReviewId?: string | null;
+  /** Admin only: mark design phase complete for the project. */
+  showMarkDesignComplete?: boolean;
+  onMarkDesignComplete?: (review: DesignReviewApiResponse) => void;
+  actingMarkDesignCompleteProjectId?: string | null;
 }
 
 function filterByProjectSearch(
@@ -284,6 +288,13 @@ function getDesignProjectName(r: DesignReviewApiResponse): string {
   return typeof p === 'string' ? p : '—';
 }
 
+function getDesignProjectId(r: DesignReviewApiResponse): string | undefined {
+  const p = r.project;
+  if (!p) return undefined;
+  if (typeof p === 'string') return p;
+  return p._id;
+}
+
 function getDesignStationName(station: DesignReviewApiResponse['station'] | undefined): string {
   if (!station) return '—';
   if (typeof station === 'object' && station?.name) return station.name;
@@ -304,12 +315,18 @@ const PendingDesignCard = ({
   onReject,
   isApproving,
   isRejecting,
+  showMarkDesignComplete,
+  onMarkDesignComplete,
+  isMarkingDesignComplete,
 }: {
   review: DesignReviewApiResponse;
   onApprove: () => void;
   onReject: (reason?: string) => void;
   isApproving: boolean;
   isRejecting: boolean;
+  showMarkDesignComplete?: boolean;
+  onMarkDesignComplete?: () => void;
+  isMarkingDesignComplete?: boolean;
 }) => {
   const [showReject, setShowReject] = useState(false);
 
@@ -387,7 +404,7 @@ const PendingDesignCard = ({
               bg="#111723"
               color="white"
               borderRadius="8px"
-              disabled={isRejecting}
+              disabled={isRejecting || isMarkingDesignComplete}
               onClick={onApprove}
               _hover={{ bg: '#2d3748' }}
               loading={isApproving}
@@ -404,7 +421,7 @@ const PendingDesignCard = ({
               color="#111723"
               border="1px solid #111723"
               borderRadius="8px"
-              disabled={isApproving}
+              disabled={isApproving || isMarkingDesignComplete}
               onClick={() => setShowReject(true)}
               _hover={{ bg: 'gray.50' }}
               loading={isRejecting}
@@ -414,6 +431,26 @@ const PendingDesignCard = ({
               </Text>
             </Button>
           </Flex>
+          {showMarkDesignComplete && onMarkDesignComplete && (
+            <Button
+              w="100%"
+              mt={3}
+              px={5}
+              py={3}
+              bg="white"
+              color="#1447E6"
+              border="1px solid #1447E6"
+              borderRadius="8px"
+              disabled={isApproving || isRejecting}
+              onClick={onMarkDesignComplete}
+              _hover={{ bg: '#EFF6FF' }}
+              loading={isMarkingDesignComplete}
+            >
+              <Text fontSize="14px" textAlign="center">
+                Complete design process
+              </Text>
+            </Button>
+          )}
         </Box>
       </Box>
       {showReject && (
@@ -454,6 +491,9 @@ export const PendingOrdersMobile = ({
   onApproveDesign,
   onRejectDesign,
   actingDesignReviewId = null,
+  showMarkDesignComplete = false,
+  onMarkDesignComplete,
+  actingMarkDesignCompleteProjectId = null,
 }: PendingOrdersMobileProps) => {
   const [search, setSearch] = useState('');
   const [activeTab, setActiveTab] = useState<TabId>('Pending jobs');
@@ -706,16 +746,29 @@ export const PendingOrdersMobile = ({
             </Box>
           ) : (
             <Box mt={2} px={2}>
-              {pendingDesignReviews.map((review) => (
-                <PendingDesignCard
-                  key={review._id}
-                  review={review}
-                  onApprove={() => onApproveDesign?.(review)}
-                  onReject={(reason) => onRejectDesign?.(review, reason)}
-                  isApproving={actingDesignReviewId === review._id}
-                  isRejecting={actingDesignReviewId === review._id}
-                />
-              ))}
+              {pendingDesignReviews.map((review) => {
+                const designProjectId = getDesignProjectId(review);
+                return (
+                  <PendingDesignCard
+                    key={review._id}
+                    review={review}
+                    onApprove={() => onApproveDesign?.(review)}
+                    onReject={(reason) => onRejectDesign?.(review, reason)}
+                    isApproving={actingDesignReviewId === review._id}
+                    isRejecting={actingDesignReviewId === review._id}
+                    showMarkDesignComplete={showMarkDesignComplete}
+                    onMarkDesignComplete={
+                      onMarkDesignComplete
+                        ? () => onMarkDesignComplete(review)
+                        : undefined
+                    }
+                    isMarkingDesignComplete={
+                      !!designProjectId &&
+                      actingMarkDesignCompleteProjectId === designProjectId
+                    }
+                  />
+                );
+              })}
             </Box>
           )
         ) : null}

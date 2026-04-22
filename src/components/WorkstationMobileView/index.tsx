@@ -22,6 +22,15 @@ type FulfillmentTabKey = (typeof FULFILLMENT_TABS)[number];
 const OMOLE_FINISHED_STORE_TABS = ['In Progress'] as const;
 type OmoleFinishedTabKey = (typeof OMOLE_FINISHED_STORE_TABS)[number];
 
+const DESIGN_MOBILE_TABS = [
+  'Queue',
+  'In Progress',
+  'In review',
+  'Accepted',
+  'Rejected',
+] as const;
+type DesignMobileTabKey = (typeof DESIGN_MOBILE_TABS)[number];
+
 function FulfillmentStatusBox({
   project,
   label,
@@ -90,6 +99,10 @@ interface WorkstationMobileViewProps {
   onDeliverCompletedProject?: (project: Project) => void;
   /** Omole-Finished-Store: single In Progress tab */
   omoleFinishedStore?: boolean;
+  /** Design workstation: tabs follow design workflow buckets from the dashboard API. */
+  designWorkstation?: boolean;
+  acceptedProjects?: Project[];
+  rejectedProjects?: Project[];
 }
 
 export const WorkstationMobileView = ({
@@ -105,6 +118,9 @@ export const WorkstationMobileView = ({
   fulfillmentCanDeliverCompleted = false,
   onDeliverCompletedProject,
   omoleFinishedStore = false,
+  designWorkstation = false,
+  acceptedProjects = [],
+  rejectedProjects = [],
 }: WorkstationMobileViewProps) => {
   const [activeStandardTab, setActiveStandardTab] =
     useState<StandardTabKey>('Incoming');
@@ -112,24 +128,31 @@ export const WorkstationMobileView = ({
     useState<FulfillmentTabKey>('Pending Delivery');
   const [activeOmoleTab, setActiveOmoleTab] =
     useState<OmoleFinishedTabKey>('In Progress');
+  const [activeDesignTab, setActiveDesignTab] =
+    useState<DesignMobileTabKey>('Queue');
 
   useLayoutEffect(() => {
     if (fulfillmentStation) setActiveFulfillmentTab('Pending Delivery');
     else if (omoleFinishedStore) setActiveOmoleTab('In Progress');
+    else if (designWorkstation) setActiveDesignTab('Queue');
     else setActiveStandardTab('Incoming');
-  }, [fulfillmentStation, omoleFinishedStore, workstationId]);
+  }, [fulfillmentStation, omoleFinishedStore, designWorkstation, workstationId]);
 
   const activeTab = fulfillmentStation
     ? activeFulfillmentTab
     : omoleFinishedStore
       ? activeOmoleTab
-      : activeStandardTab;
+      : designWorkstation
+        ? activeDesignTab
+        : activeStandardTab;
 
   const tabList = fulfillmentStation
     ? FULFILLMENT_TABS
     : omoleFinishedStore
       ? OMOLE_FINISHED_STORE_TABS
-      : STANDARD_TABS;
+      : designWorkstation
+        ? DESIGN_MOBILE_TABS
+        : STANDARD_TABS;
   const [search, setSearch] = useState('');
   const [isTabLoading, setIsTabLoading] = useState(false);
 
@@ -182,6 +205,26 @@ export const WorkstationMobileView = ({
     });
   }, [transferredProjects, search]);
 
+  const filteredAccepted = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    if (!term) return acceptedProjects;
+    return acceptedProjects.filter((p) => {
+      const name = p.name?.toLowerCase() ?? '';
+      const idTag = p.idTag?.toLowerCase() ?? '';
+      return name.includes(term) || idTag.includes(term);
+    });
+  }, [acceptedProjects, search]);
+
+  const filteredRejected = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    if (!term) return rejectedProjects;
+    return rejectedProjects.filter((p) => {
+      const name = p.name?.toLowerCase() ?? '';
+      const idTag = p.idTag?.toLowerCase() ?? '';
+      return name.includes(term) || idTag.includes(term);
+    });
+  }, [rejectedProjects, search]);
+
   const filteredFulfillmentCompleted = useMemo(() => {
     const term = search.trim().toLowerCase();
     if (!term) return fulfillmentCompletedProjects;
@@ -206,6 +249,37 @@ export const WorkstationMobileView = ({
     if (omoleFinishedStore) {
       return filteredTransferred.map((p) => (
         <InProgressBox key={p.id} project={p} workstationId={workstationId} />
+      ));
+    }
+
+    if (designWorkstation) {
+      if (activeTab === 'Queue') {
+        return filteredIncoming.map((p) => (
+          <IncomingBox
+            key={p.id}
+            project={p}
+            workstationId={workstationId}
+            incomingTransfers={incomingTransfers}
+          />
+        ));
+      }
+      if (activeTab === 'In Progress') {
+        return filteredInProgress.map((p) => (
+          <InProgressBox key={p.id} project={p} workstationId={workstationId} />
+        ));
+      }
+      if (activeTab === 'In review') {
+        return filteredTransferred.map((p) => (
+          <TransferredBox key={p.id} project={p} />
+        ));
+      }
+      if (activeTab === 'Accepted') {
+        return filteredAccepted.map((p) => (
+          <FulfillmentStatusBox key={p.id} project={p} label="Accepted" />
+        ));
+      }
+      return filteredRejected.map((p) => (
+        <FulfillmentStatusBox key={p.id} project={p} label="Rejected" />
       ));
     }
 
@@ -288,6 +362,8 @@ export const WorkstationMobileView = ({
                   setActiveFulfillmentTab(tab as FulfillmentTabKey);
                 } else if (omoleFinishedStore) {
                   setActiveOmoleTab(tab as OmoleFinishedTabKey);
+                } else if (designWorkstation) {
+                  setActiveDesignTab(tab as DesignMobileTabKey);
                 } else {
                   setActiveStandardTab(tab as StandardTabKey);
                 }

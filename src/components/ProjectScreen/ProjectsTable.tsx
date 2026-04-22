@@ -1702,7 +1702,7 @@ export const ProjectsTable = ({
 
   return (
     <Box>
-      {/* {selectedIds.length > 0 && (
+      {selectedIds.length > 0 && (
         <Flex
           mb={4}
           flexDirection={isMobile ? "column" : "row"}
@@ -1718,41 +1718,18 @@ export const ProjectsTable = ({
               ? `1 project selected: ${selectedProject.name}`
               : `${selectedIds.length} projects selected`}
           </Text>
-          {(isAdmin || selectedProjectOnHold) && (
-            <Flex gap={3} flexWrap="wrap">
-              {selectedProjectOnHold && isAdminOrManager && (
-                <Meta4ERPButton
-                  width={isMobile ? "100%" : "auto"}
-                  py="8px"
-                  bg="#5CB882"
-                  _hover={{ bg: "#4AA872" }}
-                  onClick={handleResume}
-                  loading={isResuming}>
-                  Resume project
-                </Meta4ERPButton>
-              )}
-              {selectedIds.length === 1 && selectedProject && isAdmin && (
-                <Meta4ERPButton
-                  width={isMobile ? "100%" : "auto"}
-                  py="8px"
-                  onClick={openEdit}>
-                  Edit project details
-                </Meta4ERPButton>
-              )}
-              {isAdmin && (
-                <Meta4ERPButton
-                  width={isMobile ? "100%" : "auto"}
-                  py="8px"
-                  bg="#EF4444"
-                  _hover={{ bg: "#DC2626" }}
-                  onClick={() => setDeleteConfirmIds(selectedIds)}>
-                  Delete {selectedIds.length > 1 ? "all" : "project"}
-                </Meta4ERPButton>
-              )}
-            </Flex>
+          {isAdmin && (
+            <Meta4ERPButton
+              width={isMobile ? "100%" : "auto"}
+              py="8px"
+              bg="#EF4444"
+              _hover={{ bg: "#DC2626" }}
+              onClick={() => setDeleteConfirmIds(selectedIds)}>
+              Delete {selectedIds.length > 1 ? "all" : "project"}
+            </Meta4ERPButton>
           )}
         </Flex>
-      )} */}
+      )}
 
       {isMobile ? (
         <Box display="flex" flexDirection="column" gap={3}>

@@ -111,7 +111,10 @@ const getColumns = (
 
   // Derive a simple status label per project at this workstation
   const getStatus = (project: Project): string => {
-    if (!workstationId) return activeTab === 'Transferred' ? 'Transferred' : activeTab || '';
+    if (!workstationId) {
+      if (activeTab === 'Transferred' || activeTab === 'In review') return activeTab;
+      return activeTab || '';
+    }
     if (activeTab && activeTab !== 'All') return activeTab;
 
     // Trust the backend bucket if available
@@ -200,17 +203,20 @@ const getColumns = (
           {
             key: 'quantity' as const,
             label:
-              activeTab === 'Transferred'
+              activeTab === 'Transferred' || (isDesignWorkstation && activeTab === 'In review')
                 ? 'Transferred'
-                : activeTab === 'Incoming'
+                : activeTab === 'Incoming' || activeTab === 'Queue'
                 ? 'Incoming'
                 : 'Quantity',
             render: (item: Project) => {
               const bucket = projectBucketMap?.get(item.id);
               let qty: number;
-              if (activeTab === 'Transferred') {
+              if (activeTab === 'Transferred' || (isDesignWorkstation && activeTab === 'In review')) {
                 qty = getTransferredQuantity(item.id, item.name);
-              } else if (bucket === 'Transferred' && typeof item.quantityAtStation === 'number') {
+              } else if (
+                (bucket === 'Transferred' || bucket === 'In review') &&
+                typeof item.quantityAtStation === 'number'
+              ) {
                 // Omole Finished Store: projects sit in the "transferred" backend bucket.
                 // quantityAtStation reflects transfers-in minus transfers-out (the balance at Omole).
                 qty = item.quantityAtStation;
@@ -330,8 +336,8 @@ const getColumns = (
     });
   }
 
-  // Transferred to column: only on Transferred tab
-  if (activeTab === 'Transferred') {
+  // Transferred to column: Transferred tab, or design "In review" (may be empty when review is internal)
+  if (activeTab === 'Transferred' || (isDesignWorkstation && activeTab === 'In review')) {
     columns.splice(3, 0, {
       // Use an existing key from Project just to satisfy typing;
       // actual content is fully controlled via render.
@@ -866,13 +872,17 @@ export const WorkstationProjectsTable = ({
     console.log('Selected project IDs:', selectedIds);
   };
 
-  const shouldShowStartJob = activeTab === 'Incoming';
-  const shouldShowTransfer = activeTab === 'In Progress' || activeTab === 'Paused';
+  const shouldShowStartJob = activeTab === 'Incoming' || activeTab === 'Queue';
+  const shouldShowTransfer =
+    activeTab === 'In Progress' || activeTab === 'Paused';
 
   const actions: TableAction<Project>[] = [];
 
   const getRowStatus = (project: Project): string => {
-    if (!workstationId) return activeTab === 'Transferred' ? 'Transferred' : activeTab || '';
+    if (!workstationId) {
+      if (activeTab === 'Transferred' || activeTab === 'In review') return activeTab;
+      return activeTab || '';
+    }
     if (activeTab && activeTab !== 'All') return activeTab;
 
     // Trust the backend bucket if available

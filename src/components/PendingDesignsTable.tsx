@@ -39,6 +39,11 @@ interface PendingDesignsTableProps {
   workstations: PendingDesignsWorkstationOption[];
   /** Staff list for optional "Reassign to" (id, name, workstationIds for filtering by station). */
   personnels?: { id: string; name: string; workstationIds?: string[] }[];
+  /** Admin only: PATCH mark-design-complete for the review's project. */
+  showMarkDesignComplete?: boolean;
+  onMarkDesignComplete?: (review: DesignReviewApiResponse) => void;
+  /** Project id while mark-design-complete request is in flight (disables that action for matching rows). */
+  actingMarkCompleteProjectId?: string | null;
 }
 
 function getProjectName(r: DesignReviewApiResponse): string {
@@ -46,6 +51,13 @@ function getProjectName(r: DesignReviewApiResponse): string {
   if (typeof p === 'object' && p?.projectName) return p.projectName;
   if (typeof p === 'object' && p?.projectCode) return p.projectCode;
   return typeof p === 'string' ? p : '—';
+}
+
+function getProjectId(r: DesignReviewApiResponse): string | undefined {
+  const p = r.project;
+  if (!p) return undefined;
+  if (typeof p === 'string') return p;
+  return p._id;
 }
 
 function getStationName(station: DesignReviewApiResponse['station'] | undefined): string {
@@ -216,6 +228,9 @@ const AcceptDesignModal = ({
   onClose,
   onAccept,
   isSubmitting,
+  showMarkDesignComplete,
+  onMarkDesignComplete,
+  isMarkingComplete,
 }: {
   review: DesignReviewApiResponse;
   workstations: PendingDesignsWorkstationOption[];
@@ -223,6 +238,9 @@ const AcceptDesignModal = ({
   onClose: () => void;
   onAccept: (toStationId: string, reassignToUserId?: string) => void;
   isSubmitting: boolean;
+  showMarkDesignComplete?: boolean;
+  onMarkDesignComplete?: () => void;
+  isMarkingComplete?: boolean;
 }) => {
   const designWorkstations = workstations.filter((ws) =>
     isDesignWorkstationCategory(ws.category)
@@ -247,6 +265,8 @@ const AcceptDesignModal = ({
   const showReassignStaff =
     selectedToStationId && personnels.length > 0;
   const canAccept = selectedToStationId.trim() !== '';
+  const reviewProjectId = getProjectId(review);
+  const canMarkDesignComplete = !!reviewProjectId;
 
   return (
     <Portal>
@@ -345,20 +365,44 @@ const AcceptDesignModal = ({
             </>
           )}
 
-          <Flex gap={2} justifyContent="flex-end">
-            <Meta4ERPButton variant="outline" onClick={onClose} disabled={isSubmitting}>
+          <Flex gap={2} justifyContent="flex-end" flexWrap="wrap">
+            <Meta4ERPButton variant="outline" onClick={onClose} disabled={isSubmitting || isMarkingComplete}>
               Cancel
             </Meta4ERPButton>
             <Meta4ERPButton
               onClick={() => onAccept(selectedToStationId, reassignToUserId.trim() || undefined)}
               loading={isSubmitting}
               disabled={
-                !canAccept || isSubmitting || designWorkstations.length === 0
+                !canAccept || isSubmitting || designWorkstations.length === 0 || isMarkingComplete
               }
             >
               Accept
             </Meta4ERPButton>
           </Flex>
+
+          {showMarkDesignComplete && onMarkDesignComplete && (
+            <Box mt={5} pt={5} borderTopWidth="1px" borderColor="#E2E8F0">
+              <Text fontSize="13px" color="#4A5565" mb={3}>
+                Or mark the whole design phase complete for this project (all design stations must already have accepted reviews).
+              </Text>
+              {!canMarkDesignComplete && (
+                <Text fontSize="12px" color="#B45309" mb={2}>
+                  Project id is missing from this review; use the row menu instead if available.
+                </Text>
+              )}
+              <Meta4ERPButton
+                variant="outline"
+                onClick={() => {
+                  onMarkDesignComplete();
+                  onClose();
+                }}
+                loading={!!isMarkingComplete}
+                disabled={!canMarkDesignComplete || isSubmitting || !!isMarkingComplete}
+              >
+                Complete design process
+              </Meta4ERPButton>
+            </Box>
+          )}
         </Box>
       </Box>
     </Portal>
@@ -373,6 +417,9 @@ export function PendingDesignsTable({
   actingReviewId,
   workstations,
   personnels = [],
+  showMarkDesignComplete = false,
+  onMarkDesignComplete,
+  actingMarkCompleteProjectId = null,
 }: PendingDesignsTableProps) {
   const [rejectTarget, setRejectTarget] = useState<DesignReviewApiResponse | null>(null);
   const [acceptTarget, setAcceptTarget] = useState<DesignReviewApiResponse | null>(null);
@@ -486,6 +533,9 @@ export function PendingDesignsTable({
       render: (item) => {
         const id = item._id;
         const isActing = actingReviewId === id;
+        const projectId = getProjectId(item);
+        const isMarkingComplete =
+          !!projectId && actingMarkCompleteProjectId === projectId;
         const open = menuOpenForId === id;
 
         const toggle = (e: React.MouseEvent) => {
@@ -558,6 +608,33 @@ export function PendingDesignsTable({
                       Reject
                     </Text>
                   </Box>
+                  {showMarkDesignComplete && onMarkDesignComplete && (
+                    <Box
+                      px={3}
+                      py={2}
+                      cursor={
+                        isMarkingComplete || !projectId ? 'default' : 'pointer'
+                      }
+                      opacity={isMarkingComplete || !projectId ? 0.55 : 1}
+                      _hover={
+                        isMarkingComplete || !projectId
+                          ? undefined
+                          : { bg: '#EFF6FF' }
+                      }
+                      title={!projectId ? 'Project id missing for this review' : undefined}
+                      onClick={(e: React.MouseEvent) => {
+                        e.stopPropagation();
+                        if (isMarkingComplete || !projectId) return;
+                        setMenuOpenForId(null);
+                        setMenuPos(null);
+                        onMarkDesignComplete(item);
+                      }}
+                    >
+                      <Text fontSize="13px" color="#1447E6">
+                        {isMarkingComplete ? 'Completing…' : 'Complete design process'}
+                      </Text>
+                    </Box>
+                  )}
                 </Box>
               </Portal>
             )}
@@ -622,6 +699,16 @@ export function PendingDesignsTable({
               setAcceptTarget(null);
             }}
             isSubmitting={!!actingReviewId}
+            showMarkDesignComplete={showMarkDesignComplete}
+            onMarkDesignComplete={
+              showMarkDesignComplete && onMarkDesignComplete
+                ? () => onMarkDesignComplete(acceptTarget)
+                : undefined
+            }
+            isMarkingComplete={
+              !!getProjectId(acceptTarget) &&
+              actingMarkCompleteProjectId === getProjectId(acceptTarget)
+            }
           />
         );
       })()}

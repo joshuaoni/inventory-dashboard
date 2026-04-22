@@ -9,6 +9,7 @@ import {
 } from "../../api/transfers";
 import {
   approvePauseProject,
+  markDesignProcessComplete,
   rejectPauseProject,
   type ProjectApiResponse,
 } from "../../api/projects";
@@ -78,6 +79,7 @@ export function TransferOrders() {
   const currentUserProfile = useAuthStore((s) => s.currentUserProfile);
   const queryClient = useQueryClient();
   const { openSuccessPopup, openStartJobPopup } = useProjectStore();
+  const isAdmin = currentUserProfile?.role === "ADMIN";
   const [isMobile] = useMediaQuery(["(max-width: 768px)"]);
   const [actingTransferId, setActingTransferId] = useState<string | null>(null);
   const [desktopTab, setDesktopTab] = useState<DesktopTab>("Pending transfers");
@@ -87,6 +89,8 @@ export function TransferOrders() {
   const [actingDesignReviewId, setActingDesignReviewId] = useState<
     string | null
   >(null);
+  const [actingMarkDesignCompleteProjectId, setActingMarkDesignCompleteProjectId] =
+    useState<string | null>(null);
   const [readyForProductionTarget, setReadyForProductionTarget] =
     useState<Project | null>(null);
   const [pendingJobMenuKey, setPendingJobMenuKey] = useState<string | null>(
@@ -438,6 +442,47 @@ export function TransferOrders() {
     onSettled: () => setActingDesignReviewId(null),
   });
 
+  const markDesignCompleteMutation = useMutation({
+    mutationFn: async ({
+      review,
+    }: {
+      review: DesignReviewApiResponse;
+    }) => {
+      if (!token) throw new Error("Not authenticated");
+      const projectId =
+        typeof review.project === "string"
+          ? review.project
+          : review.project?._id;
+      if (!projectId) throw new Error("Missing project id");
+      return markDesignProcessComplete(projectId, token);
+    },
+    onMutate: ({ review }) => {
+      const projectId =
+        typeof review.project === "string"
+          ? review.project
+          : review.project?._id;
+      setActingMarkDesignCompleteProjectId(projectId ?? null);
+    },
+    onSuccess: () => {
+      void refetchDesignReviews();
+      void queryClient.invalidateQueries({
+        queryKey: projectKeys.pendingJobsRoot,
+        exact: true,
+      });
+      openSuccessPopup(
+        "Design process complete",
+        "The design phase has been marked complete for this project.",
+      );
+    },
+    onError: (err: unknown) => {
+      openSuccessPopup(
+        "Could not complete design process",
+        err instanceof Error ? err.message : "Request failed.",
+      );
+    },
+    onSettled: () => setActingMarkDesignCompleteProjectId(null),
+  });
+
   const stats = useMemo(() => {
     const totalOrders = pendingApprovalOrders.length;
     const totalQuantity = pendingApprovalOrders.reduce(
@@ -500,6 +545,11 @@ export function TransferOrders() {
           rejectDesignMutation.mutate({ review, reason })
         }
         actingDesignReviewId={actingDesignReviewId}
+        showMarkDesignComplete={isAdmin}
+        onMarkDesignComplete={(review) =>
+          markDesignCompleteMutation.mutate({ review })
+        }
+        actingMarkDesignCompleteProjectId={actingMarkDesignCompleteProjectId}
       />
     );
   }
@@ -781,6 +831,11 @@ export function TransferOrders() {
             name: p.name,
             workstationIds: p.workstationIds ?? [],
           }))}
+          showMarkDesignComplete={isAdmin}
+          onMarkDesignComplete={(review) =>
+            markDesignCompleteMutation.mutate({ review })
+          }
+          actingMarkCompleteProjectId={actingMarkDesignCompleteProjectId}
         />
       )}
 

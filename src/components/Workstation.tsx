@@ -32,6 +32,16 @@ const STANDARD_TABS = [
   'Transferred',
 ] as const;
 
+/** Tabs when `station.stationType === 'design'` — buckets follow `designStatus` from the dashboard API. */
+const DESIGN_WORKSTATION_TABS = [
+  'All',
+  'Queue',
+  'In Progress',
+  'In review',
+  'Accepted',
+  'Rejected',
+] as const;
+
 const FULFILLMENT_TABS = ['Pending Delivery', 'Delivered'] as const;
 
 const OMOLE_FINISHED_STORE_TABS = ['In Progress'] as const;
@@ -79,11 +89,24 @@ export const Workstation = () => {
   const station = dashboard?.station;
   const isFulfillmentWorkstation = isFulfillmentWorkstationName(station?.name);
   const isOmoleFinishedStore = isOmoleFinishedStoreName(station?.name);
+
+  const isDesignWorkstationRoute = useMemo(() => {
+    if (!station) return false;
+    if (station.stationType === 'design') return true;
+    if (dashboard?.dashboardKind === 'design') return true;
+    const cat =
+      station.category && String(station.category).toLowerCase().includes('design');
+    const name = station.name && String(station.name).toLowerCase().includes('design');
+    return Boolean(cat || name);
+  }, [station, dashboard?.dashboardKind]);
+
   const tabs = isFulfillmentWorkstation
     ? [...FULFILLMENT_TABS]
     : isOmoleFinishedStore
       ? [...OMOLE_FINISHED_STORE_TABS]
-      : [...STANDARD_TABS];
+      : isDesignWorkstationRoute
+        ? [...DESIGN_WORKSTATION_TABS]
+        : [...STANDARD_TABS];
 
   useLayoutEffect(() => {
     if (!station?.name) return;
@@ -91,6 +114,28 @@ export const Workstation = () => {
     else if (isOmoleFinishedStoreName(station.name)) setActiveTab('In Progress');
     else setActiveTab('All');
   }, [workstationId, station?.name]);
+
+  // Switching workstation types (e.g. production → design) leaves an invalid activeTab — reset.
+  useEffect(() => {
+    const valid =
+      isFulfillmentWorkstation
+        ? (FULFILLMENT_TABS as readonly string[]).includes(activeTab)
+        : isOmoleFinishedStore
+          ? (OMOLE_FINISHED_STORE_TABS as readonly string[]).includes(activeTab)
+          : isDesignWorkstationRoute
+            ? (DESIGN_WORKSTATION_TABS as readonly string[]).includes(activeTab)
+            : (STANDARD_TABS as readonly string[]).includes(activeTab);
+    if (valid) return;
+    if (isFulfillmentWorkstation) setActiveTab('Pending Delivery');
+    else if (isOmoleFinishedStore) setActiveTab('In Progress');
+    else setActiveTab('All');
+  }, [
+    workstationId,
+    activeTab,
+    isFulfillmentWorkstation,
+    isOmoleFinishedStore,
+    isDesignWorkstationRoute,
+  ]);
 
   const addRecentWorkstation = useRecentItemsStore((s) => s.addRecentWorkstation);
   useEffect(() => {
@@ -119,17 +164,9 @@ export const Workstation = () => {
   // For STAFF on design workstations: only show projects where the current user is in
   // the per-station assignedToIds. Uses live project data (not a stale profile snapshot)
   // so reassignment immediately removes the project from the original assignee's view.
-  const isDesignStation = useMemo(() => {
-    if (!station) return false;
-    return (
-      (station.category && String(station.category).toLowerCase().includes('design')) ||
-      (station.name && String(station.name).toLowerCase().includes('design'))
-    );
-  }, [station]);
-
   const filterForStaff = (projects: Project[]): Project[] => {
     if (currentUserProfile?.role !== 'STAFF') return projects;
-    if (!isDesignStation || !workstationId) return projects;
+    if (!isDesignWorkstationRoute || !workstationId) return projects;
     const userId = currentUserProfile._id;
     return projects.filter((p) => {
       const ws = p.workstations.find((w) => w.id === workstationId);
@@ -169,23 +206,30 @@ export const Workstation = () => {
       return db.localeCompare(da); // newest first
     });
     return filterForStaff(sorted);
-  }, [dashboard, isDesignStation, workstationId, currentUserProfile]);
+  }, [dashboard, isDesignWorkstationRoute, workstationId, currentUserProfile]);
 
   const inProgressProjects = useMemo(
     () => filterForStaff(sortNewestFirst((dashboard?.projects.inProgress ?? []).map(mapApiProjectToProject))),
-    [dashboard, isDesignStation, workstationId, currentUserProfile]
+    [dashboard, isDesignWorkstationRoute, workstationId, currentUserProfile]
   );
   const pausedProjects = useMemo(
     () => filterForStaff(sortNewestFirst((dashboard?.projects.paused ?? []).map(mapApiProjectToProject))),
-    [dashboard, isDesignStation, workstationId, currentUserProfile]
+    [dashboard, isDesignWorkstationRoute, workstationId, currentUserProfile]
   );
   const transferredProjects = useMemo(
     () => filterForStaff(sortNewestFirst((dashboard?.projects.transferred ?? []).map(mapApiProjectToProject))),
-    [dashboard, isDesignStation, workstationId, currentUserProfile]
+    [dashboard, isDesignWorkstationRoute, workstationId, currentUserProfile]
   );
   const completedProjects = useMemo(
     () => filterForStaff(sortNewestFirst((dashboard?.projects.completed ?? []).map(mapApiProjectToProject))),
-    [dashboard, isDesignStation, workstationId, currentUserProfile]
+    [dashboard, isDesignWorkstationRoute, workstationId, currentUserProfile]
+  );
+  const rejectedProjects = useMemo(
+    () =>
+      filterForStaff(
+        sortNewestFirst((dashboard?.projects.rejected ?? []).map(mapApiProjectToProject))
+      ),
+    [dashboard, isDesignWorkstationRoute, workstationId, currentUserProfile]
   );
 
   // Shape transfer lists for WorkstationProjectsTable
@@ -219,6 +263,21 @@ export const Workstation = () => {
         'In Progress': transferredProjects.length,
       };
     }
+    if (isDesignWorkstationRoute) {
+      const withoutAccepted =
+        incomingProjects.length +
+        inProgressProjects.length +
+        transferredProjects.length +
+        rejectedProjects.length;
+      return {
+        All: withoutAccepted,
+        Queue: incomingProjects.length,
+        'In Progress': inProgressProjects.length,
+        'In review': transferredProjects.length,
+        Accepted: completedProjects.length,
+        Rejected: rejectedProjects.length,
+      };
+    }
     return {
       All: incomingProjects.length + inProgressProjects.length + pausedProjects.length + transferredProjects.length,
       Incoming: incomingProjects.length,
@@ -226,7 +285,18 @@ export const Workstation = () => {
       Paused: pausedProjects.length,
       Transferred: transferredProjects.length,
     };
-  }, [isFulfillmentWorkstation, isOmoleFinishedStore, incomingProjects, inProgressProjects, pausedProjects, transferredProjects, completedProjects, fulfillmentPipelineProjects]);
+  }, [
+    isFulfillmentWorkstation,
+    isOmoleFinishedStore,
+    isDesignWorkstationRoute,
+    incomingProjects,
+    inProgressProjects,
+    pausedProjects,
+    transferredProjects,
+    rejectedProjects,
+    completedProjects,
+    fulfillmentPipelineProjects,
+  ]);
 
   const workstationProjects = useMemo(() => {
     if (isFulfillmentWorkstation) {
@@ -242,18 +312,54 @@ export const Workstation = () => {
     if (isOmoleFinishedStore) {
       return transferredProjects;
     }
+    if (isDesignWorkstationRoute) {
+      if (activeTab === 'All') {
+        return [
+          ...incomingProjects,
+          ...inProgressProjects,
+          ...transferredProjects,
+          ...rejectedProjects,
+        ];
+      }
+      if (activeTab === 'Queue') return incomingProjects;
+      if (activeTab === 'In Progress') return inProgressProjects;
+      if (activeTab === 'In review') return transferredProjects;
+      if (activeTab === 'Accepted') return completedProjects;
+      if (activeTab === 'Rejected') return rejectedProjects;
+      return [];
+    }
     if (activeTab === 'All') return [...incomingProjects, ...inProgressProjects, ...pausedProjects, ...transferredProjects];
     if (activeTab === 'Incoming') return incomingProjects;
     if (activeTab === 'In Progress') return inProgressProjects;
     if (activeTab === 'Paused') return pausedProjects;
     if (activeTab === 'Transferred') return transferredProjects;
     return [];
-  }, [activeTab, isFulfillmentWorkstation, isOmoleFinishedStore, incomingProjects, inProgressProjects, pausedProjects, transferredProjects, completedProjects, fulfillmentPipelineProjects]);
+  }, [
+    activeTab,
+    isFulfillmentWorkstation,
+    isOmoleFinishedStore,
+    isDesignWorkstationRoute,
+    incomingProjects,
+    inProgressProjects,
+    pausedProjects,
+    transferredProjects,
+    rejectedProjects,
+    completedProjects,
+    fulfillmentPipelineProjects,
+  ]);
 
   // Map project id → bucket label so WorkstationProjectsTable doesn't re-derive status.
   // completedProjects are not shown in the All tab, so exclude them to avoid overwriting active buckets.
   const projectBucketMap = useMemo(() => {
     const map = new Map<string, string>();
+    if (isDesignWorkstationRoute) {
+      incomingProjects.forEach((p) => map.set(p.id, 'Queue'));
+      inProgressProjects.forEach((p) => map.set(p.id, 'In Progress'));
+      transferredProjects.forEach((p) => map.set(p.id, 'In review'));
+      rejectedProjects.forEach((p) => map.set(p.id, 'Rejected'));
+      completedProjects.forEach((p) => map.set(p.id, 'Accepted'));
+      return map;
+    }
     incomingProjects.forEach((p) => map.set(p.id, 'Incoming'));
     inProgressProjects.forEach((p) => map.set(p.id, 'In Progress'));
     pausedProjects.forEach((p) => map.set(p.id, 'Paused'));
@@ -261,16 +367,20 @@ export const Workstation = () => {
     completedProjects.filter((p) => p.status === 'Completed').forEach((p) => map.set(p.id, 'Completed'));
     completedProjects.filter((p) => p.status === 'Delivered').forEach((p) => map.set(p.id, 'Delivered'));
     return map;
-  }, [incomingProjects, inProgressProjects, pausedProjects, transferredProjects, completedProjects]);
+  }, [
+    isDesignWorkstationRoute,
+    incomingProjects,
+    inProgressProjects,
+    pausedProjects,
+    transferredProjects,
+    rejectedProjects,
+    completedProjects,
+  ]);
 
   const submitDesignInProgressOptions = useMemo(
     () => inProgressProjects.map((p) => ({ id: p.id, name: p.name })),
     [inProgressProjects]
   );
-
-  const isDesignWorkstation =
-    (!!station?.category && String(station.category).toLowerCase().includes('design')) ||
-    (!!station?.name && String(station.name).toLowerCase().includes('design'));
 
   const getSearchPlaceholder = () => {
     const tabText = activeTab === 'All' ? 'all' : activeTab.toLowerCase();
@@ -308,14 +418,14 @@ export const Workstation = () => {
   if (isMobile) {
     return (
       <Box bg="white" minH="100vh" p={4}>
-        {isDesignWorkstation && (
+        {isDesignWorkstationRoute && (
           <Flex mb={3} alignItems="center" gap={2}>
             <Box as="span" px={2} py={0.5} fontSize="xs" fontWeight={600} borderRadius="full" bg="#E9EEF9" color="#4A5565">
               Design
             </Box>
           </Flex>
         )}
-        {isDesignWorkstation && currentUserProfile?.role === 'STAFF' && (
+        {isDesignWorkstationRoute && currentUserProfile?.role === 'STAFF' && (
           <Text fontSize="13px" color="#4A5565" mb={3}>
             Projects assigned to you at this station (or unassigned)
           </Text>
@@ -333,6 +443,9 @@ export const Workstation = () => {
           fulfillmentCanDeliverCompleted={canDeliverCompleted}
           onDeliverCompletedProject={(p) => setDeliverTarget(p)}
           omoleFinishedStore={isOmoleFinishedStore}
+          designWorkstation={isDesignWorkstationRoute}
+          acceptedProjects={completedProjects}
+          rejectedProjects={rejectedProjects}
         />
         {submitDesignOpen && (
           <SubmitDesign
@@ -369,13 +482,13 @@ export const Workstation = () => {
             <Text fontSize="18px" fontWeight={600} color="#111723">
               {station?.name}
             </Text>
-            {isDesignWorkstation && (
+            {isDesignWorkstationRoute && (
               <Box as="span" px={2} py={0.5} fontSize="xs" fontWeight={600} borderRadius="full" bg="#E9EEF9" color="#4A5565">
                 Design
               </Box>
             )}
           </Flex>
-          {isDesignWorkstation && currentUserProfile?.role === 'STAFF' && (
+          {isDesignWorkstationRoute && currentUserProfile?.role === 'STAFF' && (
             <Text fontSize="13px" color="#4A5565" mt={1}>
               Projects assigned to you at this station (or unassigned)
             </Text>
@@ -445,7 +558,7 @@ export const Workstation = () => {
             activeTab={activeTab}
             workstationId={workstationId}
             projectBucketMap={projectBucketMap}
-            isDesignWorkstation={isDesignWorkstation}
+            isDesignWorkstation={isDesignWorkstationRoute}
             onOpenSubmitDesign={(projectId) => {
               setSubmitDesignProjectId(projectId);
               setSubmitDesignOpen(true);
@@ -466,7 +579,15 @@ export const Workstation = () => {
                   ? 'paused'
                   : activeTab === 'Transferred'
                     ? 'transferred'
-                    : activeTab.toLowerCase()}{' '}
+                    : activeTab === 'In review'
+                      ? 'in review'
+                      : activeTab === 'Queue'
+                        ? 'queue'
+                        : activeTab === 'Accepted'
+                          ? 'accepted'
+                          : activeTab === 'Rejected'
+                            ? 'rejected'
+                            : activeTab.toLowerCase()}{' '}
               projects found for this workstation.
             </Text>
           </Box>
