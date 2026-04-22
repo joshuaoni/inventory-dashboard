@@ -368,7 +368,6 @@ export async function getCurrentUser(
     'Content-Type': 'application/json',
   };
 
-  // Use provided token or fall back to env token
   const authToken = token || API_TOKEN;
   if (authToken) {
     headers['Authorization'] = `Bearer ${authToken}`;
