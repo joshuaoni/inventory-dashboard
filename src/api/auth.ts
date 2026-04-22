@@ -250,7 +250,7 @@ function normalizeCurrentUserData(raw: UnknownRecord): CurrentUserData {
     });
   }
 
-  return next as CurrentUserData;
+  return next as unknown as CurrentUserData;
 }
 
 export async function registerUser(
