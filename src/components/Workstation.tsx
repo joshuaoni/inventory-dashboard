@@ -457,8 +457,6 @@ export const Workstation = () => {
           omoleFinishedStore={isOmoleFinishedStore}
           designWorkstation={isDesignWorkstationRoute}
           designProjectsPool={isDesignWorkstationRoute ? designProjectsPool : undefined}
-          acceptedProjects={completedProjects}
-          rejectedProjects={rejectedProjects}
         />
         {submitDesignOpen && (
           <SubmitDesign

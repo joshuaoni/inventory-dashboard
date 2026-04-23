@@ -4,7 +4,10 @@ import { Meta4ERPInputField } from '../ui/Meta4ERPInputField';
 import { PendingTransferOrder } from './PendingTransferOrder';
 import type { TransferApiResponse } from '../../api/transfers';
 import type { ProjectApiResponse } from '../../api/projects';
-import type { DesignReviewApiResponse } from '../../api/designReviews';
+import {
+  getDesignReviewRowId,
+  type DesignReviewApiResponse,
+} from '../../api/designReviews';
 import { useWorkstationStore } from '../../store/workstationStore';
 
 const TABS = ['Pending jobs', 'Pending transfers', 'Paused projects', 'Pending designs'] as const;
@@ -292,7 +295,7 @@ function getDesignProjectId(r: DesignReviewApiResponse): string | undefined {
   const p = r.project;
   if (!p) return undefined;
   if (typeof p === 'string') return p;
-  return p._id;
+  return p.id ?? p._id;
 }
 
 function getDesignStationName(station: DesignReviewApiResponse['station'] | undefined): string {
@@ -748,14 +751,15 @@ export const PendingOrdersMobile = ({
             <Box mt={2} px={2}>
               {pendingDesignReviews.map((review) => {
                 const designProjectId = getDesignProjectId(review);
+                const reviewRowId = getDesignReviewRowId(review);
                 return (
                   <PendingDesignCard
-                    key={review._id}
+                    key={reviewRowId}
                     review={review}
                     onApprove={() => onApproveDesign?.(review)}
                     onReject={(reason) => onRejectDesign?.(review, reason)}
-                    isApproving={actingDesignReviewId === review._id}
-                    isRejecting={actingDesignReviewId === review._id}
+                    isApproving={actingDesignReviewId === reviewRowId}
+                    isRejecting={actingDesignReviewId === reviewRowId}
                     showMarkDesignComplete={showMarkDesignComplete}
                     onMarkDesignComplete={
                       onMarkDesignComplete

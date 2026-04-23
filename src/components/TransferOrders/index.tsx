@@ -17,6 +17,7 @@ import {
   fetchDesignReviews,
   updateDesignReviewStatus,
   assignDesignReviewToUser,
+  getDesignReviewRowId,
   type DesignReviewApiResponse,
 } from "../../api/designReviews";
 import { TransferOrdersTable } from "../TransferOrdersTable";
@@ -384,19 +385,19 @@ export function TransferOrders() {
         // Pass toStationId so the backend updates the target station's assignedTo,
         // not the source station — the reassignee works at the destination.
         await assignDesignReviewToUser(
-          review._id,
+          getDesignReviewRowId(review),
           reassignToUserId,
           token,
           toStationId,
         );
       }
       return updateDesignReviewStatus(
-        review._id,
+        getDesignReviewRowId(review),
         { status: "ACCEPTED", ...(toStationId && { toStationId }) },
         token,
       );
     },
-    onMutate: ({ review }) => setActingDesignReviewId(review._id),
+    onMutate: ({ review }) => setActingDesignReviewId(getDesignReviewRowId(review)),
     onSuccess: () => {
       void refetchDesignReviews();
       void queryClient.invalidateQueries({
@@ -423,15 +424,19 @@ export function TransferOrders() {
     }) => {
       if (!token) throw new Error("Not authenticated");
       if (reassignToUserId) {
-        await assignDesignReviewToUser(review._id, reassignToUserId, token);
+        await assignDesignReviewToUser(
+          getDesignReviewRowId(review),
+          reassignToUserId,
+          token,
+        );
       }
       return updateDesignReviewStatus(
-        review._id,
+        getDesignReviewRowId(review),
         { status: "REJECTED", reviewComment: reason },
         token,
       );
     },
-    onMutate: ({ review }) => setActingDesignReviewId(review._id),
+    onMutate: ({ review }) => setActingDesignReviewId(getDesignReviewRowId(review)),
     onSuccess: () => {
       void refetchDesignReviews();
       openSuccessPopup(
@@ -452,7 +457,7 @@ export function TransferOrders() {
       const projectId =
         typeof review.project === "string"
           ? review.project
-          : review.project?._id;
+          : review.project?.id ?? review.project?._id;
       if (!projectId) throw new Error("Missing project id");
       return markDesignProcessComplete(projectId, token);
     },
@@ -460,7 +465,7 @@ export function TransferOrders() {
       const projectId =
         typeof review.project === "string"
           ? review.project
-          : review.project?._id;
+          : review.project?.id ?? review.project?._id;
       setActingMarkDesignCompleteProjectId(projectId ?? null);
     },
     onSuccess: () => {

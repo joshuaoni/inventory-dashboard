@@ -3,7 +3,10 @@ import { Box, Button, Flex, Portal, Spinner, Text, Textarea, Link } from '@chakr
 import { Meta4ERPTable, type TableColumn, type TableAction } from './ui/Meta4ERPTable';
 import { Meta4ERPSelect } from './ui/Meta4ERPSelect';
 import { Meta4ERPButton } from './ui/Meta4ERPButton';
-import type { DesignReviewApiResponse } from '../api/designReviews';
+import {
+  getDesignReviewRowId,
+  type DesignReviewApiResponse,
+} from '../api/designReviews';
 
 const ThreeDotsIcon = () => (
   <Box
@@ -57,14 +60,15 @@ function getProjectId(r: DesignReviewApiResponse): string | undefined {
   const p = r.project;
   if (!p) return undefined;
   if (typeof p === 'string') return p;
-  return p._id;
+  return p.id ?? p._id;
 }
 
 function getStationName(station: DesignReviewApiResponse['station'] | undefined): string {
   if (!station) return '—';
   if (typeof station === 'object') {
-    const s = station as { name?: string; _id?: string };
+    const s = station as { name?: string; _id?: string; id?: string };
     if (s?.name) return s.name;
+    if (s?.id) return s.id;
     if (s?._id) return s._id;
     return '—';
   }
@@ -81,7 +85,8 @@ function getProjectStationIds(review: DesignReviewApiResponse): Set<string> | nu
     const s = entry.station;
     if (!s) continue;
     if (typeof s === 'string') ids.add(s);
-    else if (typeof s === 'object' && s._id) ids.add(s._id);
+    else if (typeof s === 'object' && (s.id || s._id))
+      ids.add((s.id ?? s._id) as string);
   }
   return ids.size > 0 ? ids : null;
 }
@@ -89,8 +94,8 @@ function getProjectStationIds(review: DesignReviewApiResponse): Set<string> | nu
 function getStationId(station: DesignReviewApiResponse['station'] | DesignReviewApiResponse['requestedToStation'] | undefined): string | undefined {
   if (!station) return undefined;
   if (typeof station === 'string') return station;
-  const s = station as { _id?: string };
-  return s?._id;
+  const s = station as { _id?: string; id?: string };
+  return s?.id ?? s?._id;
 }
 
 function getSubmittedByName(r: DesignReviewApiResponse): string {
@@ -531,7 +536,7 @@ export function PendingDesignsTable({
   const actions: TableAction<DesignReviewApiResponse>[] = [
     {
       render: (item) => {
-        const id = item._id;
+        const id = getDesignReviewRowId(item);
         const isActing = actingReviewId === id;
         const projectId = getProjectId(item);
         const isMarkingComplete =
@@ -689,7 +694,7 @@ export function PendingDesignsTable({
           : workstations;
         return (
           <AcceptDesignModal
-            key={acceptTarget._id}
+            key={getDesignReviewRowId(acceptTarget)}
             review={acceptTarget}
             workstations={filteredWorkstations}
             personnels={personnels}

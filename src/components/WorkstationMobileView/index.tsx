@@ -101,8 +101,6 @@ interface WorkstationMobileViewProps {
   designWorkstation?: boolean;
   /** When set, tab lists filter by {@link StationDesignStatus} at this station (merged dashboard projects). */
   designProjectsPool?: Project[];
-  acceptedProjects?: Project[];
-  rejectedProjects?: Project[];
 }
 
 export const WorkstationMobileView = ({
@@ -120,8 +118,6 @@ export const WorkstationMobileView = ({
   omoleFinishedStore = false,
   designWorkstation = false,
   designProjectsPool,
-  acceptedProjects = [],
-  rejectedProjects = [],
 }: WorkstationMobileViewProps) => {
   const [activeStandardTab, setActiveStandardTab] =
     useState<StandardTabKey>('Incoming');
@@ -205,26 +201,6 @@ export const WorkstationMobileView = ({
       return name.includes(term) || idTag.includes(term);
     });
   }, [transferredProjects, search]);
-
-  const filteredAccepted = useMemo(() => {
-    const term = search.trim().toLowerCase();
-    if (!term) return acceptedProjects;
-    return acceptedProjects.filter((p) => {
-      const name = p.name?.toLowerCase() ?? '';
-      const idTag = p.idTag?.toLowerCase() ?? '';
-      return name.includes(term) || idTag.includes(term);
-    });
-  }, [acceptedProjects, search]);
-
-  const filteredRejected = useMemo(() => {
-    const term = search.trim().toLowerCase();
-    if (!term) return rejectedProjects;
-    return rejectedProjects.filter((p) => {
-      const name = p.name?.toLowerCase() ?? '';
-      const idTag = p.idTag?.toLowerCase() ?? '';
-      return name.includes(term) || idTag.includes(term);
-    });
-  }, [rejectedProjects, search]);
 
   const filteredFulfillmentCompleted = useMemo(() => {
     const term = search.trim().toLowerCase();

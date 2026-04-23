@@ -1,3 +1,4 @@
+import type { ProjectApiResponse } from '../api/projects';
 import type { Project } from '../store/projectStore';
 
 /**
@@ -82,7 +83,7 @@ export function mergeStationDashboardProjectRows(projects: {
   transferred?: unknown[];
   completed?: unknown[];
   rejected?: unknown[];
-}): unknown[] {
+}): ProjectApiResponse[] {
   const buckets = [
     projects.incoming,
     projects.inProgress,
@@ -92,14 +93,14 @@ export function mergeStationDashboardProjectRows(projects: {
     projects.rejected,
   ];
   const ids = new Set<string>();
-  const out: unknown[] = [];
+  const out: ProjectApiResponse[] = [];
   for (const bucket of buckets) {
     if (!bucket) continue;
     for (const raw of bucket) {
       const id = String((raw as { _id?: string; id?: string })._id ?? (raw as { id?: string }).id ?? '');
       if (!id || ids.has(id)) continue;
       ids.add(id);
-      out.push(raw);
+      out.push(raw as ProjectApiResponse);
     }
   }
   return out;
