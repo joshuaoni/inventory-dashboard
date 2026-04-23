@@ -23,6 +23,14 @@ import type { TransferApiResponse } from '../api/transfers';
 import { WorkstationMobileView } from './WorkstationMobileView';
 import { useMediaQuery } from '@chakra-ui/react';
 import { projectKeys } from '../queries/projects';
+import {
+  DESIGN_WORKSTATION_TABS,
+  mergeStationDashboardProjectRows,
+  getDesignStatusAtStation,
+  designWorkstationBucketLabel,
+  isIncomingDesignStatus,
+  tabLabelToDesignStatus,
+} from '../utils/designWorkstationStatus';
 
 const STANDARD_TABS = [
   'All',
@@ -30,16 +38,6 @@ const STANDARD_TABS = [
   'In Progress',
   'Paused',
   'Transferred',
-] as const;
-
-/** Tabs when `station.stationType === 'design'` — buckets follow `designStatus` from the dashboard API. */
-const DESIGN_WORKSTATION_TABS = [
-  'All',
-  'Queue',
-  'In Progress',
-  'In review',
-  'Accepted',
-  'Rejected',
 ] as const;
 
 const FULFILLMENT_TABS = ['Pending Delivery', 'Delivered'] as const;
@@ -232,6 +230,13 @@ export const Workstation = () => {
     [dashboard, isDesignWorkstationRoute, workstationId, currentUserProfile]
   );
 
+  /** Design workstation: union of dashboard buckets; tab membership uses `designStatus` on this station (StationDesignStatus). */
+  const designProjectsPool = useMemo(() => {
+    if (!isDesignWorkstationRoute || !dashboard || !workstationId) return [];
+    const merged = mergeStationDashboardProjectRows(dashboard.projects);
+    return filterForStaff(sortNewestFirst(merged.map(mapApiProjectToProject)));
+  }, [dashboard, isDesignWorkstationRoute, workstationId, currentUserProfile]);
+
   // Shape transfer lists for WorkstationProjectsTable
   const incomingTransfers = useMemo(
     () => (dashboard?.transfers.incoming ?? [])
@@ -263,20 +268,17 @@ export const Workstation = () => {
         'In Progress': transferredProjects.length,
       };
     }
-    if (isDesignWorkstationRoute) {
-      const withoutAccepted =
-        incomingProjects.length +
-        inProgressProjects.length +
-        transferredProjects.length +
-        rejectedProjects.length;
-      return {
-        All: withoutAccepted,
-        Queue: incomingProjects.length,
-        'In Progress': inProgressProjects.length,
-        'In review': transferredProjects.length,
-        Accepted: completedProjects.length,
-        Rejected: rejectedProjects.length,
-      };
+    if (isDesignWorkstationRoute && workstationId) {
+      const counts: Record<string, number> = {};
+      for (const t of DESIGN_WORKSTATION_TABS) {
+        counts[t] = 0;
+      }
+      for (const p of designProjectsPool) {
+        const st = getDesignStatusAtStation(p, workstationId);
+        if (st !== 'ACCEPTED') counts.All += 1;
+        counts[designWorkstationBucketLabel(st)] += 1;
+      }
+      return counts;
     }
     return {
       All: incomingProjects.length + inProgressProjects.length + pausedProjects.length + transferredProjects.length,
@@ -289,6 +291,8 @@ export const Workstation = () => {
     isFulfillmentWorkstation,
     isOmoleFinishedStore,
     isDesignWorkstationRoute,
+    workstationId,
+    designProjectsPool,
     incomingProjects,
     inProgressProjects,
     pausedProjects,
@@ -312,21 +316,22 @@ export const Workstation = () => {
     if (isOmoleFinishedStore) {
       return transferredProjects;
     }
-    if (isDesignWorkstationRoute) {
+    if (isDesignWorkstationRoute && workstationId) {
       if (activeTab === 'All') {
-        return [
-          ...incomingProjects,
-          ...inProgressProjects,
-          ...transferredProjects,
-          ...rejectedProjects,
-        ];
+        return designProjectsPool.filter(
+          (p) => getDesignStatusAtStation(p, workstationId) !== 'ACCEPTED'
+        );
       }
-      if (activeTab === 'Queue') return incomingProjects;
-      if (activeTab === 'In Progress') return inProgressProjects;
-      if (activeTab === 'In review') return transferredProjects;
-      if (activeTab === 'Accepted') return completedProjects;
-      if (activeTab === 'Rejected') return rejectedProjects;
-      return [];
+      const status = tabLabelToDesignStatus(activeTab);
+      if (!status) return [];
+      if (status === 'INCOMING') {
+        return designProjectsPool.filter((p) =>
+          isIncomingDesignStatus(getDesignStatusAtStation(p, workstationId))
+        );
+      }
+      return designProjectsPool.filter(
+        (p) => getDesignStatusAtStation(p, workstationId) === status
+      );
     }
     if (activeTab === 'All') return [...incomingProjects, ...inProgressProjects, ...pausedProjects, ...transferredProjects];
     if (activeTab === 'Incoming') return incomingProjects;
@@ -339,6 +344,8 @@ export const Workstation = () => {
     isFulfillmentWorkstation,
     isOmoleFinishedStore,
     isDesignWorkstationRoute,
+    workstationId,
+    designProjectsPool,
     incomingProjects,
     inProgressProjects,
     pausedProjects,
@@ -352,12 +359,11 @@ export const Workstation = () => {
   // completedProjects are not shown in the All tab, so exclude them to avoid overwriting active buckets.
   const projectBucketMap = useMemo(() => {
     const map = new Map<string, string>();
-    if (isDesignWorkstationRoute) {
-      incomingProjects.forEach((p) => map.set(p.id, 'Queue'));
-      inProgressProjects.forEach((p) => map.set(p.id, 'In Progress'));
-      transferredProjects.forEach((p) => map.set(p.id, 'In review'));
-      rejectedProjects.forEach((p) => map.set(p.id, 'Rejected'));
-      completedProjects.forEach((p) => map.set(p.id, 'Accepted'));
+    if (isDesignWorkstationRoute && workstationId) {
+      designProjectsPool.forEach((p) => {
+        const st = getDesignStatusAtStation(p, workstationId);
+        map.set(p.id, designWorkstationBucketLabel(st));
+      });
       return map;
     }
     incomingProjects.forEach((p) => map.set(p.id, 'Incoming'));
@@ -369,6 +375,8 @@ export const Workstation = () => {
     return map;
   }, [
     isDesignWorkstationRoute,
+    workstationId,
+    designProjectsPool,
     incomingProjects,
     inProgressProjects,
     pausedProjects,
@@ -377,10 +385,14 @@ export const Workstation = () => {
     completedProjects,
   ]);
 
-  const submitDesignInProgressOptions = useMemo(
-    () => inProgressProjects.map((p) => ({ id: p.id, name: p.name })),
-    [inProgressProjects]
-  );
+  const submitDesignInProgressOptions = useMemo(() => {
+    if (isDesignWorkstationRoute && workstationId) {
+      return designProjectsPool
+        .filter((p) => getDesignStatusAtStation(p, workstationId) === 'IN_PROGRESS')
+        .map((p) => ({ id: p.id, name: p.name }));
+    }
+    return inProgressProjects.map((p) => ({ id: p.id, name: p.name }));
+  }, [isDesignWorkstationRoute, workstationId, designProjectsPool, inProgressProjects]);
 
   const getSearchPlaceholder = () => {
     const tabText = activeTab === 'All' ? 'all' : activeTab.toLowerCase();
@@ -444,6 +456,7 @@ export const Workstation = () => {
           onDeliverCompletedProject={(p) => setDeliverTarget(p)}
           omoleFinishedStore={isOmoleFinishedStore}
           designWorkstation={isDesignWorkstationRoute}
+          designProjectsPool={isDesignWorkstationRoute ? designProjectsPool : undefined}
           acceptedProjects={completedProjects}
           rejectedProjects={rejectedProjects}
         />
@@ -575,19 +588,7 @@ export const Workstation = () => {
               No{' '}
               {activeTab === 'All'
                 ? ''
-                : activeTab === 'Paused'
-                  ? 'paused'
-                  : activeTab === 'Transferred'
-                    ? 'transferred'
-                    : activeTab === 'In review'
-                      ? 'in review'
-                      : activeTab === 'Queue'
-                        ? 'queue'
-                        : activeTab === 'Accepted'
-                          ? 'accepted'
-                          : activeTab === 'Rejected'
-                            ? 'rejected'
-                            : activeTab.toLowerCase()}{' '}
+                : activeTab.toLowerCase()}{' '}
               projects found for this workstation.
             </Text>
           </Box>

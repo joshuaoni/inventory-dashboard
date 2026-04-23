@@ -367,7 +367,7 @@ export async function getCurrentUser(
   const headers: HeadersInit = {
     'Content-Type': 'application/json',
   };
-
+ 
   const authToken = token || API_TOKEN;
   if (authToken) {
     headers['Authorization'] = `Bearer ${authToken}`;
