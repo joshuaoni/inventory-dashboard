@@ -888,7 +888,9 @@ export const WorkstationProjectsTable = ({
   const shouldShowTransfer =
     activeTab === 'In Progress' ||
     activeTab === 'Paused' ||
-    (isDesignWorkstation && activeTab === DESIGN_STATUS_TAB_LABEL.IN_PROGRESS);
+    (isDesignWorkstation &&
+      (activeTab === DESIGN_STATUS_TAB_LABEL.IN_PROGRESS ||
+        activeTab === DESIGN_STATUS_TAB_LABEL.REJECTED));
 
   const actions: TableAction<Project>[] = [];
 
@@ -1053,7 +1055,9 @@ export const WorkstationProjectsTable = ({
           );
         }
         const isInProgressLike =
-          status === 'In Progress' || status === DESIGN_STATUS_TAB_LABEL.IN_PROGRESS;
+          status === 'In Progress' ||
+          status === DESIGN_STATUS_TAB_LABEL.IN_PROGRESS ||
+          (isDesignWorkstation && status === DESIGN_STATUS_TAB_LABEL.REJECTED);
         if (isInProgressLike && (canPause || isDesignWorkstation)) {
           return (
             <InProgressActionMenu

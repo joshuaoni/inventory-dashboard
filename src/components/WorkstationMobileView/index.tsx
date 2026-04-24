@@ -34,11 +34,14 @@ function FulfillmentStatusBox({
   label,
   showDeliverButton,
   onDeliver,
+  onSubmitDesign,
 }: {
   project: Project;
   label: string;
   showDeliverButton?: boolean;
   onDeliver?: (project: Project) => void;
+  /** Design workstation: resubmit after rejection */
+  onSubmitDesign?: (projectId: string) => void;
 }) {
   return (
     <Box
@@ -77,6 +80,20 @@ function FulfillmentStatusBox({
             Mark delivered
           </Button>
         )}
+        {onSubmitDesign && label === 'Rejected' && (
+          <Button
+            size="sm"
+            mt={2}
+            w="100%"
+            bg="#111723"
+            color="white"
+            borderRadius="8px"
+            _hover={{ bg: '#2D3748' }}
+            onClick={() => onSubmitDesign(project.id)}
+          >
+            Submit design
+          </Button>
+        )}
       </Box>
     </Box>
   );
@@ -101,6 +118,8 @@ interface WorkstationMobileViewProps {
   designWorkstation?: boolean;
   /** When set, tab lists filter by {@link StationDesignStatus} at this station (merged dashboard projects). */
   designProjectsPool?: Project[];
+  /** Design workstation: open submit-design flow for a project (e.g. from Rejected tab). */
+  onOpenSubmitDesign?: (projectId: string) => void;
 }
 
 export const WorkstationMobileView = ({
@@ -118,6 +137,7 @@ export const WorkstationMobileView = ({
   omoleFinishedStore = false,
   designWorkstation = false,
   designProjectsPool,
+  onOpenSubmitDesign,
 }: WorkstationMobileViewProps) => {
   const [activeStandardTab, setActiveStandardTab] =
     useState<StandardTabKey>('Incoming');
@@ -280,7 +300,14 @@ export const WorkstationMobileView = ({
             return <TransferredBox key={key} project={p} />;
           }
           if (s === 'REJECTED') {
-            return <FulfillmentStatusBox key={key} project={p} label="Rejected" />;
+            return (
+              <FulfillmentStatusBox
+                key={key}
+                project={p}
+                label="Rejected"
+                onSubmitDesign={onOpenSubmitDesign}
+              />
+            );
           }
           return null;
         });
@@ -306,7 +333,12 @@ export const WorkstationMobileView = ({
       }
       if (activeTab === 'Accepted' || activeTab === 'Rejected') {
         return list.map((p) => (
-          <FulfillmentStatusBox key={p.id} project={p} label={activeTab} />
+          <FulfillmentStatusBox
+            key={p.id}
+            project={p}
+            label={activeTab}
+            onSubmitDesign={activeTab === 'Rejected' ? onOpenSubmitDesign : undefined}
+          />
         ));
       }
       return null;

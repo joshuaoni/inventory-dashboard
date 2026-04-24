@@ -388,7 +388,10 @@ export const Workstation = () => {
   const submitDesignInProgressOptions = useMemo(() => {
     if (isDesignWorkstationRoute && workstationId) {
       return designProjectsPool
-        .filter((p) => getDesignStatusAtStation(p, workstationId) === 'IN_PROGRESS')
+        .filter((p) => {
+          const s = getDesignStatusAtStation(p, workstationId);
+          return s === 'IN_PROGRESS' || s === 'REJECTED';
+        })
         .map((p) => ({ id: p.id, name: p.name }));
     }
     return inProgressProjects.map((p) => ({ id: p.id, name: p.name }));
@@ -457,6 +460,14 @@ export const Workstation = () => {
           omoleFinishedStore={isOmoleFinishedStore}
           designWorkstation={isDesignWorkstationRoute}
           designProjectsPool={isDesignWorkstationRoute ? designProjectsPool : undefined}
+          onOpenSubmitDesign={
+            isDesignWorkstationRoute
+              ? (projectId) => {
+                  setSubmitDesignProjectId(projectId);
+                  setSubmitDesignOpen(true);
+                }
+              : undefined
+          }
         />
         {submitDesignOpen && (
           <SubmitDesign
