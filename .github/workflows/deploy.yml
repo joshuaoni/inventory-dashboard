@@ -4,10 +4,12 @@ on:
   push:
     branches:
       - main
+      - staging
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
+
     steps:
       - uses: actions/checkout@v3
 
@@ -25,11 +27,24 @@ jobs:
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: ${{ secrets.AWS_REGION }}
 
-      - name: Sync to S3
+      - name: Sync to S3 (Production)
+        if: github.ref == 'refs/heads/main'
         run: aws s3 sync ./dist s3://${{ secrets.S3_BUCKET }} --delete
 
-      - name: Invalidate CloudFront
+      - name: Invalidate CloudFront (Production)
+        if: github.ref == 'refs/heads/main'
         run: |
           aws cloudfront create-invalidation \
             --distribution-id ${{ secrets.CLOUDFRONT_ID }} \
+            --paths "/*"
+
+      - name: Sync to S3 (Staging)
+        if: github.ref == 'refs/heads/staging'
+        run: aws s3 sync ./dist s3://${{ secrets.STAGING_S3_BUCKET }} --delete
+
+      - name: Invalidate CloudFront (Staging)
+        if: github.ref == 'refs/heads/staging'
+        run: |
+          aws cloudfront create-invalidation \
+            --distribution-id ${{ secrets.STAGING_CLOUDFRONT_ID }} \
             --paths "/*"
