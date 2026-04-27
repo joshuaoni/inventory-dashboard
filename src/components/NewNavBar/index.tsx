@@ -1,5 +1,6 @@
 import { Box, Flex, Text } from "@chakra-ui/react";
-import { ChevronDown } from "lucide-react";
+import { useState } from "react";
+import { ChevronDown, LogOut } from "lucide-react";
 import { useAuthStore } from "../../store/authStore";
 import { useSidebarStore } from "../../store/sidebarStore";
 import { ICON_RAIL_W, TOTAL_SIDEBAR_W } from "../CollapsibleSideBar";
@@ -9,8 +10,9 @@ interface NewNavBarProps {
 }
 
 export function NewNavBar({ onOpenSidebar }: NewNavBarProps) {
-  const { currentUserProfile } = useAuthStore();
+  const { currentUserProfile, logout } = useAuthStore();
   const { isExpanded } = useSidebarStore();
+  const [menuOpen, setMenuOpen] = useState(false);
   const navbarLeft = isExpanded ? TOTAL_SIDEBAR_W : ICON_RAIL_W;
 
   const firstName = currentUserProfile?.firstName ?? "";
@@ -18,6 +20,15 @@ export function NewNavBar({ onOpenSidebar }: NewNavBarProps) {
   const initials =
     `${firstName.charAt(0)}${lastName.charAt(0)}`.toUpperCase() || "U";
   const fullName = firstName && lastName ? `${firstName} ${lastName}` : "User";
+
+  const handleLogout = async () => {
+    setMenuOpen(false);
+    try {
+      await logout();
+    } catch (error) {
+      console.error("Logout error:", error);
+    }
+  };
 
   return (
     <Box
@@ -85,8 +96,60 @@ export function NewNavBar({ onOpenSidebar }: NewNavBarProps) {
             {fullName}
           </Text>
 
-          <Box display={{ base: "none", md: "block" }} flexShrink={0}>
-            <ChevronDown size={24} color="#102a3c" />
+          {/* Chevron + dropdown */}
+          <Box position="relative" display={{ base: "none", md: "block" }}>
+            <Box
+              as="button"
+              display="flex"
+              alignItems="center"
+              cursor="pointer"
+              onClick={() => setMenuOpen((o) => !o)}
+              aria-label="User menu"
+            >
+              <ChevronDown size={24} color="#102a3c" />
+            </Box>
+
+            {menuOpen && (
+              <>
+                {/* Invisible backdrop to close on outside click */}
+                <Box
+                  position="fixed"
+                  inset={0}
+                  zIndex={1}
+                  onClick={() => setMenuOpen(false)}
+                />
+                <Box
+                  position="absolute"
+                  top="calc(100% + 8px)"
+                  right={0}
+                  zIndex={2}
+                  bg="white"
+                  border="1px solid #E4E7EC"
+                  borderRadius="8px"
+                  boxShadow="0 4px 12px rgba(0,0,0,0.1)"
+                  w="160px"
+                  overflow="hidden"
+                >
+                  <Box
+                    as="button"
+                    w="100%"
+                    px={4}
+                    py={3}
+                    display="flex"
+                    alignItems="center"
+                    gap={3}
+                    cursor="pointer"
+                    _hover={{ bg: "#FFF5F5" }}
+                    onClick={handleLogout}
+                  >
+                    <LogOut size={16} color="#E53E3E" />
+                    <Text fontSize="14px" color="#E53E3E" fontWeight={500}>
+                      Logout
+                    </Text>
+                  </Box>
+                </Box>
+              </>
+            )}
           </Box>
         </Flex>
       </Flex>

@@ -17,6 +17,7 @@ export interface StationApiResponse {
 
 export interface UserApiResponse {
   _id: string;
+  id?: string;
   firstName: string;
   lastName: string;
   email: string;

@@ -78,14 +78,12 @@ const AllProjects = ({ tableFilters, onTableFiltersChange }: ProjectsTabFilterPr
 
   const isDesignStaff = Boolean(
     currentUserProfile?.role === 'STAFF' &&
-      currentUserProfile?.stations?.some((s) =>
-        designStationIds.has((s as { _id?: string })._id ?? (s as { id?: string }).id ?? '')
-      )
+      currentUserProfile?.stations?.some((s) => designStationIds.has(s.id))
   );
   const assignedProjectIds = useMemo(
     () =>
       isDesignStaff && currentUserProfile?.assignedProjects?.length
-        ? new Set(currentUserProfile.assignedProjects.map((p) => p._id))
+        ? new Set(currentUserProfile.assignedProjects.map((p) => p.id))
         : null,
     [isDesignStaff, currentUserProfile?.assignedProjects]
   );
@@ -251,14 +249,12 @@ const DesignProjects = ({ tableFilters, onTableFiltersChange }: ProjectsTabFilte
   // Only design staff (STAFF with at least one design station) see just their assigned projects
   const isDesignStaff = Boolean(
     currentUserProfile?.role === 'STAFF' &&
-      currentUserProfile?.stations?.some((s) =>
-        designStationIds.has((s as { _id?: string })._id ?? (s as { id?: string }).id ?? '')
-      )
+      currentUserProfile?.stations?.some((s) => designStationIds.has(s.id))
   );
   const assignedProjectIds = useMemo(
     () =>
       isDesignStaff && currentUserProfile?.assignedProjects?.length
-        ? new Set(currentUserProfile.assignedProjects.map((p) => p._id))
+        ? new Set(currentUserProfile.assignedProjects.map((p) => p.id))
         : null,
     [isDesignStaff, currentUserProfile?.assignedProjects]
   );
@@ -425,14 +421,12 @@ const ProductionProjects = ({ tableFilters, onTableFiltersChange }: ProjectsTabF
   // Only design staff (STAFF with at least one design station) see just their assigned projects
   const isDesignStaff = Boolean(
     currentUserProfile?.role === 'STAFF' &&
-      currentUserProfile?.stations?.some((s) =>
-        designStationIds.has((s as { _id?: string })._id ?? (s as { id?: string }).id ?? '')
-      )
+      currentUserProfile?.stations?.some((s) => designStationIds.has(s.id))
   );
   const assignedProjectIds = useMemo(
     () =>
       isDesignStaff && currentUserProfile?.assignedProjects?.length
-        ? new Set(currentUserProfile.assignedProjects.map((p) => p._id))
+        ? new Set(currentUserProfile.assignedProjects.map((p) => p.id))
         : null,
     [isDesignStaff, currentUserProfile?.assignedProjects]
   );

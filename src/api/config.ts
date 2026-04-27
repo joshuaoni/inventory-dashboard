@@ -10,7 +10,7 @@ const envUrl = (
 const BASE_URL =
   envUrl ||
   (import.meta.env.DEV
-    ? 'http://localhost:3007'
+    ? 'http://localhost:3008'
     : 'https://erp-api.createyourmeta-iv.com');
 
 if (import.meta.env.DEV) {

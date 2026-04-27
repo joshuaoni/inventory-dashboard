@@ -25,9 +25,20 @@ const mapApiUserToPersonnel = (apiUser: UserApiResponse): Personnel => {
         workstationIds.push(station);
         workstations.push(station);
       } else if (station && typeof station === 'object') {
-        const s = station as { _id?: string; name?: string };
-        if (s._id) workstationIds.push(s._id);
-        workstations.push(s.name || s._id || '');
+        // Postgres/Prisma: { station: { id, name, ... } }
+        const wrap = station as { station?: { id?: string; _id?: string; name?: string } };
+        if (wrap.station && typeof wrap.station === 'object') {
+          const st = wrap.station;
+          const sid = st.id ?? st._id;
+          if (sid) workstationIds.push(sid);
+          workstations.push(st.name || sid || '');
+          continue;
+        }
+        // Legacy Mongo: flat { _id, name }
+        const s = station as { _id?: string; id?: string; name?: string };
+        const sid = s._id ?? s.id;
+        if (sid) workstationIds.push(sid);
+        workstations.push(s.name || sid || '');
       }
     }
   }
@@ -37,8 +48,10 @@ const mapApiUserToPersonnel = (apiUser: UserApiResponse): Personnel => {
     `${apiUser.firstName || ''} ${apiUser.lastName || ''}`.trim() ||
     apiUser.email;
 
+  const userId = apiUser._id ?? apiUser.id ?? '';
+
   return {
-    id: apiUser._id,
+    id: userId || apiUser.email,
     name: fullName,
     email: apiUser.email,
     workstations,

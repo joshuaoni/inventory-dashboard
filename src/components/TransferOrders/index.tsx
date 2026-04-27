@@ -10,6 +10,7 @@ import {
 } from "../../api/transfers";
 import {
   approvePauseProject,
+  markDesignProcessComplete,
   rejectPauseProject,
   type ProjectApiResponse,
 } from "../../api/projects";
@@ -17,6 +18,7 @@ import {
   fetchDesignReviews,
   updateDesignReviewStatus,
   assignDesignReviewToUser,
+  getDesignReviewRowId,
   type DesignReviewApiResponse,
 } from "../../api/designReviews";
 import { TransferOrdersTable } from "../TransferOrdersTable";
@@ -79,6 +81,7 @@ export function TransferOrders() {
   const currentUserProfile = useAuthStore((s) => s.currentUserProfile);
   const queryClient = useQueryClient();
   const { openSuccessPopup, openStartJobPopup } = useProjectStore();
+  const isAdmin = currentUserProfile?.role === "ADMIN";
   const [isMobile] = useMediaQuery(["(max-width: 768px)"]);
   const [actingTransferId, setActingTransferId] = useState<string | null>(null);
   const [desktopTab, setDesktopTab] = useState<DesktopTab>("Pending transfers");
@@ -88,6 +91,8 @@ export function TransferOrders() {
   const [actingDesignReviewId, setActingDesignReviewId] = useState<
     string | null
   >(null);
+  const [actingMarkDesignCompleteProjectId, setActingMarkDesignCompleteProjectId] =
+    useState<string | null>(null);
   const [readyForProductionTarget, setReadyForProductionTarget] =
     useState<Project | null>(null);
   const [pendingJobMenuKey, setPendingJobMenuKey] = useState<string | null>(
@@ -243,14 +248,14 @@ export function TransferOrders() {
       (entry) => entry.stationType === "design",
     );
     if (canSeePendingDesigns) return allDesignJobs; // managers/admins see all
-    const currentUserId = currentUserProfile?._id;
+    const currentUserId = currentUserProfile?.id;
     if (!currentUserId) return allDesignJobs;
     return allDesignJobs.filter(
       (entry) =>
         !entry.assignedToIds?.length ||
         entry.assignedToIds.includes(currentUserId),
     );
-  }, [pendingStationJobs, canSeePendingDesigns, currentUserProfile?._id]);
+  }, [pendingStationJobs, canSeePendingDesigns, currentUserProfile?.id]);
   // const designStationIds = useMemo(
   //   () =>
   //     new Set(
@@ -381,19 +386,19 @@ export function TransferOrders() {
         // Pass toStationId so the backend updates the target station's assignedTo,
         // not the source station — the reassignee works at the destination.
         await assignDesignReviewToUser(
-          review._id,
+          getDesignReviewRowId(review),
           reassignToUserId,
           token,
           toStationId,
         );
       }
       return updateDesignReviewStatus(
-        review._id,
+        getDesignReviewRowId(review),
         { status: "ACCEPTED", ...(toStationId && { toStationId }) },
         token,
       );
     },
-    onMutate: ({ review }) => setActingDesignReviewId(review._id),
+    onMutate: ({ review }) => setActingDesignReviewId(getDesignReviewRowId(review)),
     onSuccess: () => {
       void refetchDesignReviews();
       void queryClient.invalidateQueries({
@@ -420,15 +425,19 @@ export function TransferOrders() {
     }) => {
       if (!token) throw new Error("Not authenticated");
       if (reassignToUserId) {
-        await assignDesignReviewToUser(review._id, reassignToUserId, token);
+        await assignDesignReviewToUser(
+          getDesignReviewRowId(review),
+          reassignToUserId,
+          token,
+        );
       }
       return updateDesignReviewStatus(
-        review._id,
+        getDesignReviewRowId(review),
         { status: "REJECTED", reviewComment: reason },
         token,
       );
     },
-    onMutate: ({ review }) => setActingDesignReviewId(review._id),
+    onMutate: ({ review }) => setActingDesignReviewId(getDesignReviewRowId(review)),
     onSuccess: () => {
       void refetchDesignReviews();
       openSuccessPopup(
@@ -437,6 +446,47 @@ export function TransferOrders() {
       );
     },
     onSettled: () => setActingDesignReviewId(null),
+  });
+
+  const markDesignCompleteMutation = useMutation({
+    mutationFn: async ({
+      review,
+    }: {
+      review: DesignReviewApiResponse;
+    }) => {
+      if (!token) throw new Error("Not authenticated");
+      const projectId =
+        typeof review.project === "string"
+          ? review.project
+          : review.project?.id ?? review.project?._id;
+      if (!projectId) throw new Error("Missing project id");
+      return markDesignProcessComplete(projectId, token);
+    },
+    onMutate: ({ review }) => {
+      const projectId =
+        typeof review.project === "string"
+          ? review.project
+          : review.project?.id ?? review.project?._id;
+      setActingMarkDesignCompleteProjectId(projectId ?? null);
+    },
+    onSuccess: () => {
+      void refetchDesignReviews();
+      void queryClient.invalidateQueries({
+        queryKey: projectKeys.pendingJobsRoot,
+        exact: true,
+      });
+      openSuccessPopup(
+        "Design process complete",
+        "The design phase has been marked complete for this project.",
+      );
+    },
+    onError: (err: unknown) => {
+      openSuccessPopup(
+        "Could not complete design process",
+        err instanceof Error ? err.message : "Request failed.",
+      );
+    },
+    onSettled: () => setActingMarkDesignCompleteProjectId(null),
   });
 
   const stats = useMemo(() => {
@@ -501,6 +551,11 @@ export function TransferOrders() {
           rejectDesignMutation.mutate({ review, reason })
         }
         actingDesignReviewId={actingDesignReviewId}
+        showMarkDesignComplete={isAdmin}
+        onMarkDesignComplete={(review) =>
+          markDesignCompleteMutation.mutate({ review })
+        }
+        actingMarkDesignCompleteProjectId={actingMarkDesignCompleteProjectId}
       />
     );
   }
@@ -783,6 +838,11 @@ export function TransferOrders() {
             name: p.name,
             workstationIds: p.workstationIds ?? [],
           }))}
+          showMarkDesignComplete={isAdmin}
+          onMarkDesignComplete={(review) =>
+            markDesignCompleteMutation.mutate({ review })
+          }
+          actingMarkCompleteProjectId={actingMarkDesignCompleteProjectId}
         />
       )}
 

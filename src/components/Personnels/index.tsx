@@ -123,7 +123,7 @@ export const Personnels = () => {
     usePersonnelStore();
   const token = useAuthStore((s) => s.token);
   const currentUserProfile = useAuthStore((s) => s.currentUserProfile);
-  const currentUserId = currentUserProfile?._id;
+  const currentUserId = currentUserProfile?.id;
   const { workstations } = useWorkstationStore();
   const [search, setSearch] = useState('');
   const [isMobile] = useMediaQuery(['(max-width: 768px)']);

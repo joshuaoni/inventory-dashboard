@@ -13,6 +13,7 @@ import { useAuthStore } from '../../store/authStore';
 import type { TransferApiResponse } from '../../api/transfers';
 import { requestPauseProject, resumeProject } from '../../api/projects';
 import { projectKeys } from '../../queries/projects';
+import { DESIGN_STATUS_TAB_LABEL } from '../../utils/designWorkstationStatus';
 
 interface WorkstationProjectsTableProps {
   data: Project[];
@@ -111,7 +112,14 @@ const getColumns = (
 
   // Derive a simple status label per project at this workstation
   const getStatus = (project: Project): string => {
-    if (!workstationId) return activeTab === 'Transferred' ? 'Transferred' : activeTab || '';
+    if (!workstationId) {
+      if (
+        activeTab === 'Transferred' ||
+        (isDesignWorkstation && activeTab === DESIGN_STATUS_TAB_LABEL.IN_REVIEW)
+      )
+        return activeTab;
+      return activeTab || '';
+    }
     if (activeTab && activeTab !== 'All') return activeTab;
 
     // Trust the backend bucket if available
@@ -200,17 +208,24 @@ const getColumns = (
           {
             key: 'quantity' as const,
             label:
-              activeTab === 'Transferred'
+              activeTab === 'Transferred' ||
+              (isDesignWorkstation && activeTab === DESIGN_STATUS_TAB_LABEL.IN_REVIEW)
                 ? 'Transferred'
                 : activeTab === 'Incoming'
-                ? 'Incoming'
-                : 'Quantity',
+                  ? 'Incoming'
+                  : 'Quantity',
             render: (item: Project) => {
               const bucket = projectBucketMap?.get(item.id);
               let qty: number;
-              if (activeTab === 'Transferred') {
+              if (
+                activeTab === 'Transferred' ||
+                (isDesignWorkstation && activeTab === DESIGN_STATUS_TAB_LABEL.IN_REVIEW)
+              ) {
                 qty = getTransferredQuantity(item.id, item.name);
-              } else if (bucket === 'Transferred' && typeof item.quantityAtStation === 'number') {
+              } else if (
+                (bucket === 'Transferred' || bucket === DESIGN_STATUS_TAB_LABEL.IN_REVIEW) &&
+                typeof item.quantityAtStation === 'number'
+              ) {
                 // Omole Finished Store: projects sit in the "transferred" backend bucket.
                 // quantityAtStation reflects transfers-in minus transfers-out (the balance at Omole).
                 qty = item.quantityAtStation;
@@ -330,8 +345,11 @@ const getColumns = (
     });
   }
 
-  // Transferred to column: only on Transferred tab
-  if (activeTab === 'Transferred') {
+  // Transferred to column: Transferred tab, or design IN_REVIEW (may be empty when review is internal)
+  if (
+    activeTab === 'Transferred' ||
+    (isDesignWorkstation && activeTab === DESIGN_STATUS_TAB_LABEL.IN_REVIEW)
+  ) {
     columns.splice(3, 0, {
       // Use an existing key from Project just to satisfy typing;
       // actual content is fully controlled via render.
@@ -867,12 +885,24 @@ export const WorkstationProjectsTable = ({
   };
 
   const shouldShowStartJob = activeTab === 'Incoming';
-  const shouldShowTransfer = activeTab === 'In Progress' || activeTab === 'Paused';
+  const shouldShowTransfer =
+    activeTab === 'In Progress' ||
+    activeTab === 'Paused' ||
+    (isDesignWorkstation &&
+      (activeTab === DESIGN_STATUS_TAB_LABEL.IN_PROGRESS ||
+        activeTab === DESIGN_STATUS_TAB_LABEL.REJECTED));
 
   const actions: TableAction<Project>[] = [];
 
   const getRowStatus = (project: Project): string => {
-    if (!workstationId) return activeTab === 'Transferred' ? 'Transferred' : activeTab || '';
+    if (!workstationId) {
+      if (
+        activeTab === 'Transferred' ||
+        (isDesignWorkstation && activeTab === DESIGN_STATUS_TAB_LABEL.IN_REVIEW)
+      )
+        return activeTab;
+      return activeTab || '';
+    }
     if (activeTab && activeTab !== 'All') return activeTab;
 
     // Trust the backend bucket if available
@@ -1011,7 +1041,9 @@ export const WorkstationProjectsTable = ({
     actions.push({
       render: (item) => {
         const status = getRowStatus(item);
-        if (status === 'Incoming') {
+        const isDesignIncomingLike =
+          isDesignWorkstation && status === DESIGN_STATUS_TAB_LABEL.INCOMING;
+        if (status === 'Incoming' || isDesignIncomingLike) {
           return (
             <IncomingActionMenu
               project={item}
@@ -1022,7 +1054,11 @@ export const WorkstationProjectsTable = ({
             />
           );
         }
-        if (status === 'In Progress' && (canPause || isDesignWorkstation)) {
+        const isInProgressLike =
+          status === 'In Progress' ||
+          status === DESIGN_STATUS_TAB_LABEL.IN_PROGRESS ||
+          (isDesignWorkstation && status === DESIGN_STATUS_TAB_LABEL.REJECTED);
+        if (isInProgressLike && (canPause || isDesignWorkstation)) {
           return (
             <InProgressActionMenu
               project={item}
@@ -1041,7 +1077,7 @@ export const WorkstationProjectsTable = ({
           <Box
             onClick={(e: React.MouseEvent) => {
               e.stopPropagation();
-              if (status === 'In Progress') {
+              if (isInProgressLike) {
                 handleTransferOrBlock(item);
               }
             }}

@@ -53,13 +53,16 @@ export interface ForgotPasswordResponse {
   message?: string;
 }
 
+/** `GET /me` returns `id` for entities; we normalize to both `id` and `_id` (same value) for existing UI code. */
 export interface CurrentUserData {
+  id: string;
   _id: string;
   firstName: string;
   lastName: string;
   email: string;
   role: 'STAFF' | 'MANAGER' | 'ADMIN';
   department?: {
+    id: string;
     _id: string;
     name: string;
     code?: string;
@@ -67,49 +70,41 @@ export interface CurrentUserData {
     createdAt?: string;
     updatedAt?: string;
     __v?: number;
-  };
+  } | null;
+  /**
+   * Flat list of assigned workstations (name/location on the row).
+   * New API: `[{ station: { id, name, ... } }]` — we flatten in `getCurrentUser`.
+   */
   stations?: Array<{
+    id: string;
     _id: string;
     name: string;
     location?: string;
     description?: string;
     category?: string;
+    stationType?: string;
+    code?: string | null;
   }>;
-  /** Stations where this user is the team lead (backend sets Station.teamLead = user). Only present when user is team lead of at least one station. */
+  /** Stations where this user is the team lead (backend sets Station.teamLead = user). */
   leadingStations?: Array<{
+    id: string;
     _id: string;
     name: string;
     location?: string;
     description?: string;
     category?: string;
+    stationType?: string;
     code?: string;
   }>;
   /**
-   * Projects where this user is in project.stations[].assignedTo (per-station assignment).
-   * Returned by login and GET /me when the user is assigned to at least one project station.
-   * Each project's stations array is filtered to only stations where this user is in assignedTo.
+   * Projects where the user is assigned; shape follows API (assignees, nested `station` with `id`, etc.).
+   * We at least set `id` and `_id` on each project in `getCurrentUser`.
    */
-  assignedProjects?: Array<{
-    _id: string;
-    projectCode?: string;
-    projectName: string;
-    description?: string;
-    projectType?: string;
-    quantity?: number;
-    categories?: Array<{ _id: string; name?: string }>;
-    stations: Array<{
-      station: { _id: string; name: string };
-      index: number;
-      assignedTo?: Array<{ _id: string; firstName?: string; lastName?: string; email?: string }>;
-    }>;
-    startDate?: string;
-    deadline?: string;
-    status?: string;
-    createdBy?: { _id: string; firstName?: string; lastName?: string };
-    createdAt?: string;
-    updatedAt?: string;
-  }>;
+  assignedProjects?: Array<
+    { id: string; _id: string; projectName: string; [k: string]: unknown }
+  >;
   departments?: Array<{
+    id: string;
     _id: string;
     name: string;
     code?: string;
@@ -127,6 +122,136 @@ export interface CurrentUserResponse {
 }
 
 import { API_BASE_URL, API_TOKEN } from './config';
+
+/**
+ * Resolves a stable string id from API objects that use either `id` or `_id`.
+ * After `getCurrentUser`, the profile uses both fields (same value).
+ */
+export function entityId(
+  o: { _id?: string; id?: string } | null | undefined
+): string {
+  if (o == null) return '';
+  return String(o.id ?? o._id ?? '');
+}
+
+type UnknownRecord = Record<string, unknown>;
+
+function isStationWrapperRow(
+  o: unknown
+): o is { station: UnknownRecord; [k: string]: unknown } {
+  return (
+    o !== null &&
+    typeof o === 'object' &&
+    'station' in o &&
+    (o as { station: unknown }).station !== null &&
+    typeof (o as { station: unknown }).station === 'object'
+  );
+}
+
+/** New API: `[{ station: { id, name, ... } }]`; legacy: flat rows with `id` / `_id`. */
+function normalizeStationsField(
+  list: unknown
+): CurrentUserData['stations'] {
+  if (!Array.isArray(list) || list.length === 0) return undefined;
+  const first = list[0];
+  if (isStationWrapperRow(first)) {
+    const out: NonNullable<CurrentUserData['stations']> = [];
+    for (const item of list) {
+      if (!isStationWrapperRow(item)) continue;
+      const st = item.station;
+      const id = entityId(st as { _id?: string; id?: string });
+      if (!id) continue;
+      out.push({
+        id,
+        _id: id,
+        name: String((st as { name?: string }).name ?? ''),
+        location: (st as { location?: string }).location,
+        description: (st as { description?: string }).description,
+        category: (st as { category?: string }).category,
+        stationType: (st as { stationType?: string }).stationType,
+        code: (st as { code?: string | null }).code ?? null,
+      });
+    }
+    return out.length ? out : undefined;
+  }
+  const out: NonNullable<CurrentUserData['stations']> = [];
+  for (const s of list) {
+    if (s === null || typeof s !== 'object') continue;
+    const o = s as UnknownRecord & { _id?: string; id?: string };
+    const id = entityId(o);
+    if (!id) continue;
+    out.push({ ...o, id, _id: id } as NonNullable<CurrentUserData['stations']>[number]);
+  }
+  return out.length ? out : undefined;
+}
+
+function normalizeLeadingStationsField(
+  list: unknown
+): CurrentUserData['leadingStations'] {
+  if (!Array.isArray(list) || list.length === 0) return undefined;
+  if (isStationWrapperRow(list[0])) {
+    return normalizeStationsField(list) as CurrentUserData['leadingStations'];
+  }
+  const out: NonNullable<CurrentUserData['leadingStations']> = [];
+  for (const s of list) {
+    if (s === null || typeof s !== 'object') continue;
+    const o = s as UnknownRecord & { _id?: string; id?: string; code?: string };
+    const id = entityId(o);
+    if (!id) continue;
+    out.push({
+      ...o,
+      id,
+      _id: id,
+      name: String((o as { name?: string }).name ?? ''),
+      code: o.code,
+    } as NonNullable<CurrentUserData['leadingStations']>[number]);
+  }
+  return out.length ? out : undefined;
+}
+
+function normalizeCurrentUserData(raw: UnknownRecord): CurrentUserData {
+  const userRow = raw as { id?: string; _id?: string; [k: string]: unknown };
+  const uid = entityId(userRow) || (userRow._id as string) || (userRow.id as string) || '';
+  const next: UnknownRecord = { ...raw, id: uid, _id: uid };
+
+  if (userRow.department && typeof userRow.department === 'object') {
+    const d = userRow.department as { id?: string; _id?: string; [k: string]: unknown };
+    const did = entityId(d);
+    if (did) {
+      next.department = { ...d, id: did, _id: did };
+    }
+  } else if (userRow.department === null) {
+    next.department = null;
+  }
+
+  if (userRow.stations !== undefined) {
+    next.stations = normalizeStationsField(userRow.stations);
+  }
+  if (userRow.leadingStations !== undefined) {
+    next.leadingStations = normalizeLeadingStationsField(userRow.leadingStations);
+  }
+
+  if (Array.isArray(userRow.assignedProjects)) {
+    next.assignedProjects = userRow.assignedProjects
+      .filter((p): p is Record<string, unknown> => p !== null && typeof p === 'object')
+      .map((pr) => {
+        const pid =
+          entityId(pr) || (pr._id as string) || (pr.id as string) || '';
+        return { ...pr, _id: pid, id: pid };
+      }) as CurrentUserData['assignedProjects'];
+  }
+
+  if (Array.isArray(userRow.departments)) {
+    next.departments = userRow.departments.map((d) => {
+      if (d === null || typeof d !== 'object') return d;
+      const drow = d as { id?: string; _id?: string; [k: string]: unknown };
+      const did = entityId(drow);
+      return { ...drow, id: did, _id: did };
+    });
+  }
+
+  return next as unknown as CurrentUserData;
+}
 
 export async function registerUser(
   data: RegisterRequest
@@ -242,8 +367,7 @@ export async function getCurrentUser(
   const headers: HeadersInit = {
     'Content-Type': 'application/json',
   };
-
-  // Use provided token or fall back to env token
+ 
   const authToken = token || API_TOKEN;
   if (authToken) {
     headers['Authorization'] = `Bearer ${authToken}`;
@@ -261,7 +385,11 @@ export async function getCurrentUser(
     );
   }
 
-  return response.json();
+  const data = (await response.json()) as { success: boolean; user: UnknownRecord };
+  return {
+    success: data.success,
+    user: normalizeCurrentUserData(data.user),
+  };
 }
 
 export interface DeleteUserAccountResponse {

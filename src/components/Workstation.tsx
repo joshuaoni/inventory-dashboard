@@ -21,13 +21,20 @@ import { BreadCrumb } from './ui/Breadcrumb';
 import { Meta4ERPInputField } from '../components/ui/Meta4ERPInputField';
 import { SubmitDesign } from '../components/SubmitDesign';
 import { fetchStationById, fetchStationDashboard } from '../api/workstations';
-import { fetchProjectsByStation } from '../api/projects';
-import { fetchTransfers, isTransferAwaitingApproval } from '../api/transfers';
+import { isTransferAwaitingApproval } from '../api/transfers';
 import type { TransferApiResponse } from '../api/transfers';
 import type { WorkstationData } from '../store/workstationStore';
 import type { StationApiResponse, StationDashboardTransfer } from '../api/workstations';
 import { WorkstationMobileView } from './WorkstationMobileView';
 import { useMediaQuery } from '@chakra-ui/react';
+import {
+  DESIGN_WORKSTATION_TABS,
+  mergeStationDashboardProjectRows,
+  getDesignStatusAtStation,
+  designWorkstationBucketLabel,
+  isIncomingDesignStatus,
+  tabLabelToDesignStatus,
+} from '../utils/designWorkstationStatus';
 
 const STANDARD_TABS = [
   'All',
@@ -122,15 +129,23 @@ export const Workstation = () => {
     : null;
   const workstation = workstationFromStore ?? fetchedWorkstation;
 
-  const isFulfillmentWorkstation = isFulfillmentWorkstationName(
-    workstation?.name
-  );
+  const isFulfillmentWorkstation = isFulfillmentWorkstationName(workstation?.name);
   const isOmoleFinishedStore = isOmoleFinishedStoreName(workstation?.name);
+
+  const isDesignWorkstationRoute = useMemo(() => {
+    if (!workstation) return false;
+    if ((workstation as any).stationType === 'design') return true;
+    const cat = workstation.category && String(workstation.category).toLowerCase().includes('design');
+    const name = workstation.name && String(workstation.name).toLowerCase().includes('design');
+    return Boolean(cat || name);
+  }, [workstation]);
   const tabs = isFulfillmentWorkstation
     ? [...FULFILLMENT_TABS]
     : isOmoleFinishedStore
       ? [...OMOLE_FINISHED_STORE_TABS]
-      : [...STANDARD_TABS];
+      : isDesignWorkstationRoute
+        ? [...DESIGN_WORKSTATION_TABS]
+        : [...STANDARD_TABS];
 
   useLayoutEffect(() => {
     if (!workstation?.name) return;
@@ -139,46 +154,34 @@ export const Workstation = () => {
     else setActiveTab('All');
   }, [workstationId, workstation?.name]);
 
-  const addRecentWorkstation = useRecentItemsStore(
-    (s) => s.addRecentWorkstation
-  );
+  // Switching workstation types (e.g. production → design) leaves an invalid activeTab — reset.
+  useEffect(() => {
+    const valid =
+      isFulfillmentWorkstation
+        ? (FULFILLMENT_TABS as readonly string[]).includes(activeTab)
+        : isOmoleFinishedStore
+          ? (OMOLE_FINISHED_STORE_TABS as readonly string[]).includes(activeTab)
+          : isDesignWorkstationRoute
+            ? (DESIGN_WORKSTATION_TABS as readonly string[]).includes(activeTab)
+            : (STANDARD_TABS as readonly string[]).includes(activeTab);
+    if (valid) return;
+    if (isFulfillmentWorkstation) setActiveTab('Pending Delivery');
+    else if (isOmoleFinishedStore) setActiveTab('In Progress');
+    else setActiveTab('All');
+  }, [
+    workstationId,
+    activeTab,
+    isFulfillmentWorkstation,
+    isOmoleFinishedStore,
+    isDesignWorkstationRoute,
+  ]);
+
+  const addRecentWorkstation = useRecentItemsStore((s) => s.addRecentWorkstation);
   useEffect(() => {
     if (workstation?.id && workstation?.name) {
       addRecentWorkstation(workstation.id, workstation.name);
     }
   }, [workstation?.id, workstation?.name, addRecentWorkstation]);
-
-  // Fetch projects for this station
-  const {
-    data: projectsByStationResponse,
-    isLoading: isLoadingProjectsByStation,
-  } = useQuery({
-    queryKey: ['projectsByStation', workstationId, token],
-    queryFn: () => fetchProjectsByStation(workstationId!, token ?? undefined),
-    enabled: !!workstationId && !!token,
-  });
-
-  // Fetch transfers TO this station (incoming transfers)
-  const {
-    data: incomingTransfersResponse,
-    isLoading: isLoadingIncomingTransfers,
-  } = useQuery({
-    queryKey: ['transfersToStation', workstationId, token],
-    queryFn: () =>
-      fetchTransfers({ toStation: workstationId! }, token ?? undefined),
-    enabled: !!workstationId && !!token,
-  });
-
-  // Fetch transfers FROM this station (outgoing transfers) - needed to determine completed status
-  const {
-    data: outgoingTransfersResponse,
-    isLoading: isLoadingOutgoingTransfers,
-  } = useQuery({
-    queryKey: ['transfersFromStation', workstationId, token],
-    queryFn: () =>
-      fetchTransfers({ fromStation: workstationId! }, token ?? undefined),
-    enabled: !!workstationId && !!token,
-  });
 
   const { data: dashboard } = useQuery({
     queryKey: ['stationDashboard', workstationId, token],
@@ -186,28 +189,11 @@ export const Workstation = () => {
     enabled: !!workstationId && !!token,
   });
 
-  // Temporary debug: inspect workstation and transfer payloads from backend
-  useEffect(() => {
-    if (!workstationId) return;
-
-    console.log('[WorkstationPage] Debug backend data', {
-      workstationId,
-      workstation,
-      incomingTransfers: incomingTransfersResponse?.transfers,
-      outgoingTransfers: outgoingTransfersResponse?.transfers,
-    });
-  }, [
-    workstationId,
-    workstation,
-    incomingTransfersResponse,
-    outgoingTransfersResponse,
-  ]);
 
   // Verify staff can only access their assigned workstations
   useEffect(() => {
     if (currentUserProfile?.role === 'STAFF' && workstationId) {
-      const assignedStationIds =
-        currentUserProfile.stations?.map((s) => s._id) || [];
+      const assignedStationIds = currentUserProfile.stations?.map((s) => s.id || s._id) || [];
       if (!assignedStationIds.includes(workstationId)) {
         // Staff trying to access a workstation they're not assigned to
         // Redirect to their first assigned workstation or empty state
@@ -226,18 +212,10 @@ export const Workstation = () => {
   // For STAFF on design workstations: only show projects where the current user is in
   // the per-station assignedToIds. Uses live project data (not a stale profile snapshot)
   // so reassignment immediately removes the project from the original assignee's view.
-  const isDesignStation = useMemo(() => {
-    if (!workstation) return false;
-    return (
-      (workstation.category && String(workstation.category).toLowerCase().includes('design')) ||
-      (workstation.name && String(workstation.name).toLowerCase().includes('design'))
-    );
-  }, [workstation]);
-
   const filterForStaff = (projects: Project[]): Project[] => {
     if (currentUserProfile?.role !== 'STAFF') return projects;
-    if (!isDesignStation || !workstationId) return projects;
-    const userId = currentUserProfile._id;
+    if (!isDesignWorkstationRoute || !workstationId) return projects;
+    const userId = currentUserProfile.id;
     return projects.filter((p) => {
       const ws = p.workstations.find((w) => w.id === workstationId);
       if (!ws) return false; // station not in project's stations — hide from staff
@@ -270,44 +248,44 @@ export const Workstation = () => {
       }
     }
 
-    return [...projects].sort((a, b) => {
+    const sorted = [...projects].sort((a, b) => {
       const da = latestTransferDate.get(a.id) ?? projectCreatedAt.get(a.id) ?? '';
       const db = latestTransferDate.get(b.id) ?? projectCreatedAt.get(b.id) ?? '';
       return db.localeCompare(da); // newest first
     });
-  }, [dashboard]);
+    return filterForStaff(sorted);
+  }, [dashboard, isDesignWorkstationRoute, workstationId, currentUserProfile]);
+
   const inProgressProjects = useMemo(
-    () => (dashboard?.projects.inProgress ?? []).map(mapApiProjectToProject),
-    [dashboard]
+    () => filterForStaff(sortNewestFirst((dashboard?.projects.inProgress ?? []).map(mapApiProjectToProject))),
+    [dashboard, isDesignWorkstationRoute, workstationId, currentUserProfile]
   );
   const pausedProjects = useMemo(
-    () => (dashboard?.projects.paused ?? []).map(mapApiProjectToProject),
-    [dashboard]
+    () => filterForStaff(sortNewestFirst((dashboard?.projects.paused ?? []).map(mapApiProjectToProject))),
+    [dashboard, isDesignWorkstationRoute, workstationId, currentUserProfile]
   );
-  const transferredProjects = useMemo(() => {
-    const projects = (dashboard?.projects.transferred ?? []).map(mapApiProjectToProject);
-
-    // Map projectId → most recent outgoing transfer createdAt for sort
-    const latestOutgoingDate = new Map<string, string>();
-    for (const t of (dashboard?.transfers.outgoing ?? [])) {
-      const pid = (t as any).projectId ?? null;
-      if (!pid) continue;
-      const existing = latestOutgoingDate.get(pid);
-      if (!existing || (t as any).createdAt > existing) {
-        latestOutgoingDate.set(pid, (t as any).createdAt);
-      }
-    }
-
-    return [...projects].sort((a, b) => {
-      const da = latestOutgoingDate.get(a.id) ?? '';
-      const db = latestOutgoingDate.get(b.id) ?? '';
-      return db.localeCompare(da); // newest first
-    });
-  }, [dashboard]);
+  const transferredProjects = useMemo(
+    () => filterForStaff(sortNewestFirst((dashboard?.projects.transferred ?? []).map(mapApiProjectToProject))),
+    [dashboard, isDesignWorkstationRoute, workstationId, currentUserProfile]
+  );
   const completedProjects = useMemo(
-    () => (dashboard?.projects.completed ?? []).map(mapApiProjectToProject),
-    [dashboard]
+    () => filterForStaff(sortNewestFirst((dashboard?.projects.completed ?? []).map(mapApiProjectToProject))),
+    [dashboard, isDesignWorkstationRoute, workstationId, currentUserProfile]
   );
+  const rejectedProjects = useMemo(
+    () =>
+      filterForStaff(
+        sortNewestFirst((dashboard?.projects.rejected ?? []).map(mapApiProjectToProject))
+      ),
+    [dashboard, isDesignWorkstationRoute, workstationId, currentUserProfile]
+  );
+
+  /** Design workstation: union of dashboard buckets; tab membership uses `designStatus` on this station (StationDesignStatus). */
+  const designProjectsPool = useMemo(() => {
+    if (!isDesignWorkstationRoute || !dashboard || !workstationId) return [];
+    const merged = mergeStationDashboardProjectRows(dashboard.projects);
+    return filterForStaff(sortNewestFirst(merged.map(mapApiProjectToProject)));
+  }, [dashboard, isDesignWorkstationRoute, workstationId, currentUserProfile]);
 
   // Shape transfer lists for WorkstationProjectsTable
   const incomingTransfers = useMemo(
@@ -342,12 +320,12 @@ export const Workstation = () => {
 
   const projectIdsWithOutgoingTransfers = useMemo(() => {
     const ids = new Set<string>();
-    (outgoingTransfersResponse?.transfers ?? []).forEach((t) => {
-      const pid = typeof t.project === 'string' ? t.project : t.project?._id;
+    (dashboard?.transfers.outgoing ?? []).forEach((t: any) => {
+      const pid = t.projectId ?? null;
       if (pid) ids.add(pid);
     });
     return ids;
-  }, [outgoingTransfersResponse]);
+  }, [dashboard]);
 
   const tabCounts = useMemo(() => {
     if (isFulfillmentWorkstation) {
@@ -375,6 +353,18 @@ export const Workstation = () => {
         Completed: completedProjects.length,
       };
     }
+    if (isDesignWorkstationRoute && workstationId) {
+      const counts: Record<string, number> = {};
+      for (const t of DESIGN_WORKSTATION_TABS) {
+        counts[t] = 0;
+      }
+      for (const p of designProjectsPool) {
+        const st = getDesignStatusAtStation(p, workstationId);
+        if (st !== 'ACCEPTED') counts.All += 1;
+        counts[designWorkstationBucketLabel(st)] += 1;
+      }
+      return counts;
+    }
     return {
       All: incomingProjects.length + inProgressProjects.length + pausedProjects.length + transferredProjects.length,
       Incoming: incomingProjects.length,
@@ -382,7 +372,19 @@ export const Workstation = () => {
       Paused: pausedProjects.length,
       Transferred: transferredProjects.length,
     };
-  }, [isFulfillmentWorkstation, isOmoleFinishedStore, incomingProjects, inProgressProjects, pausedProjects, transferredProjects, completedProjects]);
+  }, [
+    isFulfillmentWorkstation,
+    isOmoleFinishedStore,
+    isDesignWorkstationRoute,
+    workstationId,
+    designProjectsPool,
+    incomingProjects,
+    inProgressProjects,
+    pausedProjects,
+    transferredProjects,
+    rejectedProjects,
+    completedProjects,
+  ]);
 
   const workstationProjects = useMemo(() => {
     if (isFulfillmentWorkstation) {
@@ -428,8 +430,43 @@ export const Workstation = () => {
         return projectState === activeTab;
       });
     }
+    if (isDesignWorkstationRoute && workstationId) {
+      if (activeTab === 'All') {
+        return designProjectsPool.filter(
+          (p) => getDesignStatusAtStation(p, workstationId) !== 'ACCEPTED'
+        );
+      }
+      const status = tabLabelToDesignStatus(activeTab);
+      if (!status) return [];
+      if (status === 'INCOMING') {
+        return designProjectsPool.filter((p) =>
+          isIncomingDesignStatus(getDesignStatusAtStation(p, workstationId))
+        );
+      }
+      return designProjectsPool.filter(
+        (p) => getDesignStatusAtStation(p, workstationId) === status
+      );
+    }
+    if (activeTab === 'All') return [...incomingProjects, ...inProgressProjects, ...pausedProjects, ...transferredProjects];
+    if (activeTab === 'Incoming') return incomingProjects;
+    if (activeTab === 'In Progress') return inProgressProjects;
+    if (activeTab === 'Paused') return pausedProjects;
+    if (activeTab === 'Transferred') return transferredProjects;
     return [];
-  }, [activeTab, isFulfillmentWorkstation, isOmoleFinishedStore, incomingProjects, inProgressProjects, pausedProjects, transferredProjects, completedProjects]);
+  }, [
+    activeTab,
+    isFulfillmentWorkstation,
+    isOmoleFinishedStore,
+    isDesignWorkstationRoute,
+    workstationId,
+    designProjectsPool,
+    incomingProjects,
+    inProgressProjects,
+    pausedProjects,
+    transferredProjects,
+    rejectedProjects,
+    completedProjects,
+  ]);
 
   const fulfillmentPipelineProjects = useMemo(() => {
     if (!isFulfillmentWorkstation) return [];
@@ -440,25 +477,41 @@ export const Workstation = () => {
   // completedProjects are not shown in the All tab, so exclude them to avoid overwriting active buckets.
   const projectBucketMap = useMemo(() => {
     const map = new Map<string, string>();
+    if (isDesignWorkstationRoute && workstationId) {
+      designProjectsPool.forEach((p) => {
+        const st = getDesignStatusAtStation(p, workstationId);
+        map.set(p.id, designWorkstationBucketLabel(st));
+      });
+      return map;
+    }
     incomingProjects.forEach((p) => map.set(p.id, 'Incoming'));
     inProgressProjects.forEach((p) => map.set(p.id, 'In Progress'));
     pausedProjects.forEach((p) => map.set(p.id, 'Paused'));
     transferredProjects.forEach((p) => map.set(p.id, 'Transferred'));
     return map;
-  }, [incomingProjects, inProgressProjects, pausedProjects, transferredProjects]);
+  }, [
+    isDesignWorkstationRoute,
+    workstationId,
+    designProjectsPool,
+    incomingProjects,
+    inProgressProjects,
+    pausedProjects,
+    transferredProjects,
+    rejectedProjects,
+    completedProjects,
+  ]);
 
-  const submitDesignInProgressOptions = useMemo(
-    () =>
-      allWorkstationProjects
-        .filter((p) => getProjectState(p.id) === 'In Progress')
-        .map((p) => ({ id: p.id, name: p.name })),
-    [allWorkstationProjects, getProjectState]
-  );
-
-  const isLoadingProjects =
-    isLoadingProjectsByStation ||
-    isLoadingIncomingTransfers ||
-    isLoadingOutgoingTransfers;
+  const submitDesignInProgressOptions = useMemo(() => {
+    if (isDesignWorkstationRoute && workstationId) {
+      return designProjectsPool
+        .filter((p) => {
+          const s = getDesignStatusAtStation(p, workstationId);
+          return s === 'IN_PROGRESS' || s === 'REJECTED';
+        })
+        .map((p) => ({ id: p.id, name: p.name }));
+    }
+    return inProgressProjects.map((p) => ({ id: p.id, name: p.name }));
+  }, [isDesignWorkstationRoute, workstationId, designProjectsPool, inProgressProjects]);
 
   const getSearchPlaceholder = () => {
     const tabText = activeTab === 'All' ? 'all' : activeTab.toLowerCase();
@@ -491,10 +544,6 @@ export const Workstation = () => {
     );
   }
 
-  const isDesignWorkstation =
-    (!!workstation.category && String(workstation.category).toLowerCase().includes('design')) ||
-    (!!workstation.name && String(workstation.name).toLowerCase().includes('design'));
-
   const deliverModalEl =
     deliverTarget != null ? (
       <DeliverProjectModal
@@ -512,9 +561,7 @@ export const Workstation = () => {
     ) : null;
 
   if (isMobile) {
-    const incomingMobileTransfers = (
-      incomingTransfersResponse?.transfers || []
-    ).filter((t) => !isTransferAwaitingApproval(t));
+    const incomingMobileTransfers = incomingTransfers;
 
     const inFulfillmentPipeline = (p: (typeof allWorkstationProjects)[0]) =>
       p.status !== 'Completed' &&
@@ -598,13 +645,10 @@ export const Workstation = () => {
       deliveredMobileFulfillment = [];
     }
 
-    const omoleCompletedMobile = isOmoleFinishedStore
-      ? allWorkstationProjects.filter((p) => p.status === 'Completed')
-      : [];
 
     return (
       <Box bg="white" minH="100vh" p={4}>
-        {isDesignWorkstation && (
+        {isDesignWorkstationRoute && (
           <Flex mb={3} alignItems="center" gap={2}>
             <Box
               as="span"
@@ -620,7 +664,7 @@ export const Workstation = () => {
             </Box>
           </Flex>
         )}
-        {isDesignWorkstation && currentUserProfile?.role === 'STAFF' && (
+        {isDesignWorkstationRoute && currentUserProfile?.role === 'STAFF' && (
           <Text fontSize="13px" color="#4A5565" mb={3}>
             Projects assigned to you at this station (or unassigned)
           </Text>
@@ -638,6 +682,16 @@ export const Workstation = () => {
           fulfillmentCanDeliverCompleted={canDeliverCompleted}
           onDeliverCompletedProject={(p) => setDeliverTarget(p)}
           omoleFinishedStore={isOmoleFinishedStore}
+          designWorkstation={isDesignWorkstationRoute}
+          designProjectsPool={isDesignWorkstationRoute ? designProjectsPool : undefined}
+          onOpenSubmitDesign={
+            isDesignWorkstationRoute
+              ? (projectId) => {
+                  setSubmitDesignProjectId(projectId);
+                  setSubmitDesignOpen(true);
+                }
+              : undefined
+          }
         />
         {submitDesignOpen && (
           <SubmitDesign
@@ -683,7 +737,7 @@ export const Workstation = () => {
             <Text fontSize="18px" fontWeight={600} color="#111723">
               {workstation.name}
             </Text>
-            {isDesignWorkstation && (
+            {isDesignWorkstationRoute && (
               <Box
                 as="span"
                 px={2}
@@ -698,7 +752,7 @@ export const Workstation = () => {
               </Box>
             )}
           </Flex>
-          {isDesignWorkstation && currentUserProfile?.role === 'STAFF' && (
+          {isDesignWorkstationRoute && currentUserProfile?.role === 'STAFF' && (
             <Text fontSize="13px" color="#4A5565" mt={1}>
               Projects assigned to you at this station (or unassigned)
             </Text>
@@ -770,7 +824,7 @@ export const Workstation = () => {
                 activeTab="All"
                 workstationId={workstationId}
                 projectBucketMap={projectBucketMap}
-                isDesignWorkstation={isDesignWorkstation}
+                isDesignWorkstation={isDesignWorkstationRoute}
                 onOpenSubmitDesign={(projectId) => {
                   setSubmitDesignProjectId(projectId);
                   setSubmitDesignOpen(true);
@@ -794,41 +848,36 @@ export const Workstation = () => {
           />
         </Box>
 
-            {workstationProjects.length > 0 ? (
-              <WorkstationProjectsTable
-                data={workstationProjects}
-                incomingTransfers={(
-                  incomingTransfersResponse?.transfers || []
-                ).filter((t) => !isTransferAwaitingApproval(t))}
-                outgoingTransfers={outgoingTransfersResponse?.transfers || []}
-                activeTab={activeTab}
-                workstationId={workstationId}
-                isDesignWorkstation={isDesignWorkstation}
-                onOpenSubmitDesign={(projectId) => {
-                  setSubmitDesignProjectId(projectId);
-                  setSubmitDesignOpen(true);
-                }}
-                onRequestDeliver={
-                  canDeliverCompleted && !isOmoleFinishedStore
-                    ? (p) => setDeliverTarget(p)
-                    : undefined
-                }
-              />
-            ) : (
-              <Box mt={8}>
-                <Text color="#4A5565">
-                  No{' '}
-                  {activeTab === 'All'
-                    ? ''
-                    : activeTab === 'Paused'
-                      ? 'paused'
-                      : activeTab === 'Transferred'
-                        ? 'transferred'
-                        : activeTab.toLowerCase()}{' '}
-                  projects found for this workstation.
-                </Text>
-              </Box>
-            )}
+        {workstationProjects.length > 0 ? (
+          <WorkstationProjectsTable
+            data={workstationProjects}
+            incomingTransfers={incomingTransfers}
+            outgoingTransfers={outgoingTransfers}
+            activeTab={activeTab}
+            workstationId={workstationId}
+            projectBucketMap={projectBucketMap}
+            isDesignWorkstation={isDesignWorkstationRoute}
+            onOpenSubmitDesign={(projectId) => {
+              setSubmitDesignProjectId(projectId);
+              setSubmitDesignOpen(true);
+            }}
+            onRequestDeliver={
+              canDeliverCompleted && !isOmoleFinishedStore
+                ? (p) => setDeliverTarget(p)
+                : undefined
+            }
+          />
+        ) : (
+          <Box mt={8}>
+            <Text color="#4A5565">
+              No{' '}
+              {activeTab === 'All'
+                ? ''
+                : activeTab.toLowerCase()}{' '}
+              projects found for this workstation.
+            </Text>
+          </Box>
+        )}
       </Box>
       {submitDesignOpen && (
         <SubmitDesign
