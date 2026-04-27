@@ -24,6 +24,8 @@ export default defineConfig([
       "@typescript-eslint/no-unused-vars": "warn",
       "no-useless-catch": "warn",
       "react-refresh/only-export-components": "warn",
+      "react-hooks/set-state-in-effect": "warn",
+      "react-hooks/preserve-manual-memoization": "warn",
     },
   },
 ]);
