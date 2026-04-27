@@ -22,7 +22,6 @@ export default defineConfig([
     rules: {
       "@typescript-eslint/no-explicit-any": "warn",
       "@typescript-eslint/no-unused-vars": "warn",
-      "@typescript-eslint/no-unnecessary-type-assertion": "warn",
       "no-useless-catch": "warn",
       "react-refresh/only-export-components": "warn",
     },
