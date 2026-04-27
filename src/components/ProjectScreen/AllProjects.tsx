@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Box, Flex, Text, useMediaQuery } from '@chakra-ui/react';
 import { Meta4ERPInputField } from '../ui/Meta4ERPInputField';
-import searchIcon from '../../assets/icons/search.svg';
+import { SearchIcon } from '../ui/icons/SearchIcon';
 import { Meta4ERPButton } from '../ui/Meta4ERPButton';
 import plusIcon from '../../assets/icons/plus.svg';
 import { ProjectsTable } from './ProjectsTable';
@@ -72,7 +72,7 @@ export const AllProjects = () => {
           gap={4}
         >
           <Meta4ERPInputField
-            icon={searchIcon}
+            icon={SearchIcon}
             type="text"
             placeholder="Search for project"
             value={search}

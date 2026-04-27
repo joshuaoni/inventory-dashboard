@@ -6,7 +6,7 @@ import { TransferredBox } from './TransferredBox';
 import type { Project } from '../../store/projectStore';
 import type { TransferApiResponse } from '../../api/transfers';
 import { Meta4ERPInputField } from '../ui/Meta4ERPInputField';
-import searchIcon from '../../assets/icons/search.svg';
+import { SearchIcon } from '../ui/icons/SearchIcon';
 
 const STANDARD_TABS = [
   'Incoming',
@@ -262,7 +262,7 @@ export const WorkstationMobileView = ({
     <Box>
       <Box mb={4}>
         <Meta4ERPInputField
-          icon={searchIcon}
+          icon={SearchIcon}
           placeholder="Search projects"
           value={search}
           onChange={(e) => setSearch(e.target.value)}

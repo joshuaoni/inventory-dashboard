@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Box, Flex, Text, useMediaQuery } from '@chakra-ui/react';
+import { BreadCrumb } from '../ui/Breadcrumb';
 import { Meta4ERPInputField } from '../ui/Meta4ERPInputField';
-import searchIcon from '../../assets/icons/search.svg';
+import { SearchIcon } from '../ui/icons/SearchIcon';
 import {
   Meta4ERPTable,
   type TableColumn,
@@ -195,6 +196,7 @@ export const Personnels = () => {
 
   return (
     <Box>
+      <BreadCrumb segments={[{ label: "Personnels" }]} />
       <Text fontSize={{ base: '20px', md: '22px' }} fontWeight={500} color="#111723" mb={2}>
         All Personnels
       </Text>
@@ -209,7 +211,7 @@ export const Personnels = () => {
         flexDirection="column"
       >
         <Meta4ERPInputField
-          icon={searchIcon}
+          icon={SearchIcon}
           type="text"
           placeholder="Search for personnel"
           value={search}

@@ -17,6 +17,8 @@ interface RecentItemsState {
   recentProjects: RecentProject[];
   addRecentWorkstation: (id: string, name: string) => void;
   addRecentProject: (id: string, name: string) => void;
+  removeRecentWorkstation: (id: string) => void;
+  removeRecentProject: (id: string) => void;
 }
 
 export const useRecentItemsStore = create<RecentItemsState>((set) => ({
@@ -37,5 +39,17 @@ export const useRecentItemsStore = create<RecentItemsState>((set) => ({
       const updated = [{ id, name }, ...filtered].slice(0, MAX_RECENT);
       return { recentProjects: updated };
     });
+  },
+
+  removeRecentWorkstation: (id: string) => {
+    set((state) => ({
+      recentWorkstations: state.recentWorkstations.filter((w) => w.id !== id),
+    }));
+  },
+
+  removeRecentProject: (id: string) => {
+    set((state) => ({
+      recentProjects: state.recentProjects.filter((p) => p.id !== id),
+    }));
   },
 }));

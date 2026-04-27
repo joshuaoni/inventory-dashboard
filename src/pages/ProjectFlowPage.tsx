@@ -1,6 +1,7 @@
 import { useEffect, useState, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Box, Text, Flex, Spinner, Grid } from '@chakra-ui/react';
+import { BreadCrumb } from '../components/ui/Breadcrumb';
 import { FlowBox, type FlowStep } from '../components/ProjectFlow/FlowBox';
 import { fetchAllProjects, type ProjectApiResponse } from '../api/projects';
 import { fetchTransfersByProject, type TransferApiResponse } from '../api/transfers';
@@ -163,6 +164,12 @@ export const ProjectFlowPage = () => {
 
   return (
     <Box p={5} bg="white" minH="100vh">
+      <BreadCrumb
+        segments={[
+          { label: "Projects", href: "/projects" },
+          { label: project.projectName },
+        ]}
+      />
       <Box mb={6}>
         <Text fontSize="24px" fontWeight={600} color="#111723" mb={2}>
           Project Flow: {project.projectName}

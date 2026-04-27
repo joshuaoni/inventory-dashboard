@@ -1,7 +1,8 @@
 import { useEffect, useState, useMemo } from 'react';
 import { Box, Flex, Text, useMediaQuery } from '@chakra-ui/react';
+import { BreadCrumb } from '../ui/Breadcrumb';
 import { Meta4ERPInputField } from '../ui/Meta4ERPInputField';
-import searchIcon from '../../assets/icons/search.svg';
+import { SearchIcon } from '../ui/icons/SearchIcon';
 import { Meta4ERPButton } from '../ui/Meta4ERPButton';
 import plusIcon from '../../assets/icons/plus.svg';
 import { ProjectsTable } from './ProjectsTable';
@@ -151,6 +152,7 @@ const AllProjects = ({ tableFilters, onTableFiltersChange }: ProjectsTabFilterPr
 
   return (
     <Box>
+      <BreadCrumb segments={[{ label: "Projects" }]} />
       <Text fontSize={{ base: '20px', md: '22px' }} fontWeight={500} color="#111723">
         All
       </Text>
@@ -171,7 +173,7 @@ const AllProjects = ({ tableFilters, onTableFiltersChange }: ProjectsTabFilterPr
             w={isMobile ? '100%' : undefined}
           >
             <Meta4ERPInputField
-              icon={searchIcon}
+              icon={SearchIcon}
               type="text"
               placeholder="Search for project"
               value={search}
@@ -346,7 +348,7 @@ const DesignProjects = ({ tableFilters, onTableFiltersChange }: ProjectsTabFilte
             w={isMobile ? '100%' : undefined}
           >
             <Meta4ERPInputField
-              icon={searchIcon}
+              icon={SearchIcon}
               type="text"
               placeholder="Search for project"
               value={search}
@@ -519,7 +521,7 @@ const ProductionProjects = ({ tableFilters, onTableFiltersChange }: ProjectsTabF
             w={isMobile ? '100%' : undefined}
           >
             <Meta4ERPInputField
-              icon={searchIcon}
+              icon={SearchIcon}
               type="text"
               placeholder="Search for project"
               value={search}
@@ -673,7 +675,7 @@ const ProductionReadyProjects = ({
             w={isMobile ? '100%' : undefined}
           >
             <Meta4ERPInputField
-              icon={searchIcon}
+              icon={SearchIcon}
               type="text"
               placeholder="Search for project"
               value={search}

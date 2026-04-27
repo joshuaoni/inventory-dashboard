@@ -1,19 +1,21 @@
-import type { ReactNode } from 'react';
-import { useState } from 'react';
-import { SideBar } from './SideBar';
-import { Navbar } from './Navbar';
-import { Box, Flex } from '@chakra-ui/react';
-import { NewProjectPopup } from './NewProjectPopup';
-import { TransferOrderPopup } from './TransferOrderPopup';
-import { DeletePopup } from './Personnels/DeletePopup';
-import { UpdateRolePopup } from './Personnels/UpdateRolePopup';
-import { AssignWorkstation } from './Personnels/AssignWorkstation';
-import { AssignTeamLead } from './Personnels/AssignTeamLead';
-import { StartJobPopup } from './Workstations/StartJobPopup';
-import { SuccessPopupModal } from './SuccessPopupModal';
-import { BugReportButton } from './BugReportButton';
-import { useProjectStore } from '../store';
-import { usePersonnelStore } from '../store/personnelStore';
+import type { ReactNode } from "react";
+import { useState } from "react";
+import { SideBar } from "./SideBar";
+import { NewNavBar } from "./NewNavBar";
+import { Box, Flex } from "@chakra-ui/react";
+import { NewProjectPopup } from "./NewProjectPopup";
+import { TransferOrderPopup } from "./TransferOrderPopup";
+import { DeletePopup } from "./Personnels/DeletePopup";
+import { UpdateRolePopup } from "./Personnels/UpdateRolePopup";
+import { AssignWorkstation } from "./Personnels/AssignWorkstation";
+import { AssignTeamLead } from "./Personnels/AssignTeamLead";
+import { StartJobPopup } from "./Workstations/StartJobPopup";
+import { SuccessPopupModal } from "./SuccessPopupModal";
+import { BugReportButton } from "./BugReportButton";
+import { useProjectStore } from "../store";
+import { usePersonnelStore } from "../store/personnelStore";
+import { CollapsibleSideBar, ICON_RAIL_W, TOTAL_SIDEBAR_W } from "./CollapsibleSideBar";
+import { useSidebarStore } from "../store/sidebarStore";
 
 interface LayoutProps {
   children: ReactNode;
@@ -30,12 +32,15 @@ export function Layout({ children }: LayoutProps) {
   } = usePersonnelStore();
   // Session restoration is now handled by AuthInitializer
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const { isExpanded } = useSidebarStore();
+  const sidebarMl = isExpanded ? TOTAL_SIDEBAR_W : ICON_RAIL_W;
 
   return (
     <Flex minH="100vh" className="bg-slate-900">
       {/* Desktop Sidebar */}
-      <Box display={{ base: 'none', md: 'block' }}>
-        <SideBar />
+      <Box display={{ base: "none", md: "block" }}>
+        {/* <SideBar /> */}
+        <CollapsibleSideBar />
       </Box>
 
       {/* Mobile Sidebar Drawer */}
@@ -46,7 +51,7 @@ export function Layout({ children }: LayoutProps) {
           inset={0}
           bg="blackAlpha.400"
           zIndex={1400}
-          display={{ base: 'block', md: 'none' }}
+          display={{ base: "block", md: "none" }}
           onClick={() => setIsSidebarOpen(false)}
         />
       )}
@@ -60,11 +65,10 @@ export function Layout({ children }: LayoutProps) {
         bg="white"
         zIndex={1500}
         boxShadow="lg"
-        display={{ base: 'block', md: 'none' }}
-        transform={isSidebarOpen ? 'translateX(0)' : 'translateX(-100%)'}
+        display={{ base: "block", md: "none" }}
+        transform={isSidebarOpen ? "translateX(0)" : "translateX(-100%)"}
         transition="transform 0.2s ease-out"
-        pointerEvents={isSidebarOpen ? 'auto' : 'none'}
-      >
+        pointerEvents={isSidebarOpen ? "auto" : "none"}>
         <SideBar isMobile />
       </Box>
 
@@ -74,14 +78,19 @@ export function Layout({ children }: LayoutProps) {
         display="flex"
         flexDirection="column"
         overflow="hidden"
-        ml={{ base: 0, md: '280px' }} // match sidebar width so content doesn't sit under it on desktop
+        ml={{ base: 0, md: sidebarMl }}
+        style={{ transition: "margin-left 0.25s ease" }}
       >
         {/* Navbar (fixed in Navbar component) */}
-        <Navbar onOpenSidebar={() => setIsSidebarOpen(true)} />
+        <NewNavBar onOpenSidebar={() => setIsSidebarOpen(true)} />
 
         {/* Main Content (padded down so it doesn't hide under navbar); max-width for smaller desktops */}
-        <Box flex={1} overflow="auto" bg="white" pt="32px">
-          <Box px={{ base: 3, sm: 4, lg: 6 }} py={{ base: 4, sm: 6 }} maxW={{ base: '100%', xl: '1600px' }} mx="auto">
+        <Box flex={1} overflow="auto" bg="white" pt="56px">
+          <Box
+            px={{ base: 3, sm: 4, lg: 6 }}
+            py={{ base: 4, sm: 6 }}
+            maxW={{ base: "100%", xl: "1440px" }}
+            mx="auto">
             {children}
           </Box>
         </Box>

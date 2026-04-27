@@ -1,4 +1,5 @@
 import { Box, Flex, Grid, Image, Text, Spinner } from '@chakra-ui/react';
+import { BreadCrumb } from '../ui/Breadcrumb';
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import reportIcon from '../../assets/icons/report.svg';
@@ -198,6 +199,12 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
 
   return (
     <Box bg="#FFFFFF" minH="100vh" p={{ base: 4, md: 5 }}>
+      <BreadCrumb
+        segments={[
+          { label: "Projects", href: "/projects" },
+          { label: displayProject.name },
+        ]}
+      />
       <Flex gap={3} alignItems="center" mb={5} flexWrap="wrap">
         <Box flex={1} minW={0}>
           <Flex alignItems="center" gap={2} flexWrap="wrap">

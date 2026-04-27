@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { BreadCrumb } from "../ui/Breadcrumb";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   fetchTransfers,
@@ -506,6 +507,7 @@ export function TransferOrders() {
 
   return (
     <Box bg="white" minH="100vh" p={5}>
+      <BreadCrumb segments={[{ label: "Pending Approvals" }]} />
       <Text fontSize="22px" fontWeight={600} color="#111723" mb={1}>
         Pending approvals
       </Text>

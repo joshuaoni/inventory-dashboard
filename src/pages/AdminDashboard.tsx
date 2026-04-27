@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Box, Grid, Flex, Text, Skeleton } from '@chakra-ui/react';
+import { BreadCrumb } from '../components/ui/Breadcrumb';
 import { Link } from 'react-router-dom';
 import { LinkFlex } from '../components/RouterLinkChakra';
 import { useQuery } from '@tanstack/react-query';
@@ -279,6 +280,7 @@ export const AdminDashboard = () => {
 
   return (
     <Box p={{ base: 4, md: 5 }} bg="white" minH="100vh">
+      <BreadCrumb segments={[{ label: "Dashboard" }]} />
       <Flex
         flexDirection={{ base: 'column', md: 'row' }}
         justifyContent="space-between"
