@@ -1,0 +1,76 @@
+name: AI Code Review
+
+on:
+  pull_request:
+    branches:
+      - staging
+      - main
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v3
+        with:
+          fetch-depth: 0
+
+      - name: Get PR diff
+        id: diff
+        run: |
+          git diff origin/${{ github.base_ref }}...origin/${{ github.head_ref }} > pr_diff.txt
+          echo "Diff size: $(wc -c < pr_diff.txt) bytes"
+
+      - name: Check diff size
+        run: |
+          SIZE=$(wc -c < pr_diff.txt)
+          if [ $SIZE -gt 50000 ]; then
+            echo "Diff too large for AI review, skipping"
+            exit 0
+          fi
+
+      - name: Run Claude Review
+        id: claude
+        run: |
+          DIFF=$(cat pr_diff.txt)
+          
+          RESPONSE=$(curl -s https://api.anthropic.com/v1/messages \
+            -H "Content-Type: application/json" \
+            -H "x-api-key: ${{ secrets.ANTHROPIC_API_KEY }}" \
+            -H "anthropic-version: 2023-06-01" \
+            -d "{
+              \"model\": \"claude-haiku-4-5-20251001\",
+              \"max_tokens\": 1024,
+              \"messages\": [{
+                \"role\": \"user\",
+                \"content\": \"You are a senior code reviewer for a React/TypeScript/ViteJS ERP system. Review this PR diff and provide concise, actionable feedback. Focus on: bugs, security issues, performance problems, TypeScript type safety, and component structure. Be direct and practical. Skip minor style issues.\n\nHere is the diff:\n\n$(cat pr_diff.txt)\"
+              }]
+            }")
+          
+          REVIEW=$(echo $RESPONSE | node -e "
+            let body = '';
+            process.stdin.on('data', d => body += d);
+            process.stdin.on('end', () => {
+              const parsed = JSON.parse(body);
+              console.log(parsed.content[0].text);
+            });
+          " <<< "$RESPONSE")
+          
+          echo "review<<EOF" >> $GITHUB_OUTPUT
+          echo "$REVIEW" >> $GITHUB_OUTPUT
+          echo "EOF" >> $GITHUB_OUTPUT
+
+      - name: Post Review Comment
+        uses: actions/github-script@v6
+        with:
+          script: |
+            const review = `## 🤖 Claude AI Review\n\n${{ steps.claude.outputs.review }}`;
+            github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: review
+            });
