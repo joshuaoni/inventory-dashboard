@@ -18,8 +18,11 @@ jobs:
         with:
           fetch-depth: 0
 
+      - uses: actions/setup-node@v3
+        with:
+          node-version: 18
+
       - name: Get PR diff
-        id: diff
         run: |
           git diff origin/${{ github.base_ref }}...origin/${{ github.head_ref }} > pr_diff.txt
           echo "Diff size: $(wc -c < pr_diff.txt) bytes"
@@ -35,33 +38,46 @@ jobs:
       - name: Run Claude Review
         id: claude
         run: |
-          DIFF=$(cat pr_diff.txt)
-          
-          RESPONSE=$(curl -s https://api.anthropic.com/v1/messages \
-            -H "Content-Type: application/json" \
-            -H "x-api-key: ${{ secrets.ANTHROPIC_API_KEY }}" \
-            -H "anthropic-version: 2023-06-01" \
-            -d "{
-              \"model\": \"claude-haiku-4-5-20251001\",
-              \"max_tokens\": 1024,
-              \"messages\": [{
-                \"role\": \"user\",
-                \"content\": \"You are a senior code reviewer for a React/TypeScript/ViteJS ERP system. Review this PR diff and provide concise, actionable feedback. Focus on: bugs, security issues, performance problems, TypeScript type safety, and component structure. Be direct and practical. Skip minor style issues.\n\nHere is the diff:\n\n$(cat pr_diff.txt)\"
+          node -e "
+            const fs = require('fs');
+            const https = require('https');
+
+            const diff = fs.readFileSync('pr_diff.txt', 'utf8');
+
+            const body = JSON.stringify({
+              model: 'claude-haiku-4-5-20251001',
+              max_tokens: 1024,
+              messages: [{
+                role: 'user',
+                content: 'You are a senior code reviewer for a React/TypeScript/ViteJS ERP system. Review this PR diff and provide concise, actionable feedback. Focus on: bugs, security issues, performance problems, TypeScript type safety, and component structure. Be direct and practical. Skip minor style issues.\n\nHere is the diff:\n\n' + diff
               }]
-            }")
-          
-          REVIEW=$(echo $RESPONSE | node -e "
-            let body = '';
-            process.stdin.on('data', d => body += d);
-            process.stdin.on('end', () => {
-              const parsed = JSON.parse(body);
-              console.log(parsed.content[0].text);
             });
-          " <<< "$RESPONSE")
-          
-          echo "review<<EOF" >> $GITHUB_OUTPUT
-          echo "$REVIEW" >> $GITHUB_OUTPUT
-          echo "EOF" >> $GITHUB_OUTPUT
+
+            const options = {
+              hostname: 'api.anthropic.com',
+              path: '/v1/messages',
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'x-api-key': '${{ secrets.ANTHROPIC_API_KEY }}',
+                'anthropic-version': '2023-06-01'
+              }
+            };
+
+            const req = https.request(options, (res) => {
+              let data = '';
+              res.on('data', chunk => data += chunk);
+              res.on('end', () => {
+                const parsed = JSON.parse(data);
+                const review = parsed.content[0].text;
+                const output = 'review<<EOF\n' + review + '\nEOF';
+                fs.appendFileSync(process.env.GITHUB_OUTPUT, output + '\n');
+              });
+            });
+
+            req.write(body);
+            req.end();
+          "
 
       - name: Post Review Comment
         uses: actions/github-script@v6
