@@ -27,6 +27,7 @@ import type { WorkstationData } from '../store/workstationStore';
 import type { StationApiResponse, StationDashboardTransfer } from '../api/workstations';
 import { WorkstationMobileView } from './WorkstationMobileView';
 import { useMediaQuery } from '@chakra-ui/react';
+import { queryKeys } from '../queries/queryKeys';
 import {
   DESIGN_WORKSTATION_TABS,
   mergeStationDashboardProjectRows,
@@ -119,7 +120,7 @@ export const Workstation = () => {
     isLoading: isLoadingStation,
     error: stationError,
   } = useQuery({
-    queryKey: ['station', workstationId, token],
+    queryKey: queryKeys.workstations.station(workstationId!, token),
     queryFn: () => fetchStationById(workstationId!, token ?? undefined),
     enabled: !!workstationId && !workstationFromStore,
   });
@@ -184,7 +185,7 @@ export const Workstation = () => {
   }, [workstation?.id, workstation?.name, addRecentWorkstation]);
 
   const { data: dashboard } = useQuery({
-    queryKey: ['stationDashboard', workstationId, token],
+    queryKey: queryKeys.workstations.dashboard(workstationId!, token),
     queryFn: () => fetchStationDashboard(workstationId!, token ?? undefined),
     enabled: !!workstationId && !!token,
   });
@@ -537,8 +538,12 @@ export const Workstation = () => {
   if (!workstation) {
     return (
       <Box p={{ base: 4, md: 5 }} bg="white" minH="100vh">
-        <Text fontSize="22px" fontWeight={500} color="#111723">
-          Workstation not found
+        <Text fontSize="22px" fontWeight={500} color={stationError ? 'red.500' : '#111723'}>
+          {stationError instanceof Error
+            ? stationError.message
+            : stationError
+              ? 'Failed to load workstation'
+              : 'Workstation not found'}
         </Text>
       </Box>
     );
@@ -553,9 +558,9 @@ export const Workstation = () => {
         onSuccess={() => {
           openSuccessPopup('Project marked as delivered.');
           void queryClient.invalidateQueries({
-            queryKey: ['projectsByStation', workstationId],
+            queryKey: queryKeys.projects.byStation(workstationId!, token),
           });
-          void queryClient.invalidateQueries({ queryKey: ['projects-all'] });
+          void queryClient.invalidateQueries({ queryKey: queryKeys.projects.all });
         }}
       />
     ) : null;
@@ -703,7 +708,7 @@ export const Workstation = () => {
               setSubmitDesignProjectId(undefined);
             }}
             onSuccess={() => {
-              void queryClient.invalidateQueries({ queryKey: ['projectsByStation', workstationId] });
+              void queryClient.invalidateQueries({ queryKey: queryKeys.projects.byStation(workstationId!, token) });
             }}
           />
         )}
@@ -889,7 +894,7 @@ export const Workstation = () => {
             setSubmitDesignProjectId(undefined);
           }}
           onSuccess={() => {
-            void queryClient.invalidateQueries({ queryKey: ['projectsByStation', workstationId] });
+            void queryClient.invalidateQueries({ queryKey: queryKeys.projects.byStation(workstationId!, token) });
           }}
         />
       )}

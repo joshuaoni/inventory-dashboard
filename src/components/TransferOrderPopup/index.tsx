@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { queryKeys } from '../../queries/queryKeys';
 import { useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Box, Flex, Text, Textarea, Image } from '@chakra-ui/react';
@@ -67,11 +68,11 @@ export const TransferOrderPopup = () => {
         token ?? undefined
       );
       // Invalidate all related queries to refresh data
-      queryClient.invalidateQueries({ queryKey: ['transfers'] });
-      queryClient.invalidateQueries({ queryKey: ['transfersToStation'] });
-      queryClient.invalidateQueries({ queryKey: ['transfersFromStation'] });
-      queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
-      queryClient.invalidateQueries({ queryKey: ['projects'] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.transfers.all() });
+      queryClient.invalidateQueries({ queryKey: queryKeys.transfers.toStation() });
+      queryClient.invalidateQueries({ queryKey: queryKeys.transfers.fromStation() });
+      queryClient.invalidateQueries({ queryKey: queryKeys.projects.byStationRoot() });
+      queryClient.invalidateQueries({ queryKey: queryKeys.projects.all });
       closeTransferOrder();
       openSuccessPopup('Transfer order created successfully');
       setQuantity('');
