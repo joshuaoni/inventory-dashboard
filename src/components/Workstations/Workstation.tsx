@@ -88,7 +88,7 @@ export const Workstation = ({ workstation }: WorkstationProps) => {
             </Box>
           </Flex>
         </Box>
-        <Box px={4} py={2}>
+        <Box px={4} pt={2} pb={4}>
           <Box mb={2}>
             {statRows.map((r, i) => (
               <Flex
