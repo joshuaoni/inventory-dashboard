@@ -1,7 +1,10 @@
-import { Box, Text, Flex } from '@chakra-ui/react';
-import { Link } from 'react-router-dom';
-import { routerLinkBlockStyle } from '../RouterLinkChakra';
-import type { WorkstationData } from '../../store/workstationStore';
+import { Box, Text, Flex } from "@chakra-ui/react";
+import { Link } from "react-router-dom";
+import { routerLinkBlockStyle } from "../RouterLinkChakra";
+import type { WorkstationData } from "../../store/workstationStore";
+import chartIcon from "../../assets/icons/chart.svg";
+import radialIcon from "../../assets/icons/radial.svg";
+import checkIcon from "../../assets/icons/tick.svg";
 
 interface DesignWorkstationProps {
   workstation: WorkstationData;
@@ -9,22 +12,21 @@ interface DesignWorkstationProps {
 
 export const DesignWorkstation = ({ workstation }: DesignWorkstationProps) => {
   const statRows = [
-    { label: 'Incoming', value: workstation.incoming ?? 0 },
-    { label: 'In Progress', value: workstation.inProgress ?? 0 },
+    { icon: chartIcon, label: "Incoming Job Orders", value: workstation.incoming ?? 0 },
+    { icon: radialIcon, label: "Active Job Orders", value: workstation.inProgress ?? 0 },
+    { icon: checkIcon, label: "Completed Job Orders", value: workstation.completed ?? 0 },
   ];
 
   return (
     <Link
       to={`/workstation/${workstation.id}`}
-      style={{ ...routerLinkBlockStyle, height: '100%' }}
-    >
+      style={{ ...routerLinkBlockStyle, height: "100%" }}>
       <Box
         border="1px solid #E4E7EC"
         borderRadius="xl"
+        overflow="hidden"
         boxShadow="sm"
         bg="white"
-        px={5}
-        py={4}
         maxW="100%"
         minW={0}
         w="100%"
@@ -32,46 +34,68 @@ export const DesignWorkstation = ({ workstation }: DesignWorkstationProps) => {
         cursor="pointer"
         display="flex"
         flexDirection="column"
-        _hover={{ borderColor: '#1447E6', boxShadow: 'md', transform: 'translateY(-2px)' }}
-        transition="all 0.2s"
-      >
-        <Flex alignItems="center" gap={2} mb={2} pb={2} borderBottom="0.903px solid rgba(214, 234, 245, 0.50)">
-          <Text fontSize="14px" fontWeight={600} color="#111723">
-            {workstation.name}
-          </Text>
-          <Box
-            as="span"
-            px={2}
-            py={0.5}
-            fontSize="xs"
-            fontWeight={600}
-            borderRadius="full"
-            bg="#E9EEF9"
-            color="#4A5565"
-          >
-            Design
-          </Box>
-        </Flex>
-        <Flex justifyContent="space-between" flex={1}>
-          <Box>
-            {statRows.map((r) => (
-              <Text key={r.label} fontSize="14px" color="#111723" mb={1}>{r.label}</Text>
-            ))}
-          </Box>
-          <Box color="#4A5565" fontSize="14px">
-            {statRows.map((r) => (
-              <Text key={r.label} mb={1}>{r.value}</Text>
-            ))}
-          </Box>
-        </Flex>
+        _hover={{
+          borderColor: "#1447E6",
+          boxShadow: "md",
+          transform: "translateY(-2px)",
+        }}
+        transition="all 0.2s">
+        {/* Header — same grey band as Workstation */}
+        <Box bg="#F7F9FC" px={5} py={3}>
+          <Flex alignItems="center" gap={2} mb={2}>
+            <Text fontSize="16px" fontWeight={600} color="#223E58" overflow="hidden" textOverflow="ellipsis" whiteSpace="nowrap">
+              {workstation.name}
+            </Text>
+            <Box
+              as="span"
+              px={2}
+              py={0.5}
+              fontSize="10px"
+              fontWeight={600}
+              borderRadius="full"
+              bg="#084278"
+              color="white">
+              DSG
+            </Box>
+          </Flex>
+        </Box>
 
-        <Box mt={3} pt={3} borderTop="1px solid #E5E5E5">
-          <Text fontSize="14px" color="#111723" mb={1}>
-            Team Lead
-          </Text>
-          <Text color="#4A5565" fontSize="14px" fontWeight={500}>
-            {workstation.teamLeadName || '—'}
-          </Text>
+        {/* Stat rows */}
+        <Box px={5} py={2}>
+          <Box mb={2}>
+            {statRows.map((r, i) => (
+              <Flex
+                key={r.label}
+                justifyContent="space-between"
+                alignItems="center"
+                borderBottom={
+                  i < statRows.length - 1 ? "1px solid #E7EBF0" : "none"
+                }
+                py={3}>
+                <Flex alignItems="center" gap={2}>
+                  <Box w="16px" h="16px">
+                    <img src={r.icon} alt="" width="16" height="16" />
+                  </Box>
+                  <Text fontSize="14px" color="#111723">
+                    {r.label}
+                  </Text>
+                </Flex>
+                <Text fontSize="14px" color="#4A5565">
+                  {r.value}
+                </Text>
+              </Flex>
+            ))}
+          </Box>
+
+          {/* Team lead pill — same as Workstation */}
+          <Box mt={3} p={3} bg="#F7F9FC" borderRadius="6px">
+            <Text fontSize="14px" color="#5E7490" mb={1}>
+              <Box as="span" color="#244455" fontSize="12px">
+                Team Lead:
+              </Box>{" "}
+              {workstation.teamLeadName || "—"}
+            </Text>
+          </Box>
         </Box>
       </Box>
     </Link>

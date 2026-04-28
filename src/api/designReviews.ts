@@ -1,16 +1,27 @@
 import { API_BASE_URL } from './config';
 
 export interface DesignReviewApiResponse {
+  /** Prisma primary key (preferred on API responses after Mongo → PG migration). */
+  id?: string;
+  /** Legacy field; normalized from `id` when missing so URLs and keys stay stable. */
   _id: string;
-  project: string | { _id: string; projectName?: string; projectCode?: string; stations?: Array<{ station: string | { _id: string } }> };
-  station: string | { _id: string; name?: string };
-  requestedToStation?: string | { _id: string; name?: string };
+  project:
+    | string
+    | {
+        _id?: string;
+        id?: string;
+        projectName?: string;
+        projectCode?: string;
+        stations?: Array<{ station: string | { _id?: string; id?: string } }>;
+      };
+  station: string | { _id?: string; id?: string; name?: string };
+  requestedToStation?: string | { _id?: string; id?: string; name?: string };
   link: string;
   comment?: string;
   status: 'IN_REVIEW' | 'ACCEPTED' | 'REJECTED';
-  submittedBy: string | { _id: string; firstName?: string; lastName?: string; email?: string };
+  submittedBy: string | { _id?: string; id?: string; firstName?: string; lastName?: string; email?: string };
   submittedAt: string;
-  reviewedBy?: string | { _id: string; firstName?: string; lastName?: string; email?: string };
+  reviewedBy?: string | { _id?: string; id?: string; firstName?: string; lastName?: string; email?: string };
   reviewedAt?: string;
   reviewComment?: string;
   createdAt?: string;
@@ -21,6 +32,22 @@ export interface FetchDesignReviewsResponse {
   success: boolean;
   count: number;
   reviews: DesignReviewApiResponse[];
+}
+
+/** Stable row id for API calls and React keys (Prisma `id` or legacy `_id`). */
+export function getDesignReviewRowId(review: { id?: string; _id?: string }): string {
+  const v = review.id ?? review._id;
+  if (v == null || String(v).trim() === '') {
+    throw new Error('Design review is missing id');
+  }
+  return String(v);
+}
+
+function normalizeDesignReviewRow(
+  raw: DesignReviewApiResponse & { id?: string }
+): DesignReviewApiResponse {
+  const _id = getDesignReviewRowId(raw);
+  return { ...raw, _id };
 }
 
 export async function fetchDesignReviews(
@@ -44,7 +71,13 @@ export async function fetchDesignReviews(
       `Fetch design reviews failed: ${response.statusText}`;
     throw new Error(msg);
   }
-  return data as FetchDesignReviewsResponse;
+  const out = data as FetchDesignReviewsResponse;
+  if (Array.isArray(out.reviews)) {
+    out.reviews = out.reviews.map((r) =>
+      normalizeDesignReviewRow(r as DesignReviewApiResponse & { id?: string })
+    );
+  }
+  return out;
 }
 
 export interface UpdateDesignReviewStatusRequest {
@@ -87,7 +120,13 @@ export async function updateDesignReviewStatus(
       `Update design review status failed: ${response.statusText}`;
     throw new Error(msg);
   }
-  return data as UpdateDesignReviewStatusResponse;
+  const out = data as UpdateDesignReviewStatusResponse;
+  if (out.review) {
+    out.review = normalizeDesignReviewRow(
+      out.review as DesignReviewApiResponse & { id?: string }
+    );
+  }
+  return out;
 }
 
 /**

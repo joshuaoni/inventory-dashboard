@@ -10,8 +10,8 @@ const envUrl = (
 const BASE_URL =
   envUrl ||
   (import.meta.env.DEV
-    ? 'https://inventory.createyourmeta-iv.com'
-    : 'https://inventory.createyourmeta-iv.com');
+    ? 'http://localhost:3008'
+    : 'https://erp-api.createyourmeta-iv.com');
 
 if (import.meta.env.DEV) {
   console.log(

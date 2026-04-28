@@ -51,7 +51,7 @@ export const ProtectedRoute = ({
       if (assignedStations.length > 0) {
         return (
           <Navigate
-            to={`/workstation/${assignedStations[0]._id}`}
+            to={`/workstation/${assignedStations[0].id}`}
             replace
           />
         );
@@ -75,7 +75,7 @@ export const ProtectedRoute = ({
     if (assignedStations.length > 0) {
       return (
         <Navigate
-          to={`/workstation/${assignedStations[0]._id}`}
+          to={`/workstation/${assignedStations[0].id}`}
           replace
         />
       );

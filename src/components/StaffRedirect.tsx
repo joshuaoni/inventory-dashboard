@@ -17,7 +17,7 @@ export const StaffRedirect = () => {
     const assignedStations = currentUserProfile.stations || [];
     if (assignedStations.length > 0) {
       return (
-        <Navigate to={`/workstation/${assignedStations[0]._id}`} replace />
+        <Navigate to={`/workstation/${assignedStations[0].id}`} replace />
       );
     } else {
       return <Navigate to="/staff/no-workstation" replace />;

@@ -1,4 +1,8 @@
-import { API_BASE_URL, API_TOKEN } from './config';
+import { API_TOKEN } from './config';
+
+const LOGS_API_BASE_URL = (
+  (import.meta.env.VITE_LOGS_API_BASE_URL as string | undefined)?.trim()
+) || 'https://erp-api.createyourmeta-iv.com';
 
 export interface ActivityLogUser {
   _id: string;
@@ -248,6 +252,31 @@ export function friendlyLogDescription(
   return `${parts.before}${parts.after ?? ''}`;
 }
 
+/**
+ * Text for the activity logs table: prefer backend `message` (already includes full context).
+ * Otherwise derive from `friendlyLogParts` but strip the leading user name — the User column
+ * already shows who performed the action.
+ */
+export function activityTableActivityText(
+  log: ActivityLog,
+  entityNames?: Record<string, string>,
+): string {
+  const raw = log.message?.trim();
+  if (raw) return raw;
+
+  const parts = friendlyLogParts(log, entityNames);
+  const actor = formatLogUserName(log);
+  let before = parts.before;
+  const prefix = `${actor} `;
+  if (before.startsWith(prefix)) {
+    before = before.slice(prefix.length);
+  }
+  const chunks: string[] = [before.trim()];
+  if (parts.entity?.trim()) chunks.push(parts.entity.trim());
+  if (parts.after?.trim()) chunks.push(parts.after.trim());
+  return chunks.filter(Boolean).join(' ');
+}
+
 function extractSegmentAfter(path: string, marker: string): string | undefined {
   const idx = path.toLowerCase().indexOf(marker.toLowerCase());
   if (idx === -1) return undefined;
@@ -283,7 +312,7 @@ export async function fetchActivityLogs(
     query.set(key, String(value));
   }
 
-  const url = `${API_BASE_URL}/api/logs${
+  const url = `${LOGS_API_BASE_URL}/api/logs${
     query.toString() ? `?${query.toString()}` : ''
   }`;
 

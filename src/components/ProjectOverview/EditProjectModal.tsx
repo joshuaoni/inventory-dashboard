@@ -10,10 +10,25 @@ import {
   PROJECT_TAG_OPTIONS,
 } from '../NewProjectPopup/ProjectDetailsForm';
 import type {
-  DesignWorkflowMode,
   ProjectComponentOption,
+  UpdateProjectRequest,
 } from '../../api/projects';
 import { updateProject } from '../../api/projects';
+
+type DesignWorkflowMode = 'TRANSFER_REQUIRED' | 'INDEPENDENT';
+
+function sameComponentSelection(
+  a: ProjectComponentOption[],
+  b: readonly string[] | undefined
+): boolean {
+  const left = new Set(a);
+  const right = new Set(b ?? []);
+  if (left.size !== right.size) return false;
+  for (const x of left) {
+    if (!right.has(x)) return false;
+  }
+  return true;
+}
 
 const DESIGN_WORKFLOW_OPTIONS: {
   value: DesignWorkflowMode;
@@ -128,36 +143,68 @@ export function EditProjectModal({
     if (!project?.id || !editName.trim() || !token) return;
     setIsSaving(true);
     try {
-      await updateProject(
-        project.id,
-        {
-          projectName: editName.trim(),
-          description: editDescription.trim() || undefined,
-          projectType: editProjectType,
-          deadline: editDeadline || undefined,
-          ...(editProjectTag === 'PROTOTYPE' || editProjectTag === 'MASS_PRODUCTION'
-            ? { projectTag: editProjectTag }
-            : {}),
-          components: editComponents,
-          ...(showDesignWorkflowField
-            ? { designWorkflowMode: editDesignWorkflowMode }
-            : {}),
-          stations: [
-            // Re-send existing with their assignedTo so the backend replace doesn't wipe them
-            ...existingDesignWorkstations.map((ws, i) => ({
-              station: ws.id,
-              index: i,
-              ...(ws.assignedToIds?.length ? { assignedTo: ws.assignedToIds } : {}),
-            })),
-            // Append newly selected workstations after existing
-            ...editWorkstationIds.map((id, i) => ({
-              station: id,
-              index: existingDesignWorkstations.length + i,
-            })),
-          ],
-        },
-        token
-      );
+      const patch: UpdateProjectRequest = {};
+      const nameTrimmed = editName.trim();
+      if (nameTrimmed !== project.name) {
+        patch.projectName = nameTrimmed;
+      }
+      const descTrimmed = editDescription.trim();
+      const origDesc = (project.description ?? '').trim();
+      if (descTrimmed !== origDesc) {
+        patch.description = descTrimmed || undefined;
+      }
+      const origType =
+        (project.projectType as 'INTERNAL' | 'CLIENT') ?? 'INTERNAL';
+      if (editProjectType !== origType) {
+        patch.projectType = editProjectType;
+      }
+      const origDeadline = project.rawDeadline?.slice(0, 10) ?? '';
+      const newDeadline = editDeadline || '';
+      if (newDeadline !== origDeadline) {
+        patch.deadline = newDeadline || undefined;
+      }
+      const origTag =
+        project.projectTag === 'PROTOTYPE' || project.projectTag === 'MASS_PRODUCTION'
+          ? project.projectTag
+          : '';
+      const newTag =
+        editProjectTag === 'PROTOTYPE' || editProjectTag === 'MASS_PRODUCTION'
+          ? editProjectTag
+          : '';
+      if (newTag !== origTag && newTag) {
+        patch.projectTag = newTag;
+      }
+      if (!sameComponentSelection(editComponents, project.components)) {
+        patch.components = editComponents;
+      }
+      const origWorkflow: DesignWorkflowMode =
+        project.designWorkflowMode === 'INDEPENDENT'
+          ? 'INDEPENDENT'
+          : 'TRANSFER_REQUIRED';
+      if (
+        showDesignWorkflowField &&
+        editDesignWorkflowMode !== origWorkflow
+      ) {
+        patch.designWorkflowMode = editDesignWorkflowMode;
+      }
+      if (editWorkstationIds.length > 0) {
+        patch.stations = [
+          ...existingDesignWorkstations.map((ws, i) => ({
+            station: ws.id,
+            index: i,
+            ...(ws.assignedToIds?.length ? { assignedTo: ws.assignedToIds } : {}),
+          })),
+          ...editWorkstationIds.map((id, i) => ({
+            station: id,
+            index: existingDesignWorkstations.length + i,
+          })),
+        ];
+      }
+      if (Object.keys(patch).length === 0) {
+        onClose();
+        return;
+      }
+      await updateProject(project.id, patch, token);
       await onAfterSave();
       onClose();
     } finally {

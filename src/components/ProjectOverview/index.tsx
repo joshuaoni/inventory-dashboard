@@ -1,4 +1,5 @@
 import { Box, Flex, Grid, Image, Text, Spinner } from '@chakra-ui/react';
+import { BreadCrumb } from '../ui/Breadcrumb';
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import reportIcon from '../../assets/icons/report.svg';
@@ -23,8 +24,8 @@ import { fetchProjectById, resumeProject } from '../../api/projects';
 import { mapApiProjectToProject } from '../../store/projectStore';
 import { useAuthStore } from '../../store/authStore';
 import { formatDate } from '../../utils/dateFormat';
-import { projectKeys } from '../../queries/projects';
 import { Meta4ERPTabs } from '../ui/Meta4ERPTabs';
+// import { WorkstationsTimeline } from './WorkstationsTimeline';
 
 interface ProjectOverviewProps {
   projectId?: string;
@@ -101,9 +102,9 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
     try {
       await resumeProject(displayProject.id, token);
       openSuccessPopup('Project resumed successfully.');
-      queryClient.invalidateQueries({ queryKey: projectKeys.byStationRoot() });
-      queryClient.invalidateQueries({ queryKey: projectKeys.lists() });
-      void fetchProjects(token, { force: true });
+      queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
+      queryClient.invalidateQueries({ queryKey: ['projects-all'] });
+      fetchProjects(token);
       setProject((prev) =>
         prev ? { ...prev, status: 'In Progress' as const } : null
       );
@@ -198,6 +199,12 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
 
   return (
     <Box bg="#FFFFFF" minH="100vh" p={{ base: 4, md: 5 }}>
+      <BreadCrumb
+        segments={[
+          { label: "Projects", href: "/projects" },
+          { label: displayProject.name },
+        ]}
+      />
       <Flex gap={3} alignItems="center" mb={5} flexWrap="wrap">
         <Box flex={1} minW={0}>
           <Flex alignItems="center" gap={2} flexWrap="wrap">
@@ -240,6 +247,11 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
               {displayProject.idTag}
             </Text>
           )}
+          {displayProject.description && (
+            <Text fontSize="sm" color="#4A5565" mt={1} whiteSpace="pre-wrap">
+              {displayProject.description}
+            </Text>
+          )}
         </Box>
 
         <Flex gap={2} flexWrap="wrap">
@@ -274,7 +286,7 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
           Project details
         </Text>
         <Grid
-          templateColumns={{ base: '1fr', sm: 'repeat(2, minmax(0, 1fr))' }}
+          templateColumns={{ base: '1fr', sm: 'repeat(3, minmax(0, 1fr))' }}
           gapX={{ base: 0, sm: 8 }}
           gapY={4}
         >
@@ -329,34 +341,6 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
             );
           })()}
 
-          {(() => {
-            const hasDesignStation = (displayProject.workstations ?? []).some(
-              (ws) =>
-                workstationsFromStore.some(
-                  (w) =>
-                    w.id === ws.id &&
-                    w.category?.toLowerCase().includes('design')
-                )
-            );
-            if (!hasDesignStation) return null;
-            const mode = displayProject.designWorkflowMode;
-            const label =
-              mode === 'INDEPENDENT'
-                ? 'Parallel (independent)'
-                : 'Sequential (transfers)';
-            return (
-              <Flex alignItems="center" gap={3} minW={0}>
-                <Flex gap={2} alignItems="center" flexShrink={0}>
-                  <Image src={reportIcon} alt="design workflow" />
-                  <Text>Design workflow:</Text>
-                </Flex>
-                <Text flex={1} minW={0} lineClamp={2}>
-                  {label}
-                </Text>
-              </Flex>
-            );
-          })()}
-
           <Flex alignItems="center" gap={3} minW={0}>
             <Flex gap={2} alignItems="center" flexShrink={0}>
               <Image src={reportIcon} alt="status" />
@@ -364,21 +348,6 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
             </Flex>
             <Text flex={1} minW={0} lineClamp={1}>
               {displayProject.status}
-            </Text>
-          </Flex>
-
-          <Flex
-            alignItems="flex-start"
-            gap={3}
-            minW={0}
-            gridColumn={{ base: '1', sm: 'span 2' }}
-          >
-            <Flex gap={2} alignItems="center" flexShrink={0}>
-              <Image src={reportIcon} alt="description" />
-              <Text>Description:</Text>
-            </Flex>
-            <Text flex={1} minW={0} whiteSpace="pre-wrap">
-              {(displayProject.description ?? '').trim() || '—'}
             </Text>
           </Flex>
 
@@ -430,11 +399,56 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
             </Text>
           </Flex>
 
+          {(() => {
+            const stationIdToLead = new Map<string, string>();
+            workstationsFromStore.forEach((w) => {
+              if (w.teamLeadName?.trim())
+                stationIdToLead.set(w.id, w.teamLeadName.trim());
+            });
+            (displayProject.workstations ?? []).forEach((ws) => {
+              if (ws.teamLeadName?.trim())
+                stationIdToLead.set(ws.id, ws.teamLeadName!.trim());
+            });
+            const teamLeadNames = [...new Set(stationIdToLead.values())];
+            return (
+              <Flex alignItems="center" gap={3} minW={0}>
+                <Flex gap={2} alignItems="center" flexShrink={0}>
+                  <Image src={reportIcon} alt="team lead" />
+                  <Text>Team lead:</Text>
+                </Flex>
+                <Text flex={1} minW={0} lineClamp={1}>
+                  {teamLeadNames.length > 0 ? teamLeadNames.join(', ') : '—'}
+                </Text>
+              </Flex>
+            );
+          })()}
+
+          {(() => {
+            const assignedNames = [
+              ...new Set(
+                (displayProject.workstations ?? []).flatMap(
+                  (ws) => ws.assignedTo ?? []
+                )
+              ),
+            ];
+            return (
+              <Flex alignItems="center" gap={3} minW={0}>
+                <Flex gap={2} alignItems="center" flexShrink={0}>
+                  <Image src={reportIcon} alt="assigned staff" />
+                  <Text>Assigned staff:</Text>
+                </Flex>
+                <Text flex={1} minW={0} lineClamp={1}>
+                  {assignedNames.length > 0 ? assignedNames.join(', ') : '—'}
+                </Text>
+              </Flex>
+            );
+          })()}
+
           <Flex
             alignItems="center"
             gap={3}
             minW={0}
-            gridColumn={{ base: '1', sm: 'span 2' }}
+            gridColumn={{ base: '1', sm: 'span 3' }}
           >
             <Flex gap={2} alignItems="center" flexShrink={0}>
               <Image src={projectsIcon} alt="components" />
@@ -479,7 +493,7 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
                 alignItems="center"
                 gap={3}
                 minW={0}
-                gridColumn={{ base: '1', sm: 'span 2' }}
+                gridColumn={{ base: '1', sm: 'span 3' }}
               >
                 <Flex gap={2} alignItems="center" flexShrink={0}>
                   <Image src={reportIcon} alt="team lead" />
@@ -505,7 +519,7 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
                 alignItems="center"
                 gap={3}
                 minW={0}
-                gridColumn={{ base: '1', sm: 'span 2' }}
+                gridColumn={{ base: '1', sm: 'span 3' }}
               >
                 <Flex gap={2} alignItems="center" flexShrink={0}>
                   <Image src={reportIcon} alt="assigned staff" />

@@ -9,7 +9,7 @@ import {
   type ProjectComponentOption,
   type DesignWorkflowMode,
 } from '../api/projects';
-import { queryClient } from '../lib/queryClient';
+import { queryClient } from '../queryClient';
 import { projectKeys, projectsListQueryOptions } from '../queries/projects';
 import { useAuthStore } from './authStore';
 import { formatDateOnly, formatDateTimeShort } from '../utils/dateFormat';
@@ -37,6 +37,8 @@ export interface Workstation {
   dueDate?: string;
   startDate?: string;
   estimatedDays?: number;
+  /** StationDesignStatus from API when present (design workflow). */
+  designStatus?: string;
 }
 
 export interface Project {
@@ -156,6 +158,9 @@ export const mapApiProjectToProject = (apiProject: ProjectApiResponse): Project 
             ...(dueDate && { dueDate }),
             ...(startDate && { startDate }),
             ...(st.estimatedDays != null && { estimatedDays: st.estimatedDays }),
+            ...(st.designStatus != null && {
+              designStatus: String(st.designStatus),
+            }),
           };
         })
         .filter((ws) => ws.id)
@@ -520,7 +525,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
     try {
       const profile = useAuthStore.getState().currentUserProfile;
       const mappedProjects = await queryClient.fetchQuery({
-        ...projectsListQueryOptions(token, profile?.role, profile?._id),
+        ...projectsListQueryOptions(token, profile?.role, profile?.id),
         ...(options?.force && { staleTime: 0 }),
       });
 

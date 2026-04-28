@@ -1,61 +1,24 @@
-import { lazy, Suspense, type ComponentType, type ReactNode } from 'react';
-import { useEffect, useState } from 'react';
-import { SideBar } from './SideBar';
-import { Navbar } from './Navbar';
-import { Box, Flex } from '@chakra-ui/react';
-import { SuccessPopupModal } from './SuccessPopupModal';
-import { BugReportButton } from './BugReportButton';
-import { useProjectStore } from '../store';
-import { usePersonnelStore } from '../store/personnelStore';
+import type { ReactNode } from "react";
+import { useState } from "react";
+import { SideBar } from "./SideBar";
+import { NewNavBar } from "./NewNavBar";
+import { Box, Flex } from "@chakra-ui/react";
+import { NewProjectPopup } from "./NewProjectPopup";
+import { TransferOrderPopup } from "./TransferOrderPopup";
+import { DeletePopup } from "./Personnels/DeletePopup";
+import { UpdateRolePopup } from "./Personnels/UpdateRolePopup";
+import { AssignWorkstation } from "./Personnels/AssignWorkstation";
+import { AssignTeamLead } from "./Personnels/AssignTeamLead";
+import { StartJobPopup } from "./Workstations/StartJobPopup";
+import { SuccessPopupModal } from "./SuccessPopupModal";
+import { BugReportButton } from "./BugReportButton";
+import { useProjectStore } from "../store";
+import { usePersonnelStore } from "../store/personnelStore";
+import { CollapsibleSideBar, ICON_RAIL_W, TOTAL_SIDEBAR_W } from "./CollapsibleSideBar";
+import { useSidebarStore } from "../store/sidebarStore";
 
 interface LayoutProps {
   children: ReactNode;
-}
-
-const MOBILE_BREAKPOINT_QUERY = '(max-width: 47.99em)';
-
-function lazyComponent<T extends ComponentType<object>>(
-  loadModule: () => Promise<Record<string, T>>,
-  exportName: string,
-) {
-  return lazy(async () => {
-    const module = await loadModule();
-    return { default: module[exportName] };
-  });
-}
-
-const NewProjectPopup = lazyComponent(
-  () => import('./NewProjectPopup'),
-  'NewProjectPopup'
-);
-const TransferOrderPopup = lazyComponent(
-  () => import('./TransferOrderPopup'),
-  'TransferOrderPopup'
-);
-const DeletePopup = lazyComponent(
-  () => import('./Personnels/DeletePopup'),
-  'DeletePopup'
-);
-const UpdateRolePopup = lazyComponent(
-  () => import('./Personnels/UpdateRolePopup'),
-  'UpdateRolePopup'
-);
-const AssignWorkstation = lazyComponent(
-  () => import('./Personnels/AssignWorkstation'),
-  'AssignWorkstation'
-);
-const AssignTeamLead = lazyComponent(
-  () => import('./Personnels/AssignTeamLead'),
-  'AssignTeamLead'
-);
-const StartJobPopup = lazyComponent(
-  () => import('./Workstations/StartJobPopup'),
-  'StartJobPopup'
-);
-
-function getIsMobileViewport() {
-  if (typeof window === 'undefined') return false;
-  return window.matchMedia(MOBILE_BREAKPOINT_QUERY).matches;
 }
 
 export function Layout({ children }: LayoutProps) {
@@ -69,61 +32,45 @@ export function Layout({ children }: LayoutProps) {
   } = usePersonnelStore();
   // Session restoration is now handled by AuthInitializer
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [isMobileViewport, setIsMobileViewport] = useState(getIsMobileViewport);
-
-  useEffect(() => {
-    const mediaQuery = window.matchMedia(MOBILE_BREAKPOINT_QUERY);
-    const handleViewportChange = (event: MediaQueryListEvent) => {
-      setIsMobileViewport(event.matches);
-      if (!event.matches) {
-        setIsSidebarOpen(false);
-      }
-    };
-
-    setIsMobileViewport(mediaQuery.matches);
-    mediaQuery.addEventListener('change', handleViewportChange);
-
-    return () => {
-      mediaQuery.removeEventListener('change', handleViewportChange);
-    };
-  }, []);
+  const { isExpanded } = useSidebarStore();
+  const sidebarMl = isExpanded ? TOTAL_SIDEBAR_W : ICON_RAIL_W;
 
   return (
     <Flex minH="100vh" className="bg-slate-900">
       {/* Desktop Sidebar */}
-      {!isMobileViewport && (
-        <SideBar />
-      )}
+      <Box display={{ base: "none", md: "block" }}>
+        {/* <SideBar /> */}
+        <CollapsibleSideBar />
+      </Box>
 
       {/* Mobile Sidebar Drawer */}
       {/* Backdrop only when open */}
-      {isMobileViewport && isSidebarOpen && (
+      {isSidebarOpen && (
         <Box
           position="fixed"
           inset={0}
           bg="blackAlpha.400"
           zIndex={1400}
+          display={{ base: "block", md: "none" }}
           onClick={() => setIsSidebarOpen(false)}
         />
       )}
       {/* Sliding panel (always mounted on mobile so we can animate) */}
-      {isMobileViewport && (
-        <Box
-          position="fixed"
-          top={0}
-          left={0}
-          h="100vh"
-          w="280px"
-          bg="white"
-          zIndex={1500}
-          boxShadow="lg"
-          transform={isSidebarOpen ? 'translateX(0)' : 'translateX(-100%)'}
-          transition="transform 0.2s ease-out"
-          pointerEvents={isSidebarOpen ? 'auto' : 'none'}
-        >
-          <SideBar isMobile />
-        </Box>
-      )}
+      <Box
+        position="fixed"
+        top={0}
+        left={0}
+        h="100vh"
+        w="280px"
+        bg="white"
+        zIndex={1500}
+        boxShadow="lg"
+        display={{ base: "block", md: "none" }}
+        transform={isSidebarOpen ? "translateX(0)" : "translateX(-100%)"}
+        transition="transform 0.2s ease-out"
+        pointerEvents={isSidebarOpen ? "auto" : "none"}>
+        <SideBar isMobile />
+      </Box>
 
       {/* Main Content Area with Navbar */}
       <Box
@@ -131,29 +78,32 @@ export function Layout({ children }: LayoutProps) {
         display="flex"
         flexDirection="column"
         overflow="hidden"
-        ml={isMobileViewport ? 0 : '280px'} // match sidebar width so content doesn't sit under it on desktop
+        ml={{ base: 0, md: sidebarMl }}
+        style={{ transition: "margin-left 0.25s ease" }}
       >
         {/* Navbar (fixed in Navbar component) */}
-        <Navbar onOpenSidebar={() => setIsSidebarOpen(true)} />
+        <NewNavBar onOpenSidebar={() => setIsSidebarOpen(true)} />
 
         {/* Main Content (padded down so it doesn't hide under navbar); max-width for smaller desktops */}
-        <Box flex={1} overflow="auto" bg="white" pt="32px">
-          <Box px={{ base: 3, sm: 4, lg: 6 }} py={{ base: 4, sm: 6 }} maxW={{ base: '100%', xl: '1600px' }} mx="auto">
+        <Box flex={1} overflow="auto" bg="white" pt="56px">
+          <Box
+            px={{ base: 3, sm: 4, lg: 6 }}
+            py={{ base: 4, sm: 6 }}
+            maxW={{ base: "100%", xl: "1440px" }}
+            mx="auto">
             {children}
           </Box>
         </Box>
       </Box>
 
       {/* Global Popups */}
-      <Suspense fallback={null}>
-        {isNewProjectOpen && <NewProjectPopup />}
-        {isTransferOrderOpen && <TransferOrderPopup />}
-        {isStartJobPopupOpen && <StartJobPopup />}
-        {isDeletePopupOpen && <DeletePopup />}
-        {isUpdateRolePopupOpen && <UpdateRolePopup />}
-        {isAssignWorkstationPopupOpen && <AssignWorkstation />}
-        {isAssignTeamLeadPopupOpen && <AssignTeamLead />}
-      </Suspense>
+      {isNewProjectOpen && <NewProjectPopup />}
+      {isTransferOrderOpen && <TransferOrderPopup />}
+      {isStartJobPopupOpen && <StartJobPopup />}
+      {isDeletePopupOpen && <DeletePopup />}
+      {isUpdateRolePopupOpen && <UpdateRolePopup />}
+      {isAssignWorkstationPopupOpen && <AssignWorkstation />}
+      {isAssignTeamLeadPopupOpen && <AssignTeamLead />}
       <SuccessPopupModal />
       <BugReportButton />
     </Flex>

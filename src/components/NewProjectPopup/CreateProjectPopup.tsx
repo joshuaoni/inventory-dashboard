@@ -347,14 +347,9 @@ export const CreateProjectPopup = ({ onClose }: CreateProjectPopupProps) => {
           projectTag: projectTag === 'PROTOTYPE' || projectTag === 'MASS_PRODUCTION' ? projectTag : undefined,
           components: selectedComponents.length > 0 ? selectedComponents : undefined,
           stations,
-          // startDate is not sent: backend sets it when the project actually starts
+          startDate: startDate.trim() || undefined,
           deadline: endDate || undefined,
           projectType: backendProjectType,
-          ...(startPoint === 'design' &&
-            stations &&
-            stations.length >= 2 && {
-              designWorkflowMode: 'TRANSFER_REQUIRED' as const,
-            }),
         },
         token || undefined
       );

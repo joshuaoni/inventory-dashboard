@@ -466,11 +466,15 @@ export interface StationDashboardTransfer {
 
 export interface StationDashboardResponse {
   success: boolean;
+  /** Present when API buckets by design workflow (`designStatus`) vs transfers. */
+  dashboardKind?: 'design' | 'production';
   station: {
     id: string;
     name: string;
     location: string | null;
     category: string | null;
+    /** `design` | `production` — use with `/workstations` overview for workstation type. */
+    stationType?: string | null;
     teamLead: { id: string; name?: string } | null;
   };
   projects: {
@@ -479,6 +483,8 @@ export interface StationDashboardResponse {
     paused: any[];
     transferred: any[];
     completed: any[];
+    /** Design dashboard only — `StationDesignStatus.REJECTED` bucket. */
+    rejected?: any[];
   };
   counts: {
     incoming: number;
@@ -486,6 +492,7 @@ export interface StationDashboardResponse {
     paused: number;
     transferred: number;
     completed: number;
+    rejected?: number;
   };
   transfers: {
     incoming: StationDashboardTransfer[];

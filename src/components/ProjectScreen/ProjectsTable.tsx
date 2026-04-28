@@ -62,7 +62,7 @@ interface ProjectsTableProps {
   data: Project[];
   /** Current tab on the projects screen; controls which actions appear per row. */
   projectsTab?: ProjectsScreenTab;
-  /** When true, design projects show "Mark as production ready" in the action menu. */
+  /** When true, fetch design station ids for row actions (e.g. mark design completed / production ready). */
   showReadyForProduction?: boolean;
   /** When true, show only "Move to production" (Production ready tab – already marked ready). */
   showAddProductionWorkstationsOnly?: boolean;
@@ -72,8 +72,6 @@ interface ProjectsTableProps {
   showOnlyProductionWorkstations?: boolean;
   /** When true, hide the Quantity column (e.g. for Design tab where quantity is not used). */
   hideQuantityColumn?: boolean;
-  /** When true and designStationIds is set, hide zero-quantity workstations for production projects. */
-  hideZeroQuantityWorkstationsForProductionProjects?: boolean;
 }
 
 const ThreeDotsIcon = () => (
@@ -677,7 +675,11 @@ const ProjectRowActionsMenu = ({
             )}
             {showMarkProductionReady && (
               <ActionMenuRow
-                label="Mark as production-ready"
+                label={
+                  projectsTab === "design"
+                    ? "Mark project as design completed"
+                    : "Mark as production-ready"
+                }
                 color="#1447E6"
                 hoverBg="#E3F2FD"
                 onPick={() => {
@@ -1509,9 +1511,14 @@ export const ProjectsTable = ({
 
   const handleMarkProductionReady = async (p: Project) => {
     if (!token) return;
+    const designTab = projectsTab === "design";
     try {
       await markProjectProductionReady(p.id, token);
-      openSuccessPopup("Project marked as production ready.");
+      openSuccessPopup(
+        designTab
+          ? "Project marked as design completed."
+          : "Project marked as production ready.",
+      );
       queryClient.invalidateQueries({ queryKey: ["projectsByStation"] });
       queryClient.invalidateQueries({ queryKey: ["projects-all"] });
       await fetchProjects(token);
@@ -1521,7 +1528,9 @@ export const ProjectsTable = ({
         "Error",
         err instanceof Error
           ? err.message
-          : "Failed to mark as production ready",
+          : designTab
+            ? "Failed to mark project as design completed"
+            : "Failed to mark as production ready",
       );
     }
   };
@@ -1704,7 +1713,7 @@ export const ProjectsTable = ({
 
   return (
     <Box>
-      {/* {selectedIds.length > 0 && (
+      {selectedIds.length > 0 && (
         <Flex
           mb={4}
           flexDirection={isMobile ? "column" : "row"}
@@ -1720,41 +1729,18 @@ export const ProjectsTable = ({
               ? `1 project selected: ${selectedProject.name}`
               : `${selectedIds.length} projects selected`}
           </Text>
-          {(isAdmin || selectedProjectOnHold) && (
-            <Flex gap={3} flexWrap="wrap">
-              {selectedProjectOnHold && isAdminOrManager && (
-                <Meta4ERPButton
-                  width={isMobile ? "100%" : "auto"}
-                  py="8px"
-                  bg="#5CB882"
-                  _hover={{ bg: "#4AA872" }}
-                  onClick={handleResume}
-                  loading={isResuming}>
-                  Resume project
-                </Meta4ERPButton>
-              )}
-              {selectedIds.length === 1 && selectedProject && isAdmin && (
-                <Meta4ERPButton
-                  width={isMobile ? "100%" : "auto"}
-                  py="8px"
-                  onClick={openEdit}>
-                  Edit project details
-                </Meta4ERPButton>
-              )}
-              {isAdmin && (
-                <Meta4ERPButton
-                  width={isMobile ? "100%" : "auto"}
-                  py="8px"
-                  bg="#EF4444"
-                  _hover={{ bg: "#DC2626" }}
-                  onClick={() => setDeleteConfirmIds(selectedIds)}>
-                  Delete {selectedIds.length > 1 ? "all" : "project"}
-                </Meta4ERPButton>
-              )}
-            </Flex>
+          {isAdmin && (
+            <Meta4ERPButton
+              width={isMobile ? "100%" : "auto"}
+              py="8px"
+              bg="#EF4444"
+              _hover={{ bg: "#DC2626" }}
+              onClick={() => setDeleteConfirmIds(selectedIds)}>
+              Delete {selectedIds.length > 1 ? "all" : "project"}
+            </Meta4ERPButton>
           )}
         </Flex>
-      )} */}
+      )}
 
       {isMobile ? (
         <Box display="flex" flexDirection="column" gap={3}>

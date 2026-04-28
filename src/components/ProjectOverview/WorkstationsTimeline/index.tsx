@@ -191,13 +191,6 @@ export function WorkstationsTimeline({
         onValueChange={setActiveTab}
       >
         <Box pt={{ base: 3, md: 4 }} w="100%" minW={0}>
-          {activeTab === 'design' &&
-            project.designWorkflowMode === 'INDEPENDENT' && (
-              <Text fontSize="13px" color="#4A5565" mb={3} maxW="100%">
-                Independent design workflow: design stations work in parallel;
-                all must complete before production can start.
-              </Text>
-            )}
           {showEmpty ? (
             <Text color="#4A5565" fontSize="14px" py={6}>
               {activeTab === 'design'

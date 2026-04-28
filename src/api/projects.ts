@@ -221,6 +221,10 @@ export async function createProject(
     headers['Authorization'] = `Bearer ${authToken}`;
   }
 
+  if (import.meta.env.DEV) {
+    console.log('[createProject] POST /api/projects payload:', JSON.stringify(data, null, 2));
+  }
+
   const response = await fetch(`${API_BASE_URL}/api/projects`, {
     method: 'POST',
     headers,
@@ -317,7 +321,7 @@ export async function updateProject(
   }
 
   const response = await fetch(`${API_BASE_URL}/api/projects/${projectId}`, {
-    method: 'PUT',
+    method: 'PATCH',
     headers,
     body: JSON.stringify(data),
   });
@@ -752,6 +756,38 @@ export async function rejectPauseProject(
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
     throw new Error(errorData.message || 'Failed to reject pause');
+  }
+  return response.json();
+}
+
+/**
+ * Admin only. PATCH /api/projects/:id/mark-design-complete
+ * Sets design phase complete when every design workstation has an accepted latest review.
+ * Idempotent if already marked complete.
+ */
+export async function markDesignProcessComplete(
+  projectId: string,
+  token?: string
+): Promise<UpdateProjectResponse> {
+  const headers: HeadersInit = { 'Content-Type': 'application/json' };
+  const authToken = token || API_TOKEN;
+  if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+
+  const response = await fetch(
+    `${API_BASE_URL}/api/projects/${projectId}/mark-design-complete`,
+    {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify({}),
+    }
+  );
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(
+      (errorData as { message?: string }).message ||
+        'Failed to mark design process complete'
+    );
   }
   return response.json();
 }

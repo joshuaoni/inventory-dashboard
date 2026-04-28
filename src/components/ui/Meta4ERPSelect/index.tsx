@@ -6,6 +6,7 @@ import {
   Portal,
   Select,
   createListCollection,
+  type BoxProps,
 } from '@chakra-ui/react';
 import { groupBy } from 'es-toolkit';
 
@@ -15,19 +16,22 @@ interface SelectOption {
   category?: string;
 }
 
-interface Meta4ERPSelectProps {
+interface Meta4ERPSelectOwnProps {
   label?: string;
   placeholder?: string;
   options: SelectOption[];
   value?: string | string[];
   onChange?: (value: string | string[]) => void;
-  width?: string;
+  width?: BoxProps['width'];
   grouped?: boolean;
   multiple?: boolean;
   /** Use when inside a modal so the dropdown list appears above the modal (e.g. 10001 if modal is 10000). */
   zIndex?: number;
   disabled?: boolean;
 }
+
+type Meta4ERPSelectProps = Meta4ERPSelectOwnProps &
+  Omit<BoxProps, 'onChange' | 'width'>;
 
 export const Meta4ERPSelect = ({
   label,
@@ -40,6 +44,12 @@ export const Meta4ERPSelect = ({
   multiple = false,
   zIndex,
   disabled = false,
+  border,
+  borderColor,
+  flex,
+  flexGrow,
+  flexShrink,
+  flexBasis,
 }: Meta4ERPSelectProps) => {
   const collection = useMemo(
     () => createListCollection({ items: options }),
@@ -89,8 +99,20 @@ export const Meta4ERPSelect = ({
   };
 
   return (
-    <Box width={width}>
+    <Box width={width} flex={flex} flexGrow={flexGrow} flexShrink={flexShrink} flexBasis={flexBasis}>
       {label && <Text color="black">{label}</Text>}
+      <Box
+        mt={label ? 2 : 0}
+        borderRadius="8px"
+        border={border !== undefined ? border : borderColor !== undefined ? `1px solid ${borderColor}` : "1px solid #D1D5DC"}
+        bg="#FFFFFF"
+        overflow="hidden"
+        css={{
+          "& [data-part='control']": { border: "none !important", outline: "none !important", boxShadow: "none !important" },
+          "& [data-part='trigger']": { border: "none !important", outline: "none !important", boxShadow: "none !important" },
+          "& [data-part='root']": { border: "none !important" },
+        }}
+      >
       <Select.Root
         collection={collection}
         size="sm"
@@ -102,10 +124,8 @@ export const Meta4ERPSelect = ({
       >
         <Select.HiddenSelect />
         <Select.Control
-          bg="#FFFFFF"
-          mt={2}
+          bg="transparent"
           borderRadius="8px"
-          border="1px solid #D1D5DC"
           color="#111723"
         >
           <Select.Trigger>
@@ -182,6 +202,7 @@ export const Meta4ERPSelect = ({
           </Box>
         </Portal>
       </Select.Root>
+      </Box>
     </Box>
   );
 };

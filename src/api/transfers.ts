@@ -147,6 +147,7 @@ export async function receiveTransfer(
   const response = await fetch(`${API_BASE_URL}/api/transfers/${transferId}/receive`, {
     method: 'POST',
     headers,
+    body: JSON.stringify({}),
   });
 
   if (!response.ok) {
