@@ -1,11 +1,18 @@
 import { create } from 'zustand';
 
+const STORAGE_KEY = 'sidebar-expanded';
+
 interface SidebarStore {
   isExpanded: boolean;
   toggle: () => void;
 }
 
 export const useSidebarStore = create<SidebarStore>((set) => ({
-  isExpanded: true,
-  toggle: () => set((s) => ({ isExpanded: !s.isExpanded })),
+  isExpanded: localStorage.getItem(STORAGE_KEY) !== 'false',
+  toggle: () =>
+    set((s) => {
+      const next = !s.isExpanded;
+      localStorage.setItem(STORAGE_KEY, String(next));
+      return { isExpanded: next };
+    }),
 }));

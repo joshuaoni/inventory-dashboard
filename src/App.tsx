@@ -1,35 +1,36 @@
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { ChakraProvider, defaultSystem } from '@chakra-ui/react';
-import type { ReactNode } from 'react';
+import { lazy, Suspense, type ReactNode } from 'react';
 
-// Auth Pages
+// Auth Pages (small — keep eager)
 import { Login } from './pages/Login';
 import { Register } from './pages/Register';
 import { ForgotPassword } from './pages/ForgotPassword';
 import { SetPassword } from './pages/SetPassword';
 import { SuccessScreen } from './pages/SuccessScreen';
-
-// App Pages
-import { ProjectPage } from './pages/ProjectPage';
-import { ProjectFlowPage } from './pages/ProjectFlowPage';
-import { WorkstationsPage } from './pages/WorkstationsPage';
-import { WorkstationPage } from './pages/WorkstationPage';
-import { PersonnelsPage } from './pages/Personnels';
 import { StaffNoWorkstation } from './pages/StaffNoWorkstation';
-import { TransferOrdersPage } from './pages/TransferOrdersPage';
-import { WorkstationsZigzagDemoPage } from './pages/WorkstationsZigzagDemoPage';
-import { WorkstationsStatsPage } from './pages/WorkstationsStatsPage';
-import { ActivityLogsPage } from './pages/ActivityLogsPage';
-import { AdminDashboard } from './pages/AdminDashboard';
+
+// Heavy app pages — code-split
+const ProjectPage = lazy(() => import('./pages/ProjectPage').then((m) => ({ default: m.ProjectPage })));
+const ProjectFlowPage = lazy(() => import('./pages/ProjectFlowPage').then((m) => ({ default: m.ProjectFlowPage })));
+const WorkstationsPage = lazy(() => import('./pages/WorkstationsPage').then((m) => ({ default: m.WorkstationsPage })));
+const WorkstationPage = lazy(() => import('./pages/WorkstationPage').then((m) => ({ default: m.WorkstationPage })));
+const PersonnelsPage = lazy(() => import('./pages/Personnels').then((m) => ({ default: m.PersonnelsPage })));
+const TransferOrdersPage = lazy(() => import('./pages/TransferOrdersPage').then((m) => ({ default: m.TransferOrdersPage })));
+const WorkstationsZigzagDemoPage = lazy(() => import('./pages/WorkstationsZigzagDemoPage').then((m) => ({ default: m.WorkstationsZigzagDemoPage })));
+const WorkstationsStatsPage = lazy(() => import('./pages/WorkstationsStatsPage').then((m) => ({ default: m.WorkstationsStatsPage })));
+const ActivityLogsPage = lazy(() => import('./pages/ActivityLogsPage').then((m) => ({ default: m.ActivityLogsPage })));
+const AdminDashboard = lazy(() => import('./pages/AdminDashboard').then((m) => ({ default: m.AdminDashboard })));
+const Projects = lazy(() => import('./pages/Projects').then((m) => ({ default: m.Projects })));
 
 // Layout
 import { Layout } from './components/Layout';
-import { Projects } from './pages/Projects';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { StaffRedirect } from './components/StaffRedirect';
 import { queryClient } from './queryClient';
 import { AuthInitializer } from './components/AuthInitializer';
+import { LoadingScreen } from './components/LoadingScreen';
 
 interface RouteConfig {
   path: string;
@@ -162,21 +163,23 @@ function App() {
       <QueryClientProvider client={queryClient}>
         <BrowserRouter>
           <AuthInitializer>
-            <Routes>
-              {/* Auth routes - no layout/sidebar */}
-              {authRoutes.map(({ path, element }) => (
-                <Route key={path} path={path} element={element} />
-              ))}
+            <Suspense fallback={<LoadingScreen message="Loading..." />}>
+              <Routes>
+                {/* Auth routes - no layout/sidebar */}
+                {authRoutes.map(({ path, element }) => (
+                  <Route key={path} path={path} element={element} />
+                ))}
 
-              {/* App routes - with layout/sidebar */}
-              {appRoutes.map(({ path, element }) => (
-                <Route
-                  key={path}
-                  path={path}
-                  element={<Layout>{element}</Layout>}
-                />
-              ))}
-            </Routes>
+                {/* App routes - with layout/sidebar */}
+                {appRoutes.map(({ path, element }) => (
+                  <Route
+                    key={path}
+                    path={path}
+                    element={<Layout>{element}</Layout>}
+                  />
+                ))}
+              </Routes>
+            </Suspense>
           </AuthInitializer>
         </BrowserRouter>
       </QueryClientProvider>

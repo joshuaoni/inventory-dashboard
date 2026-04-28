@@ -135,7 +135,7 @@ export const Workstation = () => {
 
   const isDesignWorkstationRoute = useMemo(() => {
     if (!workstation) return false;
-    if ((workstation as any).stationType === 'design') return true;
+    if (workstation.stationType === 'design') return true;
     const cat = workstation.category && String(workstation.category).toLowerCase().includes('design');
     const name = workstation.name && String(workstation.name).toLowerCase().includes('design');
     return Boolean(cat || name);
@@ -234,18 +234,18 @@ export const Workstation = () => {
     // Map projectId → most recent incoming transfer date (ISO string, comparable lexicographically)
     const latestTransferDate = new Map<string, string>();
     for (const t of (dashboard?.transfers.incoming ?? [])) {
-      const pid = (t as any).projectId ?? null;
+      const pid = t.projectId ?? null;
       if (!pid) continue;
       const existing = latestTransferDate.get(pid);
-      if (!existing || (t as any).createdAt > existing) {
-        latestTransferDate.set(pid, (t as any).createdAt);
+      if (!existing || t.createdAt > existing) {
+        latestTransferDate.set(pid, t.createdAt);
       }
     }
     // Fallback: use the project's own createdAt for initially-assigned projects with no transfer
     const projectCreatedAt = new Map<string, string>();
-    for (const p of rawProjects) {
-      if ((p as any)._id && (p as any).createdAt) {
-        projectCreatedAt.set((p as any)._id.toString(), (p as any).createdAt);
+    for (const p of rawProjects as Array<{ _id?: string; createdAt?: string }>) {
+      if (p._id && p.createdAt) {
+        projectCreatedAt.set(p._id.toString(), p.createdAt);
       }
     }
 
