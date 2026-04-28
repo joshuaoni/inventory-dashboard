@@ -61,7 +61,7 @@ export const DesignWorkstation = ({ workstation }: DesignWorkstationProps) => {
         </Box>
 
         {/* Stat rows */}
-        <Box px={5} py={2}>
+        <Box px={5} pt={2} pb={5}>
           <Box mb={2}>
             {statRows.map((r, i) => (
               <Flex
