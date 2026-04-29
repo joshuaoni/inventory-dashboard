@@ -91,6 +91,7 @@ export const Login = () => {
               iconAlt="message icon"
               value={formData.email}
               onChange={handleChange('email')}
+              width="100%"
             />
 
             <Meta4ERPInputField
@@ -101,6 +102,7 @@ export const Login = () => {
               iconAlt="password icon"
               value={formData.password}
               onChange={handleChange('password')}
+              width="100%"
             />
           </Box>
 

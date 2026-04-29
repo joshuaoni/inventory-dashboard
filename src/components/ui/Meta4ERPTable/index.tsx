@@ -1,6 +1,27 @@
-import type { ReactNode, ComponentProps } from 'react';
-import { useState, useMemo, useEffect } from 'react';
-import { Table, Box, Checkbox, Flex, Text, Button } from '@chakra-ui/react';
+import type { ReactNode, ComponentProps } from "react";
+import { useState, useMemo } from "react";
+import { Table, Box, Checkbox, Flex, Text } from "@chakra-ui/react";
+import { Meta4ERPSelect } from "../Meta4ERPSelect";
+import actionsIcon from "../../../assets/icons/actions-icon.svg";
+
+function buildPageWindow(current: number, total: number): (number | "…")[] {
+  if (total <= 8) return Array.from({ length: total }, (_, i) => i + 1);
+  const shown = new Set<number>();
+  [1, 2, 3].forEach((p) => shown.add(p));
+  [total - 1, total].forEach((p) => {
+    if (p >= 1) shown.add(p);
+  });
+  [current - 1, current, current + 1].forEach((p) => {
+    if (p >= 1 && p <= total) shown.add(p);
+  });
+  const sorted = Array.from(shown).sort((a, b) => a - b);
+  const result: (number | "…")[] = [];
+  for (let i = 0; i < sorted.length; i++) {
+    if (i > 0 && sorted[i] - sorted[i - 1] > 1) result.push("…");
+    result.push(sorted[i]);
+  }
+  return result;
+}
 
 export interface TableColumn<T> {
   key: keyof T;
@@ -8,7 +29,7 @@ export interface TableColumn<T> {
   render?: (item: T) => ReactNode;
   width?: string;
   maxWidth?: string;
-  align?: 'left' | 'center' | 'right';
+  align?: "left" | "center" | "right";
   /** Extra props for `Table.Cell` (e.g. `overflow: visible` to avoid CSS ellipsis). */
   cellProps?: Partial<ComponentProps<typeof Table.Cell>>;
 }
@@ -38,7 +59,7 @@ export function Meta4ERPTable<T extends object>({
   actions = [],
   showCheckboxes = false,
   onSelectionChange,
-  idKey = 'id' as keyof T,
+  idKey = "id" as keyof T,
   onRowClick,
   pageSize: pageSizeProp,
 }: Meta4ERPTableProps<T>) {
@@ -47,7 +68,8 @@ export function Meta4ERPTable<T extends object>({
 
   const pageSize = pageSizeProp ?? 10;
   const totalItems = data.length;
-  const totalPages = pageSize > 0 ? Math.max(1, Math.ceil(totalItems / pageSize)) : 1;
+  const totalPages =
+    pageSize > 0 ? Math.max(1, Math.ceil(totalItems / pageSize)) : 1;
   const safePage = Math.min(Math.max(1, currentPage), totalPages);
 
   const displayedData = useMemo(() => {
@@ -55,12 +77,6 @@ export function Meta4ERPTable<T extends object>({
     const start = (safePage - 1) * pageSize;
     return data.slice(start, start + pageSize);
   }, [data, pageSize, safePage]);
-
-  useEffect(() => {
-    if (totalPages > 0 && currentPage > totalPages) {
-      setCurrentPage(1);
-    }
-  }, [totalPages, currentPage]);
 
   const getItemId = (item: T, index: number): string => {
     const id = item[idKey];
@@ -72,7 +88,8 @@ export function Meta4ERPTable<T extends object>({
     if (checked) {
       const allIds: string[] = [];
       for (let index = 0; index < source.length; index++) {
-        const globalIndex = pageSize > 0 ? (safePage - 1) * pageSize + index : index;
+        const globalIndex =
+          pageSize > 0 ? (safePage - 1) * pageSize + index : index;
         allIds.push(getItemId(data[globalIndex], globalIndex));
       }
       setSelectedIds(new Set(allIds));
@@ -95,19 +112,25 @@ export function Meta4ERPTable<T extends object>({
   };
 
   const checkData = pageSize > 0 ? displayedData : data;
-  const checkIndices = pageSize > 0
-    ? Array.from({ length: checkData.length }, (_, i) => (safePage - 1) * pageSize + i)
-    : data.map((_, i) => i);
+  const checkIndices =
+    pageSize > 0
+      ? Array.from(
+          { length: checkData.length },
+          (_, i) => (safePage - 1) * pageSize + i,
+        )
+      : data.map((_, i) => i);
   const isAllSelected =
     checkData.length > 0 &&
-    checkData.every((_, i) => selectedIds.has(getItemId(data[checkIndices[i]], checkIndices[i])));
+    checkData.every((_, i) =>
+      selectedIds.has(getItemId(data[checkIndices[i]], checkIndices[i])),
+    );
 
   const renderCell = (item: T, column: TableColumn<T>): ReactNode => {
     if (column.render) {
       return column.render(item);
     }
     const value = item[column.key];
-    return String(value ?? '');
+    return String(value ?? "");
   };
 
   return (
@@ -115,31 +138,27 @@ export function Meta4ERPTable<T extends object>({
       color="#4A5565"
       borderRadius="12px"
       overflow="hidden"
-      border="1px solid #E5E5E5"
-    >
+      border="1px solid #E5E5E5">
       <Table.Root
         size="md"
         variant="outline"
         showColumnBorder
         css={{
-          '& th, & td': {
-            borderColor: '#E5E5E5',
+          "& th, & td": {
+            borderColor: "#E5E5E5",
           },
-        }}
-      >
+        }}>
         <Table.Header>
-          <Table.Row fontWeight={600} bg="#F8F8FA">
+          <Table.Row fontWeight={600} bg="#102A3C">
             {showCheckboxes && (
               <Table.ColumnHeader
                 fontWeight={600}
                 width="50px"
-                borderRight="1px solid #E5E5E5"
-              >
+                borderRight="1px solid #E5E5E5">
                 <Box display="flex" justifyContent="center">
                   <Checkbox.Root
                     checked={isAllSelected}
-                    onCheckedChange={(e) => handleSelectAll(!!e.checked)}
-                  >
+                    onCheckedChange={(e) => handleSelectAll(!!e.checked)}>
                     <Checkbox.HiddenInput />
                     <Checkbox.Control borderRadius="4px" />
                   </Checkbox.Root>
@@ -152,28 +171,27 @@ export function Meta4ERPTable<T extends object>({
                 key={String(column.key)}
                 width={column.width}
                 maxW={column.maxWidth}
-                textAlign={column.align || 'left'}
-                color="#111723"
+                textAlign={column.align || "left"}
+                color="white"
                 fontSize="14px"
                 fontWeight={500}
                 py={4}
                 borderRight={
                   colIndex < columns.length - 1 || actions.length > 0
-                    ? '1px solid #E5E5E5'
+                    ? "1px solid #E5E5E5"
                     : undefined
-                }
-              >
+                }>
                 {column.label}
               </Table.ColumnHeader>
             ))}
 
             {actions.length > 0 && (
               <Table.ColumnHeader
-                color="#111723"
                 fontSize="14px"
+                color="white"
                 fontWeight={500}
                 py={4}
-              >
+                textAlign="center">
                 Actions
               </Table.ColumnHeader>
             )}
@@ -181,35 +199,34 @@ export function Meta4ERPTable<T extends object>({
         </Table.Header>
         <Table.Body>
           {displayedData.map((item, index) => {
-            const globalIndex = pageSize > 0 ? (safePage - 1) * pageSize + index : index;
+            const globalIndex =
+              pageSize > 0 ? (safePage - 1) * pageSize + index : index;
             const itemId = getItemId(item, globalIndex);
             const isSelected = selectedIds.has(itemId);
 
             return (
               <Table.Row
                 key={itemId}
-                _hover={{ bg: onRowClick ? 'gray.50' : undefined }}
-                cursor={onRowClick ? 'pointer' : 'default'}
+                bg={isSelected ? "#D2D9E4" : undefined}
+                _hover={{ bg: isSelected ? "#D2D9E4" : "#EEF2F7" }}
+                cursor={onRowClick ? "pointer" : "default"}
                 onClick={() => {
                   if (onRowClick) {
                     onRowClick(item);
                   }
-                }}
-              >
+                }}>
                 {showCheckboxes && (
                   <Table.Cell borderRight="1px solid #E5E5E5">
                     <Box
                       display="flex"
                       justifyContent="center"
                       // Prevent row click when interacting with the checkbox
-                      onClick={(e) => e.stopPropagation()}
-                    >
+                      onClick={(e) => e.stopPropagation()}>
                       <Checkbox.Root
                         checked={isSelected}
                         onCheckedChange={(e) => {
                           handleSelectItem(itemId, !!e.checked);
-                        }}
-                      >
+                        }}>
                         <Checkbox.HiddenInput />
                         <Checkbox.Control borderRadius="4px" />
                       </Checkbox.Root>
@@ -222,29 +239,27 @@ export function Meta4ERPTable<T extends object>({
                     key={String(column.key)}
                     py={4}
                     maxW={column.maxWidth}
-                    textAlign={column.align || 'left'}
+                    textAlign={column.align || "left"}
                     borderRight={
                       colIndex < columns.length - 1 || actions.length > 0
-                        ? '1px solid #E5E5E5'
+                        ? "1px solid #E5E5E5"
                         : undefined
                     }
-                    {...column.cellProps}
-                  >
+                    {...column.cellProps}>
                     {renderCell(item, column)}
                   </Table.Cell>
                 ))}
 
                 {actions.length > 0 && (
-                  <Table.Cell py={4}>
-                    <Flex gap={2}>
+                  <Table.Cell py={4} textAlign="center">
+                    <Flex gap={2} justifyContent="center">
                       {actions.map((action, actionIndex) => {
                         if (action.render) {
                           return (
                             <Box
                               key={actionIndex}
                               title={action.tooltip}
-                              onClick={(e) => e.stopPropagation()}
-                            >
+                              onClick={(e) => e.stopPropagation()}>
                               {action.render(item)}
                             </Box>
                           );
@@ -252,14 +267,20 @@ export function Meta4ERPTable<T extends object>({
                         return (
                           <Box
                             key={actionIndex}
+                            display={"flex"}
+                            justifyContent={"center"}
                             cursor="pointer"
                             onClick={(e) => {
                               e.stopPropagation();
                               action.onClick?.(item, e);
                             }}
-                            title={action.tooltip}
-                          >
-                            {action.icon}
+                            title={action.tooltip}>
+                            <img
+                              src={actionsIcon}
+                              alt="actions"
+                              width={20}
+                              height={20}
+                            />
                           </Box>
                         );
                       })}
@@ -273,60 +294,64 @@ export function Meta4ERPTable<T extends object>({
       </Table.Root>
 
       {pageSize > 0 && totalItems > pageSize && (
-        <Flex
-          justifyContent="space-between"
-          alignItems="center"
-          flexWrap="wrap"
-          gap={3}
-          px={4}
-          py={3}
+        <Box
+          fontSize="14px"
+          bg="white"
+          p="16px"
           borderTop="1px solid #E5E5E5"
-        >
-          <Text fontSize="13px" color="#4A5565">
-            Showing {(safePage - 1) * pageSize + 1}–
-            {Math.min(safePage * pageSize, totalItems)} of {totalItems}
-          </Text>
-          <Flex gap={1} alignItems="center">
-            <Button
-              size="xs"
-              variant="ghost"
-              disabled={safePage <= 1}
-              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-              color="#4A5565"
-              fontSize="13px"
-              _hover={{ bg: '#F3F4F6' }}
-            >
-              Previous
-            </Button>
-            {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
-              <Button
-                key={page}
-                size="xs"
-                variant={page === safePage ? 'solid' : 'ghost'}
-                onClick={() => setCurrentPage(page)}
-                bg={page === safePage ? '#111723' : 'transparent'}
-                color={page === safePage ? 'white' : '#4A5565'}
-                _hover={{ bg: page === safePage ? '#111723' : '#F3F4F6' }}
-                borderRadius="6px"
-                minW="28px"
-                fontSize="13px"
-              >
-                {page}
-              </Button>
-            ))}
-            <Button
-              size="xs"
-              variant="ghost"
-              disabled={safePage >= totalPages}
-              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-              color="#4A5565"
-              fontSize="13px"
-              _hover={{ bg: '#F3F4F6' }}
-            >
-              Next
-            </Button>
+          display="grid"
+          gridTemplateColumns="1fr auto 1fr"
+          alignItems="center">
+          {/* Left spacer */}
+          <Box />
+
+          {/* Page numbers — centered */}
+          <Flex
+            gap="6px"
+            alignItems="center"
+            flexWrap="wrap"
+            justifyContent="center">
+            {buildPageWindow(safePage, totalPages).map((p, i) =>
+              p === "…" ? (
+                <Text key={`ellipsis-${i}`} color="#5E7490" px="4px">
+                  …
+                </Text>
+              ) : (
+                <Box
+                  key={p}
+                  as="button"
+                  px="8px"
+                  py="4px"
+                  borderRadius="6px"
+                  border={safePage === p ? "1px solid #0C5696" : "none"}
+                  bg="transparent"
+                  color={safePage === p ? "#102A3C" : "#5E7490"}
+                  cursor="pointer"
+                  fontWeight={safePage === p ? 600 : 400}
+                  onClick={() => setCurrentPage(p as number)}>
+                  {p}
+                </Box>
+              ),
+            )}
           </Flex>
-        </Flex>
+
+          {/* Go to page — right-aligned */}
+          <Flex alignItems="center" gap="8px" justifyContent="flex-end">
+            <Text color="#5E7490" whiteSpace="nowrap">
+              Go to page
+            </Text>
+            <Meta4ERPSelect
+              options={Array.from({ length: totalPages }, (_, i) => ({
+                label: String(i + 1),
+                value: String(i + 1),
+              }))}
+              value={String(safePage)}
+              onChange={(val) => setCurrentPage(Number(val))}
+              width="80px"
+              border="1px solid #D1D5DC"
+            />
+          </Flex>
+        </Box>
       )}
     </Box>
   );

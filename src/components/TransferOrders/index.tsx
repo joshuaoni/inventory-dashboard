@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import actionsIcon from "../../assets/icons/actions-icon.svg";
 import { BreadCrumb } from "../ui/Breadcrumb";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -36,24 +37,6 @@ import { PendingOrdersMobile } from "../PendingOrdersMobile";
 import { ReadyForProductionModal } from "../ProjectScreen/ProjectsTable";
 import { pendingJobsQueryOptions, projectKeys } from "../../queries/projects";
 
-const ThreeDotsIcon = () => (
-  <Box
-    as="span"
-    display="inline-block"
-    cursor="pointer"
-    _hover={{ opacity: 0.7 }}>
-    <svg
-      width="20"
-      height="20"
-      viewBox="0 0 24 24"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg">
-      <circle cx="12" cy="5" r="2" fill="#4A5565" />
-      <circle cx="12" cy="12" r="2" fill="#4A5565" />
-      <circle cx="12" cy="19" r="2" fill="#4A5565" />
-    </svg>
-  </Box>
-);
 
 const DESKTOP_TABS = [
   "Pending design jobs",
@@ -726,7 +709,7 @@ export function TransferOrders() {
                         onClick={toggleMenu}
                         display="inline-block"
                         cursor="pointer">
-                        <ThreeDotsIcon />
+                        <img src={actionsIcon} alt="" width={20} height={20} style={{ display: 'block', cursor: 'pointer' }} />
                       </Box>
                       {menuOpen && pendingJobMenuPos && (
                         <Portal>
