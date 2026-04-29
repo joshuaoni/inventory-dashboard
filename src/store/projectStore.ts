@@ -202,10 +202,12 @@ export const mapApiProjectToProject = (apiProject: ProjectApiResponse): Project 
   const mappedQuantity =
     totalQuantityFromApi > 0 ? totalQuantityFromApi : totalQuantityFromStations;
 
+  // The dashboard API returns `id` instead of `_id`; fall back so projects aren't all mapped to undefined.
+  const projectId = apiProject._id ?? (apiProject as any).id ?? '';
   return {
-    id: apiProject._id,
-    name: apiProject.projectName || apiProject._id,
-    idTag: apiProject.projectCode || generateIdTag(apiProject.projectName || '', apiProject._id),
+    id: projectId,
+    name: apiProject.projectName || projectId,
+    idTag: apiProject.projectCode || generateIdTag(apiProject.projectName || '', projectId),
     quantity: mappedQuantity,
     ...(typeof apiProject.quantityAtStation === 'number' && { quantityAtStation: apiProject.quantityAtStation }),
     quantityOrdered: apiProject.quantityOrdered ?? mappedQuantity,

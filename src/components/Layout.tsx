@@ -87,7 +87,7 @@ export function Layout({ children }: LayoutProps) {
         {/* Main Content (padded down so it doesn't hide under navbar); max-width for smaller desktops */}
         <Box flex={1} overflow="auto" bg="white" pt="56px">
           <Box
-            px={{ base: 3, sm: 4, lg: 6 }}
+            px={{ base: "16px", md: "36px" }}
             py={{ base: 4, sm: 6 }}
             maxW={{ base: "100%", xl: "1440px" }}
             mx="auto">

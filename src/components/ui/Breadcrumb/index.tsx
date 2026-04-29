@@ -15,7 +15,7 @@ export const BreadCrumb = ({ segments }: BreadCrumbProps) => {
   const navigate = useNavigate();
 
   return (
-    <Flex alignItems="center" gap="4px" mb={4}>
+    <Flex alignItems="center" gap="4px" my={2}>
       <img
         src={chevronLeft}
         alt="Back"

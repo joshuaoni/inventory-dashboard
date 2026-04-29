@@ -42,7 +42,7 @@ export const Meta4ERPInputField = ({
   iconAlt = "",
   value,
   onChange,
-  width = "340px",
+  width = "100%",
   maxWidth,
   minWidth,
   placeholderColor = "#4A5565",

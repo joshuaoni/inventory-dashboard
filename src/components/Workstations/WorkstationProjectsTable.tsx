@@ -14,6 +14,7 @@ import type { TransferApiResponse } from '../../api/transfers';
 import { requestPauseProject, resumeProject } from '../../api/projects';
 import { projectKeys } from '../../queries/projects';
 import { DESIGN_STATUS_TAB_LABEL } from '../../utils/designWorkstationStatus';
+import actionsIcon from '../../assets/icons/actions-icon.svg';
 
 interface WorkstationProjectsTableProps {
   data: Project[];
@@ -32,23 +33,6 @@ interface WorkstationProjectsTableProps {
 }
 
 // 3-dots menu icon component
-const ThreeDotsIcon = () => (
-  <Box
-    as="svg"
-    width="20px"
-    height="20px"
-    fill="none"
-    cursor="pointer"
-    display="flex"
-    alignItems="center"
-    justifyContent="center"
-    _hover={{ opacity: 0.7 }}
-  >
-    <circle cx="12" cy="5" r="2" fill="#4A5565" />
-    <circle cx="12" cy="12" r="2" fill="#4A5565" />
-    <circle cx="12" cy="19" r="2" fill="#4A5565" />
-  </Box>
-);
 
 const getColumns = (
   isStaff: boolean,
@@ -104,8 +88,9 @@ const getColumns = (
       })
       .reduce((sum, t) => sum + (t.quantity ?? 0), 0);
     if (sum > 0) return sum;
-    // Prefer the station-specific quantity from the backend (reflects transfers in/out).
-    if (typeof project.quantityAtStation === 'number') return project.quantityAtStation;
+    const stationEntry = project.workstations.find((w) => w.id === workstationId);
+    if (stationEntry?.quantity && stationEntry.quantity > 0) return stationEntry.quantity;
+    if (typeof project.quantityAtStation === 'number' && project.quantityAtStation > 0) return project.quantityAtStation;
     if (project.quantity && project.quantity > 0) return project.quantity;
     return getTransferredQuantity(projectId, project.name);
   };
@@ -215,7 +200,12 @@ const getColumns = (
                   ? 'Incoming'
                   : 'Quantity',
             render: (item: Project) => {
-              const bucket = projectBucketMap?.get(item.id);
+              // On a specific tab, trust activeTab as the bucket — projectBucketMap can be
+              // stale for projects that appear in multiple backend buckets (transferredProjects
+              // writes last and can overwrite an incoming project's real bucket to 'Transferred').
+              const bucket = activeTab !== 'All'
+                ? activeTab
+                : (projectBucketMap?.get(item.id) ?? '');
               let qty: number;
               if (
                 activeTab === 'Transferred' ||
@@ -226,8 +216,6 @@ const getColumns = (
                 (bucket === 'Transferred' || bucket === DESIGN_STATUS_TAB_LABEL.IN_REVIEW) &&
                 typeof item.quantityAtStation === 'number'
               ) {
-                // Omole Finished Store: projects sit in the "transferred" backend bucket.
-                // quantityAtStation reflects transfers-in minus transfers-out (the balance at Omole).
                 qty = item.quantityAtStation;
               } else {
                 qty = getIncomingQuantity(item);
@@ -409,7 +397,7 @@ const DeliverActionMenu = ({
   return (
     <>
       <Box ref={triggerRef} onClick={toggle}>
-        <ThreeDotsIcon />
+        <img src={actionsIcon} alt="" width={20} height={20} style={{ display: 'block', cursor: 'pointer' }} />
       </Box>
       {open && pos && (
         <Portal>
@@ -499,7 +487,7 @@ const IncomingActionMenu = ({
   return (
     <>
       <Box ref={triggerRef} onClick={toggle}>
-        <ThreeDotsIcon />
+        <img src={actionsIcon} alt="" width={20} height={20} style={{ display: 'block', cursor: 'pointer' }} />
       </Box>
       {open && pos && (
         <Portal>
@@ -605,7 +593,7 @@ const InProgressActionMenu = ({
   if (!canPause && !onSubmitDesign) {
     return (
       <Box ref={triggerRef} onClick={(e: React.MouseEvent) => { e.stopPropagation(); onTransfer(); }}>
-        <ThreeDotsIcon />
+        <img src={actionsIcon} alt="" width={20} height={20} style={{ display: 'block', cursor: 'pointer' }} />
       </Box>
     );
   }
@@ -614,7 +602,7 @@ const InProgressActionMenu = ({
     return (
       <>
         <Box ref={triggerRef} onClick={toggle}>
-          <ThreeDotsIcon />
+          <img src={actionsIcon} alt="" width={20} height={20} style={{ display: 'block', cursor: 'pointer' }} />
         </Box>
         {open && pos && (
           <Portal>
@@ -654,7 +642,7 @@ const InProgressActionMenu = ({
   return (
     <>
       <Box ref={triggerRef} onClick={toggle}>
-        <ThreeDotsIcon />
+        <img src={actionsIcon} alt="" width={20} height={20} style={{ display: 'block', cursor: 'pointer' }} />
       </Box>
       {open && pos && (
         <Portal>
@@ -1082,7 +1070,7 @@ export const WorkstationProjectsTable = ({
               }
             }}
           >
-            <ThreeDotsIcon />
+            <img src={actionsIcon} alt="" width={20} height={20} style={{ display: 'block', cursor: 'pointer' }} />
           </Box>
         );
       },

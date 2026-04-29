@@ -60,7 +60,7 @@ function isOmoleFinishedStoreName(name: string | undefined): boolean {
 function dashboardTransferToApiTransfer(t: StationDashboardTransfer): TransferApiResponse {
   return {
     _id: t.id,
-    project: t.project ?? '',
+    project: t.projectId ?? t.project ?? '',
     fromStation: t.fromStation ? ({ _id: t.fromStation.id, name: t.fromStation.name }) as any : undefined,
     toStation: t.toStation ? ({ _id: t.toStation.id, name: t.toStation.name }) as any : '',
     quantity: t.quantity,
@@ -401,36 +401,6 @@ export const Workstation = () => {
       return [];
     }
 
-    const isPaused = (p: { status?: string }) => p.status === 'On Hold';
-
-    if (activeTab === 'All') {
-      return allWorkstationProjects.filter((project) => {
-        const state = getProjectState(project.id);
-        const hasTransferred = projectIdsWithOutgoingTransfers.has(project.id);
-        return state !== null || hasTransferred;
-      });
-    }
-    if (activeTab === 'Transferred') {
-      return allWorkstationProjects.filter(
-        (project) =>
-          projectIdsWithOutgoingTransfers.has(project.id) && !isPaused(project)
-      );
-    }
-    if (activeTab === 'Paused') {
-      return allWorkstationProjects.filter((project) => {
-        if (!isPaused(project)) return false;
-        const state = getProjectState(project.id);
-        const hasTransferred = projectIdsWithOutgoingTransfers.has(project.id);
-        return state !== null || hasTransferred;
-      });
-    }
-    if (activeTab === 'Incoming' || activeTab === 'In Progress') {
-      return allWorkstationProjects.filter((project) => {
-        if (isPaused(project)) return false;
-        const projectState = getProjectState(project.id);
-        return projectState === activeTab;
-      });
-    }
     if (isDesignWorkstationRoute && workstationId) {
       if (activeTab === 'All') {
         return designProjectsPool.filter(
@@ -448,7 +418,8 @@ export const Workstation = () => {
         (p) => getDesignStatusAtStation(p, workstationId) === status
       );
     }
-    if (activeTab === 'All') return [...incomingProjects, ...inProgressProjects, ...pausedProjects, ...transferredProjects];
+
+    if (activeTab === 'All') return allWorkstationProjects;
     if (activeTab === 'Incoming') return incomingProjects;
     if (activeTab === 'In Progress') return inProgressProjects;
     if (activeTab === 'Paused') return pausedProjects;
