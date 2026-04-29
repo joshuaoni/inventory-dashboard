@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import { Box, Text, Image, Flex, Portal } from "@chakra-ui/react";
 import { type Personnel, usePersonnelStore } from "../../store/personnelStore";
 import deleteIcon from "../../assets/icons/delete.svg";
-import updateRoleIcon from "../../assets/icons/user-update.svg";
+// import updateRoleIcon from "../../assets/icons/user-update.svg";
 import userUpdateIcon from "../../assets/icons/user-add.svg";
 import assignLeadIcon from "../../assets/icons/swap.svg";
 import assignWorkstationIcon from "../../assets/icons/arrow-reload.svg";
