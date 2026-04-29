@@ -97,7 +97,6 @@ const AllWorkstationsModal = ({
 );
 
 const getColumns = (
-  currentUserId?: string,
   teamLeadIds?: Set<string>,
   onExpandWorkstations?: (personnel: Personnel) => void,
 ): TableColumn<Personnel>[] => [
@@ -105,8 +104,6 @@ const getColumns = (
     key: "name",
     label: "Employee Name",
     render: (item) => {
-      const isYou = !!currentUserId && item.id === currentUserId;
-      const isAdmin = item.role === "ADMIN";
       const isTeamLead = teamLeadIds?.has(item.id) ?? false;
       return (
         <Flex alignItems="center" gap={2} flexWrap="wrap">
@@ -463,7 +460,6 @@ export const Personnels = () => {
           <Meta4ERPTable
             data={displayPersonnels}
             columns={getColumns(
-              currentUserId,
               teamLeadIds,
               setExpandedPersonnel,
             )}
