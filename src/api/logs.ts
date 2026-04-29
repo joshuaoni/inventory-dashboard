@@ -1,8 +1,4 @@
-import { API_TOKEN } from './config';
-
-const LOGS_API_BASE_URL = (
-  (import.meta.env.VITE_LOGS_API_BASE_URL as string | undefined)?.trim()
-) || 'https://erp-api.createyourmeta-iv.com';
+import { API_BASE_URL, API_TOKEN } from './config';
 
 export interface ActivityLogUser {
   _id: string;
@@ -312,7 +308,7 @@ export async function fetchActivityLogs(
     query.set(key, String(value));
   }
 
-  const url = `${LOGS_API_BASE_URL}/api/logs${
+  const url = `${API_BASE_URL}/api/logs${
     query.toString() ? `?${query.toString()}` : ''
   }`;
 

@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { fetchAllUsers, type UserApiResponse } from '../api/personnel';
+import { fetchAllUsers, updateUserRole, type UserApiResponse } from '../api/personnel';
 import { deleteUserAccount } from '../api/auth';
 
 export interface Personnel {
@@ -81,6 +81,10 @@ interface PersonnelStore {
   isSuccessPopupOpen: boolean;
   successPopupTitle: string;
   successPopupDescription: string | null;
+  isBulkDeletePopupOpen: boolean;
+  bulkDeletePersonnelIds: string[];
+  isBulkUpdateRolePopupOpen: boolean;
+  bulkUpdateRolePersonnelIds: string[];
 
   // Actions
   fetchPersonnels: (token?: string) => Promise<void>;
@@ -95,6 +99,12 @@ interface PersonnelStore {
   closeAssignTeamLeadPopup: () => void;
   openSuccessPopup: (title: string, description?: string) => void;
   closeSuccessPopup: () => void;
+  openBulkDeletePopup: (ids: string[]) => void;
+  closeBulkDeletePopup: () => void;
+  openBulkUpdateRolePopup: (ids: string[]) => void;
+  closeBulkUpdateRolePopup: () => void;
+  bulkDeletePersonnels: (ids: string[], token?: string) => Promise<void>;
+  bulkUpdateRoles: (ids: string[], role: string, token?: string) => Promise<void>;
 }
 
 export const usePersonnelStore = create<PersonnelStore>((set) => ({
@@ -113,8 +123,25 @@ export const usePersonnelStore = create<PersonnelStore>((set) => ({
   isSuccessPopupOpen: false,
   successPopupTitle: '',
   successPopupDescription: null,
+  isBulkDeletePopupOpen: false,
+  bulkDeletePersonnelIds: [],
+  isBulkUpdateRolePopupOpen: false,
+  bulkUpdateRolePersonnelIds: [],
 
   // Actions
+  openBulkDeletePopup: (ids) => set({ isBulkDeletePopupOpen: true, bulkDeletePersonnelIds: ids }),
+  closeBulkDeletePopup: () => set({ isBulkDeletePopupOpen: false, bulkDeletePersonnelIds: [] }),
+  openBulkUpdateRolePopup: (ids) => set({ isBulkUpdateRolePopupOpen: true, bulkUpdateRolePersonnelIds: ids }),
+  closeBulkUpdateRolePopup: () => set({ isBulkUpdateRolePopupOpen: false, bulkUpdateRolePersonnelIds: [] }),
+  bulkDeletePersonnels: async (ids, token) => {
+    await Promise.all(ids.map((id) => deleteUserAccount(id, token)));
+    set((state) => ({ personnels: state.personnels.filter((p) => !ids.includes(p.id)) }));
+  },
+  bulkUpdateRoles: async (ids, role, token) => {
+    await Promise.all(
+      ids.map((id) => updateUserRole(id, role as 'STAFF' | 'MANAGER' | 'ADMIN', token)),
+    );
+  },
   openDeletePopup: (personnel: Personnel) => {
     set({ isDeletePopupOpen: true, selectedPersonnelForDelete: personnel });
   },

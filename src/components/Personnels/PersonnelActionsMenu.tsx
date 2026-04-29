@@ -1,9 +1,11 @@
-import { useState, useRef, useEffect } from 'react';
-import { Box, Text, Image, Flex, Portal } from '@chakra-ui/react';
-import { type Personnel, usePersonnelStore } from '../../store/personnelStore';
-import deleteIcon from '../../assets/icons/delete.svg';
-import updateRoleIcon from '../../assets/icons/user-update.svg';
-import reassignIcon from '../../assets/icons/reassign.svg';
+import { useState, useRef, useEffect } from "react";
+import { Box, Text, Image, Flex, Portal } from "@chakra-ui/react";
+import { type Personnel, usePersonnelStore } from "../../store/personnelStore";
+import deleteIcon from "../../assets/icons/delete.svg";
+import updateRoleIcon from "../../assets/icons/user-update.svg";
+import userUpdateIcon from "../../assets/icons/user-add.svg";
+import assignLeadIcon from "../../assets/icons/swap.svg";
+import assignWorkstationIcon from "../../assets/icons/arrow-reload.svg";
 
 interface PersonnelActionsMenuProps {
   personnel: Personnel;
@@ -22,8 +24,12 @@ export const PersonnelActionsMenu = ({
   } | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLDivElement>(null);
-  const { openDeletePopup, openUpdateRolePopup, openAssignWorkstationPopup, openAssignTeamLeadPopup } =
-    usePersonnelStore();
+  const {
+    openDeletePopup,
+    openUpdateRolePopup,
+    openAssignWorkstationPopup,
+    openAssignTeamLeadPopup,
+  } = usePersonnelStore();
 
   const handleDelete = () => {
     openDeletePopup(personnel);
@@ -80,9 +86,9 @@ export const PersonnelActionsMenu = ({
     };
 
     if (isOpen) {
-      document.addEventListener('mousedown', handleClickOutside);
+      document.addEventListener("mousedown", handleClickOutside);
       return () => {
-        document.removeEventListener('mousedown', handleClickOutside);
+        document.removeEventListener("mousedown", handleClickOutside);
       };
     }
   }, [isOpen]);
@@ -92,8 +98,7 @@ export const PersonnelActionsMenu = ({
       <Box
         ref={triggerRef}
         onClick={() => setIsOpen(!isOpen)}
-        display="inline-block"
-      >
+        display="inline-block">
         {trigger}
       </Box>
 
@@ -101,31 +106,31 @@ export const PersonnelActionsMenu = ({
         <Portal>
           <Box
             ref={menuRef}
-            w="186px"
+            // w="185px"
             position="fixed"
             top={`${menuPosition.top}px`}
             right={`${menuPosition.right}px`}
             zIndex={1000}
             bg="white"
+            fontSize="14px"
             borderRadius="8px"
             border="1px solid #E5E5E5"
             boxShadow="0px 4px 12px rgba(0, 0, 0, 0.1)"
-            minWidth="200px"
-            p={'8px'}
-          >
+            maxWidth="200px"
+            p={"8px"}>
             <Flex
               borderRadius="8px"
+              alignItems={"center"}
               gap={3}
-              px={'16px'}
-              py={'12px'}
+              px={"16px"}
+              py={"12px"}
               cursor="pointer"
-              color={hoveredItem === 'delete' ? 'white' : '#111723'}
-              bg={hoveredItem === 'delete' ? '#111723' : 'transparent'}
-              onMouseEnter={() => setHoveredItem('delete')}
+              color={hoveredItem === "delete" ? "white" : "#111723"}
+              bg={hoveredItem === "delete" ? "#111723" : "transparent"}
+              onMouseEnter={() => setHoveredItem("delete")}
               onMouseLeave={() => setHoveredItem(null)}
               onClick={handleDelete}
-              transition="all 0.2s"
-            >
+              transition="all 0.2s">
               <Box transition="filter 0.2s">
                 <Image
                   src={deleteIcon}
@@ -134,10 +139,10 @@ export const PersonnelActionsMenu = ({
                   h={4}
                   style={{
                     filter:
-                      hoveredItem === 'delete'
-                        ? 'brightness(0) invert(1)'
-                        : 'brightness(0)',
-                    transition: 'filter 0.2s',
+                      hoveredItem === "delete"
+                        ? "brightness(0) invert(1)"
+                        : "brightness(0)",
+                    transition: "filter 0.2s",
                   }}
                 />
               </Box>
@@ -148,29 +153,29 @@ export const PersonnelActionsMenu = ({
 
             <Flex
               gap={3}
-              px={'16px'}
-              py={'12px'}
+              px={"16px"}
+              py={"12px"}
+              alignItems={"center"}
               borderRadius="8px"
               cursor="pointer"
-              color={hoveredItem === 'update' ? 'white' : '#111723'}
-              bg={hoveredItem === 'update' ? '#111723' : 'transparent'}
-              onMouseEnter={() => setHoveredItem('update')}
+              color={hoveredItem === "update" ? "white" : "#111723"}
+              bg={hoveredItem === "update" ? "#111723" : "transparent"}
+              onMouseEnter={() => setHoveredItem("update")}
               onMouseLeave={() => setHoveredItem(null)}
               onClick={handleUpdateRole}
-              transition="all 0.2s"
-            >
+              transition="all 0.2s">
               <Box transition="filter 0.2s">
                 <Image
-                  src={updateRoleIcon}
+                  src={userUpdateIcon}
                   alt="update role"
                   w={4}
                   h={4}
                   style={{
                     filter:
-                      hoveredItem === 'update'
-                        ? 'brightness(0) invert(1)'
-                        : 'brightness(0)',
-                    transition: 'filter 0.2s',
+                      hoveredItem === "update"
+                        ? "brightness(0) invert(1)"
+                        : "brightness(0)",
+                    transition: "filter 0.2s",
                   }}
                 />
               </Box>
@@ -181,62 +186,61 @@ export const PersonnelActionsMenu = ({
 
             <Flex
               gap={3}
-              px={'16px'}
-              py={'12px'}
+              px={"16px"}
+              py={"12px"}
+              alignItems={"center"}
               borderRadius="8px"
               cursor="pointer"
-              color={hoveredItem === 'reassign' ? 'white' : '#111723'}
-              bg={hoveredItem === 'reassign' ? '#111723' : 'transparent'}
-              onMouseEnter={() => setHoveredItem('reassign')}
+              color={hoveredItem === "reassign" ? "white" : "#111723"}
+              bg={hoveredItem === "reassign" ? "#111723" : "transparent"}
+              onMouseEnter={() => setHoveredItem("reassign")}
               onMouseLeave={() => setHoveredItem(null)}
               onClick={handleReassignWorkstation}
-              transition="all 0.2s"
-            >
+              transition="all 0.2s">
               <Box transition="filter 0.2s">
                 <Image
-                  src={reassignIcon}
-                  alt="reassign workstation"
+                  src={assignWorkstationIcon}
+                  alt="assign workstation"
                   w={4}
                   h={4}
                   style={{
                     filter:
-                      hoveredItem === 'reassign'
-                        ? 'brightness(0) invert(1)'
-                        : 'brightness(0)',
-                    transition: 'filter 0.2s',
+                      hoveredItem === "reassign"
+                        ? "brightness(0) invert(1)"
+                        : "brightness(0)",
+                    transition: "filter 0.2s",
                   }}
                 />
               </Box>
               <Text fontSize="14px" color="inherit">
-                Reassign Workstation
+                Assign Workstation
               </Text>
             </Flex>
 
             <Flex
               gap={3}
-              px={'16px'}
-              py={'12px'}
+              px={"16px"}
+              py={"12px"}
               borderRadius="8px"
               cursor="pointer"
-              color={hoveredItem === 'assignTeamLead' ? 'white' : '#111723'}
-              bg={hoveredItem === 'assignTeamLead' ? '#111723' : 'transparent'}
-              onMouseEnter={() => setHoveredItem('assignTeamLead')}
+              color={hoveredItem === "assignTeamLead" ? "white" : "#111723"}
+              bg={hoveredItem === "assignTeamLead" ? "#111723" : "transparent"}
+              onMouseEnter={() => setHoveredItem("assignTeamLead")}
               onMouseLeave={() => setHoveredItem(null)}
               onClick={handleAssignTeamLead}
-              transition="all 0.2s"
-            >
+              transition="all 0.2s">
               <Box transition="filter 0.2s">
                 <Image
-                  src={reassignIcon}
+                  src={assignLeadIcon}
                   alt="assign team lead"
                   w={4}
                   h={4}
                   style={{
                     filter:
-                      hoveredItem === 'assignTeamLead'
-                        ? 'brightness(0) invert(1)'
-                        : 'brightness(0)',
-                    transition: 'filter 0.2s',
+                      hoveredItem === "assignTeamLead"
+                        ? "brightness(0) invert(1)"
+                        : "brightness(0)",
+                    transition: "filter 0.2s",
                   }}
                 />
               </Box>

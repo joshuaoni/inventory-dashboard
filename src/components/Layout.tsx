@@ -9,6 +9,8 @@ import { DeletePopup } from "./Personnels/DeletePopup";
 import { UpdateRolePopup } from "./Personnels/UpdateRolePopup";
 import { AssignWorkstation } from "./Personnels/AssignWorkstation";
 import { AssignTeamLead } from "./Personnels/AssignTeamLead";
+import { BulkDeletePopup } from "./Personnels/BulkDeletePopup";
+import { BulkUpdateRolePopup } from "./Personnels/BulkUpdateRolePopup";
 import { StartJobPopup } from "./Workstations/StartJobPopup";
 import { SuccessPopupModal } from "./SuccessPopupModal";
 import { BugReportButton } from "./BugReportButton";
@@ -104,6 +106,8 @@ export function Layout({ children }: LayoutProps) {
       {isUpdateRolePopupOpen && <UpdateRolePopup />}
       {isAssignWorkstationPopupOpen && <AssignWorkstation />}
       {isAssignTeamLeadPopupOpen && <AssignTeamLead />}
+      <BulkDeletePopup />
+      <BulkUpdateRolePopup />
       <SuccessPopupModal />
       <BugReportButton />
     </Flex>

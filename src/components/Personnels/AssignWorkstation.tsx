@@ -1,13 +1,13 @@
-import { useState, useEffect } from 'react';
-import { Box, Button, Flex, Text } from '@chakra-ui/react';
-import { Meta4ERPSelect } from '../ui/Meta4ERPSelect';
-import { usePersonnelStore } from '../../store/personnelStore';
-import { useWorkstationStore } from '../../store/workstationStore';
+import { useState, useEffect } from "react";
+import { Box, Button, Flex, Text } from "@chakra-ui/react";
+import { Meta4ERPSelect } from "../ui/Meta4ERPSelect";
+import { usePersonnelStore } from "../../store/personnelStore";
+import { useWorkstationStore } from "../../store/workstationStore";
 import {
   assignStaffToStation,
   unassignStaffFromStation,
-} from '../../api/workstations';
-import { useAuthStore } from '../../store/authStore';
+} from "../../api/workstations";
+import { useAuthStore } from "../../store/authStore";
 
 export const AssignWorkstation = () => {
   const {
@@ -56,18 +56,18 @@ export const AssignWorkstation = () => {
 
       // Calculate which stations to assign and which to unassign
       const stationsToAssign = selectedWorkstationIds.filter(
-        (id) => !originalWorkstationIds.includes(id)
+        (id) => !originalWorkstationIds.includes(id),
       );
       const stationsToUnassign = originalWorkstationIds.filter(
-        (id) => !selectedWorkstationIds.includes(id)
+        (id) => !selectedWorkstationIds.includes(id),
       );
 
       // Make API calls for each change
       const assignPromises = stationsToAssign.map((stationId) =>
-        assignStaffToStation(stationId, userId, token ?? undefined)
+        assignStaffToStation(stationId, userId, token ?? undefined),
       );
       const unassignPromises = stationsToUnassign.map((stationId) =>
-        unassignStaffFromStation(stationId, userId, token ?? undefined)
+        unassignStaffFromStation(stationId, userId, token ?? undefined),
       );
 
       // Execute all API calls in parallel
@@ -79,12 +79,12 @@ export const AssignWorkstation = () => {
       closeAssignWorkstationPopup();
 
       // Show success popup
-      openSuccessPopup('Workstation assigned successfully');
+      openSuccessPopup("Workstation assigned successfully");
     } catch (err) {
       setError(
         err instanceof Error
           ? err.message
-          : 'Failed to assign workstations. Please try again.'
+          : "Failed to assign workstations. Please try again.",
       );
     } finally {
       setIsLoading(false);
@@ -118,31 +118,25 @@ export const AssignWorkstation = () => {
       alignItems="center"
       p={4}
       overflowY="auto"
-      onClick={handleBackdropClick}
-    >
+      onClick={handleBackdropClick}>
       <Box
         bg="white"
         color="#111723"
         borderRadius="16px"
         border="1px solid #D1D5DC"
         w="100%"
-        maxW={{ base: 'calc(100vw - 32px)', sm: '400px' }}
+        maxW={{ base: "calc(100vw - 32px)", sm: "400px" }}
         maxH="90vh"
         overflowY="auto"
         p={6}
         my="auto"
-        onClick={(e) => e.stopPropagation()}
-      >
+        onClick={(e) => e.stopPropagation()}>
         <Box mb={6}>
           <Text fontSize="22px" fontWeight={500} mb={2}>
             Assign Workstation
           </Text>
           <Text color="#4A5565" fontSize="14px">
-            Assign workstations to{' '}
-            <Text as="span" fontWeight={600}>
-              {selectedPersonnelForAssignWorkstation.name}
-            </Text>
-            . You can select multiple workstations.
+            You can select multiple workstations.
           </Text>
         </Box>
 
@@ -150,7 +144,7 @@ export const AssignWorkstation = () => {
           <Meta4ERPSelect
             label="Workstations"
             options={workstationOptions}
-            placeholder="Select Workstations"
+            placeholder="Workstations"
             value={selectedWorkstationIds}
             onChange={(value) => setSelectedWorkstationIds(value as string[])}
             multiple={true}
@@ -163,8 +157,7 @@ export const AssignWorkstation = () => {
             p={3}
             bg="red.50"
             borderRadius="8px"
-            border="1px solid red.200"
-          >
+            border="1px solid red.200">
             <Text color="red.600" fontSize="14px">
               {error}
             </Text>
@@ -174,35 +167,21 @@ export const AssignWorkstation = () => {
         <Flex gap={3} w="100%">
           <Button
             flex={1}
-            color="#111723"
-            border="1px solid #111723"
-            borderRadius="10px"
-            py={3}
-            bg="transparent"
-            _hover={{ bg: '#F8F8F8' }}
-            onClick={closeAssignWorkstationPopup}
-            disabled={isLoading}
-          >
-            Cancel
-          </Button>
-          <Button
-            flex={1}
             border="1px solid #111723"
             bg="#111723"
             color="#fff"
             borderRadius="10px"
             py={3}
-            _hover={{ bg: '#0A0E14' }}
+            _hover={{ bg: "#0A0E14" }}
             onClick={handleAssign}
             disabled={isLoading || selectedWorkstationIds.length === 0}
             opacity={isLoading || selectedWorkstationIds.length === 0 ? 0.5 : 1}
             cursor={
               isLoading || selectedWorkstationIds.length === 0
-                ? 'not-allowed'
-                : 'pointer'
-            }
-          >
-            {isLoading ? 'Assigning...' : 'Assign'}
+                ? "not-allowed"
+                : "pointer"
+            }>
+            {isLoading ? "Assigning..." : "Assign to employee"}
           </Button>
         </Flex>
       </Box>

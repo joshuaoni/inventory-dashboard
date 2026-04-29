@@ -17,6 +17,7 @@ import { PersonnelActionsMenu } from "./PersonnelActionsMenu";
 import { Filter } from "../ui";
 import { PersonnelFilter, type PersonnelFilters } from "./Filter";
 import { Meta4ERPButton } from "../ui/Meta4ERPButton";
+import { BulkActionsMenu } from "./BulkActionsMenu";
 import expandIcon from "../../assets/icons/expand-icon.svg";
 import actionsIcon from "../../assets/icons/actions-icon.svg";
 
@@ -336,16 +337,21 @@ export const Personnels = () => {
           <Text fontSize="14px" color="#5E7490" fontWeight={500}>
             {selectedPersonnelIds.length} out of {displayPersonnels.length}
           </Text>
-          <Meta4ERPButton
-            bg={selectedPersonnelIds.length > 0 ? "#111723" : "#8C9BB0"}
-            color={"white"}
-            cursor={selectedPersonnelIds.length > 0 ? "pointer" : "not-allowed"}
-            _hover={{
-              bg: selectedPersonnelIds.length > 0 ? "#1e2a3a" : "#E2E8F0",
-            }}>
-            Bulk Action
-            <ChevronDown size={16} style={{ marginLeft: 4 }} />
-          </Meta4ERPButton>
+          <BulkActionsMenu
+            selectedIds={selectedPersonnelIds}
+            trigger={
+              <Meta4ERPButton
+                bg={selectedPersonnelIds.length > 0 ? "#111723" : "#8C9BB0"}
+                color={"white"}
+                cursor={selectedPersonnelIds.length > 0 ? "pointer" : "not-allowed"}
+                _hover={{
+                  bg: selectedPersonnelIds.length > 0 ? "#1e2a3a" : "#E2E8F0",
+                }}>
+                Bulk Action
+                <ChevronDown size={16} style={{ marginLeft: 4 }} />
+              </Meta4ERPButton>
+            }
+          />
         </Flex>
       </Flex>
 
