@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Box, Flex, Image, Text } from "@chakra-ui/react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { LinkBox } from "../RouterLinkChakra";
@@ -247,9 +247,17 @@ const NavRow = ({
   );
 };
 
+const AUTO_COLLAPSE_ROUTES = ["/personnels", "/activity-logs"];
+
 const ExpandedPanel = () => {
   const location = useLocation();
-  const { isExpanded } = useSidebarStore();
+  const { isExpanded, collapse } = useSidebarStore();
+
+  useEffect(() => {
+    if (AUTO_COLLAPSE_ROUTES.includes(location.pathname)) {
+      collapse();
+    }
+  }, [location.pathname, collapse]);
   const {
     recentWorkstations,
     recentProjects,

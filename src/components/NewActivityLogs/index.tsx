@@ -151,7 +151,7 @@ export const NewActivityLogs = () => {
   // and filter client-side so all selected types are shown.
   const queryParams = {
     page,
-    limit: 10,
+    limit: 15,
     ...(debouncedSearch && { search: debouncedSearch }),
     ...(appliedFilters.actions.length === 1 && {
       action: appliedFilters.actions[0],
@@ -197,7 +197,7 @@ export const NewActivityLogs = () => {
         </Text>
         <Flex alignItems="center" gap="8px">
           <Meta4ERPInputField
-            placeholder={`Search using "Project" or "Employee" name`}
+            placeholder={`Search using project name or employee name`}
             icon={SearchIcon}
             value={search}
             border="1px solid #D2D9E4"

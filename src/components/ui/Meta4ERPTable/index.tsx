@@ -65,6 +65,7 @@ export function Meta4ERPTable<T extends object>({
 }: Meta4ERPTableProps<T>) {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [currentPage, setCurrentPage] = useState(1);
+  const [hoveredRowId, setHoveredRowId] = useState<string | null>(null);
 
   const pageSize = pageSizeProp ?? 10;
   const totalItems = data.length;
@@ -210,6 +211,8 @@ export function Meta4ERPTable<T extends object>({
                 bg={isSelected ? "#D2D9E4" : undefined}
                 _hover={{ bg: isSelected ? "#D2D9E4" : "#EEF2F7" }}
                 cursor={onRowClick ? "pointer" : "default"}
+                onMouseEnter={() => setHoveredRowId(itemId)}
+                onMouseLeave={() => setHoveredRowId(null)}
                 onClick={() => {
                   if (onRowClick) {
                     onRowClick(item);
@@ -220,16 +223,23 @@ export function Meta4ERPTable<T extends object>({
                     <Box
                       display="flex"
                       justifyContent="center"
-                      // Prevent row click when interacting with the checkbox
+                      alignItems="center"
+                      h="100%"
                       onClick={(e) => e.stopPropagation()}>
-                      <Checkbox.Root
-                        checked={isSelected}
-                        onCheckedChange={(e) => {
-                          handleSelectItem(itemId, !!e.checked);
-                        }}>
-                        <Checkbox.HiddenInput />
-                        <Checkbox.Control borderRadius="4px" />
-                      </Checkbox.Root>
+                      {isSelected || hoveredRowId === itemId ? (
+                        <Checkbox.Root
+                          checked={isSelected}
+                          onCheckedChange={(e) =>
+                            handleSelectItem(itemId, !!e.checked)
+                          }>
+                          <Checkbox.HiddenInput />
+                          <Checkbox.Control borderRadius="4px" />
+                        </Checkbox.Root>
+                      ) : (
+                        <Text fontSize="13px" color="#8C9BB0" fontWeight={500}>
+                          {globalIndex + 1}
+                        </Text>
+                      )}
                     </Box>
                   </Table.Cell>
                 )}

@@ -41,7 +41,6 @@ import {
 } from "../NewProjectPopup/ProjectDetailsForm";
 import { useWorkstationStore } from "../../store/workstationStore";
 import { usePersonnelStore } from "../../store/personnelStore";
-import { formatDate } from "../../utils/dateFormat";
 import { SelectDate } from "../NewProjectPopup/SelectDate";
 import { assignStaffToStation } from "../../api/workstations";
 import expandIcon from "../../assets/icons/expand-icon.svg";
@@ -75,13 +74,13 @@ interface ProjectsTableProps {
   hideQuantityColumn?: boolean;
 }
 
-
 const STATUS_COLORS: Record<string, string> = {
+  "Not Started": "#3E5A6B",
   "In Progress": "#F59E0B",
-  "Production done": "#0F766E",
-  Completed: "#111723",
+  "Production done": "#1A56C4",
+  Completed: "#0E6285",
   "On Hold": "#EF4444",
-  Delivered: "#059669",
+  Delivered: "#18AD6E",
   Archived: "#6B7280",
 };
 
@@ -172,10 +171,9 @@ function WorkstationChipsStackedColumns({
       maxW="100%"
       px={px}
       py={py}
-      bg="#E9EEF9"
-      color="#101828"
+      bg="#E7EBF0"
+      color="#223E58"
       fontSize={fontSize}
-      fontWeight={500}
       textAlign="center"
       lineHeight="1.25"
       borderRadius={borderRadius}
@@ -232,10 +230,7 @@ const getColumns = (
           onClick={(e) => e.stopPropagation()}>
           <Box cursor="pointer">
             <Flex alignItems="center" gap={2} flexWrap="wrap">
-              <Text
-                color="#111723"
-                fontWeight={500}
-                _hover={{ textDecoration: "underline" }}>
+              <Text color="#3C5470" _hover={{ textDecoration: "underline" }}>
                 {item.name}
               </Text>
               {item.projectTag === "PROTOTYPE" && (
@@ -243,10 +238,10 @@ const getColumns = (
                   as="span"
                   px={2}
                   py={0.5}
-                  borderRadius="6px"
-                  bg="#E0F2F1"
-                  color="#0D9488"
-                  fontSize="xs"
+                  borderRadius="12px"
+                  bg="#EDF4FF"
+                  color="#084278"
+                  fontSize="12px"
                   fontWeight={600}>
                   PT
                 </Box>
@@ -256,53 +251,22 @@ const getColumns = (
                   as="span"
                   px={2}
                   py={0.5}
-                  borderRadius="6px"
-                  bg="#DBEAFE"
-                  color="#1D4ED8"
-                  fontSize="xs"
+                  borderRadius="12px"
+                  bg="#EDF4FF"
+                  color="#347FF4"
+                  fontSize="12px"
                   fontWeight={600}>
                   MP
                 </Box>
               )}
             </Flex>
-            <Text fontSize="xs" color="#4A5565" mt={0.5}>
+            {/* <Text fontSize="xs" color="#4A5565" mt={0.5}>
               {item.idTag}
-            </Text>
+            </Text> */}
           </Box>
         </Link>
       ),
     },
-    ...(hideQuantityColumn
-      ? []
-      : [
-          {
-            key: "quantityOrdered" as const,
-            label: "Qty ordered",
-            render: (item: Project) => (
-              <Text fontSize="sm" color="#111723">
-                {item.quantityOrdered ?? item.quantity ?? 0}
-              </Text>
-            ),
-          },
-          {
-            key: "quantityProduced" as const,
-            label: "Qty produced",
-            render: (item: Project) => (
-              <Text fontSize="sm" color="#111723">
-                {item.quantityProduced ?? 0}
-              </Text>
-            ),
-          },
-          {
-            key: "quantityDelivered" as const,
-            label: "Qty delivered",
-            render: (item: Project) => (
-              <Text fontSize="sm" color="#111723">
-                {item.quantityDelivered ?? 0}
-              </Text>
-            ),
-          },
-        ]),
     {
       key: "workstations",
       label: "Workstations",
@@ -377,41 +341,37 @@ const getColumns = (
         );
       },
     },
-    {
-      key: "dateStarted",
-      label: "Start Date",
-      render: (item) => (
-        <Text color="#111723" fontSize="sm">
-          {item.rawStartDate ||
-          item.dateStarted ||
-          item.rawCreatedAt ||
-          item.createdDate
-            ? formatDate(
-                item.rawStartDate ||
-                  item.dateStarted ||
-                  item.rawCreatedAt ||
-                  item.createdDate,
-              )
-            : "—"}
-        </Text>
-      ),
-    },
-    {
-      key: "deadline",
-      label: "Due Date",
-      render: (item) => {
-        const isOverdue =
-          item.rawDeadline && new Date(item.rawDeadline) < new Date();
-        return (
-          <Text
-            color={isOverdue ? "red.500" : "#111723"}
-            fontSize="sm"
-            fontWeight={isOverdue ? 600 : undefined}>
-            {item.deadline ?? "—"}
-          </Text>
-        );
-      },
-    },
+    ...(hideQuantityColumn
+      ? []
+      : [
+          {
+            key: "quantityOrdered" as const,
+            label: "Qty ordered",
+            render: (item: Project) => (
+              <Text fontSize="sm" color="#111723">
+                {item.quantityOrdered ?? item.quantity ?? 0}
+              </Text>
+            ),
+          },
+          {
+            key: "quantityProduced" as const,
+            label: "Qty produced",
+            render: (item: Project) => (
+              <Text fontSize="sm" color="#111723">
+                {item.quantityProduced ?? 0}
+              </Text>
+            ),
+          },
+          {
+            key: "quantityDelivered" as const,
+            label: "Qty delivered",
+            render: (item: Project) => (
+              <Text fontSize="sm" color="#111723">
+                {item.quantityDelivered ?? 0}
+              </Text>
+            ),
+          },
+        ]),
     {
       key: "status",
       label: "Status",
@@ -623,7 +583,13 @@ const ProjectRowActionsMenu = ({
         ref={triggerRef}
         onClick={toggle}
         onPointerDown={(e) => e.stopPropagation()}>
-        <img src={actionsIcon} alt="" width={20} height={20} style={{ display: 'block', cursor: 'pointer' }} />
+        <img
+          src={actionsIcon}
+          alt=""
+          width={20}
+          height={20}
+          style={{ display: "block", cursor: "pointer" }}
+        />
       </Box>
       {open && pos && (
         <Portal>
@@ -1658,20 +1624,25 @@ export const ProjectsTable = ({
         ? { projectTag: editProjectTag }
         : {}),
       components: editComponents,
-      ...(isDesignOnlyRow(selectedProject, designStationIds) && editWorkstationIds.length > 0
+      ...(isDesignOnlyRow(selectedProject, designStationIds) &&
+      editWorkstationIds.length > 0
         ? {
             stations: [
               // Re-send existing with assignedTo preserved
               ...(selectedProject.workstations ?? [])
                 .filter((ws) =>
                   workstations.some(
-                    (w) => w.id === ws.id && w.category?.toLowerCase().includes("design"),
+                    (w) =>
+                      w.id === ws.id &&
+                      w.category?.toLowerCase().includes("design"),
                   ),
                 )
                 .map((ws, i) => ({
                   station: ws.id,
                   index: i,
-                  ...(ws.assignedToIds?.length ? { assignedTo: ws.assignedToIds } : {}),
+                  ...(ws.assignedToIds?.length
+                    ? { assignedTo: ws.assignedToIds }
+                    : {}),
                 })),
               // Append newly selected
               ...editWorkstationIds.map((id, i) => ({
@@ -1679,7 +1650,9 @@ export const ProjectsTable = ({
                 index:
                   (selectedProject.workstations ?? []).filter((ws) =>
                     workstations.some(
-                      (w) => w.id === ws.id && w.category?.toLowerCase().includes("design"),
+                      (w) =>
+                        w.id === ws.id &&
+                        w.category?.toLowerCase().includes("design"),
                     ),
                   ).length + i,
               })),
@@ -1776,8 +1749,8 @@ export const ProjectsTable = ({
                           px={2}
                           py={0.5}
                           borderRadius="6px"
-                          bg="#E0F2F1"
-                          color="#0D9488"
+                          bg="#EDF4FF"
+                          color="#084278"
                           fontSize="xs"
                           fontWeight={600}>
                           PT
@@ -1921,7 +1894,7 @@ export const ProjectsTable = ({
           showCheckboxes
           onSelectionChange={handleSelectionChange}
           onRowClick={(item) => navigate(`/projects/${item.id}`)}
-          pageSize={10}
+          pageSize={15}
         />
       )}
 
@@ -2058,13 +2031,20 @@ export const ProjectsTable = ({
                 />
               </Box>
               {selectedProject &&
-                isDesignOnlyRow(selectedProject, designStationIds) && (() => {
-                  const existingDesignWs = (selectedProject.workstations ?? []).filter((ws) =>
+                isDesignOnlyRow(selectedProject, designStationIds) &&
+                (() => {
+                  const existingDesignWs = (
+                    selectedProject.workstations ?? []
+                  ).filter((ws) =>
                     workstations.some(
-                      (w) => w.id === ws.id && w.category?.toLowerCase().includes("design"),
+                      (w) =>
+                        w.id === ws.id &&
+                        w.category?.toLowerCase().includes("design"),
                     ),
                   );
-                  const existingIds = new Set(existingDesignWs.map((ws) => ws.id));
+                  const existingIds = new Set(
+                    existingDesignWs.map((ws) => ws.id),
+                  );
                   const addableOptions = workstations
                     .filter(
                       (ws) =>
@@ -2074,7 +2054,11 @@ export const ProjectsTable = ({
                     .map((ws) => ({ value: ws.id, label: ws.name }));
                   return (
                     <Box>
-                      <Text fontSize="12px" fontWeight={500} color="#4A5565" mb={1}>
+                      <Text
+                        fontSize="12px"
+                        fontWeight={500}
+                        color="#4A5565"
+                        mb={1}>
                         Workstations
                       </Text>
                       {existingDesignWs.length > 0 && (
@@ -2087,8 +2071,7 @@ export const ProjectsTable = ({
                               bg="#EEF2FF"
                               borderRadius="4px"
                               fontSize="12px"
-                              color="#4B5563"
-                            >
+                              color="#4B5563">
                               {ws.name}
                             </Box>
                           ))}
@@ -2100,14 +2083,19 @@ export const ProjectsTable = ({
                           options={addableOptions}
                           value={editWorkstationIds}
                           onChange={(v) =>
-                            setEditWorkstationIds(Array.isArray(v) ? v : v ? [v] : [])
+                            setEditWorkstationIds(
+                              Array.isArray(v) ? v : v ? [v] : [],
+                            )
                           }
                           multiple
                         />
                       )}
-                      {addableOptions.length === 0 && existingDesignWs.length > 0 && (
-                        <Text fontSize="12px" color="#9CA3AF">All design workstations already added.</Text>
-                      )}
+                      {addableOptions.length === 0 &&
+                        existingDesignWs.length > 0 && (
+                          <Text fontSize="12px" color="#9CA3AF">
+                            All design workstations already added.
+                          </Text>
+                        )}
                     </Box>
                   );
                 })()}

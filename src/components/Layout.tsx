@@ -91,7 +91,7 @@ export function Layout({ children }: LayoutProps) {
           <Box
             px={{ base: "16px", md: "36px" }}
             py={{ base: 4, sm: 6 }}
-            maxW={{ base: "100%", xl: "1440px" }}
+            maxW="1600px"
             mx="auto">
             {children}
           </Box>

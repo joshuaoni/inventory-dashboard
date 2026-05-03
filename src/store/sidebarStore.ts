@@ -5,6 +5,7 @@ const STORAGE_KEY = 'sidebar-expanded';
 interface SidebarStore {
   isExpanded: boolean;
   toggle: () => void;
+  collapse: () => void;
 }
 
 export const useSidebarStore = create<SidebarStore>((set) => ({
@@ -15,4 +16,8 @@ export const useSidebarStore = create<SidebarStore>((set) => ({
       localStorage.setItem(STORAGE_KEY, String(next));
       return { isExpanded: next };
     }),
+  collapse: () => {
+    localStorage.setItem(STORAGE_KEY, 'false');
+    set({ isExpanded: false });
+  },
 }));

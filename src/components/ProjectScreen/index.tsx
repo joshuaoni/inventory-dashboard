@@ -1,29 +1,30 @@
-import { useEffect, useState, useMemo } from 'react';
-import { Box, Flex, Text, useMediaQuery } from '@chakra-ui/react';
-import { BreadCrumb } from '../ui/Breadcrumb';
-import { Meta4ERPInputField } from '../ui/Meta4ERPInputField';
-import { SearchIcon } from '../ui/icons/SearchIcon';
-import { Meta4ERPButton } from '../ui/Meta4ERPButton';
-import plusIcon from '../../assets/icons/plus.svg';
-import { ProjectsTable } from './ProjectsTable';
-import { ExportProjectsMenu } from './ExportProjectsMenu';
-import { ProjectTableFiltersBar } from './ProjectTableFiltersBar';
-import { LoadingScreen } from '../LoadingScreen';
-import { useProjectStore } from '../../store';
-import { useAuthStore } from '../../store/authStore';
-import { useWorkstationStore } from '../../store/workstationStore';
+import { useEffect, useState, useMemo } from "react";
+import { Box, Flex, Text, useMediaQuery } from "@chakra-ui/react";
+import { BreadCrumb } from "../ui/Breadcrumb";
+import { Meta4ERPInputField } from "../ui/Meta4ERPInputField";
+import { SearchIcon } from "../ui/icons/SearchIcon";
+import { Meta4ERPButton } from "../ui/Meta4ERPButton";
+import plusIcon from "../../assets/icons/plus.svg";
+import { ProjectsTable } from "./ProjectsTable";
+import { ExportProjectsMenu } from "./ExportProjectsMenu";
+import { ProjectTableFiltersBar } from "./ProjectTableFiltersBar";
+import { Filter } from "../ui";
+import { LoadingScreen } from "../LoadingScreen";
+import { useProjectStore } from "../../store";
+import { useAuthStore } from "../../store/authStore";
+import { useWorkstationStore } from "../../store/workstationStore";
 import {
   applyProjectTableFilters,
   defaultProjectTableFilters,
   type ProjectTableFiltersState,
-} from '../../utils/projectTableFilters';
+} from "../../utils/projectTableFilters";
 
 type ProjectsTabFilterProps = {
   tableFilters: ProjectTableFiltersState;
   onTableFiltersChange: (next: ProjectTableFiltersState) => void;
 };
 
-const TABS = ['All', 'Design', 'Production ready', 'Production'] as const;
+const TABS = ["All", "Design", "Production ready", "Production"] as const;
 type TabKey = (typeof TABS)[number];
 
 /**
@@ -49,11 +50,14 @@ type TabKey = (typeof TABS)[number];
  *   In code: at least one workstation is not in designStationIds and not Fulfillment.
  */
 function isFulfillmentStation(ws: { name?: string }): boolean {
-  return ws.name?.trim().toLowerCase() === 'fulfillment';
+  return ws.name?.trim().toLowerCase() === "fulfillment";
 }
 
 /** All tab: every project (search and role filters only). */
-const AllProjects = ({ tableFilters, onTableFiltersChange }: ProjectsTabFilterProps) => {
+const AllProjects = ({
+  tableFilters,
+  onTableFiltersChange,
+}: ProjectsTabFilterProps) => {
   const {
     openNewProject,
     projects,
@@ -63,29 +67,29 @@ const AllProjects = ({ tableFilters, onTableFiltersChange }: ProjectsTabFilterPr
   } = useProjectStore();
   const { workstations, fetchWorkstations } = useWorkstationStore();
   const { token, currentUserProfile } = useAuthStore();
-  const [search, setSearch] = useState('');
-  const [isMobile] = useMediaQuery(['(max-width: 768px)']);
+  const [search, setSearch] = useState("");
+  const [isMobile] = useMediaQuery(["(max-width: 768px)"]);
 
   const designStationIds = useMemo(
     () =>
       new Set(
         workstations
-          .filter((ws) => ws.category?.toLowerCase().includes('design'))
-          .map((ws) => ws.id)
+          .filter((ws) => ws.category?.toLowerCase().includes("design"))
+          .map((ws) => ws.id),
       ),
-    [workstations]
+    [workstations],
   );
 
   const isDesignStaff = Boolean(
-    currentUserProfile?.role === 'STAFF' &&
-      currentUserProfile?.stations?.some((s) => designStationIds.has(s.id))
+    currentUserProfile?.role === "STAFF" &&
+    currentUserProfile?.stations?.some((s) => designStationIds.has(s.id)),
   );
   const assignedProjectIds = useMemo(
     () =>
       isDesignStaff && currentUserProfile?.assignedProjects?.length
         ? new Set(currentUserProfile.assignedProjects.map((p) => p.id))
         : null,
-    [isDesignStaff, currentUserProfile?.assignedProjects]
+    [isDesignStaff, currentUserProfile?.assignedProjects],
   );
 
   useEffect(() => {
@@ -108,12 +112,12 @@ const AllProjects = ({ tableFilters, onTableFiltersChange }: ProjectsTabFilterPr
       normalizedSearch.length === 0
         ? baseList
         : baseList.filter((p) => {
-            const name = p.name?.toLowerCase() ?? '';
-            const idTag = p.idTag?.toLowerCase() ?? '';
-            const status = p.status?.toLowerCase() ?? '';
+            const name = p.name?.toLowerCase() ?? "";
+            const idTag = p.idTag?.toLowerCase() ?? "";
+            const status = p.status?.toLowerCase() ?? "";
             const workstationNames = p.workstations
               .map((ws) => ws.name.toLowerCase())
-              .join(' ');
+              .join(" ");
             return (
               name.includes(normalizedSearch) ||
               idTag.includes(normalizedSearch) ||
@@ -124,7 +128,7 @@ const AllProjects = ({ tableFilters, onTableFiltersChange }: ProjectsTabFilterPr
     return applyProjectTableFilters(
       searchFiltered,
       tableFilters,
-      designStationIds
+      designStationIds,
     );
   }, [
     projects,
@@ -150,49 +154,44 @@ const AllProjects = ({ tableFilters, onTableFiltersChange }: ProjectsTabFilterPr
 
   return (
     <Box>
-      <BreadCrumb segments={[{ label: "Projects" }]} />
-      <Text fontSize={{ base: '20px', md: '22px' }} fontWeight={500} color="#111723">
-        All
-      </Text>
-      <Text color="#4A5565" fontSize={{ base: '13px', md: '14px' }}>
-        All projects across design, production ready, and production.
-      </Text>
+      {/* <BreadCrumb segments={[{ label: "Projects" }]} /> */}
 
       <Box pt={5}>
         <Flex
-          flexDirection={isMobile ? 'column' : 'row'}
+          flexDirection={isMobile ? "column" : "row"}
           justifyContent="space-between"
-          alignItems={isMobile ? 'stretch' : 'flex-start'}
-          gap={4}
-        >
-          <Box
-            flex={isMobile ? undefined : 1}
-            maxW={isMobile ? undefined : '420px'}
-            w={isMobile ? '100%' : undefined}
-          >
-            <Meta4ERPInputField
-              icon={SearchIcon}
-              type="text"
-              placeholder="Search for project"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              width="100%"
-            />
-          </Box>
-
+          alignItems={isMobile ? "stretch" : "flex-start"}
+          gap={4}>
           <Flex
+            gap={2}
+            alignItems="center"
+            flex={isMobile ? undefined : 1}
+            maxW={isMobile ? undefined : "460px"}
+            w={isMobile ? "100%" : undefined}>
+            <Box flex={1}>
+              <Meta4ERPInputField
+                icon={SearchIcon}
+                type="text"
+                placeholder="Search for project using project name"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                width="100%"
+              />
+            </Box>
+            <Filter />
+          </Flex>
+
+          {/* <Flex
             gap={3}
-            flexDirection={isMobile ? 'column' : 'row'}
-            width={isMobile ? '100%' : 'auto'}
-            alignItems={isMobile ? 'stretch' : 'center'}
-            flexWrap="wrap"
-          >
+            flexDirection={isMobile ? "column" : "row"}
+            width={isMobile ? "100%" : "auto"}
+            alignItems={isMobile ? "stretch" : "center"}
+            flexWrap="wrap">
             <Meta4ERPButton
               icon={plusIcon}
               color="#D6EAF5"
               onClick={openNewProject}
-              width={isMobile ? '100%' : 'auto'}
-            >
+              width={isMobile ? "100%" : "auto"}>
               Create Project
             </Meta4ERPButton>
             <ProjectTableFiltersBar
@@ -206,7 +205,7 @@ const AllProjects = ({ tableFilters, onTableFiltersChange }: ProjectsTabFilterPr
               filenameSlug="all"
               isMobile={isMobile}
             />
-          </Flex>
+          </Flex> */}
         </Flex>
       </Box>
 
@@ -223,7 +222,10 @@ const AllProjects = ({ tableFilters, onTableFiltersChange }: ProjectsTabFilterPr
 };
 
 /** Design tab: projects that only have design workstations (or none). Assigning production workstations moves them to Production tab. */
-const DesignProjects = ({ tableFilters, onTableFiltersChange }: ProjectsTabFilterProps) => {
+const DesignProjects = ({
+  tableFilters,
+  onTableFiltersChange,
+}: ProjectsTabFilterProps) => {
   const {
     openNewProject,
     projects,
@@ -233,30 +235,30 @@ const DesignProjects = ({ tableFilters, onTableFiltersChange }: ProjectsTabFilte
   } = useProjectStore();
   const { workstations, fetchWorkstations } = useWorkstationStore();
   const { token, currentUserProfile } = useAuthStore();
-  const [search, setSearch] = useState('');
-  const [isMobile] = useMediaQuery(['(max-width: 768px)']);
+  const [search, setSearch] = useState("");
+  const [isMobile] = useMediaQuery(["(max-width: 768px)"]);
 
   const designStationIds = useMemo(
     () =>
       new Set(
         workstations
-          .filter((ws) => ws.category?.toLowerCase().includes('design'))
-          .map((ws) => ws.id)
+          .filter((ws) => ws.category?.toLowerCase().includes("design"))
+          .map((ws) => ws.id),
       ),
-    [workstations]
+    [workstations],
   );
 
   // Only design staff (STAFF with at least one design station) see just their assigned projects
   const isDesignStaff = Boolean(
-    currentUserProfile?.role === 'STAFF' &&
-      currentUserProfile?.stations?.some((s) => designStationIds.has(s.id))
+    currentUserProfile?.role === "STAFF" &&
+    currentUserProfile?.stations?.some((s) => designStationIds.has(s.id)),
   );
   const assignedProjectIds = useMemo(
     () =>
       isDesignStaff && currentUserProfile?.assignedProjects?.length
         ? new Set(currentUserProfile.assignedProjects.map((p) => p.id))
         : null,
-    [isDesignStaff, currentUserProfile?.assignedProjects]
+    [isDesignStaff, currentUserProfile?.assignedProjects],
   );
 
   useEffect(() => {
@@ -278,12 +280,12 @@ const DesignProjects = ({ tableFilters, onTableFiltersChange }: ProjectsTabFilte
         : projects;
     if (normalizedSearch.length === 0) return baseList;
     return baseList.filter((p) => {
-      const name = p.name?.toLowerCase() ?? '';
-      const idTag = p.idTag?.toLowerCase() ?? '';
-      const status = p.status?.toLowerCase() ?? '';
+      const name = p.name?.toLowerCase() ?? "";
+      const idTag = p.idTag?.toLowerCase() ?? "";
+      const status = p.status?.toLowerCase() ?? "";
       const workstationNames = p.workstations
         .map((ws) => ws.name.toLowerCase())
-        .join(' ');
+        .join(" ");
       return (
         name.includes(normalizedSearch) ||
         idTag.includes(normalizedSearch) ||
@@ -300,7 +302,7 @@ const DesignProjects = ({ tableFilters, onTableFiltersChange }: ProjectsTabFilte
       const isDesignOnly =
         p.workstations.length === 0 ||
         p.workstations.every(
-          (ws) => designStationIds.has(ws.id) || isFulfillmentStation(ws)
+          (ws) => designStationIds.has(ws.id) || isFulfillmentStation(ws),
         );
       const notMarkedProductionReady = !p.productionRequired;
       return isDesignOnly && notMarkedProductionReady;
@@ -324,48 +326,53 @@ const DesignProjects = ({ tableFilters, onTableFiltersChange }: ProjectsTabFilte
 
   return (
     <Box>
-      <Text fontSize={{ base: '20px', md: '22px' }} fontWeight={500} color="#111723">
+      <Text
+        fontSize={{ base: "20px", md: "22px" }}
+        fontWeight={500}
+        color="#111723">
         Design
       </Text>
-      <Text color="#4A5565" fontSize={{ base: '13px', md: '14px' }}>
-        Design projects. Assign production workstations to move a project to Production.
+      <Text color="#4A5565" fontSize={{ base: "13px", md: "14px" }}>
+        Design projects. Assign production workstations to move a project to
+        Production.
       </Text>
 
       <Box pt={5}>
         <Flex
-          flexDirection={isMobile ? 'column' : 'row'}
+          flexDirection={isMobile ? "column" : "row"}
           justifyContent="space-between"
-          alignItems={isMobile ? 'stretch' : 'flex-start'}
-          gap={4}
-        >
-          <Box
+          alignItems={isMobile ? "stretch" : "flex-start"}
+          gap={4}>
+          <Flex
+            gap={2}
+            alignItems="center"
             flex={isMobile ? undefined : 1}
-            maxW={isMobile ? undefined : '420px'}
-            w={isMobile ? '100%' : undefined}
-          >
-            <Meta4ERPInputField
-              icon={SearchIcon}
-              type="text"
-              placeholder="Search for project"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              width="100%"
-            />
-          </Box>
+            maxW={isMobile ? undefined : "460px"}
+            w={isMobile ? "100%" : undefined}>
+            <Box flex={1}>
+              <Meta4ERPInputField
+                icon={SearchIcon}
+                type="text"
+                placeholder="Search for project using project name"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                width="100%"
+              />
+            </Box>
+            <Filter />
+          </Flex>
 
           <Flex
             gap={3}
-            flexDirection={isMobile ? 'column' : 'row'}
-            width={isMobile ? '100%' : 'auto'}
-            alignItems={isMobile ? 'stretch' : 'center'}
-            flexWrap="wrap"
-          >
+            flexDirection={isMobile ? "column" : "row"}
+            width={isMobile ? "100%" : "auto"}
+            alignItems={isMobile ? "stretch" : "center"}
+            flexWrap="wrap">
             <Meta4ERPButton
               icon={plusIcon}
               color="#D6EAF5"
               onClick={openNewProject}
-              width={isMobile ? '100%' : 'auto'}
-            >
+              width={isMobile ? "100%" : "auto"}>
               Create Project
             </Meta4ERPButton>
             <ProjectTableFiltersBar
@@ -395,7 +402,10 @@ const DesignProjects = ({ tableFilters, onTableFiltersChange }: ProjectsTabFilte
   );
 };
 
-const ProductionProjects = ({ tableFilters, onTableFiltersChange }: ProjectsTabFilterProps) => {
+const ProductionProjects = ({
+  tableFilters,
+  onTableFiltersChange,
+}: ProjectsTabFilterProps) => {
   const {
     openNewProject,
     projects,
@@ -405,30 +415,30 @@ const ProductionProjects = ({ tableFilters, onTableFiltersChange }: ProjectsTabF
   } = useProjectStore();
   const { workstations, fetchWorkstations } = useWorkstationStore();
   const { token, currentUserProfile } = useAuthStore();
-  const [search, setSearch] = useState('');
-  const [isMobile] = useMediaQuery(['(max-width: 768px)']);
+  const [search, setSearch] = useState("");
+  const [isMobile] = useMediaQuery(["(max-width: 768px)"]);
 
   const designStationIds = useMemo(
     () =>
       new Set(
         workstations
-          .filter((ws) => ws.category?.toLowerCase().includes('design'))
-          .map((ws) => ws.id)
+          .filter((ws) => ws.category?.toLowerCase().includes("design"))
+          .map((ws) => ws.id),
       ),
-    [workstations]
+    [workstations],
   );
 
   // Only design staff (STAFF with at least one design station) see just their assigned projects
   const isDesignStaff = Boolean(
-    currentUserProfile?.role === 'STAFF' &&
-      currentUserProfile?.stations?.some((s) => designStationIds.has(s.id))
+    currentUserProfile?.role === "STAFF" &&
+    currentUserProfile?.stations?.some((s) => designStationIds.has(s.id)),
   );
   const assignedProjectIds = useMemo(
     () =>
       isDesignStaff && currentUserProfile?.assignedProjects?.length
         ? new Set(currentUserProfile.assignedProjects.map((p) => p.id))
         : null,
-    [isDesignStaff, currentUserProfile?.assignedProjects]
+    [isDesignStaff, currentUserProfile?.assignedProjects],
   );
 
   useEffect(() => {
@@ -450,12 +460,12 @@ const ProductionProjects = ({ tableFilters, onTableFiltersChange }: ProjectsTabF
         : projects;
     if (normalizedSearch.length === 0) return baseList;
     return baseList.filter((p) => {
-      const name = p.name?.toLowerCase() ?? '';
-      const idTag = p.idTag?.toLowerCase() ?? '';
-      const status = p.status?.toLowerCase() ?? '';
+      const name = p.name?.toLowerCase() ?? "";
+      const idTag = p.idTag?.toLowerCase() ?? "";
+      const status = p.status?.toLowerCase() ?? "";
       const workstationNames = p.workstations
         .map((ws) => ws.name.toLowerCase())
-        .join(' ');
+        .join(" ");
       return (
         name.includes(normalizedSearch) ||
         idTag.includes(normalizedSearch) ||
@@ -472,9 +482,8 @@ const ProductionProjects = ({ tableFilters, onTableFiltersChange }: ProjectsTabF
       (p) =>
         p.workstations.length > 0 &&
         p.workstations.some(
-          (ws) =>
-            !designStationIds.has(ws.id) && !isFulfillmentStation(ws)
-        )
+          (ws) => !designStationIds.has(ws.id) && !isFulfillmentStation(ws),
+        ),
     );
     return applyProjectTableFilters(slice, tableFilters, designStationIds);
   }, [filteredProjects, designStationIds, tableFilters]);
@@ -495,36 +504,42 @@ const ProductionProjects = ({ tableFilters, onTableFiltersChange }: ProjectsTabF
 
   return (
     <Box>
-      <Text fontSize={{ base: '20px', md: '22px' }} fontWeight={500} color="#111723">
+      <Text
+        fontSize={{ base: "20px", md: "22px" }}
+        fontWeight={500}
+        color="#111723">
         Production
       </Text>
-      <Text color="#4A5565" fontSize={{ base: '13px', md: '14px' }}>
+      <Text color="#4A5565" fontSize={{ base: "13px", md: "14px" }}>
         Projects with production workstations assigned.
       </Text>
 
       <Box pt={5}>
         <Flex
-          flexDirection={isMobile ? 'column' : 'row'}
+          flexDirection={isMobile ? "column" : "row"}
           justifyContent="space-between"
-          alignItems={isMobile ? 'stretch' : 'flex-start'}
-          gap={4}
-        >
-          <Box
-            flex={isMobile ? undefined : 1}
-            maxW={isMobile ? undefined : '420px'}
-            w={isMobile ? '100%' : undefined}
-          >
-            <Meta4ERPInputField
-              icon={SearchIcon}
-              type="text"
-              placeholder="Search for project"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              width="100%"
-            />
-          </Box>
-
+          alignItems={isMobile ? "stretch" : "flex-start"}
+          gap={4}>
           <Flex
+            gap={2}
+            alignItems="center"
+            flex={isMobile ? undefined : 1}
+            maxW={isMobile ? undefined : "460px"}
+            w={isMobile ? "100%" : undefined}>
+            <Box flex={1}>
+              <Meta4ERPInputField
+                icon={SearchIcon}
+                type="text"
+                placeholder="Search for project using project name"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                width="100%"
+              />
+            </Box>
+            <Filter />
+          </Flex>
+
+          {/* <Flex
             gap={3}
             flexDirection={isMobile ? 'column' : 'row'}
             width={isMobile ? '100%' : 'auto'}
@@ -550,7 +565,7 @@ const ProductionProjects = ({ tableFilters, onTableFiltersChange }: ProjectsTabF
               filenameSlug="production"
               isMobile={isMobile}
             />
-          </Flex>
+          </Flex> */}
         </Flex>
       </Box>
 
@@ -571,16 +586,12 @@ const ProductionReadyProjects = ({
   tableFilters,
   onTableFiltersChange,
 }: ProjectsTabFilterProps) => {
-  const {
-    projects,
-    fetchProjects,
-    isLoadingProjects,
-    projectsError,
-  } = useProjectStore();
+  const { projects, fetchProjects, isLoadingProjects, projectsError } =
+    useProjectStore();
   const { workstations, fetchWorkstations } = useWorkstationStore();
   const { token } = useAuthStore();
-  const [search, setSearch] = useState('');
-  const [isMobile] = useMediaQuery(['(max-width: 768px)']);
+  const [search, setSearch] = useState("");
+  const [isMobile] = useMediaQuery(["(max-width: 768px)"]);
 
   useEffect(() => {
     fetchProjects(token || undefined);
@@ -590,10 +601,10 @@ const ProductionReadyProjects = ({
     () =>
       new Set(
         workstations
-          .filter((ws) => ws.category?.toLowerCase().includes('design'))
-          .map((ws) => ws.id)
+          .filter((ws) => ws.category?.toLowerCase().includes("design"))
+          .map((ws) => ws.id),
       ),
-    [workstations]
+    [workstations],
   );
 
   useEffect(() => {
@@ -606,10 +617,12 @@ const ProductionReadyProjects = ({
   const filteredProjects = useMemo(() => {
     if (normalizedSearch.length === 0) return projects;
     return projects.filter((p) => {
-      const name = p.name?.toLowerCase() ?? '';
-      const idTag = p.idTag?.toLowerCase() ?? '';
-      const status = p.status?.toLowerCase() ?? '';
-      const workstationNames = p.workstations.map((ws) => ws.name.toLowerCase()).join(' ');
+      const name = p.name?.toLowerCase() ?? "";
+      const idTag = p.idTag?.toLowerCase() ?? "";
+      const status = p.status?.toLowerCase() ?? "";
+      const workstationNames = p.workstations
+        .map((ws) => ws.name.toLowerCase())
+        .join(" ");
       return (
         name.includes(normalizedSearch) ||
         idTag.includes(normalizedSearch) ||
@@ -626,7 +639,7 @@ const ProductionReadyProjects = ({
       const isDesignOnly =
         p.workstations.length === 0 ||
         p.workstations.every(
-          (ws) => designStationIds.has(ws.id) || isFulfillmentStation(ws)
+          (ws) => designStationIds.has(ws.id) || isFulfillmentStation(ws),
         );
       return isDesignOnly && p.productionRequired === true;
     });
@@ -649,41 +662,47 @@ const ProductionReadyProjects = ({
 
   return (
     <Box>
-      <Text fontSize={{ base: '20px', md: '22px' }} fontWeight={500} color="#111723">
+      <Text
+        fontSize={{ base: "20px", md: "22px" }}
+        fontWeight={500}
+        color="#111723">
         Production ready
       </Text>
-      <Text color="#4A5565" fontSize={{ base: '13px', md: '14px' }}>
-        Design projects marked production ready. Assign production workstations to move them to the Production tab.
+      <Text color="#4A5565" fontSize={{ base: "13px", md: "14px" }}>
+        Design projects marked production ready. Assign production workstations
+        to move them to the Production tab.
       </Text>
 
       <Box pt={5}>
         <Flex
-          flexDirection={isMobile ? 'column' : 'row'}
+          flexDirection={isMobile ? "column" : "row"}
           justifyContent="space-between"
-          alignItems={isMobile ? 'stretch' : 'flex-start'}
-          gap={4}
-        >
-          <Box
+          alignItems={isMobile ? "stretch" : "flex-start"}
+          gap={4}>
+          <Flex
+            gap={2}
+            alignItems="center"
             flex={isMobile ? undefined : 1}
-            maxW={isMobile ? undefined : '420px'}
-            w={isMobile ? '100%' : undefined}
-          >
-            <Meta4ERPInputField
-              icon={SearchIcon}
-              type="text"
-              placeholder="Search for project"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              width="100%"
-            />
-          </Box>
+            maxW={isMobile ? undefined : "460px"}
+            w={isMobile ? "100%" : undefined}>
+            <Box flex={1}>
+              <Meta4ERPInputField
+                icon={SearchIcon}
+                type="text"
+                placeholder="Search for project"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                width="100%"
+              />
+            </Box>
+            <Filter />
+          </Flex>
           <Flex
             gap={3}
-            flexDirection={isMobile ? 'column' : 'row'}
-            width={isMobile ? '100%' : 'auto'}
-            alignItems={isMobile ? 'stretch' : 'center'}
-            flexWrap="wrap"
-          >
+            flexDirection={isMobile ? "column" : "row"}
+            width={isMobile ? "100%" : "auto"}
+            alignItems={isMobile ? "stretch" : "center"}
+            flexWrap="wrap">
             <ProjectTableFiltersBar
               filters={tableFilters}
               onChange={onTableFiltersChange}
@@ -713,11 +732,27 @@ const ProductionReadyProjects = ({
 };
 
 export const ProjectScreen = () => {
-  const [activeTab, setActiveTab] = useState<TabKey>('All');
+  const [activeTab, setActiveTab] = useState<TabKey>("All");
   const [tableFilters, setTableFilters] = useState(defaultProjectTableFilters);
 
   return (
     <Box>
+      <BreadCrumb segments={[{ label: "Projects" }]} />
+
+      <Flex my={5} justifyContent={"space-between"}>
+        <Box color="#102A3C" fontSize="28px" fontWeight={600}>
+          All Projects
+        </Box>
+        <Flex gap={4} alignItems="center">
+          <Meta4ERPButton>Create New</Meta4ERPButton>
+          <Meta4ERPButton
+            bg="transparent"
+            border="1px solid #102A3C"
+            color="#102A3C">
+            Export
+          </Meta4ERPButton>
+        </Flex>
+      </Flex>
       <Flex borderBottom="1px solid #E2E8F0" mb={4}>
         {TABS.map((tab) => {
           const isActive = tab === activeTab;
@@ -727,15 +762,15 @@ export const ProjectScreen = () => {
               py={2}
               px={4}
               cursor="pointer"
-              borderBottom={isActive ? '2px solid #1447E6' : '2px solid transparent'}
+              borderBottom={
+                isActive ? "2px solid #1447E6" : "2px solid transparent"
+              }
               onClick={() => setActiveTab(tab)}
-              mr={2}
-            >
+              mr={2}>
               <Text
                 fontSize="14px"
                 fontWeight={isActive ? 600 : 400}
-                color={isActive ? '#111723' : '#4A5565'}
-              >
+                color={isActive ? "#111723" : "#4A5565"}>
                 {tab}
               </Text>
             </Box>
@@ -743,25 +778,25 @@ export const ProjectScreen = () => {
         })}
       </Flex>
 
-      {activeTab === 'All' && (
+      {activeTab === "All" && (
         <AllProjects
           tableFilters={tableFilters}
           onTableFiltersChange={setTableFilters}
         />
       )}
-      {activeTab === 'Design' && (
+      {activeTab === "Design" && (
         <DesignProjects
           tableFilters={tableFilters}
           onTableFiltersChange={setTableFilters}
         />
       )}
-      {activeTab === 'Production ready' && (
+      {activeTab === "Production ready" && (
         <ProductionReadyProjects
           tableFilters={tableFilters}
           onTableFiltersChange={setTableFilters}
         />
       )}
-      {activeTab === 'Production' && (
+      {activeTab === "Production" && (
         <ProductionProjects
           tableFilters={tableFilters}
           onTableFiltersChange={setTableFilters}

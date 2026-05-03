@@ -326,7 +326,7 @@ export const Personnels = () => {
           <Meta4ERPInputField
             icon={SearchIcon}
             type="text"
-            placeholder="Search by Employee name"
+            placeholder="Search by employee name"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             width={isMobile ? "100%" : "320px"}
@@ -343,7 +343,9 @@ export const Personnels = () => {
               <Meta4ERPButton
                 bg={selectedPersonnelIds.length > 0 ? "#111723" : "#8C9BB0"}
                 color={"white"}
-                cursor={selectedPersonnelIds.length > 0 ? "pointer" : "not-allowed"}
+                cursor={
+                  selectedPersonnelIds.length > 0 ? "pointer" : "not-allowed"
+                }
                 _hover={{
                   bg: selectedPersonnelIds.length > 0 ? "#1e2a3a" : "#E2E8F0",
                 }}>
@@ -465,10 +467,7 @@ export const Personnels = () => {
         ) : (
           <Meta4ERPTable
             data={displayPersonnels}
-            columns={getColumns(
-              teamLeadIds,
-              setExpandedPersonnel,
-            )}
+            columns={getColumns(teamLeadIds, setExpandedPersonnel)}
             showCheckboxes={true}
             onSelectionChange={handleSelectionChange}
             actions={actions}

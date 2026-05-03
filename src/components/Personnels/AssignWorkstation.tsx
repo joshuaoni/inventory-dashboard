@@ -79,7 +79,10 @@ export const AssignWorkstation = () => {
       closeAssignWorkstationPopup();
 
       // Show success popup
-      openSuccessPopup("Workstation assigned successfully");
+      openSuccessPopup(
+        "Workstation assigned successfully",
+        "Personnel has been assigned successfully.",
+      );
     } catch (err) {
       setError(
         err instanceof Error

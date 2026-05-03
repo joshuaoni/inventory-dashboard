@@ -1,8 +1,8 @@
-import { Box, Button, Flex, Image, Text } from '@chakra-ui/react';
-import { useState } from 'react';
-import trashIcon from '../../assets/icons/trash.svg';
-import { usePersonnelStore } from '../../store/personnelStore';
-import { useAuthStore } from '../../store/authStore';
+import { Box, Button, Flex, Image, Text } from "@chakra-ui/react";
+import { useState } from "react";
+import trashIcon from "../../assets/icons/trash.svg";
+import { usePersonnelStore } from "../../store/personnelStore";
+import { useAuthStore } from "../../store/authStore";
 
 export const DeletePopup = () => {
   const token = useAuthStore((s) => s.token);
@@ -23,11 +23,13 @@ export const DeletePopup = () => {
       await deletePersonnel(selectedPersonnelForDelete.id, token ?? undefined);
       closeDeletePopup();
       openSuccessPopup(
-        'Personnel deleted',
-        `${selectedPersonnelForDelete.name} has been removed.`
+        "Employee deleted",
+        "They no longer have access to the system.",
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to delete personnel');
+      setError(
+        err instanceof Error ? err.message : "Failed to delete personnel",
+      );
     } finally {
       setIsDeleting(false);
     }
@@ -55,33 +57,27 @@ export const DeletePopup = () => {
       alignItems="center"
       p={4}
       overflowY="auto"
-      onClick={handleBackdropClick}
-    >
+      onClick={handleBackdropClick}>
       <Box
         bg="white"
         color="#111723"
         borderRadius="16px"
         border="1px solid #D1D5DC"
         w="100%"
-        maxW={{ base: 'calc(100vw - 32px)', sm: '400px' }}
+        maxW={{ base: "calc(100vw - 32px)", sm: "450px" }}
         maxH="90vh"
         overflowY="auto"
         p={6}
         my="auto"
-        onClick={(e) => e.stopPropagation()}
-      >
+        onClick={(e) => e.stopPropagation()}>
         <Flex direction="column" alignItems="center" gap={4}>
-          <Image src={trashIcon} alt="trash" w={12} h={12} />
+          <Image src={trashIcon} alt="trash" w={20} h={20} />
           <Box textAlign="center">
-            <Text fontSize="22px" fontWeight={500} mb={2}>
-              Delete Personnel
+            <Text fontSize="22px" color="#A02020" fontWeight={500} mb={2}>
+              Delete Employee Account?
             </Text>
-            <Text color="#4A5565" fontSize="14px">
-              Are you sure you want to delete{' '}
-              <Text as="span" fontWeight={600}>
-                {selectedPersonnelForDelete.name}
-              </Text>
-              ? This action cannot be undone.
+            <Text color="#5E7490">
+              They will lose access to the system permanently.
             </Text>
             {error && (
               <Text color="red.500" fontSize="sm" mt={2}>
@@ -97,25 +93,23 @@ export const DeletePopup = () => {
               borderRadius="10px"
               py={3}
               bg="transparent"
-              _hover={{ bg: '#F8F8F8' }}
+              _hover={{ bg: "#F8F8F8" }}
               onClick={closeDeletePopup}
-              disabled={isDeleting}
-            >
+              disabled={isDeleting}>
               Cancel
             </Button>
             <Button
               flex={1}
               border="1px solid #D50B0B"
-              bg="#D50B0B"
+              bg="#DC3A3A"
               color="#fff"
               borderRadius="10px"
               py={3}
-              _hover={{ bg: '#B30909' }}
+              _hover={{ bg: "#B30909" }}
               onClick={handleDelete}
               loading={isDeleting}
               loadingText="Deleting..."
-              disabled={isDeleting}
-            >
+              disabled={isDeleting}>
               Delete
             </Button>
           </Flex>
