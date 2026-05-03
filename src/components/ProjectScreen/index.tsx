@@ -54,12 +54,8 @@ function isFulfillmentStation(ws: { name?: string }): boolean {
 }
 
 /** All tab: every project (search and role filters only). */
-const AllProjects = ({
-  tableFilters,
-  onTableFiltersChange,
-}: ProjectsTabFilterProps) => {
+const AllProjects = ({ tableFilters }: ProjectsTabFilterProps) => {
   const {
-    openNewProject,
     projects,
     fetchProjects,
     isLoadingProjects,
@@ -402,12 +398,8 @@ const DesignProjects = ({
   );
 };
 
-const ProductionProjects = ({
-  tableFilters,
-  onTableFiltersChange,
-}: ProjectsTabFilterProps) => {
+const ProductionProjects = ({ tableFilters }: ProjectsTabFilterProps) => {
   const {
-    openNewProject,
     projects,
     fetchProjects,
     isLoadingProjects,
