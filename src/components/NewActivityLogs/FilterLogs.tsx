@@ -64,10 +64,12 @@ export const FilterLogs = ({
     enabled: !!token && isOpen,
   });
 
-  const personnelOptions = (usersData?.data ?? []).map((u) => ({
-    label: `${u.firstName} ${u.lastName}`,
-    value: u._id,
-  }));
+  const personnelOptions = (usersData?.data ?? [])
+    .map((u) => ({
+      label: `${u.firstName} ${u.lastName}`.trim(),
+      value: u._id ?? u.id ?? "",
+    }))
+    .filter((o) => o.value);
 
   // Initialise from parent so re-opening shows previous selections
   const [selectedValues, setSelectedValues] = useState<string[]>(() =>

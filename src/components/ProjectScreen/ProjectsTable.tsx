@@ -72,6 +72,7 @@ interface ProjectsTableProps {
   showOnlyProductionWorkstations?: boolean;
   /** When true, hide the Quantity column (e.g. for Design tab where quantity is not used). */
   hideQuantityColumn?: boolean;
+  onSelectionChange?: (ids: string[]) => void;
 }
 
 const STATUS_COLORS: Record<string, string> = {
@@ -1320,6 +1321,7 @@ export const ProjectsTable = ({
   designStationIds: designStationIdsProp,
   showOnlyProductionWorkstations = false,
   hideQuantityColumn = false,
+  onSelectionChange: onSelectionChangeProp,
 }: ProjectsTableProps) => {
   const navigate = useNavigate();
   const token = useAuthStore((s) => s.token);
@@ -1564,6 +1566,7 @@ export const ProjectsTable = ({
 
   const handleSelectionChange = (selectedIds: string[]) => {
     setSelectedIds(selectedIds);
+    onSelectionChangeProp?.(selectedIds);
   };
 
   const renderActionsForProject = (p: Project) => (
@@ -1671,35 +1674,6 @@ export const ProjectsTable = ({
 
   return (
     <Box>
-      {selectedIds.length > 0 && (
-        <Flex
-          mb={4}
-          flexDirection={isMobile ? "column" : "row"}
-          alignItems={isMobile ? "stretch" : "center"}
-          justifyContent="space-between"
-          gap={3}
-          border="1px solid #D1D5DC"
-          borderRadius="8px"
-          p={3}
-          bg="#F8FAFF">
-          <Text fontSize="14px" color="#4A5565">
-            {selectedIds.length === 1 && selectedProject
-              ? `1 project selected: ${selectedProject.name}`
-              : `${selectedIds.length} projects selected`}
-          </Text>
-          {isAdmin && (
-            <Meta4ERPButton
-              width={isMobile ? "100%" : "auto"}
-              py="8px"
-              bg="#EF4444"
-              _hover={{ bg: "#DC2626" }}
-              onClick={() => setDeleteConfirmIds(selectedIds)}>
-              Delete {selectedIds.length > 1 ? "all" : "project"}
-            </Meta4ERPButton>
-          )}
-        </Flex>
-      )}
-
       {isMobile ? (
         <Box display="flex" flexDirection="column" gap={3}>
           {data.map((item) => (

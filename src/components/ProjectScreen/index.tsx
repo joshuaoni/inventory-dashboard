@@ -1,12 +1,15 @@
 import { useEffect, useState, useMemo } from "react";
 import { Box, Flex, Text, useMediaQuery } from "@chakra-ui/react";
+import { ChevronDown } from "lucide-react";
 import { BreadCrumb } from "../ui/Breadcrumb";
 import { Meta4ERPInputField } from "../ui/Meta4ERPInputField";
 import { SearchIcon } from "../ui/icons/SearchIcon";
 import { Meta4ERPButton } from "../ui/Meta4ERPButton";
 import plusIcon from "../../assets/icons/plus.svg";
+import exportIcon from "../../assets/icons/export.svg";
 import { ProjectsTable } from "./ProjectsTable";
 import { ExportProjectsMenu } from "./ExportProjectsMenu";
+import { ProjectBulkActionsMenu } from "./ProjectBulkActionsMenu";
 import { ProjectTableFiltersBar } from "./ProjectTableFiltersBar";
 import { Filter } from "../ui";
 import { LoadingScreen } from "../LoadingScreen";
@@ -55,15 +58,12 @@ function isFulfillmentStation(ws: { name?: string }): boolean {
 
 /** All tab: every project (search and role filters only). */
 const AllProjects = ({ tableFilters }: ProjectsTabFilterProps) => {
-  const {
-    projects,
-    fetchProjects,
-    isLoadingProjects,
-    projectsError,
-  } = useProjectStore();
+  const { projects, fetchProjects, isLoadingProjects, projectsError } =
+    useProjectStore();
   const { workstations, fetchWorkstations } = useWorkstationStore();
   const { token, currentUserProfile } = useAuthStore();
   const [search, setSearch] = useState("");
+  const [selectedProjectIds, setSelectedProjectIds] = useState<string[]>([]);
   const [isMobile] = useMediaQuery(["(max-width: 768px)"]);
 
   const designStationIds = useMemo(
@@ -85,7 +85,7 @@ const AllProjects = ({ tableFilters }: ProjectsTabFilterProps) => {
       isDesignStaff && currentUserProfile?.assignedProjects?.length
         ? new Set(currentUserProfile.assignedProjects.map((p) => p.id))
         : null,
-    [isDesignStaff, currentUserProfile?.assignedProjects],
+    [isDesignStaff, currentUserProfile],
   );
 
   useEffect(() => {
@@ -177,31 +177,28 @@ const AllProjects = ({ tableFilters }: ProjectsTabFilterProps) => {
             <Filter />
           </Flex>
 
-          {/* <Flex
-            gap={3}
-            flexDirection={isMobile ? "column" : "row"}
-            width={isMobile ? "100%" : "auto"}
-            alignItems={isMobile ? "stretch" : "center"}
-            flexWrap="wrap">
-            <Meta4ERPButton
-              icon={plusIcon}
-              color="#D6EAF5"
-              onClick={openNewProject}
-              width={isMobile ? "100%" : "auto"}>
-              Create Project
-            </Meta4ERPButton>
-            <ProjectTableFiltersBar
-              filters={tableFilters}
-              onChange={onTableFiltersChange}
-              isMobile={isMobile}
-              inline
+          <Flex alignItems="center" gap={4}>
+            <Text fontSize="14px" color="#5E7490" fontWeight={500}>
+              {selectedProjectIds.length} out of {filteredProjects.length}
+            </Text>
+            <ProjectBulkActionsMenu
+              selectedIds={selectedProjectIds}
+              trigger={
+                <Meta4ERPButton
+                  bg={selectedProjectIds.length > 0 ? "#111723" : "#8C9BB0"}
+                  color="white"
+                  cursor={
+                    selectedProjectIds.length > 0 ? "pointer" : "not-allowed"
+                  }
+                  _hover={{
+                    bg: selectedProjectIds.length > 0 ? "#1e2a3a" : "#8C9BB0",
+                  }}>
+                  Bulk Edit
+                  <ChevronDown size={16} style={{ marginLeft: 4 }} />
+                </Meta4ERPButton>
+              }
             />
-            <ExportProjectsMenu
-              projects={filteredProjects}
-              filenameSlug="all"
-              isMobile={isMobile}
-            />
-          </Flex> */}
+          </Flex>
         </Flex>
       </Box>
 
@@ -211,6 +208,7 @@ const AllProjects = ({ tableFilters }: ProjectsTabFilterProps) => {
           projectsTab="all"
           designStationIds={designStationIds}
           showReadyForProduction
+          onSelectionChange={setSelectedProjectIds}
         />
       </Box>
     </Box>
@@ -254,7 +252,7 @@ const DesignProjects = ({
       isDesignStaff && currentUserProfile?.assignedProjects?.length
         ? new Set(currentUserProfile.assignedProjects.map((p) => p.id))
         : null,
-    [isDesignStaff, currentUserProfile?.assignedProjects],
+    [isDesignStaff, currentUserProfile],
   );
 
   useEffect(() => {
@@ -399,12 +397,8 @@ const DesignProjects = ({
 };
 
 const ProductionProjects = ({ tableFilters }: ProjectsTabFilterProps) => {
-  const {
-    projects,
-    fetchProjects,
-    isLoadingProjects,
-    projectsError,
-  } = useProjectStore();
+  const { projects, fetchProjects, isLoadingProjects, projectsError } =
+    useProjectStore();
   const { workstations, fetchWorkstations } = useWorkstationStore();
   const { token, currentUserProfile } = useAuthStore();
   const [search, setSearch] = useState("");
@@ -430,7 +424,7 @@ const ProductionProjects = ({ tableFilters }: ProjectsTabFilterProps) => {
       isDesignStaff && currentUserProfile?.assignedProjects?.length
         ? new Set(currentUserProfile.assignedProjects.map((p) => p.id))
         : null,
-    [isDesignStaff, currentUserProfile?.assignedProjects],
+    [isDesignStaff, currentUserProfile],
   );
 
   useEffect(() => {
@@ -736,9 +730,15 @@ export const ProjectScreen = () => {
           All Projects
         </Box>
         <Flex gap={4} alignItems="center">
-          <Meta4ERPButton>Create New</Meta4ERPButton>
+          <Meta4ERPButton px={7} py={2} icon={plusIcon}>
+            Create New
+          </Meta4ERPButton>
           <Meta4ERPButton
-            bg="transparent"
+            icon={exportIcon}
+            px={7}
+            py={2}
+            iconColor="dark"
+            bg="white"
             border="1px solid #102A3C"
             color="#102A3C">
             Export

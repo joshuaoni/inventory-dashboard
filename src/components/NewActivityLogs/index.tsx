@@ -1,8 +1,9 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Box, Flex, Text, Spinner } from "@chakra-ui/react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuthStore } from "../../store/authStore";
 import { useWorkstationStore } from "../../store/workstationStore";
+import { usePersonnelStore } from "../../store/personnelStore";
 import {
   fetchActivityLogs,
   friendlyLogParts,
@@ -127,12 +128,17 @@ const EMPTY_FILTERS: AppliedFilters = { actions: [] };
 export const NewActivityLogs = () => {
   const token = useAuthStore((s) => s.token);
   const { workstations } = useWorkstationStore();
+  const { personnels, fetchPersonnels } = usePersonnelStore();
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [appliedFilters, setAppliedFilters] =
     useState<AppliedFilters>(EMPTY_FILTERS);
   const [page, setPage] = useState(1);
+
+  useEffect(() => {
+    if (token && personnels.length === 0) fetchPersonnels(token);
+  }, [token, personnels.length, fetchPersonnels]);
 
   const activeFilterCount =
     appliedFilters.actions.length +
@@ -147,18 +153,31 @@ export const NewActivityLogs = () => {
     return map;
   }, [workstations]);
 
+  // Resolve typed name → userId so the backend can filter logs by employee.
+  // If no personnel name matches, fall back to the generic text search param.
+  const matchedUserId = useMemo(() => {
+    const q = debouncedSearch.trim().toLowerCase();
+    if (!q) return undefined;
+    return personnels.find((p) => p.name.toLowerCase().includes(q))?.id;
+  }, [debouncedSearch, personnels]);
+
   // Send single action to backend; if multiple selected fetch without action filter
   // and filter client-side so all selected types are shown.
   const queryParams = {
     page,
     limit: 15,
-    ...(debouncedSearch && { search: debouncedSearch }),
+    // Filter-panel userId takes precedence; otherwise use name-resolved userId;
+    // otherwise fall back to raw text search.
+    ...(appliedFilters.userId
+      ? { userId: appliedFilters.userId }
+      : matchedUserId
+        ? { userId: matchedUserId }
+        : debouncedSearch && { search: debouncedSearch }),
     ...(appliedFilters.actions.length === 1 && {
       action: appliedFilters.actions[0],
     }),
     ...(appliedFilters.from && { from: appliedFilters.from }),
     ...(appliedFilters.to && { to: appliedFilters.to }),
-    ...(appliedFilters.userId && { userId: appliedFilters.userId }),
   };
 
   const { data, isLoading, error } = useQuery({

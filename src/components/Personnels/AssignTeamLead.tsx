@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Box, Button, Flex, Text } from "@chakra-ui/react";
 import { Meta4ERPSelect } from "../ui/Meta4ERPSelect";
 import { usePersonnelStore } from "../../store/personnelStore";
@@ -18,10 +18,21 @@ export const AssignTeamLead = () => {
   const [selectedStationIds, setSelectedStationIds] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const hasSetInitial = useRef(false);
 
   useEffect(() => {
     if (token) fetchWorkstations(token);
   }, [fetchWorkstations, token]);
+
+  useEffect(() => {
+    if (hasSetInitial.current || !selectedPersonnelForAssignTeamLead || workstations.length === 0) return;
+    hasSetInitial.current = true;
+    setSelectedStationIds(
+      workstations
+        .filter((ws) => ws.teamLeadId === selectedPersonnelForAssignTeamLead.id)
+        .map((ws) => ws.id),
+    );
+  }, [workstations, selectedPersonnelForAssignTeamLead]);
 
   const handleSubmit = async () => {
     if (!selectedPersonnelForAssignTeamLead || !token) return;
