@@ -26,6 +26,7 @@ const Projects = lazy(() => import('./pages/Projects').then((m) => ({ default: m
 
 // Layout
 import { Layout } from './components/Layout';
+import { PageShell } from './components/PageShell';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { StaffRedirect } from './components/StaffRedirect';
 import { queryClient } from './queryClient';
@@ -35,6 +36,8 @@ import { LoadingScreen } from './components/LoadingScreen';
 interface RouteConfig {
   path: string;
   element: ReactNode;
+  /** When true, the page fills the full layout width with no padding wrapper. */
+  fullBleed?: boolean;
 }
 
 // Auth routes - no sidebar
@@ -74,6 +77,7 @@ const appRoutes: RouteConfig[] = [
   },
   {
     path: '/projects/:projectId',
+    fullBleed: true,
     element: (
       <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
         <ProjectPage />
@@ -171,11 +175,15 @@ function App() {
                 ))}
 
                 {/* App routes - with layout/sidebar */}
-                {appRoutes.map(({ path, element }) => (
+                {appRoutes.map(({ path, element, fullBleed }) => (
                   <Route
                     key={path}
                     path={path}
-                    element={<Layout>{element}</Layout>}
+                    element={
+                      <Layout>
+                        {fullBleed ? element : <PageShell>{element}</PageShell>}
+                      </Layout>
+                    }
                   />
                 ))}
               </Routes>

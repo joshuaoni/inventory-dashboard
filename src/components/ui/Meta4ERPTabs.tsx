@@ -3,6 +3,7 @@ import { Box, Flex, Text } from '@chakra-ui/react';
 export interface Meta4ERPTabItem {
   value: string;
   label: string;
+  icon?: React.ReactNode;
 }
 
 export type Meta4ERPTabsVariant = 'underline' | 'boxed';
@@ -62,13 +63,16 @@ function UnderlineTabStrip({
               whiteSpace="nowrap"
               _hover={{ color: '#111723' }}
             >
-              <Text
-                as="span"
-                fontWeight={active ? 600 : 400}
-                color={active ? '#111723' : '#4A5565'}
-              >
-                {item.label}
-              </Text>
+              <Flex as="span" alignItems="center" gap={1.5} display="inline-flex">
+                {item.icon}
+                <Text
+                  as="span"
+                  fontWeight={active ? 600 : 400}
+                  color={active ? '#111723' : '#4A5565'}
+                >
+                  {item.label}
+                </Text>
+              </Flex>
             </Box>
           );
         })}

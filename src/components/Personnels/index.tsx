@@ -308,7 +308,7 @@ export const Personnels = () => {
 
   return (
     <Box>
-      <BreadCrumb segments={[{ label: "Personnels" }]} />
+      <BreadCrumb segments={[{ label: "Personnel Overview" }]} />
       <Text
         fontSize={{ base: "20px", md: "28px" }}
         fontWeight={600}

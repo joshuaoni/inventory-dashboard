@@ -27,7 +27,7 @@ type ProjectsTabFilterProps = {
   onFilteredProjects: (projects: Project[]) => void;
 };
 
-const TABS = ["All", "Design", "Production ready", "Production"] as const;
+const TABS = ["All", "Design", "Production Ready", "Production"] as const;
 type TabKey = (typeof TABS)[number];
 
 /**
@@ -57,7 +57,10 @@ function isFulfillmentStation(ws: { name?: string }): boolean {
 }
 
 /** All tab: every project (search and role filters only). */
-const AllProjects = ({ tableFilters, onFilteredProjects }: ProjectsTabFilterProps) => {
+const AllProjects = ({
+  tableFilters,
+  onFilteredProjects,
+}: ProjectsTabFilterProps) => {
   const { projects, fetchProjects, isLoadingProjects, projectsError } =
     useProjectStore();
   const { workstations, fetchWorkstations } = useWorkstationStore();
@@ -220,7 +223,10 @@ const AllProjects = ({ tableFilters, onFilteredProjects }: ProjectsTabFilterProp
 };
 
 /** Design tab: projects that only have design workstations (or none). Assigning production workstations moves them to Production tab. */
-const DesignProjects = ({ tableFilters, onFilteredProjects }: ProjectsTabFilterProps) => {
+const DesignProjects = ({
+  tableFilters,
+  onFilteredProjects,
+}: ProjectsTabFilterProps) => {
   const { projects, fetchProjects, isLoadingProjects, projectsError } =
     useProjectStore();
   const { workstations, fetchWorkstations } = useWorkstationStore();
@@ -384,7 +390,10 @@ const DesignProjects = ({ tableFilters, onFilteredProjects }: ProjectsTabFilterP
   );
 };
 
-const ProductionProjects = ({ tableFilters, onFilteredProjects }: ProjectsTabFilterProps) => {
+const ProductionProjects = ({
+  tableFilters,
+  onFilteredProjects,
+}: ProjectsTabFilterProps) => {
   const { projects, fetchProjects, isLoadingProjects, projectsError } =
     useProjectStore();
   const { workstations, fetchWorkstations } = useWorkstationStore();
@@ -547,7 +556,10 @@ const ProductionProjects = ({ tableFilters, onFilteredProjects }: ProjectsTabFil
 };
 
 /** Production ready tab: design-only projects marked production ready; admin/team lead assigns production workstations here. */
-const ProductionReadyProjects = ({ tableFilters, onFilteredProjects }: ProjectsTabFilterProps) => {
+const ProductionReadyProjects = ({
+  tableFilters,
+  onFilteredProjects,
+}: ProjectsTabFilterProps) => {
   const { projects, fetchProjects, isLoadingProjects, projectsError } =
     useProjectStore();
   const { workstations, fetchWorkstations } = useWorkstationStore();
@@ -710,7 +722,11 @@ export const ProjectScreen = () => {
           Projects
         </Box>
         <Flex gap={4} alignItems="center">
-          <Meta4ERPButton px={7} py={2} icon={plusIcon} onClick={openNewProject}>
+          <Meta4ERPButton
+            px={7}
+            py={2}
+            icon={plusIcon}
+            onClick={openNewProject}>
             Create New
           </Meta4ERPButton>
           <ExportProjectsMenu projects={tabProjects} filenameSlug={tabSlug} />
@@ -755,7 +771,7 @@ export const ProjectScreen = () => {
           onFilteredProjects={setTabProjects}
         />
       )}
-      {activeTab === "Production ready" && (
+      {activeTab === "Production Ready" && (
         <ProductionReadyProjects
           tableFilters={tableFilters}
           onTableFiltersChange={setTableFilters}

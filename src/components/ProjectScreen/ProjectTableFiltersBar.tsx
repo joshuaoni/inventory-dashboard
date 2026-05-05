@@ -1,33 +1,33 @@
-import { useState, useRef, useEffect, useMemo } from 'react';
-import { Box, Flex, Text, Button, Portal } from '@chakra-ui/react';
-import { ChevronDown, ListFilter } from 'lucide-react';
-import { Meta4ERPInputField } from '../ui/Meta4ERPInputField';
-import { Meta4ERPSelect } from '../ui/Meta4ERPSelect';
-import { Meta4ERPButton } from '../ui/Meta4ERPButton';
+import { useState, useRef, useEffect, useMemo } from "react";
+import { Box, Flex, Text, Button, Portal } from "@chakra-ui/react";
+import { ChevronDown, ListFilter } from "lucide-react";
+import { Meta4ERPInputField } from "../ui/Meta4ERPInputField";
+import { Meta4ERPSelect } from "../ui/Meta4ERPSelect";
+import { Meta4ERPButton } from "../ui/Meta4ERPButton";
 import {
   PROJECT_TABLE_FILTER_STATUS_OPTIONS,
   type ProjectTableFiltersState,
   defaultProjectTableFilters,
   projectTableFiltersAreActive,
-} from '../../utils/projectTableFilters';
+} from "../../utils/projectTableFilters";
 
 const PHASE_OPTIONS = [
-  { label: 'All phases', value: 'all' },
-  { label: 'Design', value: 'design' },
-  { label: 'Production ready', value: 'production_ready' },
-  { label: 'Production', value: 'production' },
+  { label: "All phases", value: "all" },
+  { label: "Design", value: "design" },
+  { label: "Production Ready", value: "production_ready" },
+  { label: "Production", value: "production" },
 ];
 
 const FILTER_FIELD_OPTIONS = [
-  { label: 'Start date', value: 'start' },
-  { label: 'End date', value: 'end' },
-  { label: 'Project status', value: 'status' },
-  { label: 'Project phase', value: 'phase' },
+  { label: "Start date", value: "start" },
+  { label: "End date", value: "end" },
+  { label: "Project status", value: "status" },
+  { label: "Project phase", value: "phase" },
 ] as const;
 
-type FilterFieldKey = (typeof FILTER_FIELD_OPTIONS)[number]['value'];
+type FilterFieldKey = (typeof FILTER_FIELD_OPTIONS)[number]["value"];
 
-const ALL_FIELD_KEYS: FilterFieldKey[] = ['start', 'end', 'status', 'phase'];
+const ALL_FIELD_KEYS: FilterFieldKey[] = ["start", "end", "status", "phase"];
 
 interface ProjectTableFiltersBarProps {
   filters: ProjectTableFiltersState;
@@ -40,7 +40,7 @@ interface ProjectTableFiltersBarProps {
 /** Select dropdowns render in a Portal outside the filter panel; ignore those clicks for “click outside”. */
 function isPointerOnPortaledSelectOverlay(
   target: EventTarget | null,
-  panelEl: HTMLElement | null
+  panelEl: HTMLElement | null,
 ): boolean {
   if (!(target instanceof Element)) return false;
   if (target.closest('[role="listbox"]') || target.closest('[role="option"]')) {
@@ -58,7 +58,7 @@ function countActiveFilterValues(f: ProjectTableFiltersState): number {
   if (f.startDateFrom) n += 1;
   if (f.endDateTo) n += 1;
   if (f.statusValues.length > 0) n += 1;
-  if (f.phase !== 'all') n += 1;
+  if (f.phase !== "all") n += 1;
   return n;
 }
 
@@ -70,7 +70,7 @@ export const ProjectTableFiltersBar = ({
 }: ProjectTableFiltersBarProps) => {
   const [open, setOpen] = useState(false);
   const [menuPos, setMenuPos] = useState<{ top: number; left: number } | null>(
-    null
+    null,
   );
   const [visibleFields, setVisibleFields] = useState<FilterFieldKey[]>([
     ...ALL_FIELD_KEYS,
@@ -78,7 +78,10 @@ export const ProjectTableFiltersBar = ({
   const triggerRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
-  const activeCount = useMemo(() => countActiveFilterValues(filters), [filters]);
+  const activeCount = useMemo(
+    () => countActiveFilterValues(filters),
+    [filters],
+  );
 
   const patch = (partial: Partial<ProjectTableFiltersState>) => {
     onChange({ ...filters, ...partial });
@@ -90,10 +93,7 @@ export const ProjectTableFiltersBar = ({
     if (open && triggerRef.current) {
       const rect = triggerRef.current.getBoundingClientRect();
       const menuWidth = 340;
-      const left = Math.min(
-        rect.left,
-        window.innerWidth - menuWidth - 12
-      );
+      const left = Math.min(rect.left, window.innerWidth - menuWidth - 12);
       setMenuPos({ top: rect.bottom + 6, left: Math.max(8, left) });
     } else {
       setMenuPos(null);
@@ -112,32 +112,34 @@ export const ProjectTableFiltersBar = ({
       setOpen(false);
     };
     if (open) {
-      document.addEventListener('mousedown', onDown);
-      return () => document.removeEventListener('mousedown', onDown);
+      document.addEventListener("mousedown", onDown);
+      return () => document.removeEventListener("mousedown", onDown);
     }
   }, [open]);
 
-  const showStart = visibleFields.includes('start');
-  const showEnd = visibleFields.includes('end');
-  const showStatus = visibleFields.includes('status');
-  const showPhase = visibleFields.includes('phase');
+  const showStart = visibleFields.includes("start");
+  const showEnd = visibleFields.includes("end");
+  const showStatus = visibleFields.includes("status");
+  const showPhase = visibleFields.includes("phase");
 
   return (
-    <Box mt={inline ? 0 : 4} w={isMobile ? '100%' : 'auto'} flexShrink={0}>
-      <Box ref={triggerRef} w={isMobile ? '100%' : 'auto'} display="inline-block">
+    <Box mt={inline ? 0 : 4} w={isMobile ? "100%" : "auto"} flexShrink={0}>
+      <Box
+        ref={triggerRef}
+        w={isMobile ? "100%" : "auto"}
+        display="inline-block">
         <Meta4ERPButton
           bg="white"
           color="#111723"
           border="1px solid #D1D5DC"
-          _hover={{ bg: '#F5F5F5' }}
-          width={isMobile ? '100%' : 'auto'}
+          _hover={{ bg: "#F5F5F5" }}
+          width={isMobile ? "100%" : "auto"}
           py="8px"
           onClick={() => setOpen((o) => !o)}
           display="flex"
           alignItems="center"
           justifyContent="center"
-          gap={2}
-        >
+          gap={2}>
           <ListFilter size={18} aria-hidden strokeWidth={2} />
           Filters
           {activeCount > 0 && (
@@ -152,8 +154,7 @@ export const ProjectTableFiltersBar = ({
               fontSize="11px"
               fontWeight={700}
               lineHeight="20px"
-              textAlign="center"
-            >
+              textAlign="center">
               {activeCount}
             </Box>
           )}
@@ -176,8 +177,7 @@ export const ProjectTableFiltersBar = ({
             w="min(340px, calc(100vw - 24px))"
             maxH="min(85vh, 520px)"
             overflowY="auto"
-            p={4}
-          >
+            p={4}>
             <Flex justify="space-between" align="flex-start" gap={2} mb={3}>
               <Box flex={1}>
                 <Text fontSize="sm" fontWeight={600} color="#111723">
@@ -195,8 +195,7 @@ export const ProjectTableFiltersBar = ({
                   color="#1447E6"
                   fontWeight={500}
                   flexShrink={0}
-                  onClick={clear}
-                >
+                  onClick={clear}>
                   Clear all
                 </Button>
               )}
@@ -211,7 +210,7 @@ export const ProjectTableFiltersBar = ({
                 value={visibleFields}
                 onChange={(v) => {
                   const next = (v as FilterFieldKey[]).filter((k) =>
-                    ALL_FIELD_KEYS.includes(k)
+                    ALL_FIELD_KEYS.includes(k),
                   );
                   setVisibleFields(next);
                 }}
@@ -221,63 +220,66 @@ export const ProjectTableFiltersBar = ({
 
             {visibleFields.length === 0 ? (
               <Text fontSize="sm" color="#64748B" py={2}>
-                Select one or more options in &quot;Filter by&quot; to show those filters.
+                Select one or more options in &quot;Filter by&quot; to show
+                those filters.
               </Text>
             ) : (
-            <Flex direction="column" gap={4}>
-              {showStart && (
-                <Meta4ERPInputField
-                  label="Start date"
-                  type="date"
-                  value={filters.startDateFrom}
-                  onChange={(e) => patch({ startDateFrom: e.target.value })}
-                  width="100%"
-                />
-              )}
-              {showEnd && (
-                <Meta4ERPInputField
-                  label="End date (deadline)"
-                  type="date"
-                  value={filters.endDateTo}
-                  onChange={(e) => patch({ endDateTo: e.target.value })}
-                  width="100%"
-                />
-              )}
-              {showStatus && (
-                <Meta4ERPSelect
-                  label="Project status"
-                  placeholder="All statuses"
-                  options={PROJECT_TABLE_FILTER_STATUS_OPTIONS}
-                  multiple
-                  value={filters.statusValues}
-                  onChange={(v) =>
-                    patch({
-                      statusValues: v as ProjectTableFiltersState['statusValues'],
-                    })
-                  }
-                  zIndex={10001}
-                />
-              )}
-              {showPhase && (
-                <Meta4ERPSelect
-                  label="Project phase"
-                  placeholder="All phases"
-                  options={PHASE_OPTIONS}
-                  value={filters.phase}
-                  onChange={(v) =>
-                    patch({
-                      phase: (v || 'all') as ProjectTableFiltersState['phase'],
-                    })
-                  }
-                  zIndex={10001}
-                />
-              )}
-            </Flex>
+              <Flex direction="column" gap={4}>
+                {showStart && (
+                  <Meta4ERPInputField
+                    label="Start date"
+                    type="date"
+                    value={filters.startDateFrom}
+                    onChange={(e) => patch({ startDateFrom: e.target.value })}
+                    width="100%"
+                  />
+                )}
+                {showEnd && (
+                  <Meta4ERPInputField
+                    label="End date (deadline)"
+                    type="date"
+                    value={filters.endDateTo}
+                    onChange={(e) => patch({ endDateTo: e.target.value })}
+                    width="100%"
+                  />
+                )}
+                {showStatus && (
+                  <Meta4ERPSelect
+                    label="Project status"
+                    placeholder="All statuses"
+                    options={PROJECT_TABLE_FILTER_STATUS_OPTIONS}
+                    multiple
+                    value={filters.statusValues}
+                    onChange={(v) =>
+                      patch({
+                        statusValues:
+                          v as ProjectTableFiltersState["statusValues"],
+                      })
+                    }
+                    zIndex={10001}
+                  />
+                )}
+                {showPhase && (
+                  <Meta4ERPSelect
+                    label="Project phase"
+                    placeholder="All phases"
+                    options={PHASE_OPTIONS}
+                    value={filters.phase}
+                    onChange={(v) =>
+                      patch({
+                        phase: (v ||
+                          "all") as ProjectTableFiltersState["phase"],
+                      })
+                    }
+                    zIndex={10001}
+                  />
+                )}
+              </Flex>
             )}
 
             <Text fontSize="xs" color="#64748B" mt={4} lineHeight="1.45">
-              Start date uses project start; end date uses deadline. Leave dates empty to include
-              all.
+              Start date uses project start; end date uses deadline. Leave dates
+              empty to include all.
             </Text>
           </Box>
         </Portal>

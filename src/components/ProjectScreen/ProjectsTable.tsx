@@ -7,18 +7,9 @@ import {
   Textarea,
   Portal,
   Input,
+  Image,
 } from "@chakra-ui/react";
-import {
-  Eye,
-  Pencil,
-  Hash,
-  CheckSquare,
-  CircleCheck,
-  Pause,
-  Play,
-  Archive,
-  Trash2,
-} from "lucide-react";
+import { Eye, Pencil, CircleCheck, Play, Trash2 } from "lucide-react";
 import actionsIcon from "../../assets/icons/actions-icon.svg";
 import { Link, useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
@@ -61,6 +52,9 @@ import type {
   EditProjectQuantitySection,
   EditProjectQuantityValues,
 } from "../NewProjectPopup/EditProjectQuantityPopup";
+import doubleTick from "../../assets/icons/tick-double.svg";
+import pauseIcon from "../../assets/icons/pause-icon2.svg";
+import archiveIcon from "../../assets/icons/archive.svg";
 
 /** Parent projects screen tab — row actions are filtered by tab + project state. */
 export type ProjectsScreenTab =
@@ -450,18 +444,19 @@ function ActionMenuRow({
       borderRadius="8px"
       border="0.667px solid transparent"
       cursor="pointer"
-      _hover={{ bg: "#F3F4F6" }}
+      color={color}
+      _hover={{ bg: "#111723", color: "#D6EAF5" }}
       onClick={(e: React.MouseEvent) => {
         e.stopPropagation();
         onPick();
       }}>
-      <Box flexShrink={0} color={color} display="flex" alignItems="center">
+      <Box flexShrink={0} color="inherit" display="flex" alignItems="center">
         {icon}
       </Box>
       <Text
         fontSize="14px"
         fontWeight={400}
-        color={color}
+        color="inherit"
         lineHeight="20px"
         whiteSpace="nowrap">
         {label}
@@ -645,7 +640,7 @@ const ProjectRowActionsMenu = ({
             flexDirection="column"
             gap="5px"
             onClick={(e) => e.stopPropagation()}>
-            {/* View Project — dark pill, always shown */}
+            {/* View Project */}
             <Link
               to={`/projects/${project.id}`}
               style={{ textDecoration: "none" }}
@@ -656,16 +651,17 @@ const ProjectRowActionsMenu = ({
                 gap="10px"
                 px="16px"
                 py="13px"
-                bg="#111723"
-                border="0.667px solid #111723"
+                bg="transparent"
+                border="0.667px solid transparent"
                 borderRadius="8px"
                 cursor="pointer"
-                _hover={{ bg: "#1e2a3a" }}>
-                <Eye size={16} color="#D6EAF5" />
+                color="#102A3C"
+                _hover={{ bg: "#111723", color: "#D6EAF5" }}>
+                <Eye size={16} color="currentColor" />
                 <Text
                   fontSize="14px"
                   fontWeight={400}
-                  color="#D6EAF5"
+                  color="inherit"
                   lineHeight="20px"
                   whiteSpace="nowrap">
                   View Project
@@ -686,7 +682,7 @@ const ProjectRowActionsMenu = ({
             {showEditQuantities && (
               <ActionMenuRow
                 label="Edit Project Quantities"
-                icon={<Hash size={16} />}
+                icon={<Pencil size={16} />}
                 onPick={() => {
                   close();
                   onEditQuantities(project);
@@ -700,7 +696,14 @@ const ProjectRowActionsMenu = ({
                     ? "Mark Design Completed"
                     : "Mark as Production Ready"
                 }
-                icon={<CheckSquare size={16} />}
+                icon={
+                  <Image
+                    src={doubleTick}
+                    alt="Double Tick"
+                    width={4}
+                    height={4}
+                  />
+                }
                 onPick={() => {
                   close();
                   onMarkProductionReady(project);
@@ -730,7 +733,7 @@ const ProjectRowActionsMenu = ({
             {showPause && (
               <ActionMenuRow
                 label={isAdminOrManager ? "Pause Project" : "Request Pause"}
-                icon={<Pause size={16} />}
+                icon={<Image src={pauseIcon} w={4} h={4} />}
                 onPick={() => {
                   close();
                   onPause(project);
@@ -750,7 +753,7 @@ const ProjectRowActionsMenu = ({
             {showArchive && (
               <ActionMenuRow
                 label="Archive Project"
-                icon={<Archive size={16} />}
+                icon={<Image src={archiveIcon} w={4} h={4} />}
                 onPick={() => {
                   close();
                   onArchive(project);
@@ -761,7 +764,7 @@ const ProjectRowActionsMenu = ({
               <ActionMenuRow
                 label="Delete"
                 icon={<Trash2 size={16} />}
-                color="#111723"
+                color="#DC2626"
                 onPick={() => {
                   close();
                   onDelete(project);
