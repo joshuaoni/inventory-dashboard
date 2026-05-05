@@ -348,6 +348,8 @@ const getColumns = (
           {
             key: "quantityOrdered" as const,
             label: "Qty ordered",
+            width: "100px",
+            align: "center" as const,
             render: (item: Project) => (
               <Text fontSize="sm" color="#111723">
                 {item.quantityOrdered ?? item.quantity ?? 0}
@@ -357,6 +359,8 @@ const getColumns = (
           {
             key: "quantityProduced" as const,
             label: "Qty produced",
+            width: "100px",
+            align: "center" as const,
             render: (item: Project) => (
               <Text fontSize="sm" color="#111723">
                 {item.quantityProduced ?? 0}
@@ -366,6 +370,8 @@ const getColumns = (
           {
             key: "quantityDelivered" as const,
             label: "Qty delivered",
+            width: "100px",
+            align: "center" as const,
             render: (item: Project) => (
               <Text fontSize="sm" color="#111723">
                 {item.quantityDelivered ?? 0}
@@ -1855,6 +1861,8 @@ export const ProjectsTable = ({
         </Box>
       ) : (
         <Meta4ERPTable
+          stickyHeader
+          maxHeight="600px"
           data={data}
           columns={getColumns({
             designStationIds: showOnlyProductionWorkstations

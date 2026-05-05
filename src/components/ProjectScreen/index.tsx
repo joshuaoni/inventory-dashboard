@@ -8,9 +8,7 @@ import { Meta4ERPButton } from "../ui/Meta4ERPButton";
 import plusIcon from "../../assets/icons/plus.svg";
 import exportIcon from "../../assets/icons/export.svg";
 import { ProjectsTable } from "./ProjectsTable";
-import { ExportProjectsMenu } from "./ExportProjectsMenu";
 import { ProjectBulkActionsMenu } from "./ProjectBulkActionsMenu";
-import { ProjectTableFiltersBar } from "./ProjectTableFiltersBar";
 import { Filter } from "../ui";
 import { LoadingScreen } from "../LoadingScreen";
 import { useProjectStore } from "../../store";
@@ -193,7 +191,7 @@ const AllProjects = ({ tableFilters }: ProjectsTabFilterProps) => {
                   _hover={{
                     bg: selectedProjectIds.length > 0 ? "#1e2a3a" : "#8C9BB0",
                   }}>
-                  Bulk Edit
+                  Bulk Action
                   <ChevronDown size={16} style={{ marginLeft: 4 }} />
                 </Meta4ERPButton>
               }
@@ -216,20 +214,13 @@ const AllProjects = ({ tableFilters }: ProjectsTabFilterProps) => {
 };
 
 /** Design tab: projects that only have design workstations (or none). Assigning production workstations moves them to Production tab. */
-const DesignProjects = ({
-  tableFilters,
-  onTableFiltersChange,
-}: ProjectsTabFilterProps) => {
-  const {
-    openNewProject,
-    projects,
-    fetchProjects,
-    isLoadingProjects,
-    projectsError,
-  } = useProjectStore();
+const DesignProjects = ({ tableFilters }: ProjectsTabFilterProps) => {
+  const { projects, fetchProjects, isLoadingProjects, projectsError } =
+    useProjectStore();
   const { workstations, fetchWorkstations } = useWorkstationStore();
   const { token, currentUserProfile } = useAuthStore();
   const [search, setSearch] = useState("");
+  const [selectedProjectIds, setSelectedProjectIds] = useState<string[]>([]);
   const [isMobile] = useMediaQuery(["(max-width: 768px)"]);
 
   const designStationIds = useMemo(
@@ -320,17 +311,6 @@ const DesignProjects = ({
 
   return (
     <Box>
-      <Text
-        fontSize={{ base: "20px", md: "22px" }}
-        fontWeight={500}
-        color="#111723">
-        Design
-      </Text>
-      <Text color="#4A5565" fontSize={{ base: "13px", md: "14px" }}>
-        Design projects. Assign production workstations to move a project to
-        Production.
-      </Text>
-
       <Box pt={5}>
         <Flex
           flexDirection={isMobile ? "column" : "row"}
@@ -356,29 +336,26 @@ const DesignProjects = ({
             <Filter />
           </Flex>
 
-          <Flex
-            gap={3}
-            flexDirection={isMobile ? "column" : "row"}
-            width={isMobile ? "100%" : "auto"}
-            alignItems={isMobile ? "stretch" : "center"}
-            flexWrap="wrap">
-            <Meta4ERPButton
-              icon={plusIcon}
-              color="#D6EAF5"
-              onClick={openNewProject}
-              width={isMobile ? "100%" : "auto"}>
-              Create Project
-            </Meta4ERPButton>
-            <ProjectTableFiltersBar
-              filters={tableFilters}
-              onChange={onTableFiltersChange}
-              isMobile={isMobile}
-              inline
-            />
-            <ExportProjectsMenu
-              projects={designProjects}
-              filenameSlug="design"
-              isMobile={isMobile}
+          <Flex alignItems="center" gap={4}>
+            <Text fontSize="14px" color="#5E7490" fontWeight={500}>
+              {selectedProjectIds.length} out of {designProjects.length}
+            </Text>
+            <ProjectBulkActionsMenu
+              selectedIds={selectedProjectIds}
+              trigger={
+                <Meta4ERPButton
+                  bg={selectedProjectIds.length > 0 ? "#111723" : "#8C9BB0"}
+                  color="white"
+                  cursor={
+                    selectedProjectIds.length > 0 ? "pointer" : "not-allowed"
+                  }
+                  _hover={{
+                    bg: selectedProjectIds.length > 0 ? "#1e2a3a" : "#8C9BB0",
+                  }}>
+                  Bulk Edit
+                  <ChevronDown size={16} style={{ marginLeft: 4 }} />
+                </Meta4ERPButton>
+              }
             />
           </Flex>
         </Flex>
@@ -390,6 +367,7 @@ const DesignProjects = ({
           projectsTab="design"
           showReadyForProduction
           hideQuantityColumn
+          onSelectionChange={setSelectedProjectIds}
         />
       </Box>
     </Box>
@@ -402,6 +380,7 @@ const ProductionProjects = ({ tableFilters }: ProjectsTabFilterProps) => {
   const { workstations, fetchWorkstations } = useWorkstationStore();
   const { token, currentUserProfile } = useAuthStore();
   const [search, setSearch] = useState("");
+  const [selectedProjectIds, setSelectedProjectIds] = useState<string[]>([]);
   const [isMobile] = useMediaQuery(["(max-width: 768px)"]);
 
   const designStationIds = useMemo(
@@ -490,16 +469,6 @@ const ProductionProjects = ({ tableFilters }: ProjectsTabFilterProps) => {
 
   return (
     <Box>
-      <Text
-        fontSize={{ base: "20px", md: "22px" }}
-        fontWeight={500}
-        color="#111723">
-        Production
-      </Text>
-      <Text color="#4A5565" fontSize={{ base: "13px", md: "14px" }}>
-        Projects with production workstations assigned.
-      </Text>
-
       <Box pt={5}>
         <Flex
           flexDirection={isMobile ? "column" : "row"}
@@ -525,33 +494,28 @@ const ProductionProjects = ({ tableFilters }: ProjectsTabFilterProps) => {
             <Filter />
           </Flex>
 
-          {/* <Flex
-            gap={3}
-            flexDirection={isMobile ? 'column' : 'row'}
-            width={isMobile ? '100%' : 'auto'}
-            alignItems={isMobile ? 'stretch' : 'center'}
-            flexWrap="wrap"
-          >
-            <Meta4ERPButton
-              icon={plusIcon}
-              color="#D6EAF5"
-              onClick={openNewProject}
-              width={isMobile ? '100%' : 'auto'}
-            >
-              Create Project
-            </Meta4ERPButton>
-            <ProjectTableFiltersBar
-              filters={tableFilters}
-              onChange={onTableFiltersChange}
-              isMobile={isMobile}
-              inline
+          <Flex alignItems="center" gap={4}>
+            <Text fontSize="14px" color="#5E7490" fontWeight={500}>
+              {selectedProjectIds.length} out of {productionProjects.length}
+            </Text>
+            <ProjectBulkActionsMenu
+              selectedIds={selectedProjectIds}
+              trigger={
+                <Meta4ERPButton
+                  bg={selectedProjectIds.length > 0 ? "#111723" : "#8C9BB0"}
+                  color="white"
+                  cursor={
+                    selectedProjectIds.length > 0 ? "pointer" : "not-allowed"
+                  }
+                  _hover={{
+                    bg: selectedProjectIds.length > 0 ? "#1e2a3a" : "#8C9BB0",
+                  }}>
+                  Bulk Edit
+                  <ChevronDown size={16} style={{ marginLeft: 4 }} />
+                </Meta4ERPButton>
+              }
             />
-            <ExportProjectsMenu
-              projects={productionProjects}
-              filenameSlug="production"
-              isMobile={isMobile}
-            />
-          </Flex> */}
+          </Flex>
         </Flex>
       </Box>
 
@@ -561,6 +525,7 @@ const ProductionProjects = ({ tableFilters }: ProjectsTabFilterProps) => {
           projectsTab="production"
           designStationIds={designStationIds}
           showOnlyProductionWorkstations
+          onSelectionChange={setSelectedProjectIds}
         />
       </Box>
     </Box>
@@ -568,15 +533,13 @@ const ProductionProjects = ({ tableFilters }: ProjectsTabFilterProps) => {
 };
 
 /** Production ready tab: design-only projects marked production ready; admin/team lead assigns production workstations here. */
-const ProductionReadyProjects = ({
-  tableFilters,
-  onTableFiltersChange,
-}: ProjectsTabFilterProps) => {
+const ProductionReadyProjects = ({ tableFilters }: ProjectsTabFilterProps) => {
   const { projects, fetchProjects, isLoadingProjects, projectsError } =
     useProjectStore();
   const { workstations, fetchWorkstations } = useWorkstationStore();
   const { token } = useAuthStore();
   const [search, setSearch] = useState("");
+  const [selectedProjectIds, setSelectedProjectIds] = useState<string[]>([]);
   const [isMobile] = useMediaQuery(["(max-width: 768px)"]);
 
   useEffect(() => {
@@ -648,17 +611,6 @@ const ProductionReadyProjects = ({
 
   return (
     <Box>
-      <Text
-        fontSize={{ base: "20px", md: "22px" }}
-        fontWeight={500}
-        color="#111723">
-        Production ready
-      </Text>
-      <Text color="#4A5565" fontSize={{ base: "13px", md: "14px" }}>
-        Design projects marked production ready. Assign production workstations
-        to move them to the Production tab.
-      </Text>
-
       <Box pt={5}>
         <Flex
           flexDirection={isMobile ? "column" : "row"}
@@ -683,22 +635,27 @@ const ProductionReadyProjects = ({
             </Box>
             <Filter />
           </Flex>
-          <Flex
-            gap={3}
-            flexDirection={isMobile ? "column" : "row"}
-            width={isMobile ? "100%" : "auto"}
-            alignItems={isMobile ? "stretch" : "center"}
-            flexWrap="wrap">
-            <ProjectTableFiltersBar
-              filters={tableFilters}
-              onChange={onTableFiltersChange}
-              isMobile={isMobile}
-              inline
-            />
-            <ExportProjectsMenu
-              projects={productionReadyProjects}
-              filenameSlug="production-ready"
-              isMobile={isMobile}
+          <Flex alignItems="center" gap={4}>
+            <Text fontSize="14px" color="#5E7490" fontWeight={500}>
+              {selectedProjectIds.length} out of{" "}
+              {productionReadyProjects.length}
+            </Text>
+            <ProjectBulkActionsMenu
+              selectedIds={selectedProjectIds}
+              trigger={
+                <Meta4ERPButton
+                  bg={selectedProjectIds.length > 0 ? "#111723" : "#8C9BB0"}
+                  color="white"
+                  cursor={
+                    selectedProjectIds.length > 0 ? "pointer" : "not-allowed"
+                  }
+                  _hover={{
+                    bg: selectedProjectIds.length > 0 ? "#1e2a3a" : "#8C9BB0",
+                  }}>
+                  Bulk Edit
+                  <ChevronDown size={16} style={{ marginLeft: 4 }} />
+                </Meta4ERPButton>
+              }
             />
           </Flex>
         </Flex>
@@ -711,6 +668,7 @@ const ProductionReadyProjects = ({
           designStationIds={designStationIds}
           showAddProductionWorkstationsOnly
           hideQuantityColumn
+          onSelectionChange={setSelectedProjectIds}
         />
       </Box>
     </Box>
@@ -727,7 +685,7 @@ export const ProjectScreen = () => {
 
       <Flex my={5} justifyContent={"space-between"}>
         <Box color="#102A3C" fontSize="28px" fontWeight={600}>
-          All Projects
+          Projects
         </Box>
         <Flex gap={4} alignItems="center">
           <Meta4ERPButton px={7} py={2} icon={plusIcon}>

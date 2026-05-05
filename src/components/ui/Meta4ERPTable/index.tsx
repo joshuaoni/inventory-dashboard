@@ -51,6 +51,10 @@ export interface Meta4ERPTableProps<T> {
   onRowClick?: (item: T) => void;
   /** Client-side pagination page size. Defaults to 10. Set 0 to disable. */
   pageSize?: number;
+  /** Stick the header while the table body scrolls. Pair with maxHeight. */
+  stickyHeader?: boolean;
+  /** Max height of the scrollable table area when stickyHeader is true (e.g. "600px"). */
+  maxHeight?: string;
 }
 
 export function Meta4ERPTable<T extends object>({
@@ -62,6 +66,8 @@ export function Meta4ERPTable<T extends object>({
   idKey = "id" as keyof T,
   onRowClick,
   pageSize: pageSizeProp,
+  stickyHeader = false,
+  maxHeight,
 }: Meta4ERPTableProps<T>) {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [currentPage, setCurrentPage] = useState(1);
@@ -140,7 +146,9 @@ export function Meta4ERPTable<T extends object>({
       borderRadius="12px"
       overflow="hidden"
       border="1px solid #E5E5E5">
+      <Box overflowY={stickyHeader ? "auto" : undefined} maxH={stickyHeader ? maxHeight : undefined}>
       <Table.Root
+        stickyHeader={stickyHeader}
         size="md"
         variant="outline"
         showColumnBorder
@@ -302,6 +310,7 @@ export function Meta4ERPTable<T extends object>({
           })}
         </Table.Body>
       </Table.Root>
+      </Box>
 
       {pageSize > 0 && totalItems > pageSize && (
         <Box
