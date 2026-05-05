@@ -46,6 +46,7 @@ export const Meta4ERPSelect = ({
   disabled = false,
   border,
   borderColor,
+  bg,
   flex,
   flexGrow,
   flexShrink,
@@ -105,7 +106,7 @@ export const Meta4ERPSelect = ({
         mt={label ? 2 : 0}
         borderRadius="8px"
         border={border !== undefined ? border : borderColor !== undefined ? `1px solid ${borderColor}` : "1px solid #D1D5DC"}
-        bg="#FFFFFF"
+        bg={bg ?? "#FFFFFF"}
         overflow="hidden"
         css={{
           "& [data-part='control']": { border: "none !important", outline: "none !important", boxShadow: "none !important" },

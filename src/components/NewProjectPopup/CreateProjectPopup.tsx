@@ -482,7 +482,6 @@ export const CreateProjectPopup = ({ onClose }: CreateProjectPopupProps) => {
               projectStartDate={startDate}
               projectEndDate={endDate}
               staffOptional={startPoint === 'production'}
-              datesRequired
             />
           )}
 

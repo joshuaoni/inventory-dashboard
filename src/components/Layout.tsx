@@ -13,10 +13,14 @@ import { BulkDeletePopup } from "./Personnels/BulkDeletePopup";
 import { BulkUpdateRolePopup } from "./Personnels/BulkUpdateRolePopup";
 import { StartJobPopup } from "./Workstations/StartJobPopup";
 import { SuccessPopupModal } from "./SuccessPopupModal";
-import { BugReportButton } from "./BugReportButton";
+// import { BugReportButton } from "./BugReportButton";
 import { useProjectStore } from "../store";
 import { usePersonnelStore } from "../store/personnelStore";
-import { CollapsibleSideBar, ICON_RAIL_W, TOTAL_SIDEBAR_W } from "./CollapsibleSideBar";
+import {
+  CollapsibleSideBar,
+  ICON_RAIL_W,
+  TOTAL_SIDEBAR_W,
+} from "./CollapsibleSideBar";
 import { useSidebarStore } from "../store/sidebarStore";
 
 interface LayoutProps {
@@ -81,8 +85,7 @@ export function Layout({ children }: LayoutProps) {
         flexDirection="column"
         overflow="hidden"
         ml={{ base: 0, md: sidebarMl }}
-        style={{ transition: "margin-left 0.25s ease" }}
-      >
+        style={{ transition: "margin-left 0.25s ease" }}>
         {/* Navbar (fixed in Navbar component) */}
         <NewNavBar onOpenSidebar={() => setIsSidebarOpen(true)} />
 
@@ -109,7 +112,7 @@ export function Layout({ children }: LayoutProps) {
       <BulkDeletePopup />
       <BulkUpdateRolePopup />
       <SuccessPopupModal />
-      <BugReportButton />
+      {/* <BugReportButton /> */}
     </Flex>
   );
 }

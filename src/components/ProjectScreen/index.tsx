@@ -6,14 +6,15 @@ import { Meta4ERPInputField } from "../ui/Meta4ERPInputField";
 import { SearchIcon } from "../ui/icons/SearchIcon";
 import { Meta4ERPButton } from "../ui/Meta4ERPButton";
 import plusIcon from "../../assets/icons/plus.svg";
-import exportIcon from "../../assets/icons/export.svg";
 import { ProjectsTable } from "./ProjectsTable";
 import { ProjectBulkActionsMenu } from "./ProjectBulkActionsMenu";
 import { Filter } from "../ui";
 import { LoadingScreen } from "../LoadingScreen";
 import { useProjectStore } from "../../store";
+import type { Project } from "../../store/projectStore";
 import { useAuthStore } from "../../store/authStore";
 import { useWorkstationStore } from "../../store/workstationStore";
+import { ExportProjectsMenu } from "./ExportProjectsMenu";
 import {
   applyProjectTableFilters,
   defaultProjectTableFilters,
@@ -23,6 +24,7 @@ import {
 type ProjectsTabFilterProps = {
   tableFilters: ProjectTableFiltersState;
   onTableFiltersChange: (next: ProjectTableFiltersState) => void;
+  onFilteredProjects: (projects: Project[]) => void;
 };
 
 const TABS = ["All", "Design", "Production ready", "Production"] as const;
@@ -55,7 +57,7 @@ function isFulfillmentStation(ws: { name?: string }): boolean {
 }
 
 /** All tab: every project (search and role filters only). */
-const AllProjects = ({ tableFilters }: ProjectsTabFilterProps) => {
+const AllProjects = ({ tableFilters, onFilteredProjects }: ProjectsTabFilterProps) => {
   const { projects, fetchProjects, isLoadingProjects, projectsError } =
     useProjectStore();
   const { workstations, fetchWorkstations } = useWorkstationStore();
@@ -131,6 +133,10 @@ const AllProjects = ({ tableFilters }: ProjectsTabFilterProps) => {
     tableFilters,
     designStationIds,
   ]);
+
+  useEffect(() => {
+    onFilteredProjects(filteredProjects);
+  }, [filteredProjects, onFilteredProjects]);
 
   if (isLoadingProjects) {
     return <LoadingScreen message="Loading projects..." />;
@@ -214,7 +220,7 @@ const AllProjects = ({ tableFilters }: ProjectsTabFilterProps) => {
 };
 
 /** Design tab: projects that only have design workstations (or none). Assigning production workstations moves them to Production tab. */
-const DesignProjects = ({ tableFilters }: ProjectsTabFilterProps) => {
+const DesignProjects = ({ tableFilters, onFilteredProjects }: ProjectsTabFilterProps) => {
   const { projects, fetchProjects, isLoadingProjects, projectsError } =
     useProjectStore();
   const { workstations, fetchWorkstations } = useWorkstationStore();
@@ -295,6 +301,10 @@ const DesignProjects = ({ tableFilters }: ProjectsTabFilterProps) => {
     return applyProjectTableFilters(slice, tableFilters, designStationIds);
   }, [filteredProjects, designStationIds, tableFilters]);
 
+  useEffect(() => {
+    onFilteredProjects(designProjects);
+  }, [designProjects, onFilteredProjects]);
+
   if (isLoadingProjects) {
     return <LoadingScreen message="Loading projects..." />;
   }
@@ -374,7 +384,7 @@ const DesignProjects = ({ tableFilters }: ProjectsTabFilterProps) => {
   );
 };
 
-const ProductionProjects = ({ tableFilters }: ProjectsTabFilterProps) => {
+const ProductionProjects = ({ tableFilters, onFilteredProjects }: ProjectsTabFilterProps) => {
   const { projects, fetchProjects, isLoadingProjects, projectsError } =
     useProjectStore();
   const { workstations, fetchWorkstations } = useWorkstationStore();
@@ -452,6 +462,10 @@ const ProductionProjects = ({ tableFilters }: ProjectsTabFilterProps) => {
     );
     return applyProjectTableFilters(slice, tableFilters, designStationIds);
   }, [filteredProjects, designStationIds, tableFilters]);
+
+  useEffect(() => {
+    onFilteredProjects(productionProjects);
+  }, [productionProjects, onFilteredProjects]);
 
   if (isLoadingProjects) {
     return <LoadingScreen message="Loading projects..." />;
@@ -533,7 +547,7 @@ const ProductionProjects = ({ tableFilters }: ProjectsTabFilterProps) => {
 };
 
 /** Production ready tab: design-only projects marked production ready; admin/team lead assigns production workstations here. */
-const ProductionReadyProjects = ({ tableFilters }: ProjectsTabFilterProps) => {
+const ProductionReadyProjects = ({ tableFilters, onFilteredProjects }: ProjectsTabFilterProps) => {
   const { projects, fetchProjects, isLoadingProjects, projectsError } =
     useProjectStore();
   const { workstations, fetchWorkstations } = useWorkstationStore();
@@ -594,6 +608,10 @@ const ProductionReadyProjects = ({ tableFilters }: ProjectsTabFilterProps) => {
     });
     return applyProjectTableFilters(slice, tableFilters, designStationIds);
   }, [filteredProjects, designStationIds, tableFilters]);
+
+  useEffect(() => {
+    onFilteredProjects(productionReadyProjects);
+  }, [productionReadyProjects, onFilteredProjects]);
 
   if (isLoadingProjects) {
     return <LoadingScreen message="Loading projects..." />;
@@ -678,6 +696,10 @@ const ProductionReadyProjects = ({ tableFilters }: ProjectsTabFilterProps) => {
 export const ProjectScreen = () => {
   const [activeTab, setActiveTab] = useState<TabKey>("All");
   const [tableFilters, setTableFilters] = useState(defaultProjectTableFilters);
+  const [tabProjects, setTabProjects] = useState<Project[]>([]);
+  const { openNewProject } = useProjectStore();
+
+  const tabSlug = activeTab.toLowerCase().replace(/\s+/g, "-");
 
   return (
     <Box>
@@ -688,19 +710,10 @@ export const ProjectScreen = () => {
           Projects
         </Box>
         <Flex gap={4} alignItems="center">
-          <Meta4ERPButton px={7} py={2} icon={plusIcon}>
+          <Meta4ERPButton px={7} py={2} icon={plusIcon} onClick={openNewProject}>
             Create New
           </Meta4ERPButton>
-          <Meta4ERPButton
-            icon={exportIcon}
-            px={7}
-            py={2}
-            iconColor="dark"
-            bg="white"
-            border="1px solid #102A3C"
-            color="#102A3C">
-            Export
-          </Meta4ERPButton>
+          <ExportProjectsMenu projects={tabProjects} filenameSlug={tabSlug} />
         </Flex>
       </Flex>
       <Flex borderBottom="1px solid #E2E8F0" mb={4}>
@@ -732,24 +745,28 @@ export const ProjectScreen = () => {
         <AllProjects
           tableFilters={tableFilters}
           onTableFiltersChange={setTableFilters}
+          onFilteredProjects={setTabProjects}
         />
       )}
       {activeTab === "Design" && (
         <DesignProjects
           tableFilters={tableFilters}
           onTableFiltersChange={setTableFilters}
+          onFilteredProjects={setTabProjects}
         />
       )}
       {activeTab === "Production ready" && (
         <ProductionReadyProjects
           tableFilters={tableFilters}
           onTableFiltersChange={setTableFilters}
+          onFilteredProjects={setTabProjects}
         />
       )}
       {activeTab === "Production" && (
         <ProductionProjects
           tableFilters={tableFilters}
           onTableFiltersChange={setTableFilters}
+          onFilteredProjects={setTabProjects}
         />
       )}
     </Box>

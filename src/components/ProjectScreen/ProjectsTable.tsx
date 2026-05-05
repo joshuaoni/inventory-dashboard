@@ -8,6 +8,17 @@ import {
   Portal,
   Input,
 } from "@chakra-ui/react";
+import {
+  Eye,
+  Pencil,
+  Hash,
+  CheckSquare,
+  CircleCheck,
+  Pause,
+  Play,
+  Archive,
+  Trash2,
+} from "lucide-react";
 import actionsIcon from "../../assets/icons/actions-icon.svg";
 import { Link, useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
@@ -382,12 +393,14 @@ const getColumns = (
     {
       key: "status",
       label: "Status",
+      cellProps: { textAlign: "center" },
       render: (item) => (
         <Box
           as="span"
+          display="inline-block"
           px={2}
           py={1}
-          borderRadius="full"
+          borderRadius="8px"
           bg={`${STATUS_COLORS[item.status]}20`}
           color={STATUS_COLORS[item.status]}
           fontSize="sm">
@@ -415,26 +428,42 @@ function isDesignOnlyRow(
 
 function ActionMenuRow({
   label,
-  color = "#111723",
-  hoverBg = "#F3F4F6",
+  icon,
+  color = "#102A3C",
   onPick,
 }: {
   label: string;
+  icon: React.ReactNode;
   color?: string;
-  hoverBg?: string;
   onPick: () => void;
 }) {
   return (
     <Box
-      px={3}
-      py={2}
+      as="button"
+      w="100%"
+      textAlign="left"
+      display="flex"
+      alignItems="center"
+      gap="6px"
+      px="13px"
+      py="13px"
+      borderRadius="8px"
+      border="0.667px solid transparent"
       cursor="pointer"
-      _hover={{ bg: hoverBg }}
+      _hover={{ bg: "#F3F4F6" }}
       onClick={(e: React.MouseEvent) => {
         e.stopPropagation();
         onPick();
       }}>
-      <Text fontSize="13px" color={color}>
+      <Box flexShrink={0} color={color} display="flex" alignItems="center">
+        {icon}
+      </Box>
+      <Text
+        fontSize="14px"
+        fontWeight={400}
+        color={color}
+        lineHeight="20px"
+        whiteSpace="nowrap">
         {label}
       </Text>
     </Box>
@@ -502,7 +531,7 @@ const ProjectRowActionsMenu = ({
     e.stopPropagation();
     if (!open && triggerRef.current) {
       const rect = triggerRef.current.getBoundingClientRect();
-      const menuWidth = 220;
+      const menuWidth = 260;
       const left = Math.min(rect.left - 40, window.innerWidth - menuWidth - 8);
       setPos({ top: rect.bottom + 4, left: Math.max(8, left) });
     }
@@ -606,16 +635,48 @@ const ProjectRowActionsMenu = ({
             top={`${pos.top}px`}
             left={`${pos.left}px`}
             bg="white"
-            border="1px solid #E2E8F0"
-            borderRadius="8px"
-            boxShadow="0 4px 12px rgba(0,0,0,0.1)"
+            border="1px solid #E5E5E5"
+            borderRadius="12px"
+            boxShadow="0px 0.5px 2px rgba(0,0,0,0.25)"
             zIndex={9999}
-            minW="200px"
-            py={1}
+            minW="260px"
+            p="8px"
+            display="flex"
+            flexDirection="column"
+            gap="5px"
             onClick={(e) => e.stopPropagation()}>
+            {/* View Project — dark pill, always shown */}
+            <Link
+              to={`/projects/${project.id}`}
+              style={{ textDecoration: "none" }}
+              onClick={(e) => e.stopPropagation()}>
+              <Box
+                display="flex"
+                alignItems="center"
+                gap="10px"
+                px="16px"
+                py="13px"
+                bg="#111723"
+                border="0.667px solid #111723"
+                borderRadius="8px"
+                cursor="pointer"
+                _hover={{ bg: "#1e2a3a" }}>
+                <Eye size={16} color="#D6EAF5" />
+                <Text
+                  fontSize="14px"
+                  fontWeight={400}
+                  color="#D6EAF5"
+                  lineHeight="20px"
+                  whiteSpace="nowrap">
+                  View Project
+                </Text>
+              </Box>
+            </Link>
+
             {showEditDetails && (
               <ActionMenuRow
-                label="Edit project details"
+                label="Edit Project Details"
+                icon={<Pencil size={16} />}
                 onPick={() => {
                   close();
                   onEditDetails(project);
@@ -624,7 +685,8 @@ const ProjectRowActionsMenu = ({
             )}
             {showEditQuantities && (
               <ActionMenuRow
-                label="Edit project quantities"
+                label="Edit Project Quantities"
+                icon={<Hash size={16} />}
                 onPick={() => {
                   close();
                   onEditQuantities(project);
@@ -635,11 +697,10 @@ const ProjectRowActionsMenu = ({
               <ActionMenuRow
                 label={
                   projectsTab === "design"
-                    ? "Mark project as design completed"
-                    : "Mark as production-ready"
+                    ? "Mark Design Completed"
+                    : "Mark as Production Ready"
                 }
-                color="#1447E6"
-                hoverBg="#E3F2FD"
+                icon={<CheckSquare size={16} />}
                 onPick={() => {
                   close();
                   onMarkProductionReady(project);
@@ -648,9 +709,8 @@ const ProjectRowActionsMenu = ({
             )}
             {showMoveToProduction && (
               <ActionMenuRow
-                label="Move to production"
-                color="#2E7D32"
-                hoverBg="#E8F5E9"
+                label="Move to Production"
+                icon={<Play size={16} />}
                 onPick={() => {
                   close();
                   onMoveToProduction(project);
@@ -659,23 +719,18 @@ const ProjectRowActionsMenu = ({
             )}
             {showMarkDelivered && (
               <ActionMenuRow
-                label="Mark as delivered"
-                color="#059669"
-                hoverBg="#D1FAE5"
+                label="Mark as Delivered"
+                icon={<CircleCheck size={16} />}
                 onPick={() => {
                   close();
                   onMarkDelivered(project);
                 }}
               />
             )}
-            {hasLifecycle && hasPrimary && (
-              <Box borderTop="1px solid #E5E7EB" my={1} />
-            )}
             {showPause && (
               <ActionMenuRow
-                label={isAdminOrManager ? "Pause project" : "Request pause"}
-                color="#92400E"
-                hoverBg="#FEF3C7"
+                label={isAdminOrManager ? "Pause Project" : "Request Pause"}
+                icon={<Pause size={16} />}
                 onPick={() => {
                   close();
                   onPause(project);
@@ -684,9 +739,8 @@ const ProjectRowActionsMenu = ({
             )}
             {showResume && (
               <ActionMenuRow
-                label="Resume project"
-                color="#2E7D32"
-                hoverBg="#E8F5E9"
+                label="Resume Project"
+                icon={<Play size={16} />}
                 onPick={() => {
                   close();
                   onResume(project);
@@ -695,9 +749,8 @@ const ProjectRowActionsMenu = ({
             )}
             {showArchive && (
               <ActionMenuRow
-                label="Archive"
-                color="#6B7280"
-                hoverBg="#F3F4F6"
+                label="Archive Project"
+                icon={<Archive size={16} />}
                 onPick={() => {
                   close();
                   onArchive(project);
@@ -705,20 +758,15 @@ const ProjectRowActionsMenu = ({
               />
             )}
             {showDelete && (
-              <>
-                {(hasPrimary || hasLifecycle) && (
-                  <Box borderTop="1px solid #E5E7EB" my={1} />
-                )}
-                <ActionMenuRow
-                  label="Delete project"
-                  color="#B91C1C"
-                  hoverBg="#FEE2E2"
-                  onPick={() => {
-                    close();
-                    onDelete(project);
-                  }}
-                />
-              </>
+              <ActionMenuRow
+                label="Delete"
+                icon={<Trash2 size={16} />}
+                color="#111723"
+                onPick={() => {
+                  close();
+                  onDelete(project);
+                }}
+              />
             )}
           </Box>
         </Portal>
@@ -1839,7 +1887,7 @@ export const ProjectsTable = ({
                       as="span"
                       px={2}
                       py={0.5}
-                      borderRadius="full"
+                      borderRadius="8px"
                       bg={`${STATUS_COLORS[item.status]}20`}
                       color={STATUS_COLORS[item.status]}
                       fontSize="xs">

@@ -1,14 +1,17 @@
-import { useEffect, useMemo } from 'react';
-import { Box, Text, Checkbox, Grid } from '@chakra-ui/react';
-import { useWorkstationStore } from '../../store/workstationStore';
-import { useAuthStore } from '../../store/authStore';
+import { useEffect, useMemo } from "react";
+import { Box, Text, Checkbox, Grid } from "@chakra-ui/react";
+import { useWorkstationStore } from "../../store/workstationStore";
+import { useAuthStore } from "../../store/authStore";
 
 interface SelectDesignWorkstationProps {
   selected: Record<string, boolean>;
   onSelectedChange: (selected: Record<string, boolean>) => void;
 }
 
-export const SelectDesignWorkstation = ({ selected, onSelectedChange }: SelectDesignWorkstationProps) => {
+export const SelectDesignWorkstation = ({
+  selected,
+  onSelectedChange,
+}: SelectDesignWorkstationProps) => {
   const { workstations, fetchWorkstations } = useWorkstationStore();
   const token = useAuthStore((s) => s.token);
 
@@ -21,10 +24,13 @@ export const SelectDesignWorkstation = ({ selected, onSelectedChange }: SelectDe
   const designWorkstations = useMemo(
     () =>
       workstations.filter(
-        (ws) => ws.category && ws.category.toLowerCase().includes('design')
+        (ws) => ws.category && ws.category.toLowerCase().includes("design"),
       ),
-    [workstations]
+    [workstations],
   );
+
+  const toggle = (id: string) =>
+    onSelectedChange({ ...selected, [id]: !selected[id] });
 
   return (
     <Box>
@@ -34,19 +40,42 @@ export const SelectDesignWorkstation = ({ selected, onSelectedChange }: SelectDe
 
       <Grid templateColumns="repeat(2, 1fr)" gap={3}>
         {designWorkstations.map((ws) => (
-          <Checkbox.Root
+          <Box
             key={ws.id}
-            checked={selected[ws.id] ?? false}
-            onCheckedChange={(e) =>
-              onSelectedChange({ ...selected, [ws.id]: e.checked === true })
-            }
-          >
-            <Checkbox.HiddenInput />
-            <Checkbox.Control borderRadius="4px" />
-            <Checkbox.Label fontSize="14px" color="#111723">
-              {ws.name}
-            </Checkbox.Label>
-          </Checkbox.Root>
+            bg={selected[ws.id] ? "#111723" : "transparent"}
+            p={2}
+            cursor="pointer"
+            border="1px solid #E7EBF0"
+            borderRadius="md"
+            onClick={() => toggle(ws.id)}>
+            {/* stopPropagation so clicking the checkbox itself doesn't
+                also bubble up to the Box onClick and double-toggle */}
+            <Checkbox.Root
+              checked={selected[ws.id] ?? false}
+              onClick={(e) => e.stopPropagation()}
+              onCheckedChange={(e) =>
+                onSelectedChange({ ...selected, [ws.id]: e.checked === true })
+              }>
+              <Checkbox.HiddenInput />
+              <Checkbox.Control
+                borderRadius="4px"
+                css={{
+                  bg: "#F8F8F8",
+                  color: "#111723",
+                  "&[data-state=checked]": {
+                    bg: "#BCDAF5",
+                    borderColor: "#111723",
+                    color: "#111723",
+                  },
+                }}
+              />
+              <Checkbox.Label
+                fontSize="14px"
+                color={selected[ws.id] ? "white" : "#111723"}>
+                {ws.name}
+              </Checkbox.Label>
+            </Checkbox.Root>
+          </Box>
         ))}
       </Grid>
     </Box>
@@ -58,7 +87,10 @@ interface SelectProductionWorkstationProps {
   onSelectedChange: (selected: Record<string, boolean>) => void;
 }
 
-export const SelectProductionWorkstation = ({ selected, onSelectedChange }: SelectProductionWorkstationProps) => {
+export const SelectProductionWorkstation = ({
+  selected,
+  onSelectedChange,
+}: SelectProductionWorkstationProps) => {
   const { workstations, fetchWorkstations } = useWorkstationStore();
   const token = useAuthStore((s) => s.token);
 
@@ -66,17 +98,20 @@ export const SelectProductionWorkstation = ({ selected, onSelectedChange }: Sele
     if (token) fetchWorkstations(token);
   }, [fetchWorkstations, token]);
 
-  const SPECIAL_STATIONS = ['omole-finished-store', 'fulfillment'];
+  const SPECIAL_STATIONS = ["omole-finished-store", "fulfillment"];
 
   const productionWorkstations = useMemo(
     () =>
       workstations.filter(
         (ws) =>
-          !ws.category?.toLowerCase().includes('design') &&
-          !SPECIAL_STATIONS.includes(ws.name?.trim().toLowerCase())
+          !ws.category?.toLowerCase().includes("design") &&
+          !SPECIAL_STATIONS.includes(ws.name?.trim().toLowerCase()),
       ),
-    [workstations]
+    [workstations],
   );
+
+  const toggle = (id: string) =>
+    onSelectedChange({ ...selected, [id]: !selected[id] });
 
   return (
     <Box>
@@ -86,19 +121,40 @@ export const SelectProductionWorkstation = ({ selected, onSelectedChange }: Sele
 
       <Grid templateColumns="repeat(2, 1fr)" gap={3}>
         {productionWorkstations.map((ws) => (
-          <Checkbox.Root
+          <Box
             key={ws.id}
-            checked={selected[ws.id] ?? false}
-            onCheckedChange={(e) =>
-              onSelectedChange({ ...selected, [ws.id]: e.checked === true })
-            }
-          >
-            <Checkbox.HiddenInput />
-            <Checkbox.Control borderRadius="4px" />
-            <Checkbox.Label fontSize="14px" color="#111723">
-              {ws.name}
-            </Checkbox.Label>
-          </Checkbox.Root>
+            bg={selected[ws.id] ? "#111723" : "transparent"}
+            p={2}
+            cursor="pointer"
+            border="1px solid #E7EBF0"
+            borderRadius="md"
+            onClick={() => toggle(ws.id)}>
+            <Checkbox.Root
+              checked={selected[ws.id] ?? false}
+              onClick={(e) => e.stopPropagation()}
+              onCheckedChange={(e) =>
+                onSelectedChange({ ...selected, [ws.id]: e.checked === true })
+              }>
+              <Checkbox.HiddenInput />
+              <Checkbox.Control
+                borderRadius="4px"
+                css={{
+                  bg: "#F8F8F8",
+                  color: "#111723",
+                  "&[data-state=checked]": {
+                    bg: "#F8F8F8",
+                    borderColor: "#111723",
+                    color: "#111723",
+                  },
+                }}
+              />
+              <Checkbox.Label
+                fontSize="14px"
+                color={selected[ws.id] ? "white" : "#111723"}>
+                {ws.name}
+              </Checkbox.Label>
+            </Checkbox.Root>
+          </Box>
         ))}
       </Grid>
     </Box>

@@ -278,7 +278,7 @@ export interface CreateProjectDraft {
   workstationDates: Record<string, { startDate: string; endDate: string }>;
   projectTag: string;
   selectedComponents: ProjectComponentOption[];
-  attemptedStep: number | null;
+  attemptedStep?: number | null;
   /** When creating a design project with multiple design stations. */
   designWorkflowMode?: DesignWorkflowMode;
 }

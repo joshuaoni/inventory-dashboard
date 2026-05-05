@@ -24,9 +24,7 @@ type Meta4ERPInputFieldProps = Meta4ERPInputFieldOwnProps &
   Omit<BoxProps, "onChange" | "width" | "maxWidth" | "minWidth">;
 
 function extractIconColor(border: unknown, borderColor: unknown): string {
-  // Explicit borderColor prop takes priority
   if (borderColor && typeof borderColor === "string") return borderColor;
-  // Parse color out of border shorthand e.g. "1px solid #D1D5DC"
   if (border && typeof border === "string") {
     const match = border.match(/(?:solid|dashed|dotted|double)\s+(\S+)/);
     if (match?.[1]) return match[1];
@@ -53,17 +51,26 @@ export const Meta4ERPInputField = ({
   flexGrow,
   flexShrink,
   flexBasis,
-  ...inputGroupProps
+  border,
+  borderColor,
+  bg,
+  ...rest
 }: Meta4ERPInputFieldProps) => {
   const [showPassword, setShowPassword] = useState(false);
   const isPassword = type === "password";
   const inputType =
     isPassword && !showPassword ? "password" : isPassword ? "text" : type;
 
-  const iconColor = extractIconColor(
-    inputGroupProps.border,
-    inputGroupProps.borderColor,
-  );
+  // Resolve to a single border string so there's never a double border.
+  // Caller's border/borderColor wins; fall back to the default.
+  const resolvedBorder =
+    border !== undefined
+      ? border
+      : borderColor !== undefined
+        ? `1px solid ${String(borderColor)}`
+        : "1px solid #D1D5DC";
+
+  const iconColor = extractIconColor(resolvedBorder, borderColor);
 
   let iconElement: React.ReactNode = undefined;
   if (icon) {
@@ -95,10 +102,10 @@ export const Meta4ERPInputField = ({
       {label && <Text color="black">{label}</Text>}
       <InputGroup
         flex={width ? "none" : "1"}
-        bg="#FFFFFF"
+        bg={bg ?? "#FFFFFF"}
         mt={label ? 2 : 0}
         borderRadius="8px"
-        border="1px solid #D1D5DC"
+        border={resolvedBorder}
         startElement={iconElement}
         endElement={
           isPassword ? (
@@ -119,17 +126,19 @@ export const Meta4ERPInputField = ({
             </button>
           ) : undefined
         }
-        {...inputGroupProps}>
+        {...rest}>
         <Input
           type={inputType}
           placeholder={placeholder}
           value={value}
           onChange={onChange}
-          // variant="unstyled"
           color="#111723"
           bg="transparent"
+          border="none"
+          outline="none"
+          boxShadow="none"
           _placeholder={{ color: placeholderColor }}
-          _focus={{ color: "#111723" }}
+          _focus={{ color: "#111723", boxShadow: "none", border: "none" }}
           _disabled={{ color: "#111723", opacity: 1 }}
           disabled={disabled}
           min={min}
