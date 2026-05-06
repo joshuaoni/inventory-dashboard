@@ -2,9 +2,8 @@ import { Box, Flex, Image, Text, Spinner } from "@chakra-ui/react";
 import { BreadCrumb } from "../ui/Breadcrumb";
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import reportIcon from "../../assets/icons/report.svg";
 import calendarIcon from "../../assets/icons/calendar.svg";
-import projectsIcon from "../../assets/icons/projects.svg";
+import projectStartPointIcon from "../../assets/icons/project-start-point.svg";
 import { WorkstationsTimeline } from "./WorkstationsTimeline";
 import { TabShell } from "../ui/TabShell";
 import { TransferTimelineTabs } from "../ui/GroupTab";
@@ -24,6 +23,10 @@ import { fetchProjectById, resumeProject } from "../../api/projects";
 import { mapApiProjectToProject } from "../../store/projectStore";
 import { useAuthStore } from "../../store/authStore";
 import { formatDate } from "../../utils/dateFormat";
+import projectsIcon from "../../assets/icons/projects.svg";
+import userIcon from "../../assets/icons/user-circle.svg";
+import statusIcon from "../../assets/icons/new-status.svg";
+import projectType from "../../assets/icons/project-type.svg";
 // import { WorkstationsTimeline } from './WorkstationsTimeline';
 
 interface ProjectOverviewProps {
@@ -221,12 +224,11 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
                 as="span"
                 px={2}
                 py={0.5}
-                borderRadius="6px"
-                bg="#E0F2F1"
-                color="#0D9488"
-                fontSize="xs"
-                fontWeight={600}
-                lineHeight="1.25">
+                borderRadius="12px"
+                bg="#EDF4FF"
+                color="#084278"
+                fontSize="12px"
+                fontWeight={600}>
                 PT
               </Box>
             )}
@@ -235,12 +237,11 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
                 as="span"
                 px={2}
                 py={0.5}
-                borderRadius="6px"
-                bg="#DBEAFE"
-                color="#1D4ED8"
-                fontSize="xs"
-                fontWeight={600}
-                lineHeight="1.25">
+                borderRadius="12px"
+                bg="#EDF4FF"
+                color="#347FF4"
+                fontSize="12px"
+                fontWeight={600}>
                 MP
               </Box>
             )}
@@ -293,13 +294,16 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
             columnGap="56px"
             alignItems="center">
             <Flex gap={2} alignItems="center">
-              <Image src={projectsIcon} alt="" boxSize="21px" />
+              <Image src={projectStartPointIcon} alt="" boxSize="21px" />
               <Text fontSize="16px" fontWeight={500} color="#223E58">
                 Project Start Point
               </Text>
             </Flex>
             <Text fontSize="16px" color="#4A5565">
-              {displayProject.projectTag || "—"}
+              {displayProject.designWorkflowMode !== undefined ||
+              displayProject.designStarted
+                ? "Design"
+                : "Production"}
             </Text>
 
             <Flex gap={2} alignItems="center">
@@ -346,7 +350,7 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
             columnGap="56px"
             alignItems="center">
             <Flex gap={2} alignItems="center">
-              <Image src={projectsIcon} alt="" boxSize="21px" />
+              <Image src={userIcon} alt="" boxSize="21px" />
               <Text fontSize="16px" fontWeight={500} color="#223E58">
                 Created By
               </Text>
@@ -356,7 +360,7 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
             </Text>
 
             <Flex gap={2} alignItems="center">
-              <Image src={projectsIcon} alt="" boxSize="21px" />
+              <Image src={projectType} alt="" boxSize="21px" />
               <Text fontSize="16px" fontWeight={500} color="#223E58">
                 Project Type
               </Text>
@@ -375,31 +379,14 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
                 Project Component
               </Text>
             </Flex>
-            <Flex gap={2} flexWrap="wrap" alignItems="center">
-              {(displayProject.components?.length ?? 0) > 0 ? (
-                displayProject.components!.map((comp) => (
-                  <Box
-                    key={comp}
-                    as="span"
-                    px={2}
-                    py={0.5}
-                    borderRadius="6px"
-                    bg="#E0F2F1"
-                    color="#0D9488"
-                    fontSize="sm"
-                    fontWeight={500}>
-                    {comp}
-                  </Box>
-                ))
-              ) : (
-                <Text fontSize="16px" color="#4A5565">
-                  —
-                </Text>
-              )}
-            </Flex>
+            <Text fontSize="16px" color="#4A5565">
+              {(displayProject.components?.length ?? 0) > 0
+                ? displayProject.components!.join(", ")
+                : "—"}
+            </Text>
 
             <Flex gap={2} alignItems="center">
-              <Image src={reportIcon} alt="" boxSize="21px" />
+              <Image src={statusIcon} alt="" boxSize="21px" />
               <Text fontSize="16px" fontWeight={500} color="#223E58">
                 Status
               </Text>
@@ -409,37 +396,42 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
                 const s = displayProject.status;
                 const statusMap: Record<
                   string,
-                  { dot: string; text: string; bg: string; textColor: string }
+                  { dot: string; bg: string; textColor: string }
                 > = {
-                  NOT_STARTED: {
+                  "Not Started": {
+                    dot: "#7890A2",
+                    bg: "#E8EEF2",
+                    textColor: "#3E5A6B",
+                  },
+                  "In Progress": {
+                    dot: "#3B82F6",
+                    bg: "#EBF5FF",
+                    textColor: "#1D4ED8",
+                  },
+                  "Production done": {
+                    dot: "#8B5CF6",
+                    bg: "#F0EEFF",
+                    textColor: "#5B21B6",
+                  },
+                  Completed: {
+                    dot: "#22C55E",
+                    bg: "#E6F9EE",
+                    textColor: "#15803D",
+                  },
+                  Delivered: {
+                    dot: "#F59E0B",
+                    bg: "#FEF3E2",
+                    textColor: "#B45309",
+                  },
+                  "On Hold": {
+                    dot: "#EF4444",
+                    bg: "#FEE2E2",
+                    textColor: "#B91C1C",
+                  },
+                  Archived: {
                     dot: "#94A3B8",
-                    text: "Not Started",
                     bg: "#F1F5F9",
                     textColor: "#64748B",
-                  },
-                  IN_PROGRESS: {
-                    dot: "#3B82F6",
-                    text: "In Progress",
-                    bg: "#EFF6FF",
-                    textColor: "#2563EB",
-                  },
-                  PRODUCTION_DONE: {
-                    dot: "#8B5CF6",
-                    text: "Production Done",
-                    bg: "#F5F3FF",
-                    textColor: "#7C3AED",
-                  },
-                  COMPLETED: {
-                    dot: "#22C55E",
-                    text: "Completed",
-                    bg: "#F0FDF4",
-                    textColor: "#16A34A",
-                  },
-                  DELIVERED: {
-                    dot: "#F59E0B",
-                    text: "Delivered",
-                    bg: "#FFFBEB",
-                    textColor: "#D97706",
                   },
                 };
                 const badge = s ? statusMap[s] : undefined;
@@ -453,10 +445,10 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
                   <Flex
                     display="inline-flex"
                     alignItems="center"
-                    gap="6px"
-                    px="10px"
-                    py="4px"
-                    borderRadius="999px"
+                    gap="10px"
+                    px="9px"
+                    py="2px"
+                    borderRadius="8px"
                     bg={badge.bg}>
                     <Box
                       w="8px"
@@ -466,10 +458,11 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
                       flexShrink={0}
                     />
                     <Text
-                      fontSize="14px"
-                      fontWeight={500}
-                      color={badge.textColor}>
-                      {badge.text}
+                      fontSize="16px"
+                      fontWeight={400}
+                      color={badge.textColor}
+                      letterSpacing="-0.5px">
+                      {s}
                     </Text>
                   </Flex>
                 );
@@ -484,12 +477,8 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
           <Text color="#102A3C" fontSize="22px" fontWeight={600}>
             Project Description
           </Text>
-          <Text color="#5E7490">
-            Lorem ipsum dolor sit amet consectetur. Convallis eu proin lacus
-            imperdiet eu posuere nunc. Molestie metus a leo quam consectetur.
-            Tempus aliquam venenatis magna mattis mauris consectetur. Id vel
-            nibh duis aliquam sed aliquet tincidunt id. Vel nulla in donec
-            lacus. Duis mauris posuere at at pretium. Id nam lobortis diam gravi
+          <Text color="#5E7490" mt={3}>
+            {displayProject.description || "No description provided."}
           </Text>
         </Box>
 
@@ -498,7 +487,7 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
             px={12}
             py={5}
             borderRadius={"2px"}
-            bg="white"
+            bg={workstationSectionTab === "workstations" ? "#BCDAF5" : "white"}
             border={
               workstationSectionTab === "workstations"
                 ? "1px solid #0C5696"
@@ -517,7 +506,7 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
             py={5}
             fontWeight={500}
             borderRadius={"2px"}
-            bg="white"
+            bg={workstationSectionTab === "workstations" ? "white" : "#BCDAF5"}
             border={
               workstationSectionTab === "workstations"
                 ? "1px solid #8C9BB0 "

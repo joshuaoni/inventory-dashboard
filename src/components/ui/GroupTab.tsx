@@ -49,10 +49,8 @@ function buildOverviewTimeline(
   const projectCreatedAt =
     project.rawCreatedAt ?? project.dateStarted ?? project.createdDate ?? "";
   if (projectCreatedAt) {
-    const createdBy = project.createdBy ?? "";
-    const title = createdBy
-      ? `Project created by ${createdBy}`
-      : "Project created";
+    // const createdBy = project.createdBy ?? "";
+    const title = "Project created";
     items.push({
       title,
       time: formatDateWithTime(projectCreatedAt),
@@ -132,8 +130,6 @@ export interface GroupTabProps {
   value: string;
   onValueChange: (value: string) => void;
   children: ReactNode;
-  /** `full` (default) stretches the tab row; `half` keeps the tab row only as wide as the labels. Panel stays full width. */
-  width?: "full" | "half";
 }
 
 export function GroupTab({
@@ -141,16 +137,13 @@ export function GroupTab({
   value,
   onValueChange,
   children,
-  width = "full",
 }: GroupTabProps) {
   return (
     <Meta4ERPTabs
-      variant="underline"
       items={items}
       value={value}
       onValueChange={onValueChange}
-      scrollClassName="hide-horizontal-scrollbar"
-      width={width}>
+      scrollClassName="hide-horizontal-scrollbar">
       {children}
     </Meta4ERPTabs>
   );
@@ -173,7 +166,7 @@ const renderTimeline = (timelineData: TimelineItem[]) => {
     <>
       {timelineData.map((item, index) => (
         <Box key={`${item.title}-${item.time}-${index}`}>
-          <Flex alignItems="start" gap={4}>
+          <Flex alignItems="end" gap={4}>
             <Box
               position="relative"
               display="flex"
@@ -196,13 +189,15 @@ const renderTimeline = (timelineData: TimelineItem[]) => {
               <Text fontWeight={500} mb={1}>
                 {item.title}
               </Text>
-              <Text color="#4A5565" fontSize="14px" mb={1}>
-                {item.time}
-              </Text>
+
               <Text color="#4A5565" fontSize="14px">
-                {item.note}
+                Note: {item.note}
               </Text>
             </Box>
+
+            <Text color="#4A5565" fontSize="14px" mb={1}>
+              {item.time}
+            </Text>
           </Flex>
         </Box>
       ))}
@@ -309,7 +304,10 @@ export function TransferTimelineTabs({
   };
 
   return (
-    <GroupTab items={tabItems} value={effectiveTab} onValueChange={setActiveTab}>
+    <GroupTab
+      items={tabItems}
+      value={effectiveTab}
+      onValueChange={setActiveTab}>
       {renderTabContent()}
     </GroupTab>
   );

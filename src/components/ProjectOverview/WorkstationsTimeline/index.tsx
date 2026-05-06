@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Box, Text, useBreakpointValue } from '@chakra-ui/react';
+import { Box, Text } from '@chakra-ui/react';
 import { TabShell } from '../../ui/TabShell';
 import { GroupTab, type TransferTimelineTabsProps } from '../../ui/GroupTab';
 import { TimelineBox } from './TimelineBox';
@@ -177,15 +177,9 @@ export function WorkstationsTimeline({
   const hasProjectStations = (project.workstations ?? []).length > 0;
   const showEmpty = hasProjectStations && gridRows.length === 0;
 
-  const tabStripWidth = useBreakpointValue<'full' | 'half'>({
-    base: 'full',
-    md: 'half',
-  });
-
   return (
     <TabShell>
       <GroupTab
-        width={tabStripWidth ?? 'full'}
         items={[...TIMELINE_ITEMS]}
         value={activeTab}
         onValueChange={setActiveTab}
