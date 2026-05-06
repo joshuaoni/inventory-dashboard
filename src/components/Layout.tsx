@@ -9,6 +9,7 @@ import { DeletePopup } from "./Personnels/DeletePopup";
 import { UpdateRolePopup } from "./Personnels/UpdateRolePopup";
 import { AssignWorkstation } from "./Personnels/AssignWorkstation";
 import { AssignTeamLead } from "./Personnels/AssignTeamLead";
+import { UnassignTeamLead } from "./Personnels/UnassignTeamLead";
 import { BulkDeletePopup } from "./Personnels/BulkDeletePopup";
 import { BulkUpdateRolePopup } from "./Personnels/BulkUpdateRolePopup";
 import { StartJobPopup } from "./Workstations/StartJobPopup";
@@ -35,6 +36,7 @@ export function Layout({ children }: LayoutProps) {
     isUpdateRolePopupOpen,
     isAssignWorkstationPopupOpen,
     isAssignTeamLeadPopupOpen,
+    isUnassignTeamLeadPopupOpen,
   } = usePersonnelStore();
   // Session restoration is now handled by AuthInitializer
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -111,6 +113,7 @@ export function Layout({ children }: LayoutProps) {
       {isUpdateRolePopupOpen && <UpdateRolePopup />}
       {isAssignWorkstationPopupOpen && <AssignWorkstation />}
       {isAssignTeamLeadPopupOpen && <AssignTeamLead />}
+      {isUnassignTeamLeadPopupOpen && <UnassignTeamLead />}
       <BulkDeletePopup />
       <BulkUpdateRolePopup />
       <SuccessPopupModal />

@@ -123,10 +123,10 @@ export function ProjectsFilter({
                 onChange={(e) => patch({ startDateFrom: e.target.value })}
                 bg="#F3F5F8"
                 border="1px solid #B5C0CF"
-                borderRadius="10px"
-                h="48px"
+                borderRadius="8px"
+                h="40px"
                 px={3}
-                fontSize="16px"
+                fontSize="14px"
                 color={local.startDateFrom ? "#102A3C" : "#7890A2"}
                 _placeholder={{ color: "#7890A2" }}
               />
@@ -142,10 +142,10 @@ export function ProjectsFilter({
                 onChange={(e) => patch({ endDateTo: e.target.value })}
                 bg="#F3F5F8"
                 border="1px solid #B5C0CF"
-                borderRadius="10px"
-                h="48px"
+                borderRadius="8px"
+                h="40px"
                 px={3}
-                fontSize="16px"
+                fontSize="14px"
                 color={local.endDateTo ? "#102A3C" : "#7890A2"}
                 _placeholder={{ color: "#7890A2" }}
               />
@@ -205,18 +205,6 @@ export function ProjectsFilter({
           <Flex gap={3} h="45px">
             <Button
               flex={1}
-              bg="#111723"
-              color="white"
-              borderRadius="8px"
-              h="full"
-              fontSize="16px"
-              fontWeight={500}
-              _hover={{ bg: "#1E2A3B" }}
-              onClick={handleUpdate}>
-              Update
-            </Button>
-            <Button
-              flex={1}
               bg="transparent"
               border="1px solid #8C9BB0"
               borderRadius="9px"
@@ -227,6 +215,18 @@ export function ProjectsFilter({
               _hover={{ bg: "#F8F8F8" }}
               onClick={handleReset}>
               Reset
+            </Button>
+            <Button
+              flex={1}
+              bg="#111723"
+              color="white"
+              borderRadius="8px"
+              h="full"
+              fontSize="16px"
+              fontWeight={500}
+              _hover={{ bg: "#1E2A3B" }}
+              onClick={handleUpdate}>
+              Apply Filter
             </Button>
           </Flex>
         </Box>

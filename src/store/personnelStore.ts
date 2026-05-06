@@ -78,6 +78,8 @@ interface PersonnelStore {
   selectedPersonnelForAssignWorkstation: Personnel | null;
   isAssignTeamLeadPopupOpen: boolean;
   selectedPersonnelForAssignTeamLead: Personnel | null;
+  isUnassignTeamLeadPopupOpen: boolean;
+  selectedPersonnelForUnassignTeamLead: Personnel | null;
   isSuccessPopupOpen: boolean;
   successPopupTitle: string;
   successPopupDescription: string | null;
@@ -97,6 +99,8 @@ interface PersonnelStore {
   closeAssignWorkstationPopup: () => void;
   openAssignTeamLeadPopup: (personnel: Personnel) => void;
   closeAssignTeamLeadPopup: () => void;
+  openUnassignTeamLeadPopup: (personnel: Personnel) => void;
+  closeUnassignTeamLeadPopup: () => void;
   openSuccessPopup: (title: string, description?: string) => void;
   closeSuccessPopup: () => void;
   openBulkDeletePopup: (ids: string[]) => void;
@@ -120,6 +124,8 @@ export const usePersonnelStore = create<PersonnelStore>((set) => ({
   selectedPersonnelForAssignWorkstation: null,
   isAssignTeamLeadPopupOpen: false,
   selectedPersonnelForAssignTeamLead: null,
+  isUnassignTeamLeadPopupOpen: false,
+  selectedPersonnelForUnassignTeamLead: null,
   isSuccessPopupOpen: false,
   successPopupTitle: '',
   successPopupDescription: null,
@@ -179,6 +185,18 @@ export const usePersonnelStore = create<PersonnelStore>((set) => ({
     set({
       isAssignTeamLeadPopupOpen: false,
       selectedPersonnelForAssignTeamLead: null,
+    });
+  },
+  openUnassignTeamLeadPopup: (personnel: Personnel) => {
+    set({
+      isUnassignTeamLeadPopupOpen: true,
+      selectedPersonnelForUnassignTeamLead: personnel,
+    });
+  },
+  closeUnassignTeamLeadPopup: () => {
+    set({
+      isUnassignTeamLeadPopupOpen: false,
+      selectedPersonnelForUnassignTeamLead: null,
     });
   },
   openSuccessPopup: (title: string, description?: string) => {

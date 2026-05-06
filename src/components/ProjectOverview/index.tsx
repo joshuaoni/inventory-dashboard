@@ -514,7 +514,7 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
             }
             mt={4}
             onClick={() => setWorkstationSectionTab("workstations-timeline")}>
-            Production Timeline
+            Workstation Timeline
           </Meta4ERPButton>
         </Flex>
       </Box>

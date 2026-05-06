@@ -210,25 +210,21 @@ export interface AssignTeamLeadsRequest {
   stationIds: string[];
 }
 
-export async function assignTeamLeads(
-  { userId, stationIds }: AssignTeamLeadsRequest,
+export async function assignTeamLeadToStation(
+  stationId: string,
+  userId: string,
   token?: string
-): Promise<AssignStaffResponse> {
-  const headers: HeadersInit = {
-    'Content-Type': 'application/json',
-  };
-
+): Promise<void> {
+  const headers: HeadersInit = { 'Content-Type': 'application/json' };
   const authToken = token || API_TOKEN;
-  if (authToken) {
-    headers['Authorization'] = `Bearer ${authToken}`;
-  }
+  if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
 
   const response = await fetch(
-    `${API_BASE_URL}/api/stations/assign-team-leads`,
+    `${API_BASE_URL}/api/stations/${stationId}/assign-team-leads`,
     {
       method: 'POST',
       headers,
-      body: JSON.stringify({ userId, stationIds }),
+      body: JSON.stringify({ userId }),
     }
   );
 
@@ -236,11 +232,36 @@ export async function assignTeamLeads(
     const errorData = await response.json().catch(() => ({}));
     throw new Error(
       errorData.message ||
-        `Failed to assign team leads: ${response.statusText}`
+        `Failed to assign team lead: ${response.statusText}`
     );
   }
+}
 
-  return response.json();
+export async function unassignTeamLeadFromStation(
+  stationId: string,
+  userId: string,
+  token?: string
+): Promise<void> {
+  const headers: HeadersInit = { 'Content-Type': 'application/json' };
+  const authToken = token || API_TOKEN;
+  if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+
+  const response = await fetch(
+    `${API_BASE_URL}/api/stations/${stationId}/unassign-team-lead`,
+    {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ userId }),
+    }
+  );
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(
+      errorData.message ||
+        `Failed to unassign team lead from station: ${response.statusText}`
+    );
+  }
 }
 
 export async function unassignStaffFromStation(

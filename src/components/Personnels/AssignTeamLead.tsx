@@ -3,7 +3,7 @@ import { Box, Button, Flex, Text } from "@chakra-ui/react";
 import { Meta4ERPSelect } from "../ui/Meta4ERPSelect";
 import { usePersonnelStore } from "../../store/personnelStore";
 import { useWorkstationStore } from "../../store/workstationStore";
-import { assignTeamLeads } from "../../api/workstations";
+import { assignTeamLeadToStation } from "../../api/workstations";
 import { useAuthStore } from "../../store/authStore";
 
 export const AssignTeamLead = () => {
@@ -41,16 +41,14 @@ export const AssignTeamLead = () => {
     setError(null);
 
     try {
-      await assignTeamLeads(
-        {
-          userId: selectedPersonnelForAssignTeamLead.id,
-          stationIds: selectedStationIds,
-        },
-        token,
+      await Promise.all(
+        selectedStationIds.map((stationId) =>
+          assignTeamLeadToStation(stationId, selectedPersonnelForAssignTeamLead.id, token),
+        ),
       );
 
       closeAssignTeamLeadPopup();
-      await fetchPersonnels(token);
+      await Promise.all([fetchPersonnels(token), fetchWorkstations(token, true)]);
       openSuccessPopup(
         "Team lead assigned successfully",
         "Employee will be notified about their new role.",
