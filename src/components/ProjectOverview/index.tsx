@@ -19,7 +19,7 @@ import type {
   EditProjectQuantitySection,
   EditProjectQuantityValues,
 } from "../NewProjectPopup/EditProjectQuantityPopup";
-import { fetchProjectById, resumeProject } from "../../api/projects";
+import { fetchProjectById } from "../../api/projects";
 import { mapApiProjectToProject } from "../../store/projectStore";
 import { useAuthStore } from "../../store/authStore";
 import { formatDate } from "../../utils/dateFormat";
@@ -36,16 +36,13 @@ interface ProjectOverviewProps {
 export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
   const token = useAuthStore((s) => s.token);
   const currentUser = useAuthStore((s) => s.currentUserProfile);
-  const { getProjectById, fetchProjects, openSuccessPopup } = useProjectStore();
+  const { getProjectById, openSuccessPopup } = useProjectStore();
   // const workstationsFromStore = useWorkstationStore((s) => s.workstations);
   const queryClient = useQueryClient();
   const [project, setProject] = useState<Project | null>(null);
   const [isLoading, setIsLoading] = useState(!!projectId);
-  const [isResuming, setIsResuming] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const isAdminOrManager =
-    currentUser?.role === "ADMIN" || currentUser?.role === "MANAGER";
   const isAdmin = currentUser?.role === "ADMIN";
 
   const [isEditOpen, setIsEditOpen] = useState(false);
@@ -96,29 +93,29 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
 
   const displayProject =
     project ?? (projectId ? getProjectById(projectId) : null);
-  const canResume = isAdminOrManager && displayProject?.status === "On Hold";
+  // const canResume = isAdminOrManager && displayProject?.status === "On Hold";
 
-  const handleResume = async () => {
-    if (!displayProject?.id || !token) return;
-    setIsResuming(true);
-    try {
-      await resumeProject(displayProject.id, token);
-      openSuccessPopup("Project resumed successfully.");
-      queryClient.invalidateQueries({ queryKey: ["projectsByStation"] });
-      queryClient.invalidateQueries({ queryKey: ["projects-all"] });
-      fetchProjects(token);
-      setProject((prev) =>
-        prev ? { ...prev, status: "In Progress" as const } : null,
-      );
-    } catch (err) {
-      openSuccessPopup(
-        "Error",
-        err instanceof Error ? err.message : "Failed to resume project",
-      );
-    } finally {
-      setIsResuming(false);
-    }
-  };
+  // const handleResume = async () => {
+  //   if (!displayProject?.id || !token) return;
+  //   setIsResuming(true);
+  //   try {
+  //     await resumeProject(displayProject.id, token);
+  //     openSuccessPopup("Project resumed successfully.");
+  //     queryClient.invalidateQueries({ queryKey: ["projectsByStation"] });
+  //     queryClient.invalidateQueries({ queryKey: ["projects-all"] });
+  //     fetchProjects(token);
+  //     setProject((prev) =>
+  //       prev ? { ...prev, status: "In Progress" as const } : null,
+  //     );
+  //   } catch (err) {
+  //     openSuccessPopup(
+  //       "Error",
+  //       err instanceof Error ? err.message : "Failed to resume project",
+  //     );
+  //   } finally {
+  //     setIsResuming(false);
+  //   }
+  // };
 
   const addRecentProject = useRecentItemsStore((s) => s.addRecentProject);
   useEffect(() => {
@@ -260,7 +257,7 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
               onEditQuantity={openEditQuantity}
             />
           )}
-          {canResume && (
+          {/* {canResume && (
             <Meta4ERPButton
               onClick={handleResume}
               width="auto"
@@ -269,7 +266,7 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
               loading={isResuming}>
               Resume Project
             </Meta4ERPButton>
-          )}
+          )} */}
         </Flex>
       </Flex>
 

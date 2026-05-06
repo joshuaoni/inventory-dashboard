@@ -8,6 +8,7 @@ import {
   Portal,
   Input,
   Image,
+  Menu,
 } from "@chakra-ui/react";
 import { Eye, Pencil, CircleCheck, Play, Trash2 } from "lucide-react";
 import actionsIcon from "../../assets/icons/actions-icon.svg";
@@ -19,19 +20,19 @@ import {
   type TableAction,
 } from "../ui/Meta4ERPTable";
 import type { Project, Workstation } from "../../store/projectStore";
-import { useState, useRef, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import { Meta4ERPInputField } from "../ui/Meta4ERPInputField";
 import { Meta4ERPButton } from "../ui/Meta4ERPButton";
 import { useProjectStore } from "../../store";
 import { useAuthStore } from "../../store/authStore";
 import { Checkbox } from "@chakra-ui/react";
 import {
-  resumeProject,
   requestPauseProject,
   deliverProject,
   archiveProject,
   addProductionStationsToProject,
   markProjectProductionReady,
+  markDesignProcessComplete,
   updateProject,
   updateProjectQuantities,
   type ProjectComponentOption,
@@ -55,8 +56,10 @@ import type {
 import doubleTick from "../../assets/icons/tick-double.svg";
 import pauseIcon from "../../assets/icons/pause-icon2.svg";
 import archiveIcon from "../../assets/icons/archive.svg";
+import emptyProjectImg from "../../assets/empty-project-2.png";
 import { ConfirmPauseProject } from "./ConfirmPauseProject";
 import { ConfirmMarkProductionReady } from "./ConfirmMarkProductionReady";
+import { ConfirmArchiveProject } from "./ConfirmArchiveProject";
 
 /** Parent projects screen tab — row actions are filtered by tab + project state. */
 export type ProjectsScreenTab =
@@ -176,7 +179,9 @@ function WorkstationChipsStackedColumns({
       ws.name.length > NAME_LIMIT
         ? `${ws.name.slice(0, NAME_LIMIT)}…`
         : ws.name;
-    const qty = hideQuantityColumn ? "" : ` (${ws.quantity ?? 0})`;
+    const rawQty = ws.quantity ?? 0;
+    const displayQty = rawQty >= 100 ? "99+" : rawQty;
+    const qty = hideQuantityColumn ? "" : ` (${displayQty})`;
     return (
       <Box
         key={ws.id}
@@ -424,50 +429,6 @@ function isDesignOnlyRow(
   );
 }
 
-function ActionMenuRow({
-  label,
-  icon,
-  color = "#102A3C",
-  onPick,
-}: {
-  label: string;
-  icon: React.ReactNode;
-  color?: string;
-  onPick: () => void;
-}) {
-  return (
-    <Box
-      as="button"
-      w="100%"
-      textAlign="left"
-      display="flex"
-      alignItems="center"
-      gap="6px"
-      px="13px"
-      py="13px"
-      borderRadius="8px"
-      border="0.667px solid transparent"
-      cursor="pointer"
-      color={color}
-      _hover={{ bg: "#111723", color: "#D6EAF5" }}
-      onClick={(e: React.MouseEvent) => {
-        e.stopPropagation();
-        onPick();
-      }}>
-      <Box flexShrink={0} color="inherit" display="flex" alignItems="center">
-        {icon}
-      </Box>
-      <Text
-        fontSize="14px"
-        fontWeight={400}
-        color="inherit"
-        lineHeight="20px"
-        whiteSpace="nowrap">
-        {label}
-      </Text>
-    </Box>
-  );
-}
 
 /** Row ⋮ menu: contextual actions by tab + project state (pause/archive kept below workflow items). */
 const ProjectRowActionsMenu = ({
@@ -481,11 +442,11 @@ const ProjectRowActionsMenu = ({
   onEditDetails,
   onEditQuantities,
   onDelete,
+  onMarkDesignComplete,
   onMarkProductionReady,
   onMoveToProduction,
   onMarkDelivered,
   onPause,
-  onResume,
   onArchive,
 }: {
   project: Project;
@@ -498,52 +459,18 @@ const ProjectRowActionsMenu = ({
   onEditDetails: (p: Project) => void;
   onEditQuantities: (p: Project) => void;
   onDelete: (p: Project) => void;
+  onMarkDesignComplete: (p: Project) => void;
   onMarkProductionReady: (p: Project) => void;
   onMoveToProduction: (p: Project) => void;
   onMarkDelivered: (p: Project) => void;
   onPause: (p: Project) => void;
-  onResume: (p: Project) => void;
   onArchive: (p: Project) => void;
 }) => {
-  const [open, setOpen] = useState(false);
-  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
-  const triggerRef = useRef<HTMLDivElement>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const handleClick = (e: MouseEvent) => {
-      if (
-        menuRef.current &&
-        !menuRef.current.contains(e.target as Node) &&
-        triggerRef.current &&
-        !triggerRef.current.contains(e.target as Node)
-      ) {
-        setOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", handleClick);
-    return () => document.removeEventListener("mousedown", handleClick);
-  }, [open]);
-
-  const toggle = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (!open && triggerRef.current) {
-      const rect = triggerRef.current.getBoundingClientRect();
-      const menuWidth = 260;
-      const left = Math.min(rect.left - 40, window.innerWidth - menuWidth - 8);
-      setPos({ top: rect.bottom + 4, left: Math.max(8, left) });
-    }
-    setOpen((v) => !v);
-  };
+  const navigate = useNavigate();
 
   const designOnly = isDesignOnlyRow(project, designStationIds);
-  const hasProduction = isProductionProjectForDisplay(
-    project,
-    designStationIds,
-  );
-  const terminal =
-    project.status === "Delivered" || project.status === "Archived";
+  const hasProduction = isProductionProjectForDisplay(project, designStationIds);
+  const terminal = project.status === "Delivered" || project.status === "Archived";
 
   const showEditDetails = isAdmin;
 
@@ -556,6 +483,14 @@ const ProjectRowActionsMenu = ({
       projectsTab === "production");
 
   const showDelete = isAdmin && project.status !== "Archived";
+
+  const showMarkDesignComplete =
+    isAdminOrManager &&
+    designStationIds.size > 0 &&
+    designOnly &&
+    !project.productionRequired &&
+    (projectsTab === "all" || projectsTab === "design") &&
+    !terminal;
 
   const showMarkProductionReady =
     designStationIds.size > 0 &&
@@ -587,198 +522,141 @@ const ProjectRowActionsMenu = ({
     project.status !== "Delivered" &&
     project.status !== "Archived";
   const showResume = isAdminOrManager && project.status === "On Hold";
-  const showArchive = isAdminOrManager && project.status === "Delivered";
+  const showArchive = isAdminOrManager && project.status !== "Archived";
 
   const hasPrimary =
     showEditDetails ||
     showEditQuantities ||
+    showMarkDesignComplete ||
     showMarkProductionReady ||
     showMoveToProduction ||
     showMarkDelivered;
   const hasLifecycle = showPause || showResume || showArchive;
-
   const hasAny = hasPrimary || hasLifecycle || showDelete;
 
   if (!hasAny) {
     return (
-      <Text
-        fontSize="12px"
-        color="#94A3B8"
-        onClick={(e) => e.stopPropagation()}>
+      <Text fontSize="12px" color="#94A3B8" onClick={(e) => e.stopPropagation()}>
         —
       </Text>
     );
   }
 
-  const close = () => setOpen(false);
+  const itemStyles = {
+    display: "flex",
+    alignItems: "center",
+    gap: "8px",
+    px: "13px",
+    py: "11px",
+    borderRadius: "8px",
+    fontSize: "14px",
+    fontWeight: 400,
+    color: "#102A3C",
+    lineHeight: "20px",
+    whiteSpace: "nowrap" as const,
+    cursor: "pointer",
+    _hover: { bg: "#111723", color: "#D6EAF5" },
+  };
+
+  const dangerItemStyles = {
+    ...itemStyles,
+    color: "#DC2626",
+    _hover: { bg: "#FEF2F2", color: "#DC2626" },
+  };
 
   return (
-    <>
-      <Box
-        ref={triggerRef}
-        onClick={toggle}
-        onPointerDown={(e) => e.stopPropagation()}>
-        <img
-          src={actionsIcon}
-          alt=""
-          width={20}
-          height={20}
-          style={{ display: "block", cursor: "pointer" }}
-        />
-      </Box>
-      {open && pos && (
-        <Portal>
-          <Box
-            ref={menuRef}
-            position="fixed"
-            top={`${pos.top}px`}
-            left={`${pos.left}px`}
+    <Menu.Root>
+      <Menu.Trigger asChild>
+        <Box
+          as="button"
+          display="inline-flex"
+          onClick={(e) => e.stopPropagation()}
+          onPointerDown={(e) => e.stopPropagation()}>
+          <img
+            src={actionsIcon}
+            alt=""
+            width={20}
+            height={20}
+            style={{ display: "block", cursor: "pointer" }}
+          />
+        </Box>
+      </Menu.Trigger>
+      <Portal>
+        <Menu.Positioner>
+          <Menu.Content
             bg="white"
             border="1px solid #E5E5E5"
             borderRadius="12px"
-            boxShadow="0px 0.5px 2px rgba(0,0,0,0.25)"
-            zIndex={9999}
+            boxShadow="0px 4px 16px rgba(0,0,0,0.12)"
             minW="260px"
             p="8px"
-            display="flex"
-            flexDirection="column"
-            gap="5px"
+            zIndex={9999}
             onClick={(e) => e.stopPropagation()}>
-            {/* View Project */}
-            <Link
-              to={`/projects/${project.id}`}
-              style={{ textDecoration: "none" }}
-              onClick={(e) => e.stopPropagation()}>
-              <Box
-                display="flex"
-                alignItems="center"
-                gap="10px"
-                px="16px"
-                py="13px"
-                bg="transparent"
-                border="0.667px solid transparent"
-                borderRadius="8px"
-                cursor="pointer"
-                color="#102A3C"
-                _hover={{ bg: "#111723", color: "#D6EAF5" }}>
-                <Eye size={16} color="currentColor" />
-                <Text
-                  fontSize="14px"
-                  fontWeight={400}
-                  color="inherit"
-                  lineHeight="20px"
-                  whiteSpace="nowrap">
-                  View Project
-                </Text>
-              </Box>
-            </Link>
+
+            <Menu.Item value="view" {...itemStyles} onClick={() => navigate(`/projects/${project.id}`)}>
+              <Eye size={16} />
+              View Project
+            </Menu.Item>
 
             {showEditDetails && (
-              <ActionMenuRow
-                label="Edit Project Details"
-                icon={<Pencil size={16} />}
-                onPick={() => {
-                  close();
-                  onEditDetails(project);
-                }}
-              />
+              <Menu.Item value="edit-details" {...itemStyles} onClick={() => onEditDetails(project)}>
+                <Pencil size={16} />
+                Edit Project Details
+              </Menu.Item>
             )}
             {showEditQuantities && (
-              <ActionMenuRow
-                label="Edit Project Quantities"
-                icon={<Pencil size={16} />}
-                onPick={() => {
-                  close();
-                  onEditQuantities(project);
-                }}
-              />
+              <Menu.Item value="edit-quantities" {...itemStyles} onClick={() => onEditQuantities(project)}>
+                <Pencil size={16} />
+                Edit Project Quantities
+              </Menu.Item>
+            )}
+            {showMarkDesignComplete && (
+              <Menu.Item value="mark-design-complete" {...itemStyles} onClick={() => onMarkDesignComplete(project)}>
+                <Image src={doubleTick} alt="" w={4} h={4} />
+                Mark Design Complete
+              </Menu.Item>
             )}
             {showMarkProductionReady && (
-              <ActionMenuRow
-                label={
-                  projectsTab === "design"
-                    ? "Mark Design Completed"
-                    : "Mark as Production Ready"
-                }
-                icon={
-                  <Image
-                    src={doubleTick}
-                    alt="Double Tick"
-                    width={4}
-                    height={4}
-                  />
-                }
-                onPick={() => {
-                  close();
-                  onMarkProductionReady(project);
-                }}
-              />
+              <Menu.Item value="mark-production-ready" {...itemStyles} onClick={() => onMarkProductionReady(project)}>
+                <Image src={doubleTick} alt="" w={4} h={4} />
+                {projectsTab === "design" ? "Mark Design Completed" : "Mark as Production Ready"}
+              </Menu.Item>
             )}
             {showMoveToProduction && (
-              <ActionMenuRow
-                label="Move to Production"
-                icon={<Play size={16} />}
-                onPick={() => {
-                  close();
-                  onMoveToProduction(project);
-                }}
-              />
+              <Menu.Item value="move-to-production" {...itemStyles} onClick={() => onMoveToProduction(project)}>
+                <Play size={16} />
+                Move to Production
+              </Menu.Item>
             )}
             {showMarkDelivered && (
-              <ActionMenuRow
-                label="Mark as Delivered"
-                icon={<CircleCheck size={16} />}
-                onPick={() => {
-                  close();
-                  onMarkDelivered(project);
-                }}
-              />
+              <Menu.Item value="mark-delivered" {...itemStyles} onClick={() => onMarkDelivered(project)}>
+                <CircleCheck size={16} />
+                Mark as Delivered
+              </Menu.Item>
             )}
             {showPause && (
-              <ActionMenuRow
-                label={isAdminOrManager ? "Pause Project" : "Request Pause"}
-                icon={<Image src={pauseIcon} w={4} h={4} />}
-                onPick={() => {
-                  close();
-                  onPause(project);
-                }}
-              />
+              <Menu.Item value="pause" {...itemStyles} onClick={() => onPause(project)}>
+                <Image src={pauseIcon} alt="" w={4} h={4} />
+                {isAdminOrManager ? "Pause Project" : "Request Pause"}
+              </Menu.Item>
             )}
-            {showResume && (
-              <ActionMenuRow
-                label="Resume Project"
-                icon={<Play size={16} />}
-                onPick={() => {
-                  close();
-                  onResume(project);
-                }}
-              />
-            )}
+            {/* Resume Project temporarily hidden */}
             {showArchive && (
-              <ActionMenuRow
-                label="Archive Project"
-                icon={<Image src={archiveIcon} w={4} h={4} />}
-                onPick={() => {
-                  close();
-                  onArchive(project);
-                }}
-              />
+              <Menu.Item value="archive" {...itemStyles} onClick={() => onArchive(project)}>
+                <Image src={archiveIcon} alt="" w={4} h={4} />
+                Archive Project
+              </Menu.Item>
             )}
             {showDelete && (
-              <ActionMenuRow
-                label="Delete"
-                icon={<Trash2 size={16} />}
-                color="#DC2626"
-                onPick={() => {
-                  close();
-                  onDelete(project);
-                }}
-              />
+              <Menu.Item value="delete" {...dangerItemStyles} onClick={() => onDelete(project)}>
+                <Trash2 size={16} />
+                Delete
+              </Menu.Item>
             )}
-          </Box>
-        </Portal>
-      )}
-    </>
+          </Menu.Content>
+        </Menu.Positioner>
+      </Portal>
+    </Menu.Root>
   );
 };
 
@@ -1178,11 +1056,8 @@ const AllWorkstationsModal = ({
     <Portal>
       <Box
         position="fixed"
-        top={0}
-        left={0}
-        right={0}
-        bottom={0}
-        bg="rgba(0,0,0,0.35)"
+        inset={0}
+        bg="rgba(0,0,0,0.5)"
         zIndex={10000}
         display="flex"
         alignItems="center"
@@ -1192,67 +1067,88 @@ const AllWorkstationsModal = ({
         onClick={onClose}>
         <Box
           bg="white"
-          borderRadius="12px"
-          p={6}
-          maxW={{ base: "calc(100vw - 32px)", sm: "480px" }}
+          borderRadius="22px"
+          border="1px solid #B5C0CF"
           w="100%"
-          maxH="min(70vh, 560px)"
+          maxW={{ base: "calc(100vw - 32px)", md: "860px" }}
+          maxH="min(85vh, 640px)"
           display="flex"
           flexDirection="column"
-          boxShadow="0 8px 30px rgba(0,0,0,0.15)"
+          boxShadow="0px 4px 6px rgba(0,0,0,0.07), 0px 10px 15px rgba(0,0,0,0.1)"
           onClick={(e: React.MouseEvent) => e.stopPropagation()}
           my="auto">
-          <Text fontSize="16px" fontWeight={600} color="#111723" mb={1}>
-            All workstations
-          </Text>
-          <Text fontSize="13px" color="#4A5565" mb={4}>
-            {project.name}
-            {project.idTag ? ` · ${project.idTag}` : ""}
-          </Text>
-          <Box flex="1" minH={0} overflowY="auto" pr={1}>
-            <Flex direction="column" gap={2}>
+          {/* Header */}
+          <Box px={6} pt={6} pb={4} flexShrink={0}>
+            <Flex justifyContent="space-between" alignItems="flex-start">
+              <Box>
+                <Text
+                  fontSize="28px"
+                  fontWeight={600}
+                  color="#102A3C"
+                  letterSpacing="-0.02em"
+                  lineHeight="1.2">
+                  All Workstations
+                </Text>
+                <Text fontSize="16px" color="#5E7490" mt="4px">
+                  {project.name}
+                </Text>
+              </Box>
+              <Box
+                as="button"
+                onClick={onClose}
+                w="40px"
+                h="40px"
+                display="flex"
+                alignItems="center"
+                justifyContent="center"
+                borderRadius="50%"
+                bg="#111723"
+                cursor="pointer"
+                flexShrink={0}
+                _hover={{ bg: "#1E2A3B" }}>
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                  <path d="M12 4L4 12M4 4l8 8" stroke="white" strokeWidth="1.5" strokeLinecap="round"/>
+                </svg>
+              </Box>
+            </Flex>
+          </Box>
+
+          {/* Divider */}
+          <Box h="1px" bg="#E7EBF0" flexShrink={0} />
+
+          {/* Scrollable grid */}
+          <Box flex="1" minH={0} overflowY="auto" p={6}>
+            <Box
+              display="grid"
+              gridTemplateColumns={{ base: "1fr", sm: "1fr 1fr", md: "1fr 1fr 1fr" }}
+              gap="10px">
               {list.map((ws) => (
                 <Box
                   key={ws.id}
-                  px={3}
-                  py={2.5}
-                  bg="#F8FAFC"
-                  borderRadius="8px"
-                  border="1px solid #E2E8F0">
-                  <Text fontSize="sm" fontWeight={600} color="#101828">
-                    {ws.name}
-                  </Text>
-                  {!hideQuantityColumn ? (
-                    <Text fontSize="xs" color="#4A5565" mt={1}>
-                      Quantity: {ws.quantity ?? 0}
-                      {ws.inProgressQuantity != null &&
-                      ws.inProgressQuantity > 0
-                        ? ` · In progress: ${ws.inProgressQuantity}`
-                        : ""}
-                      {ws.incomingQuantity != null && ws.incomingQuantity > 0
-                        ? ` · Incoming: ${ws.incomingQuantity}`
-                        : ""}
+                  borderRadius="10px"
+                  border="1px solid #E7EBF0"
+                  overflow="hidden">
+                  <Box
+                    bg="#F4F7F9"
+                    px="16px"
+                    py="12px"
+                    borderBottom="1px solid #E7EBF0">
+                    <Text fontSize="16px" fontWeight={600} color="#102A3C">
+                      {ws.name}
                     </Text>
-                  ) : null}
-                  {ws.teamLeadName ? (
-                    <Text fontSize="xs" color="#4A5565" mt={0.5}>
-                      Team lead: {ws.teamLeadName}
-                    </Text>
-                  ) : null}
-                  {ws.assignedTo && ws.assignedTo.length > 0 ? (
-                    <Text fontSize="xs" color="#4A5565" mt={0.5}>
-                      Assigned: {ws.assignedTo.join(", ")}
-                    </Text>
-                  ) : null}
+                  </Box>
+                  {!hideQuantityColumn && (
+                    <Box px="16px" py="12px">
+                      <Text fontSize="14px">
+                        <Text as="span" color="#3C5470">Quantity Produced: </Text>
+                        <Text as="span" color="#102A3C" fontWeight={500}>{ws.quantity ?? 0}</Text>
+                      </Text>
+                    </Box>
+                  )}
                 </Box>
               ))}
-            </Flex>
+            </Box>
           </Box>
-          <Flex gap={2} justifyContent="flex-end" mt={4} flexShrink={0}>
-            <Button variant="ghost" size="sm" onClick={onClose}>
-              Close
-            </Button>
-          </Flex>
         </Box>
       </Box>
     </Portal>
@@ -1395,7 +1291,7 @@ export const ProjectsTable = ({
     currentUser?.role === "STAFF" &&
     (currentUser?.leadingStations?.length ?? 0) > 0;
   const canPause = isAdminOrManager || isTeamLead;
-  const { updateProject, deleteProjects, fetchProjects, openSuccessPopup } =
+  const { updateProject, deleteProjects, fetchProjects, openSuccessPopup, openNewProject } =
     useProjectStore();
   const { workstations, fetchWorkstations } = useWorkstationStore();
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -1413,9 +1309,9 @@ export const ProjectsTable = ({
   >([]);
   const [editDeadline, setEditDeadline] = useState("");
   const [editWorkstationIds, setEditWorkstationIds] = useState<string[]>([]);
-  const [, setIsResuming] = useState(false);
   const [confirmPauseTarget, setConfirmPauseTarget] = useState<Project | null>(null);
   const [confirmProductionReadyTarget, setConfirmProductionReadyTarget] = useState<Project | null>(null);
+  const [confirmArchiveTarget, setConfirmArchiveTarget] = useState<Project | null>(null);
   const [pauseTarget, setPauseTarget] = useState<Project | null>(null);
   const [readyForProductionTarget, setReadyForProductionTarget] =
     useState<Project | null>(null);
@@ -1467,25 +1363,7 @@ export const ProjectsTable = ({
       ? data.find((p) => p.id === selectedIds[0])
       : undefined;
 
-  const handleResumeProject = async (p: Project) => {
-    if (p.status !== "On Hold" || !token) return;
-    setIsResuming(true);
-    try {
-      await resumeProject(p.id, token);
-      openSuccessPopup("Project resumed successfully.");
-      queryClient.invalidateQueries({ queryKey: ["projectsByStation"] });
-      queryClient.invalidateQueries({ queryKey: ["projects-all"] });
-      await fetchProjects(token);
-      setSelectedIds([]);
-    } catch (err) {
-      openSuccessPopup(
-        "Error",
-        err instanceof Error ? err.message : "Failed to resume project",
-      );
-    } finally {
-      setIsResuming(false);
-    }
-  };
+  // handleResumeProject temporarily removed
 
   const handleDeliverProject = async (p: Project) => {
     if (p.status !== "Completed" || !token) return;
@@ -1509,7 +1387,7 @@ export const ProjectsTable = ({
   };
 
   const handleArchiveProject = async (p: Project) => {
-    if (p.status !== "Delivered" || !token) return;
+    if (!token) return;
     try {
       await archiveProject(p.id, token);
       openSuccessPopup("Project archived.");
@@ -1521,6 +1399,21 @@ export const ProjectsTable = ({
       openSuccessPopup(
         "Error",
         err instanceof Error ? err.message : "Failed to archive project",
+      );
+    }
+  };
+
+  const handleMarkDesignComplete = async (p: Project) => {
+    if (!token) return;
+    try {
+      await markDesignProcessComplete(p.id, token);
+      openSuccessPopup("Design phase marked as complete.");
+      queryClient.invalidateQueries({ queryKey: ["projects-all"] });
+      await fetchProjects(token);
+    } catch (err) {
+      openSuccessPopup(
+        "Error",
+        err instanceof Error ? err.message : "Failed to mark design complete.",
       );
     }
   };
@@ -1658,12 +1551,12 @@ export const ProjectsTable = ({
       }}
       onEditQuantities={(proj) => setQuantityEditProject(proj)}
       onDelete={(proj) => setDeleteConfirmIds([proj.id])}
+      onMarkDesignComplete={handleMarkDesignComplete}
       onMarkProductionReady={(proj) => setConfirmProductionReadyTarget(proj)}
       onMoveToProduction={(proj) => setReadyForProductionTarget(proj)}
       onMarkDelivered={handleDeliverProject}
       onPause={(proj) => setConfirmPauseTarget(proj)}
-      onResume={handleResumeProject}
-      onArchive={handleArchiveProject}
+      onArchive={(proj) => setConfirmArchiveTarget(proj)}
     />
   );
 
@@ -1934,6 +1827,23 @@ export const ProjectsTable = ({
           onSelectionChange={handleSelectionChange}
           onRowClick={(item) => navigate(`/projects/${item.id}`)}
           pageSize={15}
+          emptyState={
+            <Flex direction="column" alignItems="center" gap={4} py={6}>
+              <Image src={emptyProjectImg} alt="No projects" w="160px" />
+              <Button
+                bg="#111723"
+                color="white"
+                borderRadius="8px"
+                fontSize="14px"
+                fontWeight={500}
+                px={6}
+                h="40px"
+                _hover={{ bg: "#1E2A3B" }}
+                onClick={openNewProject}>
+                Create New
+              </Button>
+            </Flex>
+          }
         />
       )}
 
@@ -2177,6 +2087,17 @@ export const ProjectsTable = ({
           onConfirm={async () => {
             await handleMarkProductionReady(confirmProductionReadyTarget);
             setConfirmProductionReadyTarget(null);
+          }}
+        />
+      )}
+
+      {confirmArchiveTarget && (
+        <ConfirmArchiveProject
+          projectName={confirmArchiveTarget.name}
+          onCancel={() => setConfirmArchiveTarget(null)}
+          onConfirm={async () => {
+            await handleArchiveProject(confirmArchiveTarget);
+            setConfirmArchiveTarget(null);
           }}
         />
       )}

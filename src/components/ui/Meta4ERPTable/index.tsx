@@ -55,6 +55,8 @@ export interface Meta4ERPTableProps<T> {
   stickyHeader?: boolean;
   /** Max height of the scrollable table area when stickyHeader is true (e.g. "600px"). */
   maxHeight?: string;
+  /** Rendered instead of an empty tbody when data is empty. */
+  emptyState?: ReactNode;
 }
 
 export function Meta4ERPTable<T extends object>({
@@ -68,6 +70,7 @@ export function Meta4ERPTable<T extends object>({
   pageSize: pageSizeProp,
   stickyHeader = false,
   maxHeight,
+  emptyState,
 }: Meta4ERPTableProps<T>) {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [currentPage, setCurrentPage] = useState(1);
@@ -210,6 +213,17 @@ export function Meta4ERPTable<T extends object>({
             </Table.Row>
           </Table.Header>
           <Table.Body>
+            {displayedData.length === 0 && emptyState && (
+              <Table.Row>
+                <Table.Cell
+                  colSpan={columns.length + (showCheckboxes ? 1 : 0) + (actions.length > 0 ? 1 : 0)}
+                  textAlign="center"
+                  py={10}
+                  border="none">
+                  {emptyState}
+                </Table.Cell>
+              </Table.Row>
+            )}
             {displayedData.map((item, index) => {
               const globalIndex =
                 pageSize > 0 ? (safePage - 1) * pageSize + index : index;
