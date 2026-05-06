@@ -20,14 +20,16 @@ import {
   defaultProjectTableFilters,
   type ProjectTableFiltersState,
 } from "../../utils/projectTableFilters";
+import { ProjectsFilter } from "./ProjectsFilter";
 
 type ProjectsTabFilterProps = {
   tableFilters: ProjectTableFiltersState;
   onTableFiltersChange: (next: ProjectTableFiltersState) => void;
   onFilteredProjects: (projects: Project[]) => void;
+  onOpenFilter: () => void;
 };
 
-const TABS = ["All", "Design", "Production Ready", "Production"] as const;
+const TABS = ["All", "Design", "Production Ready", "Production", "Paused", "Archives"] as const;
 type TabKey = (typeof TABS)[number];
 
 /**
@@ -60,6 +62,7 @@ function isFulfillmentStation(ws: { name?: string }): boolean {
 const AllProjects = ({
   tableFilters,
   onFilteredProjects,
+  onOpenFilter,
 }: ProjectsTabFilterProps) => {
   const { projects, fetchProjects, isLoadingProjects, projectsError } =
     useProjectStore();
@@ -181,7 +184,7 @@ const AllProjects = ({
                 width="100%"
               />
             </Box>
-            <Filter />
+            <Filter onClick={onOpenFilter} />
           </Flex>
 
           <Flex alignItems="center" gap={4}>
@@ -226,6 +229,7 @@ const AllProjects = ({
 const DesignProjects = ({
   tableFilters,
   onFilteredProjects,
+  onOpenFilter,
 }: ProjectsTabFilterProps) => {
   const { projects, fetchProjects, isLoadingProjects, projectsError } =
     useProjectStore();
@@ -349,7 +353,7 @@ const DesignProjects = ({
                 width="100%"
               />
             </Box>
-            <Filter />
+            <Filter onClick={onOpenFilter} />
           </Flex>
 
           <Flex alignItems="center" gap={4}>
@@ -368,7 +372,7 @@ const DesignProjects = ({
                   _hover={{
                     bg: selectedProjectIds.length > 0 ? "#1e2a3a" : "#8C9BB0",
                   }}>
-                  Bulk Edit
+                  Bulk Action
                   <ChevronDown size={16} style={{ marginLeft: 4 }} />
                 </Meta4ERPButton>
               }
@@ -393,6 +397,7 @@ const DesignProjects = ({
 const ProductionProjects = ({
   tableFilters,
   onFilteredProjects,
+  onOpenFilter,
 }: ProjectsTabFilterProps) => {
   const { projects, fetchProjects, isLoadingProjects, projectsError } =
     useProjectStore();
@@ -514,7 +519,7 @@ const ProductionProjects = ({
                 width="100%"
               />
             </Box>
-            <Filter />
+            <Filter onClick={onOpenFilter} />
           </Flex>
 
           <Flex alignItems="center" gap={4}>
@@ -533,7 +538,7 @@ const ProductionProjects = ({
                   _hover={{
                     bg: selectedProjectIds.length > 0 ? "#1e2a3a" : "#8C9BB0",
                   }}>
-                  Bulk Edit
+                  Bulk Action
                   <ChevronDown size={16} style={{ marginLeft: 4 }} />
                 </Meta4ERPButton>
               }
@@ -559,6 +564,7 @@ const ProductionProjects = ({
 const ProductionReadyProjects = ({
   tableFilters,
   onFilteredProjects,
+  onOpenFilter,
 }: ProjectsTabFilterProps) => {
   const { projects, fetchProjects, isLoadingProjects, projectsError } =
     useProjectStore();
@@ -663,7 +669,7 @@ const ProductionReadyProjects = ({
                 width="100%"
               />
             </Box>
-            <Filter />
+            <Filter onClick={onOpenFilter} />
           </Flex>
           <Flex alignItems="center" gap={4}>
             <Text fontSize="14px" color="#5E7490" fontWeight={500}>
@@ -682,7 +688,7 @@ const ProductionReadyProjects = ({
                   _hover={{
                     bg: selectedProjectIds.length > 0 ? "#1e2a3a" : "#8C9BB0",
                   }}>
-                  Bulk Edit
+                  Bulk Action
                   <ChevronDown size={16} style={{ marginLeft: 4 }} />
                 </Meta4ERPButton>
               }
@@ -705,10 +711,283 @@ const ProductionReadyProjects = ({
   );
 };
 
+const PausedProjects = ({
+  tableFilters,
+  onFilteredProjects,
+  onOpenFilter,
+}: ProjectsTabFilterProps) => {
+  const { projects, fetchProjects, isLoadingProjects, projectsError } =
+    useProjectStore();
+  const { workstations, fetchWorkstations } = useWorkstationStore();
+  const { token } = useAuthStore();
+  const [search, setSearch] = useState("");
+  const [selectedProjectIds, setSelectedProjectIds] = useState<string[]>([]);
+  const [isMobile] = useMediaQuery(["(max-width: 768px)"]);
+
+  const designStationIds = useMemo(
+    () =>
+      new Set(
+        workstations
+          .filter((ws) => ws.category?.toLowerCase().includes("design"))
+          .map((ws) => ws.id),
+      ),
+    [workstations],
+  );
+
+  useEffect(() => {
+    fetchProjects(token || undefined);
+  }, [fetchProjects, token]);
+
+  useEffect(() => {
+    if (token && workstations.length === 0) {
+      fetchWorkstations(token);
+    }
+  }, [token, workstations.length, fetchWorkstations]);
+
+  const normalizedSearch = search.trim().toLowerCase();
+  const pausedProjects = useMemo(() => {
+    const base = projects.filter((p) => p.status === "On Hold");
+    const searched =
+      normalizedSearch.length === 0
+        ? base
+        : base.filter((p) => {
+            const name = p.name?.toLowerCase() ?? "";
+            const idTag = p.idTag?.toLowerCase() ?? "";
+            const workstationNames = p.workstations
+              .map((ws) => ws.name.toLowerCase())
+              .join(" ");
+            return (
+              name.includes(normalizedSearch) ||
+              idTag.includes(normalizedSearch) ||
+              workstationNames.includes(normalizedSearch)
+            );
+          });
+    return applyProjectTableFilters(searched, tableFilters, designStationIds);
+  }, [projects, normalizedSearch, tableFilters, designStationIds]);
+
+  useEffect(() => {
+    onFilteredProjects(pausedProjects);
+  }, [pausedProjects, onFilteredProjects]);
+
+  if (isLoadingProjects) {
+    return <LoadingScreen message="Loading projects..." />;
+  }
+
+  if (projectsError) {
+    return (
+      <Box>
+        <Text color="red.500" mb={4}>
+          Error: {projectsError}
+        </Text>
+      </Box>
+    );
+  }
+
+  return (
+    <Box>
+      <Box pt={5}>
+        <Flex
+          flexDirection={isMobile ? "column" : "row"}
+          justifyContent="space-between"
+          alignItems={isMobile ? "stretch" : "flex-start"}
+          gap={4}>
+          <Flex
+            gap={2}
+            alignItems="center"
+            flex={isMobile ? undefined : 1}
+            maxW={isMobile ? undefined : "460px"}
+            w={isMobile ? "100%" : undefined}>
+            <Box flex={1}>
+              <Meta4ERPInputField
+                icon={SearchIcon}
+                type="text"
+                placeholder="Search for project using project name"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                width="100%"
+              />
+            </Box>
+            <Filter onClick={onOpenFilter} />
+          </Flex>
+
+          <Flex alignItems="center" gap={4}>
+            <Text fontSize="14px" color="#5E7490" fontWeight={500}>
+              {selectedProjectIds.length} out of {pausedProjects.length}
+            </Text>
+            <ProjectBulkActionsMenu
+              selectedIds={selectedProjectIds}
+              trigger={
+                <Meta4ERPButton
+                  bg={selectedProjectIds.length > 0 ? "#111723" : "#8C9BB0"}
+                  color="white"
+                  cursor={
+                    selectedProjectIds.length > 0 ? "pointer" : "not-allowed"
+                  }
+                  _hover={{
+                    bg: selectedProjectIds.length > 0 ? "#1e2a3a" : "#8C9BB0",
+                  }}>
+                  Bulk Action
+                  <ChevronDown size={16} style={{ marginLeft: 4 }} />
+                </Meta4ERPButton>
+              }
+            />
+          </Flex>
+        </Flex>
+      </Box>
+
+      <Box mt={{ base: 5, md: 7 }}>
+        <ProjectsTable
+          data={pausedProjects}
+          projectsTab="all"
+          designStationIds={designStationIds}
+          onSelectionChange={setSelectedProjectIds}
+        />
+      </Box>
+    </Box>
+  );
+};
+
+const ArchivedProjects = ({
+  tableFilters,
+  onFilteredProjects,
+  onOpenFilter,
+}: ProjectsTabFilterProps) => {
+  const { projects, fetchProjects, isLoadingProjects, projectsError } =
+    useProjectStore();
+  const { workstations, fetchWorkstations } = useWorkstationStore();
+  const { token } = useAuthStore();
+  const [search, setSearch] = useState("");
+  const [selectedProjectIds, setSelectedProjectIds] = useState<string[]>([]);
+  const [isMobile] = useMediaQuery(["(max-width: 768px)"]);
+
+  const designStationIds = useMemo(
+    () =>
+      new Set(
+        workstations
+          .filter((ws) => ws.category?.toLowerCase().includes("design"))
+          .map((ws) => ws.id),
+      ),
+    [workstations],
+  );
+
+  useEffect(() => {
+    fetchProjects(token || undefined);
+  }, [fetchProjects, token]);
+
+  useEffect(() => {
+    if (token && workstations.length === 0) {
+      fetchWorkstations(token);
+    }
+  }, [token, workstations.length, fetchWorkstations]);
+
+  const normalizedSearch = search.trim().toLowerCase();
+  const archivedProjects = useMemo(() => {
+    const base = projects.filter((p) => p.status === "Archived");
+    const searched =
+      normalizedSearch.length === 0
+        ? base
+        : base.filter((p) => {
+            const name = p.name?.toLowerCase() ?? "";
+            const idTag = p.idTag?.toLowerCase() ?? "";
+            const workstationNames = p.workstations
+              .map((ws) => ws.name.toLowerCase())
+              .join(" ");
+            return (
+              name.includes(normalizedSearch) ||
+              idTag.includes(normalizedSearch) ||
+              workstationNames.includes(normalizedSearch)
+            );
+          });
+    return applyProjectTableFilters(searched, tableFilters, designStationIds);
+  }, [projects, normalizedSearch, tableFilters, designStationIds]);
+
+  useEffect(() => {
+    onFilteredProjects(archivedProjects);
+  }, [archivedProjects, onFilteredProjects]);
+
+  if (isLoadingProjects) {
+    return <LoadingScreen message="Loading projects..." />;
+  }
+
+  if (projectsError) {
+    return (
+      <Box>
+        <Text color="red.500" mb={4}>
+          Error: {projectsError}
+        </Text>
+      </Box>
+    );
+  }
+
+  return (
+    <Box>
+      <Box pt={5}>
+        <Flex
+          flexDirection={isMobile ? "column" : "row"}
+          justifyContent="space-between"
+          alignItems={isMobile ? "stretch" : "flex-start"}
+          gap={4}>
+          <Flex
+            gap={2}
+            alignItems="center"
+            flex={isMobile ? undefined : 1}
+            maxW={isMobile ? undefined : "460px"}
+            w={isMobile ? "100%" : undefined}>
+            <Box flex={1}>
+              <Meta4ERPInputField
+                icon={SearchIcon}
+                type="text"
+                placeholder="Search for project using project name"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                width="100%"
+              />
+            </Box>
+            <Filter onClick={onOpenFilter} />
+          </Flex>
+
+          <Flex alignItems="center" gap={4}>
+            <Text fontSize="14px" color="#5E7490" fontWeight={500}>
+              {selectedProjectIds.length} out of {archivedProjects.length}
+            </Text>
+            <ProjectBulkActionsMenu
+              selectedIds={selectedProjectIds}
+              trigger={
+                <Meta4ERPButton
+                  bg={selectedProjectIds.length > 0 ? "#111723" : "#8C9BB0"}
+                  color="white"
+                  cursor={
+                    selectedProjectIds.length > 0 ? "pointer" : "not-allowed"
+                  }
+                  _hover={{
+                    bg: selectedProjectIds.length > 0 ? "#1e2a3a" : "#8C9BB0",
+                  }}>
+                  Bulk Action
+                  <ChevronDown size={16} style={{ marginLeft: 4 }} />
+                </Meta4ERPButton>
+              }
+            />
+          </Flex>
+        </Flex>
+      </Box>
+
+      <Box mt={{ base: 5, md: 7 }}>
+        <ProjectsTable
+          data={archivedProjects}
+          projectsTab="all"
+          designStationIds={designStationIds}
+          onSelectionChange={setSelectedProjectIds}
+        />
+      </Box>
+    </Box>
+  );
+};
+
 export const ProjectScreen = () => {
   const [activeTab, setActiveTab] = useState<TabKey>("All");
   const [tableFilters, setTableFilters] = useState(defaultProjectTableFilters);
   const [tabProjects, setTabProjects] = useState<Project[]>([]);
+  const [filterOpen, setFilterOpen] = useState(false);
   const { openNewProject } = useProjectStore();
 
   const tabSlug = activeTab.toLowerCase().replace(/\s+/g, "-");
@@ -762,6 +1041,7 @@ export const ProjectScreen = () => {
           tableFilters={tableFilters}
           onTableFiltersChange={setTableFilters}
           onFilteredProjects={setTabProjects}
+          onOpenFilter={() => setFilterOpen(true)}
         />
       )}
       {activeTab === "Design" && (
@@ -769,6 +1049,7 @@ export const ProjectScreen = () => {
           tableFilters={tableFilters}
           onTableFiltersChange={setTableFilters}
           onFilteredProjects={setTabProjects}
+          onOpenFilter={() => setFilterOpen(true)}
         />
       )}
       {activeTab === "Production Ready" && (
@@ -776,6 +1057,7 @@ export const ProjectScreen = () => {
           tableFilters={tableFilters}
           onTableFiltersChange={setTableFilters}
           onFilteredProjects={setTabProjects}
+          onOpenFilter={() => setFilterOpen(true)}
         />
       )}
       {activeTab === "Production" && (
@@ -783,8 +1065,32 @@ export const ProjectScreen = () => {
           tableFilters={tableFilters}
           onTableFiltersChange={setTableFilters}
           onFilteredProjects={setTabProjects}
+          onOpenFilter={() => setFilterOpen(true)}
         />
       )}
+      {activeTab === "Paused" && (
+        <PausedProjects
+          tableFilters={tableFilters}
+          onTableFiltersChange={setTableFilters}
+          onFilteredProjects={setTabProjects}
+          onOpenFilter={() => setFilterOpen(true)}
+        />
+      )}
+      {activeTab === "Archives" && (
+        <ArchivedProjects
+          tableFilters={tableFilters}
+          onTableFiltersChange={setTableFilters}
+          onFilteredProjects={setTabProjects}
+          onOpenFilter={() => setFilterOpen(true)}
+        />
+      )}
+
+      <ProjectsFilter
+        isOpen={filterOpen}
+        filters={tableFilters}
+        onChange={setTableFilters}
+        onClose={() => setFilterOpen(false)}
+      />
     </Box>
   );
 };

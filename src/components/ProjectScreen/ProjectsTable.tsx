@@ -55,6 +55,8 @@ import type {
 import doubleTick from "../../assets/icons/tick-double.svg";
 import pauseIcon from "../../assets/icons/pause-icon2.svg";
 import archiveIcon from "../../assets/icons/archive.svg";
+import { ConfirmPauseProject } from "./ConfirmPauseProject";
+import { ConfirmMarkProductionReady } from "./ConfirmMarkProductionReady";
 
 /** Parent projects screen tab — row actions are filtered by tab + project state. */
 export type ProjectsScreenTab =
@@ -168,29 +170,32 @@ function WorkstationChipsStackedColumns({
   const fontSize = density === "table" ? "sm" : "xs";
   const borderRadius = density === "table" ? "6px" : "6px";
 
-  const chip = (ws: Workstation) => (
-    <Box
-      key={ws.id}
-      as="span"
-      display="inline-block"
-      w="fit-content"
-      maxW="100%"
-      px={px}
-      py={py}
-      bg="#E7EBF0"
-      color="#223E58"
-      fontSize={fontSize}
-      textAlign="center"
-      lineHeight="1.25"
-      borderRadius={borderRadius}
-      whiteSpace="normal"
-      wordBreak="break-word"
-      overflow="visible"
-      textOverflow="clip">
-      {ws.name}
-      {hideQuantityColumn ? "" : ` (${ws.quantity ?? 0})`}
-    </Box>
-  );
+  const NAME_LIMIT = 12;
+  const chip = (ws: Workstation) => {
+    const truncatedName =
+      ws.name.length > NAME_LIMIT
+        ? `${ws.name.slice(0, NAME_LIMIT)}…`
+        : ws.name;
+    const qty = hideQuantityColumn ? "" : ` (${ws.quantity ?? 0})`;
+    return (
+      <Box
+        key={ws.id}
+        as="span"
+        display="inline-block"
+        w="fit-content"
+        px={px}
+        py={py}
+        bg="#E7EBF0"
+        color="#223E58"
+        fontSize={fontSize}
+        textAlign="center"
+        lineHeight="1.25"
+        borderRadius={borderRadius}
+        whiteSpace="nowrap">
+        {truncatedName}{qty}
+      </Box>
+    );
+  };
 
   return (
     <Flex
@@ -294,22 +299,19 @@ const getColumns = (
         return (
           <Flex
             align="center"
-            justify="space-between"
             gap={1.5}
             w="100%"
             minW={0}
-            maxW="100%"
-            flexWrap="wrap"
-            overflow="visible">
-            {list.length > 0 ? (
-              <WorkstationChipsStackedColumns
-                workstations={visible}
-                hideQuantityColumn={hideQuantityColumn}
-                density="table"
-              />
-            ) : (
-              <Box flex="1" minW={0} />
-            )}
+            overflow="hidden">
+            <Box flex="1" minW={0} overflow="hidden">
+              {list.length > 0 && (
+                <WorkstationChipsStackedColumns
+                  workstations={visible}
+                  hideQuantityColumn={hideQuantityColumn}
+                  density="table"
+                />
+              )}
+            </Box>
             {onOpenAllWorkstations ? (
               <button
                 type="button"
@@ -353,7 +355,7 @@ const getColumns = (
           {
             key: "quantityOrdered" as const,
             label: "Qty ordered",
-            width: "100px",
+            width: "72px",
             align: "center" as const,
             render: (item: Project) => (
               <Text fontSize="sm" color="#111723">
@@ -364,7 +366,7 @@ const getColumns = (
           {
             key: "quantityProduced" as const,
             label: "Qty produced",
-            width: "100px",
+            width: "72px",
             align: "center" as const,
             render: (item: Project) => (
               <Text fontSize="sm" color="#111723">
@@ -375,7 +377,7 @@ const getColumns = (
           {
             key: "quantityDelivered" as const,
             label: "Qty delivered",
-            width: "100px",
+            width: "72px",
             align: "center" as const,
             render: (item: Project) => (
               <Text fontSize="sm" color="#111723">
@@ -397,7 +399,9 @@ const getColumns = (
           borderRadius="8px"
           bg={`${STATUS_COLORS[item.status]}20`}
           color={STATUS_COLORS[item.status]}
-          fontSize="sm">
+          lineHeight={1}
+          fontSize="14px"
+          whiteSpace="nowrap">
           {item.status}
         </Box>
       ),
@@ -1410,6 +1414,8 @@ export const ProjectsTable = ({
   const [editDeadline, setEditDeadline] = useState("");
   const [editWorkstationIds, setEditWorkstationIds] = useState<string[]>([]);
   const [, setIsResuming] = useState(false);
+  const [confirmPauseTarget, setConfirmPauseTarget] = useState<Project | null>(null);
+  const [confirmProductionReadyTarget, setConfirmProductionReadyTarget] = useState<Project | null>(null);
   const [pauseTarget, setPauseTarget] = useState<Project | null>(null);
   const [readyForProductionTarget, setReadyForProductionTarget] =
     useState<Project | null>(null);
@@ -1652,10 +1658,10 @@ export const ProjectsTable = ({
       }}
       onEditQuantities={(proj) => setQuantityEditProject(proj)}
       onDelete={(proj) => setDeleteConfirmIds([proj.id])}
-      onMarkProductionReady={handleMarkProductionReady}
+      onMarkProductionReady={(proj) => setConfirmProductionReadyTarget(proj)}
       onMoveToProduction={(proj) => setReadyForProductionTarget(proj)}
       onMarkDelivered={handleDeliverProject}
-      onPause={(proj) => setPauseTarget(proj)}
+      onPause={(proj) => setConfirmPauseTarget(proj)}
       onResume={handleResumeProject}
       onArchive={handleArchiveProject}
     />
@@ -2162,6 +2168,28 @@ export const ProjectsTable = ({
             </Flex>
           </Box>
         </Box>
+      )}
+
+      {confirmProductionReadyTarget && (
+        <ConfirmMarkProductionReady
+          projectName={confirmProductionReadyTarget.name}
+          onCancel={() => setConfirmProductionReadyTarget(null)}
+          onConfirm={async () => {
+            await handleMarkProductionReady(confirmProductionReadyTarget);
+            setConfirmProductionReadyTarget(null);
+          }}
+        />
+      )}
+
+      {confirmPauseTarget && (
+        <ConfirmPauseProject
+          projectName={confirmPauseTarget.name}
+          onCancel={() => setConfirmPauseTarget(null)}
+          onConfirm={() => {
+            setPauseTarget(confirmPauseTarget);
+            setConfirmPauseTarget(null);
+          }}
+        />
       )}
 
       {pauseTarget && (

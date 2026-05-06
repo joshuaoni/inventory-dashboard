@@ -90,7 +90,15 @@ export function Layout({ children }: LayoutProps) {
         <NewNavBar onOpenSidebar={() => setIsSidebarOpen(true)} />
 
         {/* Main Content (padded down so it doesn't hide under navbar) */}
-        <Box flex={1} overflow="auto" bg="white" pt="56px">
+        <Box
+          flex={1}
+          overflow="auto"
+          bg="white"
+          pt="56px"
+          style={{
+            colorScheme: "light",
+            "--chakra-colors-border": "#E5E5E5",
+          } as React.CSSProperties}>
           {children}
         </Box>
       </Box>
