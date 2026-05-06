@@ -1,4 +1,4 @@
-import { Box, Flex, Text } from '@chakra-ui/react';
+import { Box, Flex, Text } from "@chakra-ui/react";
 
 export interface Meta4ERPTabItem {
   value: string;
@@ -6,7 +6,7 @@ export interface Meta4ERPTabItem {
   icon?: React.ReactNode;
 }
 
-export type Meta4ERPTabsVariant = 'underline' | 'boxed';
+export type Meta4ERPTabsVariant = "underline" | "boxed";
 
 export interface Meta4ERPTabsProps {
   items: Meta4ERPTabItem[];
@@ -24,7 +24,7 @@ export interface Meta4ERPTabsProps {
    * Boxed variant only: `full` (default) stretches the tab strip across the row; `half` sizes
    * the strip to the tab labels only. The panel below always uses the full container width.
    */
-  width?: 'full' | 'half';
+  width?: "full" | "half";
 }
 
 function UnderlineTabStrip({
@@ -34,15 +34,14 @@ function UnderlineTabStrip({
   scrollClassName,
 }: Pick<
   Meta4ERPTabsProps,
-  'items' | 'value' | 'onValueChange' | 'scrollClassName'
+  "items" | "value" | "onValueChange" | "scrollClassName"
 >) {
   return (
     <Box
       overflowX="auto"
       overflowY="hidden"
       className={scrollClassName}
-      borderBottom="1px solid #E2E8F0"
-    >
+      borderBottom="1px solid #E2E8F0">
       <Flex w="max-content" minW="100%" alignItems="flex-end" gap={0}>
         {items.map((item) => {
           const active = value === item.value;
@@ -58,18 +57,20 @@ function UnderlineTabStrip({
               bg="transparent"
               font="inherit"
               borderBottom="2px solid"
-              borderBottomColor={active ? '#1447E6' : 'transparent'}
+              borderBottomColor={active ? "#111723" : "transparent"}
               onClick={() => onValueChange(item.value)}
               whiteSpace="nowrap"
-              _hover={{ color: '#111723' }}
-            >
-              <Flex as="span" alignItems="center" gap={1.5} display="inline-flex">
+              _hover={{ color: "#111723" }}>
+              <Flex
+                as="span"
+                alignItems="center"
+                gap={1.5}
+                display="inline-flex">
                 {item.icon}
                 <Text
                   as="span"
                   fontWeight={active ? 600 : 400}
-                  color={active ? '#111723' : '#4A5565'}
-                >
+                  color={active ? "#111723" : "#4A5565"}>
                   {item.label}
                 </Text>
               </Flex>
@@ -89,19 +90,18 @@ function BoxedTabStrip({
   stretchStrip,
 }: Pick<
   Meta4ERPTabsProps,
-  'items' | 'value' | 'onValueChange' | 'scrollClassName'
+  "items" | "value" | "onValueChange" | "scrollClassName"
 > & { stretchStrip: boolean }) {
   return (
     <Box overflowX="auto" overflowY="hidden" className={scrollClassName}>
       <Flex
         bg="#F8F8F8"
         w="max-content"
-        minW={stretchStrip ? '100%' : undefined}
+        minW={stretchStrip ? "100%" : undefined}
         color="#111723"
         borderTop="1px solid #D1D5DC"
         borderLeft="1px solid #D1D5DC"
-        borderRight="1px solid #D1D5DC"
-      >
+        borderRight="1px solid #D1D5DC">
         {items.map((item, index) => {
           const active = value === item.value;
           return (
@@ -113,15 +113,14 @@ function BoxedTabStrip({
               border="none"
               font="inherit"
               borderRight={
-                index < items.length - 1 ? '1px solid #D1D5DC' : 'none'
+                index < items.length - 1 ? "1px solid #D1D5DC" : "none"
               }
-              borderBottom={active ? 'none' : '1px solid #D1D5DC'}
-              bg={active ? 'white' : '#F8F8F8'}
+              borderBottom={active ? "none" : "1px solid #D1D5DC"}
+              bg={active ? "white" : "#F8F8F8"}
               cursor="pointer"
               onClick={() => onValueChange(item.value)}
-              _hover={{ bg: active ? 'white' : '#F0F0F0' }}
-              whiteSpace="nowrap"
-            >
+              _hover={{ bg: active ? "white" : "#F0F0F0" }}
+              whiteSpace="nowrap">
               <Text fontWeight={400}>{item.label}</Text>
             </Box>
           );
@@ -137,13 +136,13 @@ export function Meta4ERPTabs({
   onValueChange,
   children,
   scrollClassName,
-  variant = 'boxed',
-  width = 'full',
+  variant = "boxed",
+  width = "full",
 }: Meta4ERPTabsProps) {
-  const stretchStrip = variant !== 'boxed' || width === 'full';
+  const stretchStrip = variant !== "boxed" || width === "full";
 
   const strip =
-    variant === 'underline' ? (
+    variant === "underline" ? (
       <UnderlineTabStrip
         items={items}
         value={value}
@@ -161,7 +160,7 @@ export function Meta4ERPTabs({
     );
 
   const panelPadding =
-    variant === 'underline'
+    variant === "underline"
       ? { pt: 8, px: { base: 0, sm: 1 } }
       : { pt: { base: 8, md: 12 }, px: { base: 3, md: 5 } };
 
@@ -172,14 +171,13 @@ export function Meta4ERPTabs({
         bg="white"
         w="100%"
         {...panelPadding}
-        {...(variant === 'boxed'
+        {...(variant === "boxed"
           ? {
-              borderRight: '1px solid #D1D5DC',
-              borderLeft: '1px solid #D1D5DC',
-              borderBottom: '1px solid #D1D5DC',
+              borderRight: "1px solid #D1D5DC",
+              borderLeft: "1px solid #D1D5DC",
+              borderBottom: "1px solid #D1D5DC",
             }
-          : {})}
-      >
+          : {})}>
         {children}
       </Box>
     </Box>

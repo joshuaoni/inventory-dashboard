@@ -34,6 +34,7 @@ import {
 } from 'recharts';
 import { LoadingScreen } from '../components/LoadingScreen';
 import { formatDateOnly } from '../utils/dateFormat';
+import { formatNumber } from '../utils/numberFormat';
 import {
   formatProjectStatusForChip,
   projectStatusChipColorFromApi,
@@ -629,7 +630,7 @@ const KpiCard = ({ label, value, color, isLoading }: KpiCardProps) => (
         fontWeight={600}
         color={color ?? '#111723'}
       >
-        {value}
+        {typeof value === 'number' ? formatNumber(value) : value}
       </Text>
     )}
   </Box>
@@ -768,7 +769,7 @@ const RecentProjectRow = ({ project }: { project: ProjectApiResponse }) => {
           {project.projectName}
         </Text>
         <Text fontSize="12px" color="#718096">
-          {project.quantity ?? 0} units ·{' '}
+          {formatNumber(project.quantity ?? 0)} units ·{' '}
           {project.projectCode ?? project._id.slice(-6)}
         </Text>
       </Box>

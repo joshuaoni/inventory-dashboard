@@ -12,7 +12,7 @@ import { EditProjectModal } from "./EditProjectModal";
 import { EditProjectQuantityModal } from "./EditProjectQuantityModal";
 import { useProjectStore } from "../../store";
 import { useRecentItemsStore } from "../../store/recentItemsStore";
-import { useWorkstationStore } from "../../store/workstationStore";
+// import { useWorkstationStore } from "../../store/workstationStore";
 import type { Project } from "../../store/projectStore";
 import { Meta4ERPButton } from "../ui/Meta4ERPButton";
 import { EditProjectDropdown } from "../NewProjectPopup/EditProjectDropdown";
@@ -34,7 +34,7 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
   const token = useAuthStore((s) => s.token);
   const currentUser = useAuthStore((s) => s.currentUserProfile);
   const { getProjectById, fetchProjects, openSuccessPopup } = useProjectStore();
-  const workstationsFromStore = useWorkstationStore((s) => s.workstations);
+  // const workstationsFromStore = useWorkstationStore((s) => s.workstations);
   const queryClient = useQueryClient();
   const [project, setProject] = useState<Project | null>(null);
   const [isLoading, setIsLoading] = useState(!!projectId);
@@ -321,7 +321,9 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
               </Text>
             </Flex>
             <Text fontSize="16px" color="#4A5565">
-              {displayProject.dateStarted || "—"}
+              {displayProject.dateStarted
+                ? formatDate(displayProject.dateStarted)
+                : "—"}
             </Text>
 
             <Flex gap={2} alignItems="center">
@@ -532,7 +534,7 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
       </Box>
 
       {workstationSectionTab === "workstations" && (
-        <TabShell>
+        <TabShell px={7}>
           <TransferTimelineTabs
             projectId={projectId ?? ""}
             project={displayProject}
@@ -541,10 +543,12 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
       )}
 
       {workstationSectionTab === "workstations-timeline" && (
-        <WorkstationsTimeline
-          projectId={projectId ?? ""}
-          project={displayProject}
-        />
+        <Box px={7}>
+          <WorkstationsTimeline
+            projectId={projectId ?? ""}
+            project={displayProject}
+          />
+        </Box>
       )}
 
       <EditProjectModal
