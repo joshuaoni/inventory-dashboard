@@ -200,8 +200,15 @@ export const mapApiProjectToProject = (
     return `PRJ-${initials || "PRO"}${num}`;
   };
 
-  const determineStatus = (): ProjectDisplayStatus =>
-    mapApiProjectStatusToDisplay(apiProject.status);
+  const determineStatus = (): ProjectDisplayStatus => {
+    const base = mapApiProjectStatusToDisplay(apiProject.status);
+    // Archived and On Hold always take precedence
+    if (base === 'Archived' || base === 'On Hold') return base;
+    if ((apiProject as { productionRequired?: boolean }).productionRequired === true) {
+      return 'Production Ready';
+    }
+    return base;
+  };
 
   const dateStarted = apiProject.startDate ?? apiProject.createdAt ?? "";
   const createdByName =

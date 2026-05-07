@@ -7,10 +7,8 @@ import {
   Textarea,
   Portal,
   Image,
-  Menu,
 } from "@chakra-ui/react";
-import { Eye, Pencil, CircleCheck, Play, Trash2, Plus } from "lucide-react";
-import actionsIcon from "../../assets/icons/actions-icon.svg";
+import { Plus } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -27,6 +25,7 @@ import { useAuthStore } from "../../store/authStore";
 import { Checkbox } from "@chakra-ui/react";
 import {
   requestPauseProject,
+  resumeProject,
   deliverProject,
   archiveProject,
   addProductionStationsToProject,
@@ -47,20 +46,15 @@ import {
   type EditQuantitySection,
   type EditQuantityValue,
 } from "./EditQuantityModal";
-import doubleTick from "../../assets/icons/tick-double.svg";
-import pauseIcon from "../../assets/icons/pause-icon2.svg";
-import archiveIcon from "../../assets/icons/archive.svg";
 import emptyProjectImg from "../../assets/empty-project-2.png";
+import {
+  ProjectRowActionsMenu,
+  type ProjectsScreenTab,
+} from "./ProjectRowActionsMenu";
 import { ConfirmPauseProject } from "./ConfirmPauseProject";
 import { ConfirmMarkProductionReady } from "./ConfirmMarkProductionReady";
 import { ConfirmArchiveProject } from "./ConfirmArchiveProject";
-
-/** Parent projects screen tab — row actions are filtered by tab + project state. */
-export type ProjectsScreenTab =
-  | "all"
-  | "design"
-  | "production_ready"
-  | "production";
+import { ConfirmResumeProject } from "./ConfirmResumeProject";
 
 interface ProjectsTableProps {
   data: Project[];
@@ -84,6 +78,7 @@ const STATUS_COLORS: Record<string, string> = {
   "In Progress": "#F59E0B",
   "Design Done": "#7C3AED",
   "Design Completed": "#6D28D9",
+  "Production Ready": "#0891B2",
   "Production done": "#1A56C4",
   Completed: "#0E6285",
   "On Hold": "#EF4444",
@@ -103,19 +98,6 @@ function buildEditQuantitySectionsFromProject(
     name: ws.name,
     currentQuantity: ws.incomingQuantity ?? ws.quantity ?? 0,
   }));
-}
-
-/** Matches Production tab: project has at least one non-design, non-fulfillment workstation. */
-function isProductionProjectForDisplay(
-  project: Project,
-  designStationIds: Set<string>,
-): boolean {
-  if (designStationIds.size === 0) return false;
-  const list = project.workstations ?? [];
-  if (list.length === 0) return false;
-  return list.some(
-    (w) => !designStationIds.has(w.id) && !isFulfillmentWorkstation(w),
-  );
 }
 
 function getDisplayedWorkstations(
@@ -404,289 +386,6 @@ const getColumns = (
     },
   ];
   return columns;
-};
-
-function isDesignOnlyRow(
-  project: Project,
-  designStationIds: Set<string>,
-): boolean {
-  if (designStationIds.size === 0) {
-    return (project.workstations ?? []).length === 0;
-  }
-  const list = project.workstations ?? [];
-  if (list.length === 0) return true;
-  return list.every(
-    (w) => designStationIds.has(w.id) || isFulfillmentWorkstation(w),
-  );
-}
-
-/** Row ⋮ menu: contextual actions by tab + project state (pause/archive kept below workflow items). */
-const ProjectRowActionsMenu = ({
-  project,
-  projectsTab,
-  designStationIds,
-  isAdmin,
-  isAdminOrManager,
-  isTeamLead,
-  canPause,
-  onEditDetails,
-  onEditQuantities,
-  onDelete,
-  onMarkDesignComplete,
-  onMarkProductionReady,
-  onMoveToProduction,
-  onMarkDelivered,
-  onPause,
-  onArchive,
-}: {
-  project: Project;
-  projectsTab: ProjectsScreenTab;
-  designStationIds: Set<string>;
-  isAdmin: boolean;
-  isAdminOrManager: boolean;
-  isTeamLead: boolean;
-  canPause: boolean;
-  onEditDetails: (p: Project) => void;
-  onEditQuantities: (p: Project) => void;
-  onDelete: (p: Project) => void;
-  onMarkDesignComplete: (p: Project) => void;
-  onMarkProductionReady: (p: Project) => void;
-  onMoveToProduction: (p: Project) => void;
-  onMarkDelivered: (p: Project) => void;
-  onPause: (p: Project) => void;
-  onArchive: (p: Project) => void;
-}) => {
-  const navigate = useNavigate();
-
-  const designOnly = isDesignOnlyRow(project, designStationIds);
-  const hasProduction = isProductionProjectForDisplay(
-    project,
-    designStationIds,
-  );
-  const terminal =
-    project.status === "Delivered" || project.status === "Archived";
-
-  const showEditDetails = isAdmin && !terminal;
-
-  const showEditQuantities =
-    (isAdminOrManager || isTeamLead) &&
-    !terminal &&
-    (projectsTab === "all" ||
-      projectsTab === "design" ||
-      projectsTab === "production_ready" ||
-      projectsTab === "production");
-
-  const showDelete = isAdmin;
-
-  const showMarkDesignComplete =
-    isAdminOrManager &&
-    designStationIds.size > 0 &&
-    designOnly &&
-    !project.productionRequired &&
-    (projectsTab === "all" || projectsTab === "design") &&
-    !terminal;
-
-  const showMarkProductionReady =
-    designStationIds.size > 0 &&
-    designOnly &&
-    !project.productionRequired &&
-    (projectsTab === "all" || projectsTab === "design") &&
-    !terminal &&
-    project.status !== "Production done";
-
-  const showMoveToProduction =
-    designStationIds.size > 0 &&
-    designOnly &&
-    project.productionRequired === true &&
-    !terminal &&
-    (projectsTab === "all" || projectsTab === "production_ready");
-
-  const showMarkDelivered =
-    isAdminOrManager &&
-    project.status === "Completed" &&
-    hasProduction &&
-    (projectsTab === "all" || projectsTab === "production");
-
-  const hasStations = (project.workstations?.length ?? 0) > 0;
-  const showPause =
-    canPause &&
-    hasStations &&
-    project.status !== "On Hold" &&
-    project.status !== "Production done" &&
-    project.status !== "Completed" &&
-    project.status !== "Delivered" &&
-    project.status !== "Archived";
-  const showResume = isAdminOrManager && project.status === "On Hold";
-  const showArchive = isAdminOrManager && project.status !== "Archived";
-
-  const hasPrimary =
-    showEditDetails ||
-    showEditQuantities ||
-    showMarkDesignComplete ||
-    showMarkProductionReady ||
-    showMoveToProduction ||
-    showMarkDelivered;
-  const hasLifecycle = showPause || showResume || showArchive;
-  const hasAny = hasPrimary || hasLifecycle || showDelete;
-
-  if (!hasAny) {
-    return (
-      <Text
-        fontSize="12px"
-        color="#94A3B8"
-        onClick={(e) => e.stopPropagation()}>
-        —
-      </Text>
-    );
-  }
-
-  const itemStyles = {
-    display: "flex",
-    alignItems: "center",
-    gap: "8px",
-    px: "13px",
-    py: "11px",
-    borderRadius: "8px",
-    fontSize: "14px",
-    fontWeight: 400,
-    color: "#102A3C",
-    lineHeight: "20px",
-    whiteSpace: "nowrap" as const,
-    cursor: "pointer",
-    _hover: { bg: "#111723", color: "#D6EAF5" },
-  };
-
-  const dangerItemStyles = {
-    ...itemStyles,
-    color: "#DC2626",
-    _hover: { bg: "#FEF2F2", color: "#DC2626" },
-  };
-
-  return (
-    <Menu.Root>
-      <Menu.Trigger asChild>
-        <Box
-          as="button"
-          display="inline-flex"
-          onClick={(e) => e.stopPropagation()}
-          onPointerDown={(e) => e.stopPropagation()}>
-          <img
-            src={actionsIcon}
-            alt=""
-            width={20}
-            height={20}
-            style={{ display: "block", cursor: "pointer" }}
-          />
-        </Box>
-      </Menu.Trigger>
-      <Portal>
-        <Menu.Positioner>
-          <Menu.Content
-            bg="white"
-            border="1px solid #E5E5E5"
-            borderRadius="12px"
-            boxShadow="0px 4px 16px rgba(0,0,0,0.12)"
-            minW="260px"
-            p="8px"
-            zIndex={9999}
-            onClick={(e) => e.stopPropagation()}>
-            <Menu.Item
-              value="view"
-              {...itemStyles}
-              onClick={() => navigate(`/projects/${project.id}`)}>
-              <Eye size={16} />
-              View Project
-            </Menu.Item>
-
-            {showEditDetails && (
-              <Menu.Item
-                value="edit-details"
-                {...itemStyles}
-                onClick={() => onEditDetails(project)}>
-                <Pencil size={16} />
-                Edit Project Details
-              </Menu.Item>
-            )}
-            {showEditQuantities && (
-              <Menu.Item
-                value="edit-quantities"
-                {...itemStyles}
-                onClick={() => onEditQuantities(project)}>
-                <Pencil size={16} />
-                Edit Project Quantities
-              </Menu.Item>
-            )}
-            {showMarkDesignComplete && (
-              <Menu.Item
-                value="mark-design-complete"
-                {...itemStyles}
-                onClick={() => onMarkDesignComplete(project)}>
-                <Image src={doubleTick} alt="" w={4} h={4} />
-                Mark Design Complete
-              </Menu.Item>
-            )}
-            {showMarkProductionReady && (
-              <Menu.Item
-                value="mark-production-ready"
-                {...itemStyles}
-                onClick={() => onMarkProductionReady(project)}>
-                <Image src={doubleTick} alt="" w={4} h={4} />
-                {projectsTab === "design"
-                  ? "Mark Design Completed"
-                  : "Mark as Production Ready"}
-              </Menu.Item>
-            )}
-            {showMoveToProduction && (
-              <Menu.Item
-                value="move-to-production"
-                {...itemStyles}
-                onClick={() => onMoveToProduction(project)}>
-                <Play size={16} />
-                Move to Production
-              </Menu.Item>
-            )}
-            {showMarkDelivered && (
-              <Menu.Item
-                value="mark-delivered"
-                {...itemStyles}
-                onClick={() => onMarkDelivered(project)}>
-                <CircleCheck size={16} />
-                Mark as Delivered
-              </Menu.Item>
-            )}
-            {showPause && (
-              <Menu.Item
-                value="pause"
-                {...itemStyles}
-                onClick={() => onPause(project)}>
-                <Image src={pauseIcon} alt="" w={4} h={4} />
-                {isAdminOrManager ? "Pause Project" : "Request Pause"}
-              </Menu.Item>
-            )}
-            {/* Resume Project temporarily hidden */}
-            {showArchive && (
-              <Menu.Item
-                value="archive"
-                {...itemStyles}
-                onClick={() => onArchive(project)}>
-                <Image src={archiveIcon} alt="" w={4} h={4} />
-                Archive Project
-              </Menu.Item>
-            )}
-            {showDelete && (
-              <Menu.Item
-                value="delete"
-                {...dangerItemStyles}
-                onClick={() => onDelete(project)}>
-                <Trash2 size={16} />
-                Delete
-              </Menu.Item>
-            )}
-          </Menu.Content>
-        </Menu.Positioner>
-      </Portal>
-    </Menu.Root>
-  );
 };
 
 // Modal: select production workstations then assign timeline (backend: PATCH add-production-stations)
@@ -1350,6 +1049,8 @@ export const ProjectsTable = ({
     useState<Project | null>(null);
   const [confirmArchiveTarget, setConfirmArchiveTarget] =
     useState<Project | null>(null);
+  const [confirmResumeTarget, setConfirmResumeTarget] =
+    useState<Project | null>(null);
   const [pauseTarget, setPauseTarget] = useState<Project | null>(null);
   const [readyForProductionTarget, setReadyForProductionTarget] =
     useState<Project | null>(null);
@@ -1396,7 +1097,21 @@ export const ProjectsTable = ({
     fetchWorkstations,
   ]);
 
-  // handleResumeProject temporarily removed
+  const handleResumeProject = async (p: Project) => {
+    if (!token) return;
+    try {
+      await resumeProject(p.id, token);
+      openSuccessPopup("Project resumed.");
+      queryClient.invalidateQueries({ queryKey: ["projectsByStation"] });
+      queryClient.invalidateQueries({ queryKey: ["projects-all"] });
+      await fetchProjects(token);
+    } catch (err) {
+      openSuccessPopup(
+        "Error",
+        err instanceof Error ? err.message : "Failed to resume project",
+      );
+    }
+  };
 
   const handleDeliverProject = async (p: Project) => {
     if (p.status !== "Completed" || !token) return;
@@ -1575,6 +1290,7 @@ export const ProjectsTable = ({
       onMoveToProduction={(proj) => setReadyForProductionTarget(proj)}
       onMarkDelivered={handleDeliverProject}
       onPause={(proj) => setConfirmPauseTarget(proj)}
+      onResume={(proj) => setConfirmResumeTarget(proj)}
       onArchive={(proj) => setConfirmArchiveTarget(proj)}
     />
   );
@@ -1847,6 +1563,17 @@ export const ProjectsTable = ({
           onConfirm={async () => {
             await handleArchiveProject(confirmArchiveTarget);
             setConfirmArchiveTarget(null);
+          }}
+        />
+      )}
+
+      {confirmResumeTarget && (
+        <ConfirmResumeProject
+          projectName={confirmResumeTarget.name}
+          onCancel={() => setConfirmResumeTarget(null)}
+          onConfirm={async () => {
+            await handleResumeProject(confirmResumeTarget);
+            setConfirmResumeTarget(null);
           }}
         />
       )}

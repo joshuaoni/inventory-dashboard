@@ -6,6 +6,7 @@ export const PROJECT_DISPLAY_STATUSES = [
   'In Progress',
   'Design Done',
   'Design Completed',
+  'Production Ready',
   'Production done',
   'Completed',
   'On Hold',
@@ -49,5 +50,6 @@ export function projectStatusChipColorFromApi(status: string | undefined | null)
   if (raw === 'PRODUCTION_DONE') return '#B45309';
   if (raw === 'DELIVERED') return '#059669';
   if (raw === 'ARCHIVED') return '#6B7280';
+  if (raw === 'PRODUCTION_READY') return '#0891B2';
   return '#94A3B8';
 }
