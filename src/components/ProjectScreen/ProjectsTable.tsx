@@ -10,7 +10,7 @@ import {
   Image,
   Menu,
 } from "@chakra-ui/react";
-import { Eye, Pencil, CircleCheck, Play, Trash2 } from "lucide-react";
+import { Eye, Pencil, CircleCheck, Play, Trash2, Plus } from "lucide-react";
 import actionsIcon from "../../assets/icons/actions-icon.svg";
 import { Link, useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
@@ -197,7 +197,8 @@ function WorkstationChipsStackedColumns({
         lineHeight="1.25"
         borderRadius={borderRadius}
         whiteSpace="nowrap">
-        {truncatedName}{qty}
+        {truncatedName}
+        {qty}
       </Box>
     );
   };
@@ -302,12 +303,7 @@ const getColumns = (
         });
         const visible = getWorkstationsPreview(list);
         return (
-          <Flex
-            align="center"
-            gap={1.5}
-            w="100%"
-            minW={0}
-            overflow="hidden">
+          <Flex align="center" gap={1.5} w="100%" minW={0} overflow="hidden">
             <Box flex="1" minW={0} overflow="hidden">
               {list.length > 0 && (
                 <WorkstationChipsStackedColumns
@@ -429,7 +425,6 @@ function isDesignOnlyRow(
   );
 }
 
-
 /** Row ⋮ menu: contextual actions by tab + project state (pause/archive kept below workflow items). */
 const ProjectRowActionsMenu = ({
   project,
@@ -469,8 +464,12 @@ const ProjectRowActionsMenu = ({
   const navigate = useNavigate();
 
   const designOnly = isDesignOnlyRow(project, designStationIds);
-  const hasProduction = isProductionProjectForDisplay(project, designStationIds);
-  const terminal = project.status === "Delivered" || project.status === "Archived";
+  const hasProduction = isProductionProjectForDisplay(
+    project,
+    designStationIds,
+  );
+  const terminal =
+    project.status === "Delivered" || project.status === "Archived";
 
   const showEditDetails = isAdmin;
 
@@ -536,7 +535,10 @@ const ProjectRowActionsMenu = ({
 
   if (!hasAny) {
     return (
-      <Text fontSize="12px" color="#94A3B8" onClick={(e) => e.stopPropagation()}>
+      <Text
+        fontSize="12px"
+        color="#94A3B8"
+        onClick={(e) => e.stopPropagation()}>
         —
       </Text>
     );
@@ -592,63 +594,94 @@ const ProjectRowActionsMenu = ({
             p="8px"
             zIndex={9999}
             onClick={(e) => e.stopPropagation()}>
-
-            <Menu.Item value="view" {...itemStyles} onClick={() => navigate(`/projects/${project.id}`)}>
+            <Menu.Item
+              value="view"
+              {...itemStyles}
+              onClick={() => navigate(`/projects/${project.id}`)}>
               <Eye size={16} />
               View Project
             </Menu.Item>
 
             {showEditDetails && (
-              <Menu.Item value="edit-details" {...itemStyles} onClick={() => onEditDetails(project)}>
+              <Menu.Item
+                value="edit-details"
+                {...itemStyles}
+                onClick={() => onEditDetails(project)}>
                 <Pencil size={16} />
                 Edit Project Details
               </Menu.Item>
             )}
             {showEditQuantities && (
-              <Menu.Item value="edit-quantities" {...itemStyles} onClick={() => onEditQuantities(project)}>
+              <Menu.Item
+                value="edit-quantities"
+                {...itemStyles}
+                onClick={() => onEditQuantities(project)}>
                 <Pencil size={16} />
                 Edit Project Quantities
               </Menu.Item>
             )}
             {showMarkDesignComplete && (
-              <Menu.Item value="mark-design-complete" {...itemStyles} onClick={() => onMarkDesignComplete(project)}>
+              <Menu.Item
+                value="mark-design-complete"
+                {...itemStyles}
+                onClick={() => onMarkDesignComplete(project)}>
                 <Image src={doubleTick} alt="" w={4} h={4} />
                 Mark Design Complete
               </Menu.Item>
             )}
             {showMarkProductionReady && (
-              <Menu.Item value="mark-production-ready" {...itemStyles} onClick={() => onMarkProductionReady(project)}>
+              <Menu.Item
+                value="mark-production-ready"
+                {...itemStyles}
+                onClick={() => onMarkProductionReady(project)}>
                 <Image src={doubleTick} alt="" w={4} h={4} />
-                {projectsTab === "design" ? "Mark Design Completed" : "Mark as Production Ready"}
+                {projectsTab === "design"
+                  ? "Mark Design Completed"
+                  : "Mark as Production Ready"}
               </Menu.Item>
             )}
             {showMoveToProduction && (
-              <Menu.Item value="move-to-production" {...itemStyles} onClick={() => onMoveToProduction(project)}>
+              <Menu.Item
+                value="move-to-production"
+                {...itemStyles}
+                onClick={() => onMoveToProduction(project)}>
                 <Play size={16} />
                 Move to Production
               </Menu.Item>
             )}
             {showMarkDelivered && (
-              <Menu.Item value="mark-delivered" {...itemStyles} onClick={() => onMarkDelivered(project)}>
+              <Menu.Item
+                value="mark-delivered"
+                {...itemStyles}
+                onClick={() => onMarkDelivered(project)}>
                 <CircleCheck size={16} />
                 Mark as Delivered
               </Menu.Item>
             )}
             {showPause && (
-              <Menu.Item value="pause" {...itemStyles} onClick={() => onPause(project)}>
+              <Menu.Item
+                value="pause"
+                {...itemStyles}
+                onClick={() => onPause(project)}>
                 <Image src={pauseIcon} alt="" w={4} h={4} />
                 {isAdminOrManager ? "Pause Project" : "Request Pause"}
               </Menu.Item>
             )}
             {/* Resume Project temporarily hidden */}
             {showArchive && (
-              <Menu.Item value="archive" {...itemStyles} onClick={() => onArchive(project)}>
+              <Menu.Item
+                value="archive"
+                {...itemStyles}
+                onClick={() => onArchive(project)}>
                 <Image src={archiveIcon} alt="" w={4} h={4} />
                 Archive Project
               </Menu.Item>
             )}
             {showDelete && (
-              <Menu.Item value="delete" {...dangerItemStyles} onClick={() => onDelete(project)}>
+              <Menu.Item
+                value="delete"
+                {...dangerItemStyles}
+                onClick={() => onDelete(project)}>
                 <Trash2 size={16} />
                 Delete
               </Menu.Item>
@@ -1107,7 +1140,12 @@ const AllWorkstationsModal = ({
                 flexShrink={0}
                 _hover={{ bg: "#1E2A3B" }}>
                 <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-                  <path d="M12 4L4 12M4 4l8 8" stroke="white" strokeWidth="1.5" strokeLinecap="round"/>
+                  <path
+                    d="M12 4L4 12M4 4l8 8"
+                    stroke="white"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                  />
                 </svg>
               </Box>
             </Flex>
@@ -1120,7 +1158,11 @@ const AllWorkstationsModal = ({
           <Box flex="1" minH={0} overflowY="auto" p={6}>
             <Box
               display="grid"
-              gridTemplateColumns={{ base: "1fr", sm: "1fr 1fr", md: "1fr 1fr 1fr" }}
+              gridTemplateColumns={{
+                base: "1fr",
+                sm: "1fr 1fr",
+                md: "1fr 1fr 1fr",
+              }}
               gap="10px">
               {list.map((ws) => (
                 <Box
@@ -1140,8 +1182,12 @@ const AllWorkstationsModal = ({
                   {!hideQuantityColumn && (
                     <Box px="16px" py="12px">
                       <Text fontSize="14px">
-                        <Text as="span" color="#3C5470">Quantity Produced: </Text>
-                        <Text as="span" color="#102A3C" fontWeight={500}>{ws.quantity ?? 0}</Text>
+                        <Text as="span" color="#3C5470">
+                          Quantity Produced:{" "}
+                        </Text>
+                        <Text as="span" color="#102A3C" fontWeight={500}>
+                          {ws.quantity ?? 0}
+                        </Text>
                       </Text>
                     </Box>
                   )}
@@ -1291,8 +1337,13 @@ export const ProjectsTable = ({
     currentUser?.role === "STAFF" &&
     (currentUser?.leadingStations?.length ?? 0) > 0;
   const canPause = isAdminOrManager || isTeamLead;
-  const { updateProject, deleteProjects, fetchProjects, openSuccessPopup, openNewProject } =
-    useProjectStore();
+  const {
+    updateProject,
+    deleteProjects,
+    fetchProjects,
+    openSuccessPopup,
+    openNewProject,
+  } = useProjectStore();
   const { workstations, fetchWorkstations } = useWorkstationStore();
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [isEditing, setIsEditing] = useState(false);
@@ -1309,9 +1360,13 @@ export const ProjectsTable = ({
   >([]);
   const [editDeadline, setEditDeadline] = useState("");
   const [editWorkstationIds, setEditWorkstationIds] = useState<string[]>([]);
-  const [confirmPauseTarget, setConfirmPauseTarget] = useState<Project | null>(null);
-  const [confirmProductionReadyTarget, setConfirmProductionReadyTarget] = useState<Project | null>(null);
-  const [confirmArchiveTarget, setConfirmArchiveTarget] = useState<Project | null>(null);
+  const [confirmPauseTarget, setConfirmPauseTarget] = useState<Project | null>(
+    null,
+  );
+  const [confirmProductionReadyTarget, setConfirmProductionReadyTarget] =
+    useState<Project | null>(null);
+  const [confirmArchiveTarget, setConfirmArchiveTarget] =
+    useState<Project | null>(null);
   const [pauseTarget, setPauseTarget] = useState<Project | null>(null);
   const [readyForProductionTarget, setReadyForProductionTarget] =
     useState<Project | null>(null);
@@ -1828,8 +1883,17 @@ export const ProjectsTable = ({
           onRowClick={(item) => navigate(`/projects/${item.id}`)}
           pageSize={15}
           emptyState={
-            <Flex direction="column" alignItems="center" gap={4} py={6}>
+            <Flex
+              minH="60vh"
+              direction="column"
+              alignItems="center"
+              justifyContent={"center"}
+              gap={4}
+              py={6}>
               <Image src={emptyProjectImg} alt="No projects" w="160px" />
+              <Text color="#102A3C" fontSize="32px">
+                No Data Found
+              </Text>
               <Button
                 bg="#111723"
                 color="white"
@@ -1840,7 +1904,7 @@ export const ProjectsTable = ({
                 h="40px"
                 _hover={{ bg: "#1E2A3B" }}
                 onClick={openNewProject}>
-                Create New
+                <Plus /> Create New
               </Button>
             </Flex>
           }

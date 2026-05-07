@@ -143,6 +143,10 @@ export function Meta4ERPTable<T extends object>({
     return String(value ?? "");
   };
 
+  if (displayedData.length === 0 && emptyState) {
+    return <>{emptyState}</>;
+  }
+
   return (
     <Box
       color="#4A5565"
@@ -213,17 +217,6 @@ export function Meta4ERPTable<T extends object>({
             </Table.Row>
           </Table.Header>
           <Table.Body>
-            {displayedData.length === 0 && emptyState && (
-              <Table.Row>
-                <Table.Cell
-                  colSpan={columns.length + (showCheckboxes ? 1 : 0) + (actions.length > 0 ? 1 : 0)}
-                  textAlign="center"
-                  py={10}
-                  border="none">
-                  {emptyState}
-                </Table.Cell>
-              </Table.Row>
-            )}
             {displayedData.map((item, index) => {
               const globalIndex =
                 pageSize > 0 ? (safePage - 1) * pageSize + index : index;

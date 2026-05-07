@@ -7,6 +7,8 @@ import {
   PROJECT_TABLE_FILTER_STATUS_OPTIONS,
 } from "../../utils/projectTableFilters";
 import { Meta4ERPSelect } from "../ui/Meta4ERPSelect";
+import { useWorkstationStore } from "../../store/workstationStore";
+import { useAuthStore } from "../../store/authStore";
 
 const PHASE_OPTIONS = [
   { label: "All", value: "all" },
@@ -29,10 +31,12 @@ export function ProjectsFilter({
   onClose,
 }: ProjectsFilterProps) {
   const [local, setLocal] = useState<ProjectTableFiltersState>(filters);
+  const token = useAuthStore((s) => s.token);
+  const { workstations, fetchWorkstations } = useWorkstationStore();
 
   useEffect(() => {
-    if (isOpen) setLocal(filters);
-  }, [isOpen]);
+    if (isOpen) fetchWorkstations(token ?? undefined);
+  }, [isOpen, fetchWorkstations, token]);
 
   if (!isOpen) return null;
 
@@ -194,6 +198,25 @@ export function ProjectsFilter({
                     phase: (v || "all") as ProjectTableFiltersState["phase"],
                   })
                 }
+                zIndex={1001}
+              />
+            </Box>
+
+            <Box
+              css={{
+                "& [data-part='value-text'][data-placeholder]": {
+                  color: "#7890A2",
+                },
+              }}>
+              <Text fontSize="16px" fontWeight={500} color="#102A3C" mb={3}>
+                Workstation
+              </Text>
+              <Meta4ERPSelect
+                bg="#F3F5F8"
+                placeholder="All"
+                options={workstations.map((ws) => ({ label: ws.name, value: ws.id }))}
+                value={local.workstationId || undefined}
+                onChange={(v) => patch({ workstationId: (v as string) || "" })}
                 zIndex={1001}
               />
             </Box>

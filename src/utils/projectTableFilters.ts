@@ -27,6 +27,8 @@ export interface ProjectTableFiltersState {
   /** Empty = any status. */
   statusValues: ProjectDisplayStatus[];
   phase: ProjectPhaseFilterValue;
+  /** Empty string = any workstation. */
+  workstationId: string;
 }
 
 export function defaultProjectTableFilters(): ProjectTableFiltersState {
@@ -35,6 +37,7 @@ export function defaultProjectTableFilters(): ProjectTableFiltersState {
     endDateTo: '',
     statusValues: [],
     phase: 'all',
+    workstationId: '',
   };
 }
 
@@ -101,6 +104,10 @@ export function applyProjectTableFilters(
       if (!endKey || endKey > filters.endDateTo) return false;
     }
 
+    if (filters.workstationId) {
+      if (!p.workstations.some((ws) => ws.id === filters.workstationId)) return false;
+    }
+
     return true;
   });
 }
@@ -112,6 +119,7 @@ export function projectTableFiltersAreActive(
     Boolean(f.startDateFrom) ||
     Boolean(f.endDateTo) ||
     f.statusValues.length > 0 ||
-    f.phase !== 'all'
+    f.phase !== 'all' ||
+    Boolean(f.workstationId)
   );
 }

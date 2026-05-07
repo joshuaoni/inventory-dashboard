@@ -162,7 +162,7 @@ const AllProjects = ({
     <Box>
       {/* <BreadCrumb segments={[{ label: "Projects" }]} /> */}
 
-      <Box pt={5}>
+      {filteredProjects.length > 0 && <Box pt={5}>
         <Flex
           flexDirection={isMobile ? "column" : "row"}
           justifyContent="space-between"
@@ -210,7 +210,7 @@ const AllProjects = ({
             />
           </Flex>
         </Flex>
-      </Box>
+      </Box>}
 
       <Box mt={{ base: 5, md: 7 }}>
         <ProjectsTable
@@ -331,7 +331,7 @@ const DesignProjects = ({
 
   return (
     <Box>
-      <Box pt={5}>
+      {designProjects.length > 0 && <Box pt={5}>
         <Flex
           flexDirection={isMobile ? "column" : "row"}
           justifyContent="space-between"
@@ -379,7 +379,7 @@ const DesignProjects = ({
             />
           </Flex>
         </Flex>
-      </Box>
+      </Box>}
 
       <Box mt={{ base: 5, md: 7 }}>
         <ProjectsTable
@@ -497,7 +497,7 @@ const ProductionProjects = ({
 
   return (
     <Box>
-      <Box pt={5}>
+      {productionProjects.length > 0 && <Box pt={5}>
         <Flex
           flexDirection={isMobile ? "column" : "row"}
           justifyContent="space-between"
@@ -545,7 +545,7 @@ const ProductionProjects = ({
             />
           </Flex>
         </Flex>
-      </Box>
+      </Box>}
 
       <Box mt={{ base: 5, md: 7 }}>
         <ProjectsTable
@@ -647,7 +647,7 @@ const ProductionReadyProjects = ({
 
   return (
     <Box>
-      <Box pt={5}>
+      {productionReadyProjects.length > 0 && <Box pt={5}>
         <Flex
           flexDirection={isMobile ? "column" : "row"}
           justifyContent="space-between"
@@ -695,7 +695,7 @@ const ProductionReadyProjects = ({
             />
           </Flex>
         </Flex>
-      </Box>
+      </Box>}
 
       <Box mt={{ base: 5, md: 7 }}>
         <ProjectsTable
@@ -785,7 +785,7 @@ const PausedProjects = ({
 
   return (
     <Box>
-      <Box pt={5}>
+      {pausedProjects.length > 0 && <Box pt={5}>
         <Flex
           flexDirection={isMobile ? "column" : "row"}
           justifyContent="space-between"
@@ -833,7 +833,7 @@ const PausedProjects = ({
             />
           </Flex>
         </Flex>
-      </Box>
+      </Box>}
 
       <Box mt={{ base: 5, md: 7 }}>
         <ProjectsTable
@@ -921,7 +921,7 @@ const ArchivedProjects = ({
 
   return (
     <Box>
-      <Box pt={5}>
+      {archivedProjects.length > 0 && <Box pt={5}>
         <Flex
           flexDirection={isMobile ? "column" : "row"}
           justifyContent="space-between"
@@ -969,7 +969,7 @@ const ArchivedProjects = ({
             />
           </Flex>
         </Flex>
-      </Box>
+      </Box>}
 
       <Box mt={{ base: 5, md: 7 }}>
         <ProjectsTable
