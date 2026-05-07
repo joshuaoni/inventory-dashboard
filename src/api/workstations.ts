@@ -210,9 +210,9 @@ export interface AssignTeamLeadsRequest {
   stationIds: string[];
 }
 
-export async function assignTeamLeadToStation(
-  stationId: string,
+export async function assignTeamLeads(
   userId: string,
+  stationIds: string[],
   token?: string
 ): Promise<void> {
   const headers: HeadersInit = { 'Content-Type': 'application/json' };
@@ -220,11 +220,11 @@ export async function assignTeamLeadToStation(
   if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
 
   const response = await fetch(
-    `${API_BASE_URL}/api/stations/${stationId}/assign-team-leads`,
+    `${API_BASE_URL}/api/stations/assign-team-leads`,
     {
       method: 'POST',
       headers,
-      body: JSON.stringify({ userId }),
+      body: JSON.stringify({ userId, stationIds }),
     }
   );
 

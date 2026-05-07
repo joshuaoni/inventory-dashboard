@@ -3,7 +3,7 @@ import { Box, Button, Flex, Text } from "@chakra-ui/react";
 import { Meta4ERPSelect } from "../ui/Meta4ERPSelect";
 import { usePersonnelStore } from "../../store/personnelStore";
 import { useWorkstationStore } from "../../store/workstationStore";
-import { assignTeamLeadToStation } from "../../api/workstations";
+import { assignTeamLeads } from "../../api/workstations";
 import { useAuthStore } from "../../store/authStore";
 
 export const AssignTeamLead = () => {
@@ -41,11 +41,7 @@ export const AssignTeamLead = () => {
     setError(null);
 
     try {
-      await Promise.all(
-        selectedStationIds.map((stationId) =>
-          assignTeamLeadToStation(stationId, selectedPersonnelForAssignTeamLead.id, token),
-        ),
-      );
+      await assignTeamLeads(selectedPersonnelForAssignTeamLead.id, selectedStationIds, token);
 
       closeAssignTeamLeadPopup();
       await Promise.all([fetchPersonnels(token), fetchWorkstations(token, true)]);
@@ -72,10 +68,10 @@ export const AssignTeamLead = () => {
 
   if (!selectedPersonnelForAssignTeamLead) return null;
 
-  const workstationOptions = workstations.map((ws) => ({
-    label: ws.name,
-    value: ws.id,
-  }));
+  const assignedIds = new Set(selectedPersonnelForAssignTeamLead.workstationIds);
+  const workstationOptions = workstations
+    .filter((ws) => assignedIds.has(ws.id))
+    .map((ws) => ({ label: ws.name, value: ws.id }));
 
   return (
     <Box

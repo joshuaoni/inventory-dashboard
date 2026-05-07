@@ -26,6 +26,7 @@ export interface UserApiResponse {
   stations?: StationApiResponse[] | string[];
   departments?: DepartmentApiResponse[];
   isActive?: boolean;
+  isTeamLead?: boolean;
   createdAt?: string;
   updatedAt?: string;
 }

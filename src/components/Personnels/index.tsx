@@ -12,7 +12,6 @@ import {
 import { LoadingScreen } from "../LoadingScreen";
 import { usePersonnelStore, type Personnel } from "../../store/personnelStore";
 import { useAuthStore } from "../../store/authStore";
-import { useWorkstationStore } from "../../store/workstationStore";
 import { PersonnelActionsMenu } from "./PersonnelActionsMenu";
 import { Filter } from "../ui";
 import { PersonnelFilter, type PersonnelFilters } from "./Filter";
@@ -208,7 +207,6 @@ export const Personnels = () => {
   const token = useAuthStore((s) => s.token);
   const currentUserProfile = useAuthStore((s) => s.currentUserProfile);
   const currentUserId = currentUserProfile?.id;
-  const { workstations } = useWorkstationStore();
   const [search, setSearch] = useState("");
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [appliedFilters, setAppliedFilters] = useState<PersonnelFilters>({
@@ -225,11 +223,11 @@ export const Personnels = () => {
 
   const teamLeadIds = useMemo(() => {
     const ids = new Set<string>();
-    workstations.forEach((ws) => {
-      if (ws.teamLeadId) ids.add(ws.teamLeadId);
+    personnels.forEach((p) => {
+      if (p.isTeamLead) ids.add(p.id);
     });
     return ids;
-  }, [workstations]);
+  }, [personnels]);
 
   useEffect(() => {
     if (token) fetchPersonnels(token);
