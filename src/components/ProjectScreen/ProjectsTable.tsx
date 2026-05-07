@@ -6,7 +6,6 @@ import {
   Button,
   Textarea,
   Portal,
-  Input,
   Image,
   Menu,
 } from "@chakra-ui/react";
@@ -35,24 +34,19 @@ import {
   markDesignProcessComplete,
   updateProject,
   updateProjectQuantities,
-  type ProjectComponentOption,
 } from "../../api/projects";
-import { Meta4ERPSelect } from "../ui/Meta4ERPSelect";
-import {
-  COMPONENT_OPTIONS,
-  PROJECT_TAG_OPTIONS,
-} from "../NewProjectPopup/ProjectDetailsForm";
+import { EditProjectModal } from "./EditProjectModal";
 import { useWorkstationStore } from "../../store/workstationStore";
 import { usePersonnelStore } from "../../store/personnelStore";
 import { SelectDate } from "../NewProjectPopup/SelectDate";
 import { assignStaffToStation } from "../../api/workstations";
 import expandIcon from "../../assets/icons/expand-icon.svg";
 import { routerLinkBlockStyle } from "../RouterLinkChakra";
-import { EditProjectQuantityModal } from "../ProjectOverview/EditProjectQuantityModal";
-import type {
-  EditProjectQuantitySection,
-  EditProjectQuantityValues,
-} from "../NewProjectPopup/EditProjectQuantityPopup";
+import {
+  EditQuantityModal,
+  type EditQuantitySection,
+  type EditQuantityValue,
+} from "./EditQuantityModal";
 import doubleTick from "../../assets/icons/tick-double.svg";
 import pauseIcon from "../../assets/icons/pause-icon2.svg";
 import archiveIcon from "../../assets/icons/archive.svg";
@@ -88,6 +82,8 @@ interface ProjectsTableProps {
 const STATUS_COLORS: Record<string, string> = {
   "Not Started": "#3E5A6B",
   "In Progress": "#F59E0B",
+  "Design Done": "#7C3AED",
+  "Design Completed": "#6D28D9",
   "Production done": "#1A56C4",
   Completed: "#0E6285",
   "On Hold": "#EF4444",
@@ -99,14 +95,13 @@ function isFulfillmentWorkstation(ws: { name?: string }): boolean {
   return ws.name?.trim().toLowerCase() === "fulfillment";
 }
 
-/** Same shape as Project Overview → EditProjectQuantityModal. */
 function buildEditQuantitySectionsFromProject(
   project: Project,
-): EditProjectQuantitySection[] {
+): EditQuantitySection[] {
   return (project.workstations ?? []).map((ws) => ({
     id: ws.id,
     name: ws.name,
-    incomingQuantity: ws.incomingQuantity ?? ws.quantity ?? 0,
+    currentQuantity: ws.incomingQuantity ?? ws.quantity ?? 0,
   }));
 }
 
@@ -471,7 +466,7 @@ const ProjectRowActionsMenu = ({
   const terminal =
     project.status === "Delivered" || project.status === "Archived";
 
-  const showEditDetails = isAdmin;
+  const showEditDetails = isAdmin && !terminal;
 
   const showEditQuantities =
     (isAdminOrManager || isTeamLead) &&
@@ -481,7 +476,7 @@ const ProjectRowActionsMenu = ({
       projectsTab === "production_ready" ||
       projectsTab === "production");
 
-  const showDelete = isAdmin && project.status !== "Archived";
+  const showDelete = isAdmin;
 
   const showMarkDesignComplete =
     isAdminOrManager &&
@@ -503,6 +498,7 @@ const ProjectRowActionsMenu = ({
     designStationIds.size > 0 &&
     designOnly &&
     project.productionRequired === true &&
+    !terminal &&
     (projectsTab === "all" || projectsTab === "production_ready");
 
   const showMarkDelivered =
@@ -1346,20 +1342,7 @@ export const ProjectsTable = ({
   } = useProjectStore();
   const { workstations, fetchWorkstations } = useWorkstationStore();
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [isEditing, setIsEditing] = useState(false);
-  const [editName, setEditName] = useState("");
-  const [editDescription, setEditDescription] = useState("");
-  const [editProjectType, setEditProjectType] = useState<"INTERNAL" | "CLIENT">(
-    "INTERNAL",
-  );
-  const [editClientName, setEditClientName] = useState("");
-  const [editClientDetails, setEditClientDetails] = useState("");
-  const [editProjectTag, setEditProjectTag] = useState("");
-  const [editComponents, setEditComponents] = useState<
-    ProjectComponentOption[]
-  >([]);
-  const [editDeadline, setEditDeadline] = useState("");
-  const [editWorkstationIds, setEditWorkstationIds] = useState<string[]>([]);
+  const [editProject, setEditProject] = useState<Project | null>(null);
   const [confirmPauseTarget, setConfirmPauseTarget] = useState<Project | null>(
     null,
   );
@@ -1412,11 +1395,6 @@ export const ProjectsTable = ({
     workstations.length,
     fetchWorkstations,
   ]);
-
-  const selectedProject =
-    selectedIds.length === 1
-      ? data.find((p) => p.id === selectedIds[0])
-      : undefined;
 
   // handleResumeProject temporarily removed
 
@@ -1500,7 +1478,7 @@ export const ProjectsTable = ({
   };
 
   const handleEditQuantityUpdate = useCallback(
-    async (values: EditProjectQuantityValues[]) => {
+    async (values: EditQuantityValue[]) => {
       const p = quantityEditProject;
       if (!p || !token) return;
       setIsUpdatingQuantity(true);
@@ -1589,21 +1567,7 @@ export const ProjectsTable = ({
       isAdminOrManager={isAdminOrManager}
       isTeamLead={isTeamLead}
       canPause={canPause}
-      onEditDetails={(proj) => {
-        setSelectedIds([proj.id]);
-        setEditName(proj.name);
-        setEditDescription(proj.description ?? "");
-        setEditProjectType(proj.projectType ?? "INTERNAL");
-        setEditClientName(proj.clientName ?? "");
-        setEditClientDetails(proj.clientDetails ?? "");
-        setEditProjectTag(proj.projectTag ?? "");
-        setEditComponents((proj.components ?? []) as ProjectComponentOption[]);
-        setEditDeadline(proj.rawDeadline ? proj.rawDeadline.slice(0, 10) : "");
-        // Start empty — user can only add new workstations, not remove existing ones
-        setEditWorkstationIds([]);
-        if (token && workstations.length === 0) fetchWorkstations(token);
-        setIsEditing(true);
-      }}
+      onEditDetails={(proj) => setEditProject(proj)}
       onEditQuantities={(proj) => setQuantityEditProject(proj)}
       onDelete={(proj) => setDeleteConfirmIds([proj.id])}
       onMarkDesignComplete={handleMarkDesignComplete}
@@ -1621,67 +1585,6 @@ export const ProjectsTable = ({
       render: (item) => renderActionsForProject(item),
     },
   ];
-
-  const handleSave = async () => {
-    if (!selectedProject || !editName.trim()) {
-      setIsEditing(false);
-      return;
-    }
-    const payload: Parameters<typeof updateProject>[1] = {
-      projectName: editName.trim(),
-      description: editDescription.trim() || undefined,
-      projectType: editProjectType,
-      clientName: editClientName.trim() || undefined,
-      clientDetails: editClientDetails.trim() || undefined,
-      deadline: editDeadline || undefined,
-      ...(editProjectTag === "PROTOTYPE" || editProjectTag === "MASS_PRODUCTION"
-        ? { projectTag: editProjectTag }
-        : {}),
-      components: editComponents,
-      ...(isDesignOnlyRow(selectedProject, designStationIds) &&
-      editWorkstationIds.length > 0
-        ? {
-            stations: [
-              // Re-send existing with assignedTo preserved
-              ...(selectedProject.workstations ?? [])
-                .filter((ws) =>
-                  workstations.some(
-                    (w) =>
-                      w.id === ws.id &&
-                      w.category?.toLowerCase().includes("design"),
-                  ),
-                )
-                .map((ws, i) => ({
-                  station: ws.id,
-                  index: i,
-                  ...(ws.assignedToIds?.length
-                    ? { assignedTo: ws.assignedToIds }
-                    : {}),
-                })),
-              // Append newly selected
-              ...editWorkstationIds.map((id, i) => ({
-                station: id,
-                index:
-                  (selectedProject.workstations ?? []).filter((ws) =>
-                    workstations.some(
-                      (w) =>
-                        w.id === ws.id &&
-                        w.category?.toLowerCase().includes("design"),
-                    ),
-                  ).length + i,
-              })),
-            ],
-          }
-        : {}),
-    };
-    await updateProject(selectedProject.id, payload, token ?? undefined);
-    openSuccessPopup("Project updated successfully.");
-    queryClient.invalidateQueries({ queryKey: ["projectsByStation"] });
-    queryClient.invalidateQueries({ queryKey: ["projects-all"] });
-    await fetchProjects(token ?? undefined);
-    setIsEditing(false);
-    setSelectedIds([]);
-  };
 
   return (
     <Box>
@@ -1919,229 +1822,11 @@ export const ProjectsTable = ({
         />
       )}
 
-      {isEditing && selectedProject && (
-        <Box
-          position="fixed"
-          top={0}
-          left={0}
-          right={0}
-          bottom={0}
-          bg="rgba(0,0,0,0.4)"
-          zIndex={1500}
-          display="flex"
-          alignItems="center"
-          justifyContent="center"
-          p={4}
-          overflowY="auto"
-          onClick={() => setIsEditing(false)}>
-          <Box
-            bg="white"
-            p={5}
-            borderRadius="12px"
-            border="1px solid #D1D5DC"
-            minW={{ base: "280px", sm: "420px" }}
-            maxW={{ base: "calc(100vw - 32px)", sm: "520px" }}
-            w="100%"
-            maxH="90vh"
-            overflowY="auto"
-            my="auto"
-            onClick={(e) => e.stopPropagation()}>
-            <Text fontSize="18px" fontWeight={500} mb={4} color="#111723">
-              Edit project details
-            </Text>
-            <Flex flexDirection="column" gap={3}>
-              <Meta4ERPInputField
-                label="Project Name"
-                type="text"
-                placeholder="Project name"
-                value={editName}
-                onChange={(e) => setEditName(e.target.value)}
-              />
-              <Box>
-                <Text fontSize="12px" fontWeight={500} color="#4A5565" mb={1}>
-                  Description
-                </Text>
-                <Textarea
-                  placeholder="Description"
-                  value={editDescription}
-                  onChange={(e) => setEditDescription(e.target.value)}
-                  size="sm"
-                  borderColor="#E2E8F0"
-                  borderRadius="6px"
-                  color="#111723"
-                  minH="60px"
-                />
-              </Box>
-              <Box>
-                <Text fontSize="12px" fontWeight={500} color="#4A5565" mb={1}>
-                  Project type
-                </Text>
-                <select
-                  value={editProjectType}
-                  onChange={(e) =>
-                    setEditProjectType(e.target.value as "INTERNAL" | "CLIENT")
-                  }
-                  style={{
-                    width: "100%",
-                    height: "36px",
-                    padding: "0 10px",
-                    fontSize: "14px",
-                    border: "1px solid #E2E8F0",
-                    borderRadius: "6px",
-                    backgroundColor: "white",
-                  }}>
-                  <option value="INTERNAL">Internal</option>
-                  <option value="CLIENT">Client</option>
-                </select>
-              </Box>
-              <Meta4ERPInputField
-                label="Client name"
-                type="text"
-                placeholder="Client name"
-                value={editClientName}
-                onChange={(e) => setEditClientName(e.target.value)}
-              />
-              <Meta4ERPInputField
-                label="Client details"
-                type="text"
-                placeholder="Client details"
-                value={editClientDetails}
-                onChange={(e) => setEditClientDetails(e.target.value)}
-              />
-              <Box>
-                <Text fontSize="12px" fontWeight={500} color="#4A5565" mb={1}>
-                  Project tag
-                </Text>
-                <Meta4ERPSelect
-                  placeholder="Select project tag"
-                  options={PROJECT_TAG_OPTIONS}
-                  value={editProjectTag}
-                  onChange={(v) =>
-                    setEditProjectTag(
-                      typeof v === "string" ? v : (v?.[0] ?? ""),
-                    )
-                  }
-                />
-              </Box>
-              <Box>
-                <Text fontSize="12px" fontWeight={500} color="#4A5565" mb={1}>
-                  Components
-                </Text>
-                <Meta4ERPSelect
-                  placeholder="Select components"
-                  options={COMPONENT_OPTIONS}
-                  value={editComponents}
-                  onChange={(v) =>
-                    setEditComponents(
-                      (Array.isArray(v)
-                        ? v
-                        : v
-                          ? [v]
-                          : []) as ProjectComponentOption[],
-                    )
-                  }
-                  multiple
-                />
-              </Box>
-              {selectedProject &&
-                isDesignOnlyRow(selectedProject, designStationIds) &&
-                (() => {
-                  const existingDesignWs = (
-                    selectedProject.workstations ?? []
-                  ).filter((ws) =>
-                    workstations.some(
-                      (w) =>
-                        w.id === ws.id &&
-                        w.category?.toLowerCase().includes("design"),
-                    ),
-                  );
-                  const existingIds = new Set(
-                    existingDesignWs.map((ws) => ws.id),
-                  );
-                  const addableOptions = workstations
-                    .filter(
-                      (ws) =>
-                        ws.category?.toLowerCase().includes("design") &&
-                        !existingIds.has(ws.id),
-                    )
-                    .map((ws) => ({ value: ws.id, label: ws.name }));
-                  return (
-                    <Box>
-                      <Text
-                        fontSize="12px"
-                        fontWeight={500}
-                        color="#4A5565"
-                        mb={1}>
-                        Workstations
-                      </Text>
-                      {existingDesignWs.length > 0 && (
-                        <Flex flexWrap="wrap" gap={1} mb={2}>
-                          {existingDesignWs.map((ws) => (
-                            <Box
-                              key={ws.id}
-                              px={2}
-                              py={0.5}
-                              bg="#EEF2FF"
-                              borderRadius="4px"
-                              fontSize="12px"
-                              color="#4B5563">
-                              {ws.name}
-                            </Box>
-                          ))}
-                        </Flex>
-                      )}
-                      {addableOptions.length > 0 && (
-                        <Meta4ERPSelect
-                          placeholder="Add workstations"
-                          options={addableOptions}
-                          value={editWorkstationIds}
-                          onChange={(v) =>
-                            setEditWorkstationIds(
-                              Array.isArray(v) ? v : v ? [v] : [],
-                            )
-                          }
-                          multiple
-                        />
-                      )}
-                      {addableOptions.length === 0 &&
-                        existingDesignWs.length > 0 && (
-                          <Text fontSize="12px" color="#9CA3AF">
-                            All design workstations already added.
-                          </Text>
-                        )}
-                    </Box>
-                  );
-                })()}
-              <Box>
-                <Text fontSize="12px" fontWeight={500} color="#4A5565" mb={1}>
-                  Due Date
-                </Text>
-                <Input
-                  type="date"
-                  size="sm"
-                  value={editDeadline}
-                  onChange={(e) => setEditDeadline(e.target.value)}
-                  borderColor="#E2E8F0"
-                  borderRadius="6px"
-                />
-              </Box>
-            </Flex>
-            <Flex mt={5} justifyContent="flex-end" gap={3}>
-              <Meta4ERPButton
-                width="auto"
-                py="8px"
-                bg="white"
-                color="#111723"
-                _hover={{ bg: "#F5F5F5" }}
-                onClick={() => setIsEditing(false)}>
-                Cancel
-              </Meta4ERPButton>
-              <Meta4ERPButton width="auto" py="8px" onClick={handleSave}>
-                Save
-              </Meta4ERPButton>
-            </Flex>
-          </Box>
-        </Box>
+      {editProject && (
+        <EditProjectModal
+          project={editProject}
+          onClose={() => setEditProject(null)}
+        />
       )}
 
       {confirmProductionReadyTarget && (
@@ -2207,9 +1892,8 @@ export const ProjectsTable = ({
       )}
 
       {quantityEditProject && (
-        <EditProjectQuantityModal
+        <EditQuantityModal
           key={quantityEditProject.id}
-          isOpen
           onClose={() => {
             if (!isUpdatingQuantity) setQuantityEditProject(null);
           }}

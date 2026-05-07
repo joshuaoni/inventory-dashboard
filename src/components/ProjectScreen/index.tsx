@@ -300,6 +300,8 @@ const DesignProjects = ({
   // Exclude Fulfillment from "non-design": design + Fulfillment only still counts as design-only.
   const designProjects = useMemo(() => {
     const slice = filteredProjects.filter((p) => {
+      if (p.status === "Archived") return false;
+      if (p.status === "Design Done" || p.status === "Design Completed") return true;
       const isDesignOnly =
         p.workstations.length === 0 ||
         p.workstations.every(
@@ -469,6 +471,7 @@ const ProductionProjects = ({
   const productionProjects = useMemo(() => {
     const slice = filteredProjects.filter(
       (p) =>
+        p.status !== "Archived" &&
         p.workstations.length > 0 &&
         p.workstations.some(
           (ws) => !designStationIds.has(ws.id) && !isFulfillmentStation(ws),
@@ -617,6 +620,8 @@ const ProductionReadyProjects = ({
   // Exclude Fulfillment from "non-design" so design + Fulfillment only counts as design-only.
   const productionReadyProjects = useMemo(() => {
     const slice = filteredProjects.filter((p) => {
+      if (p.status === "Archived") return false;
+      if (p.status === "Design Done" || p.status === "Design Completed") return false;
       const isDesignOnly =
         p.workstations.length === 0 ||
         p.workstations.every(

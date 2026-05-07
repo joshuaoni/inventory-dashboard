@@ -17,6 +17,7 @@ import { SuccessPopupModal } from "./SuccessPopupModal";
 // import { BugReportButton } from "./BugReportButton";
 import { useProjectStore } from "../store";
 import { usePersonnelStore } from "../store/personnelStore";
+import { EditProjectModal } from "./ProjectScreen/EditProjectModal";
 import {
   CollapsibleSideBar,
   ICON_RAIL_W,
@@ -29,8 +30,14 @@ interface LayoutProps {
 }
 
 export function Layout({ children }: LayoutProps) {
-  const { isNewProjectOpen, isTransferOrderOpen, isStartJobPopupOpen } =
-    useProjectStore();
+  const {
+    isNewProjectOpen,
+    isTransferOrderOpen,
+    isStartJobPopupOpen,
+    editProjectModalProject,
+    editProjectOnAfterSave,
+    closeEditProjectModal,
+  } = useProjectStore();
   const {
     isDeletePopupOpen,
     isUpdateRolePopupOpen,
@@ -117,6 +124,13 @@ export function Layout({ children }: LayoutProps) {
       <BulkDeletePopup />
       <BulkUpdateRolePopup />
       <SuccessPopupModal />
+      {editProjectModalProject && (
+        <EditProjectModal
+          project={editProjectModalProject}
+          onClose={closeEditProjectModal}
+          onAfterSave={editProjectOnAfterSave ?? undefined}
+        />
+      )}
       {/* <BugReportButton /> */}
     </Flex>
   );

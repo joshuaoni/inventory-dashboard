@@ -1,24 +1,23 @@
 import { Box, Flex, Image, Text, Spinner } from "@chakra-ui/react";
 import { BreadCrumb } from "../ui/Breadcrumb";
 import { useEffect, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
 import calendarIcon from "../../assets/icons/calendar.svg";
 import projectStartPointIcon from "../../assets/icons/project-start-point.svg";
 import { WorkstationsTimeline } from "./WorkstationsTimeline";
 import { TabShell } from "../ui/TabShell";
 import { TransferTimelineTabs } from "../ui/GroupTab";
-import { EditProjectModal } from "./EditProjectModal";
-import { EditProjectQuantityModal } from "./EditProjectQuantityModal";
+import { EditProjectModal } from "../ProjectScreen/EditProjectModal";
+import {
+  EditQuantityModal,
+  type EditQuantitySection,
+  type EditQuantityValue,
+} from "../ProjectScreen/EditQuantityModal";
 import { useProjectStore } from "../../store";
 import { useRecentItemsStore } from "../../store/recentItemsStore";
 // import { useWorkstationStore } from "../../store/workstationStore";
 import type { Project } from "../../store/projectStore";
 import { Meta4ERPButton } from "../ui/Meta4ERPButton";
 import { EditProjectDropdown } from "../NewProjectPopup/EditProjectDropdown";
-import type {
-  EditProjectQuantitySection,
-  EditProjectQuantityValues,
-} from "../NewProjectPopup/EditProjectQuantityPopup";
 import { fetchProjectById } from "../../api/projects";
 import { mapApiProjectToProject } from "../../store/projectStore";
 import { useAuthStore } from "../../store/authStore";
@@ -38,7 +37,6 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
   const currentUser = useAuthStore((s) => s.currentUserProfile);
   const { getProjectById, openSuccessPopup } = useProjectStore();
   // const workstationsFromStore = useWorkstationStore((s) => s.workstations);
-  const queryClient = useQueryClient();
   const [project, setProject] = useState<Project | null>(null);
   const [isLoading, setIsLoading] = useState(!!projectId);
   const [error, setError] = useState<string | null>(null);
@@ -129,11 +127,11 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
     setIsEditOpen(true);
   };
 
-  const editQuantitySections: EditProjectQuantitySection[] =
+  const editQuantitySections: EditQuantitySection[] =
     displayProject?.workstations?.map((ws) => ({
       id: ws.id,
       name: ws.name,
-      incomingQuantity: ws.incomingQuantity ?? ws.quantity ?? 0,
+      currentQuantity: ws.incomingQuantity ?? ws.quantity ?? 0,
     })) ?? [];
 
   const openEditQuantity = () => {
@@ -142,7 +140,7 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
   };
 
   const handleEditQuantityUpdate = async (
-    values: EditProjectQuantityValues[],
+    values: EditQuantityValue[],
   ) => {
     void values;
     // TODO: call API to update project quantities per station when backend supports it
@@ -537,29 +535,27 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
         </Box>
       )}
 
-      <EditProjectModal
-        isOpen={isEditOpen}
-        onClose={() => setIsEditOpen(false)}
-        project={displayProject}
-        token={token ?? undefined}
-        onAfterSave={async () => {
-          openSuccessPopup("Project updated successfully.");
-          queryClient.invalidateQueries({ queryKey: ["projectsByStation"] });
-          queryClient.invalidateQueries({ queryKey: ["projects-all"] });
-          if (projectId && token) {
-            const res = await fetchProjectById(projectId, token);
-            if (res.project) setProject(mapApiProjectToProject(res.project));
-          }
-        }}
-      />
+      {isEditOpen && displayProject && (
+        <EditProjectModal
+          project={displayProject}
+          onClose={() => setIsEditOpen(false)}
+          onAfterSave={async () => {
+            if (projectId && token) {
+              const res = await fetchProjectById(projectId, token);
+              if (res.project) setProject(mapApiProjectToProject(res.project));
+            }
+          }}
+        />
+      )}
 
-      <EditProjectQuantityModal
-        isOpen={isEditQuantityOpen}
-        onClose={() => setIsEditQuantityOpen(false)}
-        sections={editQuantitySections}
-        onUpdate={handleEditQuantityUpdate}
-        isUpdating={isUpdatingQuantity}
-      />
+      {isEditQuantityOpen && (
+        <EditQuantityModal
+          onClose={() => setIsEditQuantityOpen(false)}
+          sections={editQuantitySections}
+          onUpdate={handleEditQuantityUpdate}
+          isUpdating={isUpdatingQuantity}
+        />
+      )}
     </Box>
   );
 };

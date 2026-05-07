@@ -315,6 +315,8 @@ export interface CreateProjectDraft {
 interface ProjectStore {
   // State
   isNewProjectOpen: boolean;
+  editProjectModalProject: Project | null;
+  editProjectOnAfterSave: (() => void | Promise<void>) | null;
   createProjectDraft: CreateProjectDraft | null;
   isTransferOrderOpen: boolean;
   isStartJobPopupOpen: boolean;
@@ -334,6 +336,8 @@ interface ProjectStore {
   successPopupDescription: string | null;
 
   // Actions
+  openEditProjectModal: (project: Project, onAfterSave?: () => void | Promise<void>) => void;
+  closeEditProjectModal: () => void;
   openNewProject: () => void;
   closeNewProject: () => void;
   saveCreateProjectDraft: (draft: CreateProjectDraft) => void;
@@ -472,6 +476,8 @@ interface ProjectStore {
 export const useProjectStore = create<ProjectStore>((set, get) => ({
   // Initial state
   isNewProjectOpen: false,
+  editProjectModalProject: null,
+  editProjectOnAfterSave: null,
   createProjectDraft: null,
   isTransferOrderOpen: false,
   isStartJobPopupOpen: false,
@@ -491,6 +497,10 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
   successPopupDescription: null,
 
   // Actions
+  openEditProjectModal: (project, onAfterSave) =>
+    set({ editProjectModalProject: project, editProjectOnAfterSave: onAfterSave ?? null }),
+  closeEditProjectModal: () =>
+    set({ editProjectModalProject: null, editProjectOnAfterSave: null }),
   openNewProject: () => set({ isNewProjectOpen: true }),
   closeNewProject: () => set({ isNewProjectOpen: false }),
   saveCreateProjectDraft: (draft: CreateProjectDraft) =>
