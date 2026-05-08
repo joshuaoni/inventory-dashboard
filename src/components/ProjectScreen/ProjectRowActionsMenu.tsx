@@ -91,7 +91,7 @@ export function ProjectRowActionsMenu({
   const terminal =
     project.status === "Delivered" || project.status === "Archived";
 
-  const showEditDetails = isAdmin && !terminal;
+  const showEditDetails = isAdminOrManager && !terminal;
 
   const showEditQuantities =
     (isAdminOrManager || isTeamLead) &&

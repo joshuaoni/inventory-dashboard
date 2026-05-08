@@ -73,11 +73,11 @@ export function EditProjectModal({
     [project.workstations],
   );
 
-  // All design workstations from the system (shown in the dropdown list)
-  const allDesignWorkstations = useMemo(
+  // All assignable workstations (exclude Fulfillment which is auto-managed)
+  const editableWorkstations = useMemo(
     () =>
-      allWorkstations.filter((ws) =>
-        ws.category?.toLowerCase().includes("design"),
+      allWorkstations.filter(
+        (ws) => ws.name?.trim().toLowerCase() !== "fulfillment",
       ),
     [allWorkstations],
   );
@@ -95,20 +95,6 @@ export function EditProjectModal({
       }),
     [selectedWsIds, project.workstations, allWorkstations],
   );
-
-  // Only design-only projects support workstation editing via this modal
-  const isDesignOnlyProject = useMemo(() => {
-    if (!project.workstations?.length) return true;
-    return project.workstations.every(
-      (ws) =>
-        allWorkstations.some(
-          (w) =>
-            w.id === ws.id &&
-            (w.category?.toLowerCase().includes("design") ||
-              w.name?.trim().toLowerCase() === "fulfillment"),
-        ) || ws.name?.trim().toLowerCase() === "fulfillment",
-    );
-  }, [project.workstations, allWorkstations]);
 
   const handleSave = async () => {
     if (!name.trim() || !token) return;
@@ -288,6 +274,7 @@ export function EditProjectModal({
                   bg="#F3F5F8"
                   border="1px solid #B5C0CF"
                   size="lg"
+                  zIndex={1600}
                 />
               </Box>
 
@@ -328,6 +315,7 @@ export function EditProjectModal({
                   bg="#F3F5F8"
                   border="1px solid #B5C0CF"
                   size="lg"
+                  zIndex={1600}
                 />
               </Box>
 
@@ -353,6 +341,7 @@ export function EditProjectModal({
                   bg="#F3F5F8"
                   border="1px solid #B5C0CF"
                   size="lg"
+                  zIndex={1600}
                 />
               </Box>
 
@@ -432,13 +421,9 @@ export function EditProjectModal({
                   alignItems="center"
                   justifyContent="space-between"
                   gap={2}
-                  cursor={isDesignOnlyProject ? "pointer" : "default"}
+                  cursor="pointer"
                   userSelect="none"
-                  onClick={
-                    isDesignOnlyProject
-                      ? () => setWsDropdownOpen((o) => !o)
-                      : undefined
-                  }>
+                  onClick={() => setWsDropdownOpen((o) => !o)}>
                   <Flex gap={2} alignItems="center" flex={1} overflow="hidden">
                     {selectedWorkstations.length === 0 ? (
                       <Text fontSize="16px" color="#7890A2">
@@ -504,7 +489,7 @@ export function EditProjectModal({
                 </Flex>
 
                 {/* Inline dropdown list */}
-                {isDesignOnlyProject && wsDropdownOpen && (
+                {wsDropdownOpen && (
                   <Box
                     bg="white"
                     border="1px solid #D1D5DC"
@@ -515,14 +500,14 @@ export function EditProjectModal({
                     boxShadow="0px 4px 12px rgba(0,0,0,0.08)"
                     zIndex={10}
                     position="relative">
-                    {allDesignWorkstations.length === 0 && (
+                    {editableWorkstations.length === 0 && (
                       <Box px={3} py={3}>
                         <Text fontSize="14px" color="#7890A2">
-                          No design workstations available.
+                          No workstations available.
                         </Text>
                       </Box>
                     )}
-                    {allDesignWorkstations.map((ws) => {
+                    {editableWorkstations.map((ws) => {
                       const isChecked = selectedWsIds.includes(ws.id);
                       return (
                         <Flex
