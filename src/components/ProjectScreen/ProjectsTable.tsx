@@ -53,6 +53,7 @@ import {
 } from "./ProjectRowActionsMenu";
 import { ConfirmPauseProject } from "./ConfirmPauseProject";
 import { ConfirmMarkProductionReady } from "./ConfirmMarkProductionReady";
+import { ConfirmMarkDesignComplete } from "./ConfirmMarkDesignComplete";
 import { ConfirmArchiveProject } from "./ConfirmArchiveProject";
 import { ConfirmResumeProject } from "./ConfirmResumeProject";
 
@@ -76,7 +77,6 @@ interface ProjectsTableProps {
 const STATUS_COLORS: Record<string, string> = {
   "Not Started": "#3E5A6B",
   "In Progress": "#F59E0B",
-  "Design Done": "#7C3AED",
   "Design Completed": "#6D28D9",
   "Production Ready": "#0891B2",
   "Production done": "#1A56C4",
@@ -1051,6 +1051,8 @@ export const ProjectsTable = ({
     useState<Project | null>(null);
   const [confirmResumeTarget, setConfirmResumeTarget] =
     useState<Project | null>(null);
+  const [confirmMarkDesignCompleteTarget, setConfirmMarkDesignCompleteTarget] =
+    useState<Project | null>(null);
   const [pauseTarget, setPauseTarget] = useState<Project | null>(null);
   const [readyForProductionTarget, setReadyForProductionTarget] =
     useState<Project | null>(null);
@@ -1285,7 +1287,7 @@ export const ProjectsTable = ({
       onEditDetails={(proj) => setEditProject(proj)}
       onEditQuantities={(proj) => setQuantityEditProject(proj)}
       onDelete={(proj) => setDeleteConfirmIds([proj.id])}
-      onMarkDesignComplete={handleMarkDesignComplete}
+      onMarkDesignComplete={(proj) => setConfirmMarkDesignCompleteTarget(proj)}
       onMarkProductionReady={(proj) => setConfirmProductionReadyTarget(proj)}
       onMoveToProduction={(proj) => setReadyForProductionTarget(proj)}
       onMarkDelivered={handleDeliverProject}
@@ -1574,6 +1576,16 @@ export const ProjectsTable = ({
           onConfirm={async () => {
             await handleResumeProject(confirmResumeTarget);
             setConfirmResumeTarget(null);
+          }}
+        />
+      )}
+
+      {confirmMarkDesignCompleteTarget && (
+        <ConfirmMarkDesignComplete
+          onCancel={() => setConfirmMarkDesignCompleteTarget(null)}
+          onConfirm={async () => {
+            await handleMarkDesignComplete(confirmMarkDesignCompleteTarget);
+            setConfirmMarkDesignCompleteTarget(null);
           }}
         />
       )}

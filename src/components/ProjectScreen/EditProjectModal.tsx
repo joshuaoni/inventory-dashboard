@@ -13,18 +13,10 @@ import {
   PROJECT_TAG_OPTIONS,
 } from "../NewProjectPopup/ProjectDetailsForm";
 
-type DesignWorkflowMode = "TRANSFER_REQUIRED" | "INDEPENDENT";
-
 const PROJECT_TYPE_OPTIONS = [
   { label: "Internal", value: "INTERNAL" },
   { label: "External", value: "CLIENT" },
 ];
-
-const DESIGN_WORKFLOW_OPTIONS: { value: DesignWorkflowMode; label: string }[] =
-  [
-    { value: "TRANSFER_REQUIRED", label: "Sequential (transfers)" },
-    { value: "INDEPENDENT", label: "Parallel (independent)" },
-  ];
 
 interface EditProjectModalProps {
   project: Project;
@@ -52,16 +44,20 @@ export function EditProjectModal({
   const [components, setComponents] = useState<ProjectComponentOption[]>(
     (project.components ?? []) as ProjectComponentOption[],
   );
+  const [quantity, setQuantity] = useState(
+    String(project.quantityOrdered ?? project.quantity ?? ""),
+  );
+  const [startDate, setStartDate] = useState(
+    project.rawStartDate?.slice(0, 10) ?? "",
+  );
+  const [deadline, setDeadline] = useState(
+    project.rawDeadline?.slice(0, 10) ?? "",
+  );
+  const [clientName, setClientName] = useState(project.clientName ?? "");
   // Full set of selected workstation IDs — starts from the project's current workstations
   const [selectedWsIds, setSelectedWsIds] = useState<string[]>(
     () => (project.workstations ?? []).map((ws) => ws.id),
   );
-  const [editDesignWorkflowMode, setEditDesignWorkflowMode] =
-    useState<DesignWorkflowMode>(
-      project.designWorkflowMode === "INDEPENDENT"
-        ? "INDEPENDENT"
-        : "TRANSFER_REQUIRED",
-    );
   const [isSaving, setIsSaving] = useState(false);
   const [wsDropdownOpen, setWsDropdownOpen] = useState(false);
 
@@ -114,15 +110,6 @@ export function EditProjectModal({
     );
   }, [project.workstations, allWorkstations]);
 
-  const selectedDesignCount = useMemo(
-    () =>
-      selectedWsIds.filter((id) =>
-        allDesignWorkstations.some((w) => w.id === id),
-      ).length,
-    [selectedWsIds, allDesignWorkstations],
-  );
-  const showDesignWorkflowField = selectedDesignCount >= 2;
-
   const handleSave = async () => {
     if (!name.trim() || !token) return;
     setIsSaving(true);
@@ -135,6 +122,16 @@ export function EditProjectModal({
           ? { projectTag }
           : {}),
         components,
+        // Explicitly preserve productionRequired to prevent backend side-effects
+        productionRequired: project.productionRequired === true,
+        ...(quantity.trim() && !isNaN(Number(quantity))
+          ? { quantity: Number(quantity) }
+          : {}),
+        ...(startDate ? { startDate } : {}),
+        ...(deadline ? { deadline } : {}),
+        ...(projectType === "CLIENT" && clientName.trim()
+          ? { clientName: clientName.trim() }
+          : {}),
       };
 
       const wsChanged =
@@ -153,16 +150,6 @@ export function EditProjectModal({
               : {}),
           };
         });
-      }
-
-      if (showDesignWorkflowField) {
-        const origWorkflow: DesignWorkflowMode =
-          project.designWorkflowMode === "INDEPENDENT"
-            ? "INDEPENDENT"
-            : "TRANSFER_REQUIRED";
-        if (editDesignWorkflowMode !== origWorkflow) {
-          patch.designWorkflowMode = editDesignWorkflowMode;
-        }
       }
 
       await updateProject(project.id, patch, token);
@@ -304,6 +291,28 @@ export function EditProjectModal({
                 />
               </Box>
 
+              {/* Client Name — only for external projects */}
+              {projectType === "CLIENT" && (
+                <Box>
+                  <Text fontSize="16px" fontWeight={500} color="#102A3C" mb={3}>
+                    Client Name
+                  </Text>
+                  <Input
+                    value={clientName}
+                    onChange={(e) => setClientName(e.target.value)}
+                    placeholder="Enter client name"
+                    bg="#F3F5F8"
+                    border="1px solid #B5C0CF"
+                    borderRadius="10px"
+                    h="48px"
+                    px="11px"
+                    fontSize="16px"
+                    color="#102A3C"
+                    _placeholder={{ color: "#7890A2" }}
+                  />
+                </Box>
+              )}
+
               {/* Project Tag */}
               <Box>
                 <Text fontSize="16px" fontWeight={500} color="#102A3C" mb={3}>
@@ -346,6 +355,66 @@ export function EditProjectModal({
                   size="lg"
                 />
               </Box>
+
+              {/* Quantity */}
+              <Box>
+                <Text fontSize="16px" fontWeight={500} color="#102A3C" mb={3}>
+                  Quantity
+                </Text>
+                <Input
+                  type="number"
+                  value={quantity}
+                  onChange={(e) => setQuantity(e.target.value)}
+                  placeholder="Enter quantity"
+                  bg="#F3F5F8"
+                  border="1px solid #B5C0CF"
+                  borderRadius="10px"
+                  h="48px"
+                  px="11px"
+                  fontSize="16px"
+                  color="#102A3C"
+                  _placeholder={{ color: "#7890A2" }}
+                  min={0}
+                />
+              </Box>
+
+              {/* Start Date & Deadline in a row */}
+              <Flex gap={4}>
+                <Box flex={1}>
+                  <Text fontSize="16px" fontWeight={500} color="#102A3C" mb={3}>
+                    Start Date
+                  </Text>
+                  <Input
+                    type="date"
+                    value={startDate}
+                    onChange={(e) => setStartDate(e.target.value)}
+                    bg="#F3F5F8"
+                    border="1px solid #B5C0CF"
+                    borderRadius="10px"
+                    h="48px"
+                    px="11px"
+                    fontSize="16px"
+                    color={startDate ? "#102A3C" : "#7890A2"}
+                  />
+                </Box>
+                <Box flex={1}>
+                  <Text fontSize="16px" fontWeight={500} color="#102A3C" mb={3}>
+                    Deadline
+                  </Text>
+                  <Input
+                    type="date"
+                    value={deadline}
+                    onChange={(e) => setDeadline(e.target.value)}
+                    bg="#F3F5F8"
+                    border="1px solid #B5C0CF"
+                    borderRadius="10px"
+                    h="48px"
+                    px="11px"
+                    fontSize="16px"
+                    color={deadline ? "#102A3C" : "#7890A2"}
+                  />
+                </Box>
+              </Flex>
 
               {/* Edit Workstation */}
               <Box position="relative">
@@ -501,37 +570,6 @@ export function EditProjectModal({
                   </Box>
                 )}
               </Box>
-
-              {/* Design workflow — only when 2+ design stations */}
-              {showDesignWorkflowField && (
-                <Box>
-                  <Text fontSize="16px" fontWeight={500} color="#102A3C" mb={3}>
-                    Design Workflow
-                  </Text>
-                  <Meta4ERPSelect
-                    options={DESIGN_WORKFLOW_OPTIONS}
-                    value={editDesignWorkflowMode}
-                    onChange={(v) => {
-                      const raw =
-                        typeof v === "string" ? v : (v?.[0] ?? "");
-                      if (
-                        raw === "INDEPENDENT" ||
-                        raw === "TRANSFER_REQUIRED"
-                      ) {
-                        setEditDesignWorkflowMode(raw);
-                      }
-                    }}
-                    placeholder="Select Design Workflow"
-                    bg="#F3F5F8"
-                    border="1px solid #B5C0CF"
-                    size="lg"
-                    zIndex={1600}
-                  />
-                  <Text fontSize="13px" color="#7890A2" mt={2}>
-                    Applies when the project has multiple design workstations.
-                  </Text>
-                </Box>
-              )}
             </Flex>
           </Box>
 

@@ -4,7 +4,6 @@
 export const PROJECT_DISPLAY_STATUSES = [
   'Not Started',
   'In Progress',
-  'Design Done',
   'Design Completed',
   'Production Ready',
   'Production done',
@@ -25,7 +24,7 @@ export function mapApiProjectStatusToDisplay(
   if (raw === 'COMPLETED') return 'Completed';
   if (raw === 'PAUSED') return 'On Hold';
   if (raw === 'PENDING') return 'In Progress';
-  if (raw === 'DESIGN_DONE') return 'Design Done';
+  if (raw === 'DESIGN_DONE') return 'In Progress';
   if (raw === 'DESIGN_COMPLETED') return 'Design Completed';
   if (raw === 'PRODUCTION_DONE') return 'Production done';
   if (raw === 'DELIVERED') return 'Delivered';

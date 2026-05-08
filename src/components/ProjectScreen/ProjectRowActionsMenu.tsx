@@ -109,15 +109,16 @@ export function ProjectRowActionsMenu({
     designOnly &&
     !project.productionRequired &&
     (projectsTab === "all" || projectsTab === "design") &&
-    !terminal;
+    !terminal &&
+    project.status !== "Design Completed";
 
   const showMarkProductionReady =
     designStationIds.size > 0 &&
     designOnly &&
     !project.productionRequired &&
-    (projectsTab === "all" || projectsTab === "design") &&
+    projectsTab === "all" &&
     !terminal &&
-    project.status !== "Production done";
+    project.status === "Design Completed";
 
   const showMoveToProduction =
     designStationIds.size > 0 &&
@@ -256,9 +257,7 @@ export function ProjectRowActionsMenu({
                 {...itemStyles}
                 onClick={() => onMarkProductionReady(project)}>
                 <Image src={doubleTick} alt="" w={4} h={4} />
-                {projectsTab === "design"
-                  ? "Mark Design Completed"
-                  : "Mark as Production Ready"}
+                Mark as Production Ready
               </Menu.Item>
             )}
             {showMoveToProduction && (

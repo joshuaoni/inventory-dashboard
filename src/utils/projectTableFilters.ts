@@ -8,7 +8,6 @@ export const PROJECT_TABLE_FILTER_STATUS_OPTIONS: {
 }[] = [
   { label: 'Not Started', value: 'Not Started' },
   { label: 'In Progress', value: 'In Progress' },
-  { label: 'Design Done', value: 'Design Done' },
   { label: 'Design Completed', value: 'Design Completed' },
   { label: 'Production Ready', value: 'Production Ready' },
   { label: 'Production done', value: 'Production done' },

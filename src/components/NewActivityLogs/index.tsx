@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useAuthStore } from "../../store/authStore";
 import { useWorkstationStore } from "../../store/workstationStore";
 import { usePersonnelStore } from "../../store/personnelStore";
+import { useProjectStore } from "../../store";
 import {
   fetchActivityLogs,
   friendlyLogParts,
@@ -129,6 +130,7 @@ export const NewActivityLogs = () => {
   const token = useAuthStore((s) => s.token);
   const { workstations } = useWorkstationStore();
   const { personnels, fetchPersonnels } = usePersonnelStore();
+  const { projects } = useProjectStore();
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [isFilterOpen, setIsFilterOpen] = useState(false);
@@ -147,11 +149,10 @@ export const NewActivityLogs = () => {
 
   const entityNames = useMemo(() => {
     const map: Record<string, string> = {};
-    workstations.forEach((ws) => {
-      map[ws.id] = ws.name;
-    });
+    workstations.forEach((ws) => { map[ws.id] = ws.name; });
+    projects.forEach((p) => { map[p.id] = p.name; });
     return map;
-  }, [workstations]);
+  }, [workstations, projects]);
 
   // Resolve typed name → userId so the backend can filter logs by employee.
   // If no personnel name matches, fall back to the generic text search param.
