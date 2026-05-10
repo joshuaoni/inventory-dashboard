@@ -603,7 +603,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
 
       if (createdProject) {
         queryClient.setQueryData(
-          projectKeys.detail(createdProject._id, token),
+          projectKeys.detail(createdProject._id),
           createdProject,
         );
       }
@@ -675,7 +675,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
               : existing,
         );
         queryClient.setQueryData(
-          projectKeys.detail(id, token),
+          projectKeys.detail(id),
           response.project,
         );
         set((state) => ({
