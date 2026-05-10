@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Box, Flex, Text, useMediaQuery, Portal } from "@chakra-ui/react";
+import { Box, Flex, Text, useMediaQuery, Portal, Span } from "@chakra-ui/react";
 import { ChevronDown } from "lucide-react";
 import { BreadCrumb } from "../ui/Breadcrumb";
 import { Meta4ERPInputField } from "../ui/Meta4ERPInputField";
@@ -29,10 +29,14 @@ const TeamLeadBadge = () => (
     bg="#D0E4FF"
     fontSize="12px"
     color="#1652C0"
-    fontWeight={600}>
+    fontWeight={600}
+  >
     Lead
   </Box>
 );
+
+const formatStatus = (status: string) =>
+  status.charAt(0).toUpperCase() + status.slice(1).toLowerCase();
 
 const AllWorkstationsModal = ({
   personnel,
@@ -55,7 +59,8 @@ const AllWorkstationsModal = ({
       justifyContent="center"
       p={4}
       overflowY="auto"
-      onClick={onClose}>
+      onClick={onClose}
+    >
       <Box
         bg="white"
         borderRadius="12px"
@@ -67,7 +72,8 @@ const AllWorkstationsModal = ({
         flexDirection="column"
         boxShadow="0 8px 30px rgba(0,0,0,0.15)"
         onClick={(e: React.MouseEvent) => e.stopPropagation()}
-        my="auto">
+        my="auto"
+      >
         <Text fontSize="16px" fontWeight={600} color="#111723" mb={1}>
           All workstations
         </Text>
@@ -83,7 +89,8 @@ const AllWorkstationsModal = ({
                 py={2.5}
                 bg="#F8FAFC"
                 borderRadius="8px"
-                border="1px solid #E2E8F0">
+                border="1px solid #E2E8F0"
+              >
                 <Text fontSize="sm" fontWeight={600} color="#101828">
                   {ws}
                 </Text>
@@ -121,13 +128,7 @@ const getColumns = (
   {
     key: "role",
     label: "Role",
-    render: (item) => (
-      <Text>
-        {item.role
-          ? item.role.charAt(0).toUpperCase() + item.role.slice(1).toLowerCase()
-          : "—"}
-      </Text>
-    ),
+    render: (item) => <Text>{formatStatus(item?.role || "-")}</Text>,
   },
   {
     key: "workstations",
@@ -145,7 +146,8 @@ const getColumns = (
           gap={1.5}
           w="100%"
           flexWrap="wrap"
-          overflow="visible">
+          overflow="visible"
+        >
           <Flex gap={2} flexWrap="wrap" flex="1" minW={0}>
             {visible.map((ws) => (
               <Box
@@ -157,7 +159,8 @@ const getColumns = (
                 bg="#E7EBF0"
                 color="#223E58"
                 fontSize="14px"
-                fontWeight={500}>
+                fontWeight={500}
+              >
                 {ws}
               </Box>
             ))}
@@ -185,7 +188,8 @@ const getColumns = (
               onClick={(e: React.MouseEvent) => {
                 e.stopPropagation();
                 onExpandWorkstations(item);
-              }}>
+              }}
+            >
               <img
                 src={expandIcon}
                 alt=""
@@ -306,33 +310,47 @@ export const Personnels = () => {
 
   return (
     <Box>
-      <BreadCrumb segments={[{ label: "Personnel Overview" }]} />
+      <Flex display={{ base: "none", md: "flex" }} mb="24px">
+        <BreadCrumb segments={[{ label: "Personnel Overview" }]} />
+      </Flex>
       <Text
         fontSize={{ base: "20px", md: "28px" }}
+        pt={{ base: "20px", md: "0" }}
         fontWeight={600}
         color="#102A3C"
-        mb={2}>
+        mb={{ base: "25px", md: "24px" }}
+      >
         Personnel Overview
       </Text>
 
       <Flex
-        alignItems={"center"}
-        justifyContent={"space-between"}
-        mt={12}
-        mb={5}>
-        <Flex alignItems={"center"} gap={2}>
+        direction={{ base: "column", md: "row" }}
+        justifyContent={{ base: "start", md: "space-between" }}
+        gap={{ base: 3, md: 0 }}
+        mb={{ base: "25px", md: "24px" }}
+      >
+        {/* Top row: input + filter */}
+        <Flex align="center" gap="8px">
           <Meta4ERPInputField
+            placeholder="Search using project name or employee name"
             icon={SearchIcon}
-            type="text"
-            placeholder="Search by employee name"
             value={search}
+            border="1px solid #D2D9E4"
             onChange={(e) => setSearch(e.target.value)}
-            width={isMobile ? "100%" : "320px"}
+            width={{ base: "100%", md: "360px" }}
           />
-          <Filter onClick={() => setIsFilterOpen(true)} />
+
+          <Box position="relative">
+            <Filter onClick={() => setIsFilterOpen(true)} />
+          </Box>
         </Flex>
-        <Flex alignItems={"center"} gap={4}>
-          <Text fontSize="14px" color="#5E7490" fontWeight={500}>
+
+        <Flex
+          alignItems={"center"}
+          gap={4}
+          width={{ base: "100%", md: "auto" }}
+        >
+          <Text fontSize="14px" flex="1" color="#5E7490" fontWeight={500}>
             {selectedPersonnelIds.length} out of {displayPersonnels.length}
           </Text>
           <BulkActionsMenu
@@ -346,7 +364,8 @@ export const Personnels = () => {
                 }
                 _hover={{
                   bg: selectedPersonnelIds.length > 0 ? "#1e2a3a" : "#E2E8F0",
-                }}>
+                }}
+              >
                 Bulk Action
                 <ChevronDown size={16} style={{ marginLeft: 4 }} />
               </Meta4ERPButton>
@@ -360,7 +379,7 @@ export const Personnels = () => {
           <Flex flexDirection="column" gap={3}>
             {displayPersonnels.map((item) => {
               const isYou = !!currentUserId && item.id === currentUserId;
-              const isAdmin = item.role === "ADMIN";
+              // const isAdmin = item.role === "ADMIN";
               const isTeamLead = teamLeadIds.has(item.id);
               return (
                 <Box
@@ -368,67 +387,79 @@ export const Personnels = () => {
                   border="1px solid #E4E7EC"
                   borderRadius="xl"
                   p={4}
-                  bg="white"
-                  boxShadow="sm">
+                  boxShadow="sm"
+                >
                   <Flex
                     justifyContent="space-between"
                     alignItems="flex-start"
-                    gap={2}>
+                    gap={2}
+                  >
                     <Box flex={1} minW={0}>
-                      <Flex alignItems="center" gap={2} flexWrap="wrap" mb={1}>
-                        <Text fontSize="16px" fontWeight={600} color="#111723">
+                      <Flex direction="column" gap={2} flexWrap="wrap" mb={1}>
+                        <Flex gap={2} flexWrap="wrap">
+                          {isTeamLead && (
+                            <Box
+                              as="span"
+                              px={2}
+                              py={0.5}
+                              borderRadius="999px"
+                              bg="#FEF3C7"
+                              color="#92400E"
+                              fontSize="11px"
+                              fontWeight={600}
+                            >
+                              Team Lead
+                            </Box>
+                          )}
+                          {isYou && (
+                            <Box
+                              as="span"
+                              px={2}
+                              py={0.5}
+                              borderRadius="999px"
+                              bg="#ECFDF3"
+                              color="#027A48"
+                              fontSize="11px"
+                              fontWeight={600}
+                            >
+                              You
+                            </Box>
+                          )}
+                        </Flex>
+                        <Text
+                          fontSize="16px"
+                          mb="10px"
+                          fontWeight={600}
+                          color="#111723"
+                        >
                           {item.name}
                         </Text>
-                        {isAdmin && (
-                          <Box
-                            as="span"
-                            px={2}
-                            py={0.5}
-                            borderRadius="999px"
-                            bg="#EEF2FF"
-                            color="#3730A3"
-                            fontSize="11px"
-                            fontWeight={600}
-                            textTransform="uppercase">
-                            Admin
-                          </Box>
-                        )}
-                        {isTeamLead && (
-                          <Box
-                            as="span"
-                            px={2}
-                            py={0.5}
-                            borderRadius="999px"
-                            bg="#FEF3C7"
-                            color="#92400E"
-                            fontSize="11px"
-                            fontWeight={600}>
-                            Team Lead
-                          </Box>
-                        )}
-                        {isYou && (
-                          <Box
-                            as="span"
-                            px={2}
-                            py={0.5}
-                            borderRadius="999px"
-                            bg="#ECFDF3"
-                            color="#027A48"
-                            fontSize="11px"
-                            fontWeight={600}>
-                            You
-                          </Box>
-                        )}
                       </Flex>
-                      <Text
-                        fontSize="14px"
-                        color="#4A5565"
-                        mb={2}
-                        lineClamp={1}
-                        title={item.email}>
-                        {item.email}
-                      </Text>
+                      <Flex gap={4} rowGap={1} mb={2} flexWrap="wrap">
+                        <Text
+                          fontSize="14px"
+                          color="#4A5565"
+                          lineClamp={1}
+                          title={item.email}
+                        >
+                          <Span opacity="80%">Email:</Span> {item.email}
+                        </Text>
+                        <Text
+                          fontSize="14px"
+                          color="#4A5565"
+                          lineClamp={1}
+                          title={item.email}
+                        >
+                          <Span opacity="80%">Role:</Span>{" "}
+                          <Span textTransform="capitalize">
+                            {formatStatus(item?.role || "—")}
+                          </Span>
+                        </Text>
+                      </Flex>
                       <Flex flexWrap="wrap" gap={2}>
+                        <Text fontSize="14px" color="#4A5565">
+                          <Span opacity="80%">Workstation:</Span>{" "}
+                        </Text>
                         {item.workstations.map((ws) => (
                           <Box
                             key={ws}
@@ -436,10 +467,11 @@ export const Personnels = () => {
                             px={2}
                             py={1}
                             borderRadius="8px"
-                            bg="#E9EEF9"
+                            bg="#E7EBF0"
                             color="#101828"
                             fontSize="xs"
-                            fontWeight={500}>
+                            fontWeight={500}
+                          >
                             {ws}
                           </Box>
                         ))}

@@ -1,16 +1,19 @@
-import { useNavigate, useParams, useLocation } from 'react-router-dom';
-import { LinkBox, LinkFlex } from '../RouterLinkChakra';
-import { useState, type MouseEvent } from 'react';
-import { Box, Text, Image, Flex } from '@chakra-ui/react';
+import { useNavigate, useParams, useLocation } from "react-router-dom";
+import { LinkBox, LinkFlex } from "../RouterLinkChakra";
+import { useState, type MouseEvent } from "react";
+import { Box, Text, Image, Flex } from "@chakra-ui/react";
 // import meta4logo from '../../assets/4-logo.png';
-import personnelIcon from '../../assets/icons/personnel.svg';
-import logoutIcon from '../../assets/icons/logout.svg';
-import plusIcon from '../../assets/icons/plus.svg';
-import minusIcon from '../../assets/icons/minus.svg';
-import workStationIcon from '../../assets/icons/workspaces.svg';
-import projectsIcon from '../../assets/icons/projects.svg';
-import { useRecentItemsStore } from '../../store/recentItemsStore';
-import { useAuthStore } from '../../store/authStore';
+import personnelIcon from "../../assets/icons/personnel.svg";
+import { LogOut } from "lucide-react";
+import plusIcon from "../../assets/icons/plus.svg";
+import minusIcon from "../../assets/icons/minus.svg";
+import dashboardIcon from "../../assets/icons/dashboard-icon.svg";
+import projectsIcon from "../../assets/icons/projects-icon.svg";
+import workstationIcon from "../../assets/icons/workstations-icon.svg";
+// import pendingApprovalsIcon from "../../assets/icons/pending-approval.svg";
+import { useRecentItemsStore } from "../../store/recentItemsStore";
+import { useAuthStore } from "../../store/authStore";
+import meta4Logo from "../../assets/meta4.png";
 
 /** Plain left-click only: keep SPA toggle/expand; modifier/middle-click uses real navigation. */
 function sameTabOnly(e: MouseEvent<Element>, action: () => void) {
@@ -25,6 +28,15 @@ interface SideBarProps {
   isMobile?: boolean;
 }
 
+interface NavItemProps {
+  icon: string;
+  label: string;
+  to: string;
+  type?: string;
+  dropdown?: boolean;
+  dropdownFunc?: () => void;
+}
+
 export const SideBar = ({ isMobile = false }: SideBarProps) => {
   const navigate = useNavigate();
   const location = useLocation();
@@ -33,8 +45,8 @@ export const SideBar = ({ isMobile = false }: SideBarProps) => {
   const { currentUserProfile, logout } = useAuthStore();
 
   // Check roles and team-lead (STAFF with leadingStations from backend)
-  const isStaff = currentUserProfile?.role === 'STAFF';
-  const isAdmin = currentUserProfile?.role === 'ADMIN';
+  const isStaff = currentUserProfile?.role === "STAFF";
+  const isAdmin = currentUserProfile?.role === "ADMIN";
   const isTeamLead = (currentUserProfile?.leadingStations?.length ?? 0) > 0;
 
   // Get assigned workstations for staff
@@ -58,8 +70,8 @@ export const SideBar = ({ isMobile = false }: SideBarProps) => {
     const next = !isWorkstationsOpen;
     setIsWorkstationsOpen(next);
     // When expanding, take admin/manager to the workstations overview
-    if (next && location.pathname !== '/workstations') {
-      navigate('/workstations');
+    if (next && location.pathname !== "/workstations") {
+      navigate("/workstations");
     }
   };
 
@@ -67,8 +79,8 @@ export const SideBar = ({ isMobile = false }: SideBarProps) => {
     const next = !isProjectsOpen;
     setIsProjectsOpen(next);
     // When expanding, take the user to the projects overview.
-    if (next && location.pathname !== '/projects') {
-      navigate('/projects');
+    if (next && location.pathname !== "/projects") {
+      navigate("/projects");
     }
   };
 
@@ -76,14 +88,76 @@ export const SideBar = ({ isMobile = false }: SideBarProps) => {
     try {
       await logout();
     } catch (error) {
-      console.error('Logout error:', error);
+      console.error("Logout error:", error);
     }
-    navigate('/login');
+    navigate("/login");
+  };
+
+  const NavItem = ({
+    icon,
+    label,
+    to,
+    dropdown,
+    dropdownFunc,
+    type,
+  }: NavItemProps) => {
+    const location = useLocation();
+    const isActive = location.pathname.startsWith(to);
+    const isWorkstationType = type === "workstations";
+
+    const isDropdownOpen = isWorkstationType
+      ? isWorkstationsOpen || activeWorkstationId
+      : isProjectsOpen || activeProjectId;
+
+    const dropdownIcon = isDropdownOpen ? minusIcon : plusIcon;
+    const dropdownAlt = isDropdownOpen ? "Collapse" : "Expand";
+    const dropdownOpacity = isDropdownOpen ? 1 : 0.6;
+    return (
+      <Box>
+        <LinkFlex
+          to={to}
+          gap={2}
+          alignItems="center"
+          cursor="pointer"
+          _hover={{ opacity: 0.7 }}
+          bg={isActive ? "#111723" : undefined}
+          onClick={(e) => {
+            if (type === "all_projects") {
+              sameTabOnly(e, handleProjectsToggle);
+            }
+          }}
+          py={2}
+          px={2}
+          borderRadius={5}
+        >
+          <Image
+            src={icon}
+            alt={label}
+            filter={isActive ? "brightness(0) invert(1)" : "none"}
+          />
+          <Text color={isActive ? "#fff" : "#4A5565"}>{label}</Text>
+          {dropdown && (
+            <Image
+              src={dropdownIcon}
+              alt={dropdownAlt}
+              opacity={dropdownOpacity}
+              filter={isActive ? "brightness(0) invert(1)" : "none"}
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                dropdownFunc?.();
+              }}
+              cursor="pointer"
+            />
+          )}
+        </LinkFlex>
+      </Box>
+    );
   };
 
   return (
     <Box
-      position={isMobile ? 'relative' : 'fixed'}
+      position={isMobile ? "relative" : "fixed"}
       top={isMobile ? undefined : 0}
       left={isMobile ? undefined : 0}
       h="100vh"
@@ -96,203 +170,62 @@ export const SideBar = ({ isMobile = false }: SideBarProps) => {
       flexDirection="column"
     >
       <Box
-        p={5}
+        px={2}
+        py={5}
         flex={1}
         display="flex"
         flexDirection="column"
         overflow="hidden"
       >
         {/* Logo / title */}
-        <Text mb={5} fontSize="22px" fontWeight={500}>
+        <Flex borderBottom="1px solid #D1D5DC" pb={2}>
+          <Image
+            src={meta4Logo}
+            alt="Meta4 Logo"
+            h="24px"
+            objectFit="contain"
+          />
+        </Flex>
+        {/* <Text mb={5} fontSize="22px" fontWeight={500}>
           ERP Management System
-        </Text>
+        </Text> */}
 
         {/* Menus (scrollable if long) */}
-        <Box mt={1} spaceY={7} fontWeight={500} flex={1} overflow="auto">
-          {isStaff ? (
-            // Staff view: assigned workstations + Pending transfers only for team leads
-            <Box>
-              {assignedWorkstations.length > 0 ? (
-                <Box spaceY={3}>
-                  {assignedWorkstations.map((workstation) => {
-                    const isActive = activeWorkstationId === workstation.id;
-                    return (
-                      <LinkBox
-                        key={workstation.id}
-                        to={`/workstation/${workstation.id}`}
-                        cursor="pointer"
-                      >
-                        <Flex
-                          alignItems="center"
-                          bg={isActive ? '#F5F5F5' : 'white'}
-                          py={2}
-                          pr={2}
-                          borderRadius={5}
-                        >
-                          <Text
-                            fontWeight={isActive ? 500 : 400}
-                            color={isActive ? '#111723' : '#4A5565'}
-                          >
-                            {workstation.name}
-                          </Text>
-                        </Flex>
-                      </LinkBox>
-                    );
-                  })}
-                </Box>
-              ) : null}
-
-              {isTeamLead && (
-                <Box mt={6}>
-                  <LinkFlex
-                    to="/pending-requests"
-                    gap={3}
-                    alignItems="center"
-                    cursor="pointer"
-                    _hover={{ opacity: 0.7 }}
-                    bg={
-                      location.pathname === '/pending-requests'
-                        ? '#F5F5F5'
-                        : undefined
-                    }
-                    py={2}
-                    px={2}
-                    borderRadius={5}
-                  >
-                    <Image src={projectsIcon} alt="Pending requests" />
-                    <Text
-                      fontWeight={
-                        location.pathname === '/pending-requests' ? 600 : 500
-                      }
-                      color={
-                        location.pathname === '/pending-requests'
-                          ? '#111723'
-                          : '#4A5565'
-                      }
-                    >
-                      Pending requests
-                    </Text>
-                  </LinkFlex>
-                </Box>
-              )}
-            </Box>
-          ) : (
-            // Admin/Manager view: Workstations and All projects as expandable submenus
-            <>
-              {/* Dashboard (ADMIN only) */}
-              {isAdmin && (
-                <Box mb={5}>
-                  <LinkFlex
-                    to="/dashboard"
-                    gap={3}
-                    alignItems="center"
-                    cursor="pointer"
-                    _hover={{ opacity: 0.7 }}
-                    bg={
-                      location.pathname === '/dashboard' ? '#F5F5F5' : undefined
-                    }
-                    py={2}
-                    px={2}
-                    borderRadius={5}
-                  >
-                    <Image src={projectsIcon} alt="Dashboard" />
-                    <Text
-                      fontWeight={
-                        location.pathname === '/dashboard' ? 600 : 500
-                      }
-                      color={
-                        location.pathname === '/dashboard'
-                          ? '#111723'
-                          : '#4A5565'
-                      }
-                    >
-                      Dashboard
-                    </Text>
-                  </LinkFlex>
-                </Box>
-              )}
-
-              {/* Workstations - expandable with workstation subitems */}
+        <Box mt={8}>
+          <Text
+            fontSize="14px"
+            color="#8C9BB0"
+            fontWeight={600}
+            mb="8px"
+            textTransform="uppercase"
+            letterSpacing="0.06em"
+          >
+            General
+          </Text>
+          <Box spaceY={3} pl={3} fontWeight={500} flex={1} overflow="auto">
+            {isStaff ? (
+              // Staff view: assigned workstations + Pending transfers only for team leads
               <Box>
-                <LinkFlex
-                  to="/workstations"
-                  gap={3}
-                  alignItems="center"
-                  cursor="pointer"
-                  _hover={{ opacity: 0.7 }}
-                >
-                  <Image src={workStationIcon} alt="Workstations" />
-                  <Flex
-                    flex={1}
-                    justifyContent="space-between"
-                    alignItems="center"
-                    pr={2}
-                  >
-                    <Text
-                      fontWeight={
-                        activeWorkstationId ||
-                        location.pathname === '/workstations'
-                          ? 600
-                          : 500
-                      }
-                      color={
-                        activeWorkstationId ||
-                        location.pathname === '/workstations'
-                          ? '#111723'
-                          : '#4A5565'
-                      }
-                    >
-                      Workstations
-                    </Text>
-                    <Image
-                      src={
-                        isWorkstationsOpen || activeWorkstationId
-                          ? minusIcon
-                          : plusIcon
-                      }
-                      alt={
-                        isWorkstationsOpen || activeWorkstationId
-                          ? 'Collapse'
-                          : 'Expand'
-                      }
-                      opacity={
-                        isWorkstationsOpen || activeWorkstationId ? 1 : 0.6
-                      }
-                      onClick={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        handleWorkstationsToggle();
-                      }}
-                      cursor="pointer"
-                    />
-                  </Flex>
-                </LinkFlex>
-
-                {(isWorkstationsOpen || activeWorkstationId) && (
-                  <Box spaceY={3} mt={4}>
-                    {recentWorkstations.map((workstation) => {
+                {assignedWorkstations.length > 0 ? (
+                  <Box spaceY={3}>
+                    {assignedWorkstations.map((workstation) => {
                       const isActive = activeWorkstationId === workstation.id;
-                      const wsTo = isActive
-                        ? '/workstations'
-                        : `/workstation/${workstation.id}`;
                       return (
                         <LinkBox
                           key={workstation.id}
-                          to={wsTo}
+                          to={`/workstation/${workstation.id}`}
                           cursor="pointer"
                         >
                           <Flex
-                            justifyContent="space-between"
                             alignItems="center"
-                            bg={isActive ? '#F5F5F5' : 'white'}
+                            bg={isActive ? "#111723" : "white"}
                             py={2}
                             pr={2}
                             borderRadius={5}
                           >
                             <Text
                               fontWeight={isActive ? 500 : 400}
-                              color={isActive ? '#111723' : '#4A5565'}
-                              pl={9}
+                              color={isActive ? "#111723" : "#4A5565"}
                             >
                               {workstation.name}
                             </Text>
@@ -301,211 +234,181 @@ export const SideBar = ({ isMobile = false }: SideBarProps) => {
                       );
                     })}
                   </Box>
+                ) : null}
+
+                {isTeamLead && (
+                  <NavItem
+                    label="Pending requests"
+                    to="/pending-requests"
+                    icon={projectsIcon}
+                  />
                 )}
               </Box>
+            ) : (
+              // Admin/Manager view: Workstations and All projects as expandable submenus
+              <>
+                {/* Dashboard (ADMIN only) */}
+                {isAdmin && (
+                  <NavItem
+                    label="Dashboard"
+                    to="/dashboard"
+                    icon={dashboardIcon}
+                  />
+                )}
 
-              {/* All projects - expandable with project subitems */}
-              <Box>
-                <LinkFlex
-                  to="/projects"
-                  gap={3}
-                  alignItems="center"
-                  cursor="pointer"
-                  onClick={(e) => sameTabOnly(e, handleProjectsToggle)}
-                  _hover={{ opacity: 0.7 }}
-                >
-                  <Image src={projectsIcon} alt="All projects" />
-                  <Flex
-                    flex={1}
-                    justifyContent="space-between"
-                    alignItems="center"
-                    pr={2}
-                  >
-                    <Text
-                      fontWeight={
-                        activeProjectId || location.pathname === '/projects'
-                          ? 600
-                          : 500
-                      }
-                      color={
-                        activeProjectId || location.pathname === '/projects'
-                          ? '#111723'
-                          : '#4A5565'
-                      }
-                    >
-                      All projects
-                    </Text>
-                    <Image
-                      src={
-                        isProjectsOpen || activeProjectId ? minusIcon : plusIcon
-                      }
-                      alt={
-                        isProjectsOpen || activeProjectId
-                          ? 'Collapse'
-                          : 'Expand'
-                      }
-                      opacity={isProjectsOpen || activeProjectId ? 1 : 0.6}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        handleProjectsToggle();
-                      }}
-                      cursor="pointer"
-                    />
-                  </Flex>
-                </LinkFlex>
-
-                {(isProjectsOpen || activeProjectId) && (
-                  <Box spaceY={3} mt={4}>
-                    {recentProjects.map((project) => {
-                      const isActive = activeProjectId === project.id;
-                      const projectTo = isActive
-                        ? '/projects'
-                        : `/projects/${project.id}`;
-                      return (
-                        <LinkBox
-                          key={project.id}
-                          to={projectTo}
-                          cursor="pointer"
-                        >
-                          <Flex
-                            justifyContent="space-between"
-                            alignItems="center"
-                            bg={isActive ? '#F5F5F5' : 'white'}
-                            py={2}
-                            pr={2}
-                            borderRadius={5}
+                {/* Workstations - expandable with workstation subitems */}
+                <NavItem
+                  label="Workstations"
+                  to="/workstations"
+                  icon={workstationIcon}
+                  dropdown={true}
+                  dropdownFunc={handleWorkstationsToggle}
+                />
+                <Box>
+                  {(isWorkstationsOpen || activeWorkstationId) && (
+                    <Box spaceY={3} mt={4}>
+                      {recentWorkstations.map((workstation) => {
+                        const isActive = activeWorkstationId === workstation.id;
+                        const wsTo = isActive
+                          ? "/workstations"
+                          : `/workstation/${workstation.id}`;
+                        return (
+                          <LinkBox
+                            key={workstation.id}
+                            to={wsTo}
+                            cursor="pointer"
                           >
-                            <Text
-                              fontWeight={isActive ? 500 : 400}
-                              color={isActive ? '#111723' : '#4A5565'}
-                              pl={9}
+                            <Flex
+                              justifyContent="space-between"
+                              alignItems="center"
+                              bg={isActive ? "#111723" : "white"}
+                              py={2}
+                              pr={2}
+                              borderRadius={5}
                             >
-                              {project.name}
-                            </Text>
-                          </Flex>
-                        </LinkBox>
-                      );
-                    })}
-                  </Box>
-                )}
-              </Box>
+                              <Text
+                                fontWeight={isActive ? 500 : 400}
+                                color={isActive ? "#111723" : "#4A5565"}
+                                pl={9}
+                              >
+                                {workstation.name}
+                              </Text>
+                            </Flex>
+                          </LinkBox>
+                        );
+                      })}
+                    </Box>
+                  )}
+                </Box>
 
-              {/* Pending requests for admins/managers */}
-              <Box mt={7}>
-                <LinkFlex
+                {/* All projects - expandable with project subitems */}
+                <NavItem
+                  label="All projects"
+                  to="/projects"
+                  icon={projectsIcon}
+                  dropdown={true}
+                  dropdownFunc={handleProjectsToggle}
+                  type="all_projects"
+                />
+                <Box>
+                  {(isProjectsOpen || activeProjectId) && (
+                    <Box spaceY={3} mt={4}>
+                      {recentProjects.map((project) => {
+                        const isActive = activeProjectId === project.id;
+                        const projectTo = isActive
+                          ? "/projects"
+                          : `/projects/${project.id}`;
+                        return (
+                          <LinkBox
+                            key={project.id}
+                            to={projectTo}
+                            cursor="pointer"
+                          >
+                            <Flex
+                              justifyContent="space-between"
+                              alignItems="center"
+                              bg={isActive ? "#111723" : "white"}
+                              py={2}
+                              pr={2}
+                              borderRadius={5}
+                            >
+                              <Text
+                                fontWeight={isActive ? 500 : 400}
+                                color={isActive ? "#111723" : "#4A5565"}
+                                pl={9}
+                              >
+                                {project.name}
+                              </Text>
+                            </Flex>
+                          </LinkBox>
+                        );
+                      })}
+                    </Box>
+                  )}
+                </Box>
+
+                {/* Pending requests for admins/managers */}
+
+                <NavItem
+                  label="Pending requests"
                   to="/pending-requests"
-                  gap={3}
-                  alignItems="center"
-                  cursor="pointer"
-                  _hover={{ opacity: 0.7 }}
-                  bg={
-                    location.pathname === '/pending-requests'
-                      ? '#F5F5F5'
-                      : undefined
-                  }
-                  py={2}
-                  px={2}
-                  borderRadius={5}
-                >
-                  <Image src={projectsIcon} alt="Pending requests" />
-                  <Text
-                    fontWeight={
-                      location.pathname === '/pending-requests' ? 600 : 500
-                    }
-                    color={
-                      location.pathname === '/pending-requests'
-                        ? '#111723'
-                        : '#4A5565'
-                    }
-                  >
-                    Pending requests
-                  </Text>
-                </LinkFlex>
-              </Box>
-
-              {/* Personnel & Activity Logs (ADMIN only) */}
-              {isAdmin && (
-                <>
-                  <Box mt={7}>
-                    <LinkFlex
-                      to="/personnels"
-                      gap={3}
-                      alignItems="center"
-                      cursor="pointer"
-                      _hover={{ opacity: 0.7 }}
-                      bg={
-                        location.pathname === '/personnels'
-                          ? '#F5F5F5'
-                          : undefined
-                      }
-                      py={2}
-                      px={2}
-                      borderRadius={5}
-                    >
-                      <Image src={personnelIcon} alt="Personnel" />
-                      <Text
-                        fontWeight={
-                          location.pathname === '/personnels' ? 600 : 500
-                        }
-                        color={
-                          location.pathname === '/personnels'
-                            ? '#111723'
-                            : '#4A5565'
-                        }
-                      >
-                        Personnel
-                      </Text>
-                    </LinkFlex>
-                  </Box>
-
-                  <Box mt={5}>
-                    <LinkFlex
-                      to="/activity-logs"
-                      gap={3}
-                      alignItems="center"
-                      cursor="pointer"
-                      _hover={{ opacity: 0.7 }}
-                      bg={
-                        location.pathname === '/activity-logs'
-                          ? '#F5F5F5'
-                          : undefined
-                      }
-                      py={2}
-                      px={2}
-                      borderRadius={5}
-                    >
-                      <Image src={projectsIcon} alt="Activity Logs" />
-                      <Text
-                        fontWeight={
-                          location.pathname === '/activity-logs' ? 600 : 500
-                        }
-                        color={
-                          location.pathname === '/activity-logs'
-                            ? '#111723'
-                            : '#4A5565'
-                        }
-                      >
-                        Activity logs
-                      </Text>
-                    </LinkFlex>
-                  </Box>
-                </>
-              )}
-            </>
-          )}
+                  icon={projectsIcon}
+                />
+              </>
+            )}
+          </Box>
         </Box>
+        {/* Personnel & Activity Logs (ADMIN only) */}
+        {isAdmin && (
+          <Box mt={8}>
+            <Text
+              fontSize="14px"
+              color="#8C9BB0"
+              fontWeight={600}
+              mb="8px"
+              textTransform="uppercase"
+              letterSpacing="0.06em"
+            >
+              Management
+            </Text>
+            <Box spaceY={3} pl={3} fontWeight={500} flex={1} overflow="auto">
+              <>
+                <>
+                  <NavItem
+                    label="Personnel"
+                    to="/personnels"
+                    icon={personnelIcon}
+                  />
+                  <NavItem
+                    label="Activity logs"
+                    to="/activity-logs"
+                    icon={projectsIcon}
+                  />
+                </>
+              </>
+            </Box>
+          </Box>
+        )}
 
         {/* Logout pinned at bottom */}
-        <Box pt={4} borderTop="1px solid #D1D5DC" mt={4}>
-          <Image
-            src={logoutIcon}
-            alt="Logout Icon"
+          <Box
+            as="button"
+            w="100%"
+            px={4}
+            py={3}
+            position="fixed" bottom={10} width="full"
+            display="flex"
+            alignItems="center"
+            gap={3}
             cursor="pointer"
+            _hover={{ bg: "#FFF5F5" }}
             onClick={handleLogout}
-            _hover={{ opacity: 0.7 }}
-          />
-        </Box>
+          >
+            <LogOut size={16} color="#E53E3E" />
+            <Text fontSize="14px" color="#E53E3E" fontWeight={500}>
+              Logout
+            </Text>
+          </Box>
       </Box>
     </Box>
   );

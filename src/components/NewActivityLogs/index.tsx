@@ -72,10 +72,10 @@ function LogEntry({ log, entityNames }: LogEntryProps) {
       : null;
 
   return (
-    <Box py="1rem" my="1.5rem" borderBottom="1px solid #D1D5DC">
-      <Flex justifyContent="space-between">
+    <Box py="1rem" my="1rem" borderBottom="1px solid #D1D5DC">
+      <Flex justifyContent="space-between" width={{ base: "95%", md: "100%" }}>
         <Box color="#102A3C">
-          <Text>
+          <Text mb="5px">
             <Box as="span" fontWeight={600}>
               {userName}
             </Box>{" "}
@@ -114,7 +114,8 @@ function LogEntry({ log, entityNames }: LogEntryProps) {
           borderRadius="8px"
           maxW="513px"
           p="16px"
-          mt="16px">
+          mt="16px"
+        >
           <Text color="#111723" fontSize="14px">
             {comment}
           </Text>
@@ -149,8 +150,12 @@ export const NewActivityLogs = () => {
 
   const entityNames = useMemo(() => {
     const map: Record<string, string> = {};
-    workstations.forEach((ws) => { map[ws.id] = ws.name; });
-    projects.forEach((p) => { map[p.id] = p.name; });
+    workstations.forEach((ws) => {
+      map[ws.id] = ws.name;
+    });
+    projects.forEach((p) => {
+      map[p.id] = p.name;
+    });
     return map;
   }, [workstations, projects]);
 
@@ -210,19 +215,27 @@ export const NewActivityLogs = () => {
 
   return (
     <Box>
-      <BreadCrumb segments={[{ label: "Activity Logs" }]} />
-      <Flex alignItems="center" justifyContent="space-between">
+      <Flex display={{ base: "none", md: "flex" }} mb="24px">
+        <BreadCrumb segments={[{ label: "Activity Logs" }]} />
+      </Flex>
+      <Flex
+        alignItems={{ base: "start", md: "center" }}
+        justifyContent="space-between"
+        direction={{ base: "column", md: "row" }}
+        gap={{ base: "15px", md: "0" }}
+        pt={{ base: "20px", md: "0" }}
+      >
         <Text fontWeight={600} color="#102A3C" fontSize="28px">
           Activity Logs
         </Text>
-        <Flex alignItems="center" gap="8px">
+        <Flex alignItems="center" gap="8px" w={{ base: "100%", md: "auto" }}>
           <Meta4ERPInputField
             placeholder={`Search using project name or employee name`}
             icon={SearchIcon}
             value={search}
             border="1px solid #D2D9E4"
             onChange={handleSearchChange}
-            width="360px"
+            width={{ base: "100%", md: "360px" }}
           />
           <Box position="relative" display="inline-flex">
             <Filter onClick={() => setIsFilterOpen(true)} />
@@ -241,7 +254,8 @@ export const NewActivityLogs = () => {
                 display="flex"
                 alignItems="center"
                 justifyContent="center"
-                px="4px">
+                px="4px"
+              >
                 {activeFilterCount}
               </Box>
             )}
