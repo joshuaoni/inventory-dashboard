@@ -23,6 +23,7 @@ const WorkstationsStatsPage = lazy(() => import('./pages/WorkstationsStatsPage')
 const ActivityLogsPage = lazy(() => import('./pages/ActivityLogsPage').then((m) => ({ default: m.ActivityLogsPage })));
 const AdminDashboard = lazy(() => import('./pages/AdminDashboard').then((m) => ({ default: m.AdminDashboard })));
 const Projects = lazy(() => import('./pages/Projects').then((m) => ({ default: m.Projects })));
+const MyTasksPage = lazy(() => import('./pages/MyTasksPage').then((m) => ({ default: m.MyTasksPage })));
 
 // Layout
 import { Layout } from './components/Layout';
@@ -156,6 +157,14 @@ const appRoutes: RouteConfig[] = [
     element: (
       <ProtectedRoute allowedRoles={['STAFF']}>
         <StaffNoWorkstation />
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: '/staff/tasks',
+    element: (
+      <ProtectedRoute allowedRoles={['STAFF']}>
+        <MyTasksPage />
       </ProtectedRoute>
     ),
   },

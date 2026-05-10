@@ -7,13 +7,15 @@ import { ICON_RAIL_W, TOTAL_SIDEBAR_W } from "../CollapsibleSideBar";
 
 interface NewNavBarProps {
   onOpenSidebar?: () => void;
+  /** Overrides the computed sidebar-based left offset (e.g. for the staff fixed sidebar). */
+  leftOffset?: string;
 }
 
-export function NewNavBar({ onOpenSidebar }: NewNavBarProps) {
+export function NewNavBar({ onOpenSidebar, leftOffset }: NewNavBarProps) {
   const { currentUserProfile, logout } = useAuthStore();
   const { isExpanded } = useSidebarStore();
   const [menuOpen, setMenuOpen] = useState(false);
-  const navbarLeft = isExpanded ? TOTAL_SIDEBAR_W : ICON_RAIL_W;
+  const navbarLeft = leftOffset ?? (isExpanded ? TOTAL_SIDEBAR_W : ICON_RAIL_W);
 
   const firstName = currentUserProfile?.firstName ?? "";
   const lastName = currentUserProfile?.lastName ?? "";

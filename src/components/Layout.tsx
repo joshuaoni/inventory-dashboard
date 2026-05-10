@@ -23,7 +23,9 @@ import {
   ICON_RAIL_W,
   TOTAL_SIDEBAR_W,
 } from "./CollapsibleSideBar";
+import { StaffSideBar, STAFF_SIDEBAR_W } from "./StaffSideBar";
 import { useSidebarStore } from "../store/sidebarStore";
+import { useAuthStore } from "../store/authStore";
 
 interface LayoutProps {
   children: ReactNode;
@@ -45,21 +47,25 @@ export function Layout({ children }: LayoutProps) {
     isAssignTeamLeadPopupOpen,
     isUnassignTeamLeadPopupOpen,
   } = usePersonnelStore();
-  // Session restoration is now handled by AuthInitializer
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const { isExpanded } = useSidebarStore();
-  const sidebarMl = isExpanded ? TOTAL_SIDEBAR_W : ICON_RAIL_W;
+  const { currentUserProfile } = useAuthStore();
+
+  const isStaff = currentUserProfile?.role === "STAFF";
+  const sidebarMl = isStaff
+    ? STAFF_SIDEBAR_W
+    : isExpanded
+      ? TOTAL_SIDEBAR_W
+      : ICON_RAIL_W;
 
   return (
     <Flex minH="100vh" className="bg-slate-900">
       {/* Desktop Sidebar */}
       <Box display={{ base: "none", md: "block" }}>
-        {/* <SideBar /> */}
-        <CollapsibleSideBar />
+        {isStaff ? <StaffSideBar /> : <CollapsibleSideBar />}
       </Box>
 
       {/* Mobile Sidebar Drawer */}
-      {/* Backdrop only when open */}
       {isSidebarOpen && (
         <Box
           position="fixed"
@@ -70,7 +76,6 @@ export function Layout({ children }: LayoutProps) {
           onClick={() => setIsSidebarOpen(false)}
         />
       )}
-      {/* Sliding panel (always mounted on mobile so we can animate) */}
       <Box
         position="fixed"
         top={0}
@@ -84,7 +89,7 @@ export function Layout({ children }: LayoutProps) {
         transform={isSidebarOpen ? "translateX(0)" : "translateX(-100%)"}
         transition="transform 0.2s ease-out"
         pointerEvents={isSidebarOpen ? "auto" : "none"}>
-        <SideBar isMobile />
+        {isStaff ? <StaffSideBar /> : <SideBar isMobile />}
       </Box>
 
       {/* Main Content Area with Navbar */}
@@ -94,9 +99,12 @@ export function Layout({ children }: LayoutProps) {
         flexDirection="column"
         overflow="hidden"
         ml={{ base: 0, md: sidebarMl }}
-        style={{ transition: "margin-left 0.25s ease" }}>
-        {/* Navbar (fixed in Navbar component) */}
-        <NewNavBar onOpenSidebar={() => setIsSidebarOpen(true)} />
+        style={{ transition: isStaff ? undefined : "margin-left 0.25s ease" }}>
+        {/* Navbar */}
+        <NewNavBar
+          onOpenSidebar={() => setIsSidebarOpen(true)}
+          leftOffset={isStaff ? STAFF_SIDEBAR_W : undefined}
+        />
 
         {/* Main Content (padded down so it doesn't hide under navbar) */}
         <Box

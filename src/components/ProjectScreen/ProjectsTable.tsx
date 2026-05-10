@@ -71,6 +71,8 @@ interface ProjectsTableProps {
   showOnlyProductionWorkstations?: boolean;
   /** When true, hide the Quantity column (e.g. for Design tab where quantity is not used). */
   hideQuantityColumn?: boolean;
+  /** When set, replaces the Workstations column with an Assigned Workstation column filtered to this user's stations. */
+  assignedToId?: string;
   onSelectionChange?: (ids: string[]) => void;
 }
 
@@ -204,6 +206,7 @@ const getColumns = (
     showOnlyProductionWorkstations?: boolean;
     hideQuantityColumn?: boolean;
     onOpenAllWorkstations?: (project: Project) => void;
+    assignedToId?: string;
   } = {},
 ): TableColumn<Project>[] => {
   const {
@@ -211,6 +214,7 @@ const getColumns = (
     showOnlyProductionWorkstations,
     hideQuantityColumn = false,
     onOpenAllWorkstations,
+    assignedToId,
   } = options;
 
   const columns: TableColumn<Project>[] = [
@@ -261,72 +265,114 @@ const getColumns = (
         </Link>
       ),
     },
-    {
-      key: "workstations",
-      label: "Workstations",
-      maxWidth: "320px",
-      width: "20%",
-      cellProps: {
-        overflow: "visible",
-        whiteSpace: "normal",
-        verticalAlign: "middle",
-      },
-      render: (item) => {
-        const allWs = item.workstations ?? [];
-        if (allWs.length === 0) return null;
-        const list = getDisplayedWorkstations(item, {
-          designStationIds,
-          showOnlyProductionWorkstations,
-        });
-        const visible = getWorkstationsPreview(list);
-        return (
-          <Flex align="center" gap={1.5} w="100%" minW={0} overflow="hidden">
-            <Box flex="1" minW={0} overflow="hidden">
-              {list.length > 0 && (
-                <WorkstationChipsStackedColumns
-                  workstations={visible}
-                  hideQuantityColumn={hideQuantityColumn}
-                  density="table"
-                />
-              )}
-            </Box>
-            {onOpenAllWorkstations ? (
-              <button
-                type="button"
-                aria-label="View all workstations"
-                title="View all workstations"
-                style={{
-                  flexShrink: 0,
-                  padding: 4,
-                  lineHeight: 0,
-                  borderRadius: 6,
-                  background: "transparent",
-                  border: "none",
-                  cursor: "pointer",
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.background = "#F1F5F9";
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.background = "transparent";
-                }}
-                onClick={(e: React.MouseEvent) => {
-                  e.stopPropagation();
-                  onOpenAllWorkstations(item);
-                }}>
-                <img
-                  src={expandIcon}
-                  alt=""
-                  width={18}
-                  height={18}
-                  style={{ display: "block" }}
-                />
-              </button>
-            ) : null}
-          </Flex>
-        );
-      },
-    },
+    assignedToId
+      ? {
+          key: "workstations" as const,
+          label: "Assigned Workstation",
+          maxWidth: "280px",
+          width: "20%",
+          cellProps: {
+            overflow: "visible",
+            whiteSpace: "normal",
+            verticalAlign: "middle",
+          },
+          render: (item: Project) => {
+            const mine = (item.workstations ?? []).filter((ws) =>
+              ws.assignedToIds?.includes(assignedToId),
+            );
+            if (mine.length === 0)
+              return (
+                <Text fontSize="sm" color="#8C9BB0">
+                  —
+                </Text>
+              );
+            return (
+              <Flex gap={1.5} flexWrap="wrap">
+                {mine.map((ws) => (
+                  <Box
+                    key={ws.id}
+                    as="span"
+                    display="inline-block"
+                    px={2}
+                    py={1}
+                    bg="#E7EBF0"
+                    color="#223E58"
+                    fontSize="sm"
+                    borderRadius="6px"
+                    whiteSpace="nowrap">
+                    {ws.name.length > 16 ? `${ws.name.slice(0, 16)}…` : ws.name}
+                  </Box>
+                ))}
+              </Flex>
+            );
+          },
+        }
+      : {
+          key: "workstations" as const,
+          label: "Workstations",
+          maxWidth: "320px",
+          width: "20%",
+          cellProps: {
+            overflow: "visible",
+            whiteSpace: "normal",
+            verticalAlign: "middle",
+          },
+          render: (item: Project) => {
+            const allWs = item.workstations ?? [];
+            if (allWs.length === 0) return null;
+            const list = getDisplayedWorkstations(item, {
+              designStationIds,
+              showOnlyProductionWorkstations,
+            });
+            const visible = getWorkstationsPreview(list);
+            return (
+              <Flex align="center" gap={1.5} w="100%" minW={0} overflow="hidden">
+                <Box flex="1" minW={0} overflow="hidden">
+                  {list.length > 0 && (
+                    <WorkstationChipsStackedColumns
+                      workstations={visible}
+                      hideQuantityColumn={hideQuantityColumn}
+                      density="table"
+                    />
+                  )}
+                </Box>
+                {onOpenAllWorkstations ? (
+                  <button
+                    type="button"
+                    aria-label="View all workstations"
+                    title="View all workstations"
+                    style={{
+                      flexShrink: 0,
+                      padding: 4,
+                      lineHeight: 0,
+                      borderRadius: 6,
+                      background: "transparent",
+                      border: "none",
+                      cursor: "pointer",
+                    }}
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.background = "#F1F5F9";
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.background = "transparent";
+                    }}
+                    onClick={(e: React.MouseEvent) => {
+                      e.stopPropagation();
+                      onOpenAllWorkstations(item);
+                    }}>
+                    <img
+                      src={expandIcon}
+                      alt=""
+                      width={18}
+                      height={18}
+                      style={{ display: "block" }}
+                    />
+                  </button>
+                ) : null}
+              </Flex>
+            );
+          },
+        },
     ...(hideQuantityColumn
       ? []
       : [
@@ -1019,6 +1065,7 @@ export const ProjectsTable = ({
   designStationIds: designStationIdsProp,
   showOnlyProductionWorkstations = false,
   hideQuantityColumn = false,
+  assignedToId,
   onSelectionChange: onSelectionChangeProp,
 }: ProjectsTableProps) => {
   const navigate = useNavigate();
@@ -1497,6 +1544,7 @@ export const ProjectsTable = ({
             showOnlyProductionWorkstations,
             hideQuantityColumn,
             onOpenAllWorkstations: setAllWorkstationsProject,
+            assignedToId,
           })}
           actions={tableActions}
           showCheckboxes
