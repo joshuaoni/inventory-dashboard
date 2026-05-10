@@ -337,17 +337,6 @@ export const Workstation = () => {
     }
 
     if (isOmoleFinishedStore) {
-      let inProgress = 0;
-      let completed = 0;
-      allWorkstationProjects.forEach((project) => {
-        if (project.status === 'Completed') {
-          completed++;
-          return;
-        }
-        if (project.status === 'On Hold') return;
-        const state = getProjectState(project.id);
-        if (state === 'In Progress') inProgress++;
-      });
       return {
         // Backend places Omole projects in the "transferred" bucket (no Incoming state).
         'In Progress': transferredProjects.length,
