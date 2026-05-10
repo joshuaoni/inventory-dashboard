@@ -1,4 +1,4 @@
-import { Box, Flex, Text } from '@chakra-ui/react';
+import { Box, Flex, Text } from "@chakra-ui/react";
 
 interface DemoItem {
   id: string;
@@ -15,10 +15,9 @@ const DemoBox = ({ label }: { label: string }) => (
     py={4}
     minW="160px"
     textAlign="center"
-    boxShadow="sm"
-  >
+    boxShadow="sm">
     <Text fontWeight={600} color="#111723">
-      {label}
+      {label} "Just a test."
     </Text>
   </Box>
 );
@@ -44,7 +43,7 @@ export const WorkstationsZigzagDemo = () => {
         // Even rows: left → right
         // Odd rows: right ← left
         const orderedRow = isEvenRow ? row : [...row].reverse();
-        const horizontalArrow = isEvenRow ? '→' : '←';
+        const horizontalArrow = isEvenRow ? "→" : "←";
 
         return (
           <Box key={rowIndex} mb={5}>
@@ -58,8 +57,7 @@ export const WorkstationsZigzagDemo = () => {
                       alignItems="center"
                       justifyContent="center"
                       mx={6}
-                      minW="48px"
-                    >
+                      minW="48px">
                       <Text fontSize="24px" color="#A0AEC0">
                         {horizontalArrow}
                       </Text>
@@ -72,12 +70,11 @@ export const WorkstationsZigzagDemo = () => {
             {/* Down arrow between rows */}
             {rowIndex < rows.length - 1 && (
               <Flex
-                justifyContent={isEvenRow ? 'flex-end' : 'flex-start'}
+                justifyContent={isEvenRow ? "flex-end" : "flex-start"}
                 mt={3}
                 mb={2}
                 pr={isEvenRow ? 6 : 0}
-                pl={!isEvenRow ? 6 : 0}
-              >
+                pl={!isEvenRow ? 6 : 0}>
                 <Text fontSize="24px" color="#A0AEC0">
                   ↓
                 </Text>
@@ -89,5 +86,3 @@ export const WorkstationsZigzagDemo = () => {
     </Box>
   );
 };
-
-

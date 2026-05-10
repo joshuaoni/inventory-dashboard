@@ -1,12 +1,20 @@
 @import 'tailwindcss';
 
+/* Tailwind v4 preflight sets border-style:solid + border-color:currentColor globally.
+   Reset to a neutral light gray so borderWidth="1px" doesn't produce dark borders. */
+@layer base {
+  *, ::before, ::after {
+    border-color: #E5E5E5;
+  }
+}
+
 :root {
   font-family:
     'DM Sans',
     system-ui,
     -apple-system,
     sans-serif;
-  letter-spacing: -0.075em;
+  letter-spacing: -0.01em;
 }
 
 body {

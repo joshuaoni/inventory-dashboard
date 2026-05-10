@@ -104,6 +104,7 @@ export const Register = () => {
               placeholder="Enter your first name"
               value={formData.firstName}
               onChange={handleChange('firstName')}
+              width="100%"
             />
 
             <Meta4ERPInputField
@@ -112,6 +113,7 @@ export const Register = () => {
               placeholder="Enter your last name"
               value={formData.lastName}
               onChange={handleChange('lastName')}
+              width="100%"
             />
 
             <Meta4ERPInputField
@@ -122,6 +124,7 @@ export const Register = () => {
               iconAlt="message icon"
               value={formData.email}
               onChange={handleChange('email')}
+              width="100%"
             />
 
             <Meta4ERPInputField
@@ -132,6 +135,7 @@ export const Register = () => {
               iconAlt="password icon"
               value={formData.password}
               onChange={handleChange('password')}
+              width="100%"
             />
 
             <Meta4ERPInputField
@@ -142,6 +146,7 @@ export const Register = () => {
               iconAlt="password icon"
               value={formData.confirmPassword}
               onChange={handleChange('confirmPassword')}
+              width="100%"
             />
           </Box>
 

@@ -1,7 +1,8 @@
 import { useProjectStore } from '../../store';
-import { CreateProjectPopup } from './CreateProjectPopup';
+import { CreateProjectPopupSub } from './CreateProjectPopupSub';
 
 export const NewProjectPopup = () => {
-  const { closeNewProject } = useProjectStore();
-  return <CreateProjectPopup onClose={closeNewProject} />;
+  const { isNewProjectOpen, closeNewProject } = useProjectStore();
+  if (!isNewProjectOpen) return null;
+  return <CreateProjectPopupSub onClose={closeNewProject} />;
 };

@@ -1,14 +1,15 @@
-import { useState, useEffect, useMemo, type ReactNode } from 'react';
-import { Box, Flex, Image, Text, Spinner } from '@chakra-ui/react';
-import { Meta4ERPTabs, type Meta4ERPTabItem } from './Meta4ERPTabs';
-import projectStageIcon from '../../assets/icons/project-stage.svg';
+import { useState, useEffect, useMemo, type ReactNode } from "react";
+import { Box, Flex, Image, Text, Spinner } from "@chakra-ui/react";
+import { Meta4ERPTabs, type Meta4ERPTabItem } from "./Meta4ERPTabs";
 import {
   fetchTransfersByProject,
   type TransferApiResponse,
-} from '../../api/transfers';
-import { formatDateWithTime } from '../../utils/dateFormat';
-import type { Project } from '../../store/projectStore';
-import { useAuthStore } from '../../store/authStore';
+} from "../../api/transfers";
+import { formatDateWithTime } from "../../utils/dateFormat";
+import type { Project } from "../../store/projectStore";
+import { useAuthStore } from "../../store/authStore";
+import projectStageCompletedIcon from "../../assets/icons/project-stage-completed.svg";
+import scopeIcon from "../../assets/icons/scope.svg";
 
 export interface TimelineItem {
   title: string;
@@ -19,42 +20,37 @@ export interface TimelineItem {
 }
 
 function getStationName(
-  ref: string | { _id: string; name?: string } | undefined
+  ref: string | { _id: string; name?: string } | undefined,
 ): string {
-  if (!ref) return '';
-  if (typeof ref === 'string') return '';
-  return ref.name ?? '';
+  if (!ref) return "";
+  if (typeof ref === "string") return "";
+  return ref.name ?? "";
 }
 
 function getCreatedByName(
   ref:
     | string
     | { _id: string; firstName?: string; lastName?: string }
-    | undefined
+    | undefined,
 ): string {
-  if (!ref) return '';
-  if (typeof ref === 'string') return '';
-  return `${ref.firstName ?? ''} ${ref.lastName ?? ''}`.trim();
+  if (!ref) return "";
+  if (typeof ref === "string") return "";
+  return `${ref.firstName ?? ""} ${ref.lastName ?? ""}`.trim();
 }
 
 function buildOverviewTimeline(
   project: Project,
-  transfers: TransferApiResponse[]
+  transfers: TransferApiResponse[],
 ): TimelineItem[] {
   const items: TimelineItem[] = [];
   const firstStationName =
-    project.workstations?.[0]?.name ?? 'Starting station';
+    project.workstations?.[0]?.name ?? "Starting station";
 
   const projectCreatedAt =
-    project.rawCreatedAt ??
-    project.dateStarted ??
-    project.createdDate ??
-    '';
+    project.rawCreatedAt ?? project.dateStarted ?? project.createdDate ?? "";
   if (projectCreatedAt) {
-    const createdBy = project.createdBy ?? '';
-    const title = createdBy
-      ? `Project created by ${createdBy}`
-      : 'Project created';
+    // const createdBy = project.createdBy ?? "";
+    const title = "Project created";
     items.push({
       title,
       time: formatDateWithTime(projectCreatedAt),
@@ -65,8 +61,7 @@ function buildOverviewTimeline(
   }
 
   const sortedTransfers = [...transfers].sort(
-    (a, b) =>
-      new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+    (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
   );
 
   for (const t of sortedTransfers) {
@@ -83,10 +78,10 @@ function buildOverviewTimeline(
       noteParts.push(`Note: ${t.reason.trim()}.`);
     }
     noteParts.push(`Status: ${t.status}.`);
-    if (t.status === 'RECEIVED' && t.receivedAt) {
+    if (t.status === "RECEIVED" && t.receivedAt) {
       noteParts.push(`Received at ${formatDateWithTime(t.receivedAt)}.`);
     }
-    const note = noteParts.join(' ');
+    const note = noteParts.join(" ");
 
     items.push({
       title,
@@ -98,13 +93,13 @@ function buildOverviewTimeline(
   }
 
   return items.sort(
-    (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+    (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
   );
 }
 
 function getUniqueStationNames(
   project: Project,
-  transfers: TransferApiResponse[]
+  transfers: TransferApiResponse[],
 ): string[] {
   const ordered: string[] = [];
   const seen = new Set<string>();
@@ -115,8 +110,7 @@ function getUniqueStationNames(
     }
   }
   const sortedTransfers = [...transfers].sort(
-    (a, b) =>
-      new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+    (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
   );
   for (const t of sortedTransfers) {
     const toName = getStationName(t.toStation);
@@ -136,8 +130,6 @@ export interface GroupTabProps {
   value: string;
   onValueChange: (value: string) => void;
   children: ReactNode;
-  /** `full` (default) stretches the tab row; `half` keeps the tab row only as wide as the labels. Panel stays full width. */
-  width?: 'full' | 'half';
 }
 
 export function GroupTab({
@@ -145,17 +137,13 @@ export function GroupTab({
   value,
   onValueChange,
   children,
-  width = 'full',
 }: GroupTabProps) {
   return (
     <Meta4ERPTabs
-      variant="boxed"
       items={items}
       value={value}
       onValueChange={onValueChange}
-      scrollClassName="hide-horizontal-scrollbar"
-      width={width}
-    >
+      scrollClassName="hide-horizontal-scrollbar">
       {children}
     </Meta4ERPTabs>
   );
@@ -178,14 +166,13 @@ const renderTimeline = (timelineData: TimelineItem[]) => {
     <>
       {timelineData.map((item, index) => (
         <Box key={`${item.title}-${item.time}-${index}`}>
-          <Flex alignItems="start" gap={4}>
+          <Flex alignItems="end" gap={4}>
             <Box
               position="relative"
               display="flex"
               flexDirection="column"
-              alignItems="center"
-            >
-              <Image src={projectStageIcon} alt="project stage" />
+              alignItems="center">
+              <Image src={projectStageCompletedIcon} alt="project stage" />
               {index < timelineData.length - 1 && (
                 <Box
                   w="2px"
@@ -202,13 +189,15 @@ const renderTimeline = (timelineData: TimelineItem[]) => {
               <Text fontWeight={500} mb={1}>
                 {item.title}
               </Text>
-              <Text color="#4A5565" fontSize="14px" mb={1}>
-                {item.time}
-              </Text>
+
               <Text color="#4A5565" fontSize="14px">
-                {item.note}
+                Note: {item.note}
               </Text>
             </Box>
+
+            <Text color="#4A5565" fontSize="14px" mb={1}>
+              {item.time}
+            </Text>
           </Flex>
         </Box>
       ))}
@@ -221,7 +210,7 @@ export function TransferTimelineTabs({
   project,
 }: TransferTimelineTabsProps) {
   const token = useAuthStore((s) => s.token);
-  const [activeTab, setActiveTab] = useState('Overview');
+  const [activeTab, setActiveTab] = useState("Overview");
   const [transfers, setTransfers] = useState<TransferApiResponse[]>([]);
   const [isLoadingTransfers, setIsLoadingTransfers] = useState(true);
   const [transfersError, setTransfersError] = useState<string | null>(null);
@@ -243,7 +232,7 @@ export function TransferTimelineTabs({
       .catch((err) => {
         if (!cancelled) {
           setTransfersError(
-            err instanceof Error ? err.message : 'Failed to load transfers'
+            err instanceof Error ? err.message : "Failed to load transfers",
           );
           setTransfers([]);
         }
@@ -258,26 +247,30 @@ export function TransferTimelineTabs({
 
   const overviewTimeline = useMemo(
     () => buildOverviewTimeline(project, transfers),
-    [project, transfers]
+    [project, transfers],
   );
 
   const stationNames = useMemo(
     () => getUniqueStationNames(project, transfers),
-    [project, transfers]
+    [project, transfers],
   );
 
-  const tabs = useMemo(() => ['Overview', ...stationNames], [stationNames]);
+  const tabs = useMemo(() => ["Overview", ...stationNames], [stationNames]);
 
   const tabItems = useMemo(
-    () => tabs.map((t) => ({ value: t, label: t })),
-    [tabs]
+    () =>
+      tabs.map((t) => ({
+        value: t,
+        label: t,
+        icon:
+          t === "Overview" ? (
+            <Image src={scopeIcon} alt="" boxSize="16px" display="inline" />
+          ) : undefined,
+      })),
+    [tabs],
   );
 
-  useEffect(() => {
-    if (tabs.length > 0 && !tabs.includes(activeTab)) {
-      setActiveTab('Overview');
-    }
-  }, [tabs, activeTab]);
+  const effectiveTab = tabs.includes(activeTab) ? activeTab : "Overview";
 
   const timelineByTab = useMemo(() => {
     const map: Record<string, TimelineItem[]> = {
@@ -285,7 +278,7 @@ export function TransferTimelineTabs({
     };
     for (const name of stationNames) {
       map[name] = overviewTimeline.filter((item) =>
-        item.stationNames.some((s) => s === name)
+        item.stationNames.some((s) => s === name),
       );
     }
     return map;
@@ -306,16 +299,15 @@ export function TransferTimelineTabs({
         </Text>
       );
     }
-    const data = timelineByTab[activeTab] ?? [];
+    const data = timelineByTab[effectiveTab] ?? [];
     return renderTimeline(data);
   };
 
   return (
     <GroupTab
       items={tabItems}
-      value={activeTab}
-      onValueChange={setActiveTab}
-    >
+      value={effectiveTab}
+      onValueChange={setActiveTab}>
       {renderTabContent()}
     </GroupTab>
   );

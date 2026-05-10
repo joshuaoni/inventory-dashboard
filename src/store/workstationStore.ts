@@ -87,6 +87,7 @@ export function workstationsListQueryOptions(token?: string) {
 interface WorkstationStore {
   workstations: WorkstationData[];
   isLoadingWorkstations: boolean;
+  hasFetchedWorkstations: boolean;
   workstationsError: string | null;
   fetchWorkstations: (token?: string, forceRefresh?: boolean) => Promise<void>;
 }
@@ -94,6 +95,7 @@ interface WorkstationStore {
 export const useWorkstationStore = create<WorkstationStore>((set) => ({
   workstations: [],
   isLoadingWorkstations: false,
+  hasFetchedWorkstations: false,
   workstationsError: null,
 
   fetchWorkstations: async (token?: string, forceRefresh = false) => {
@@ -104,7 +106,7 @@ export const useWorkstationStore = create<WorkstationStore>((set) => ({
     );
 
     if (!forceRefresh && cachedWorkstations?.length) {
-      set({ workstations: cachedWorkstations, isLoadingWorkstations: false });
+      set({ workstations: cachedWorkstations, isLoadingWorkstations: false, hasFetchedWorkstations: true });
       // Refetch in background and update Zustand when done so the page shows fresh counts.
       void queryClient.fetchQuery({ ...queryOptions, staleTime: 0 }).then((fresh) => {
         set({ workstations: fresh });
@@ -121,13 +123,14 @@ export const useWorkstationStore = create<WorkstationStore>((set) => ({
       }
 
       const workstations = await queryClient.fetchQuery(queryOptions);
-      set({ workstations, isLoadingWorkstations: false });
+      set({ workstations, isLoadingWorkstations: false, hasFetchedWorkstations: true });
     } catch (error) {
       console.error('Error fetching workstations:', error);
       set({
         workstationsError:
           error instanceof Error ? error.message : 'Failed to fetch workstations',
         isLoadingWorkstations: false,
+        hasFetchedWorkstations: true,
       });
     }
   },

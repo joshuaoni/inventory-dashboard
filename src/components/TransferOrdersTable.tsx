@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { Box, Flex, Portal, Spinner, Text, Textarea, Button } from '@chakra-ui/react';
+import actionsIcon from '../assets/icons/actions-icon.svg';
 import { Meta4ERPTable, type TableColumn, type TableAction } from './ui/Meta4ERPTable';
 import {
   getTransferStationName,
@@ -9,23 +10,6 @@ import {
 } from '../api/transfers';
 import { useWorkstationStore } from '../store/workstationStore';
 
-const ThreeDotsIcon = () => (
-  <Box
-    as="svg"
-    width="20px"
-    height="20px"
-    fill="none"
-    cursor="pointer"
-    display="flex"
-    alignItems="center"
-    justifyContent="center"
-    _hover={{ opacity: 0.7 }}
-  >
-    <circle cx="12" cy="5" r="2" fill="#4A5565" />
-    <circle cx="12" cy="12" r="2" fill="#4A5565" />
-    <circle cx="12" cy="19" r="2" fill="#4A5565" />
-  </Box>
-);
 
 const RejectReasonModal = ({
   projectLabel,
@@ -308,7 +292,7 @@ export function TransferOrdersTable({
               opacity={isPending ? 1 : 0.5}
               cursor={isPending ? 'pointer' : 'default'}
             >
-              <ThreeDotsIcon />
+              <img src={actionsIcon} alt="" width={20} height={20} style={{ display: 'block', cursor: 'pointer' }} />
             </Box>
             {open && menuPos && (
               <Portal>

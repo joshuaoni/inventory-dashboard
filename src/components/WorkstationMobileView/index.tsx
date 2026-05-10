@@ -1,37 +1,41 @@
-import { Box, Button, Flex, Spinner, Text } from '@chakra-ui/react';
-import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
-import { IncomingBox } from './IncomingBox';
-import { InProgressBox } from './InProgressBox';
-import { TransferredBox } from './TransferredBox';
-import type { Project } from '../../store/projectStore';
-import type { TransferApiResponse } from '../../api/transfers';
-import { Meta4ERPInputField } from '../ui/Meta4ERPInputField';
-import searchIcon from '../../assets/icons/search.svg';
+import { Box, Button, Flex, Spinner, Text } from "@chakra-ui/react";
+import { useEffect, useMemo, useState } from "react";
+import { IncomingBox } from "./IncomingBox";
+import { InProgressBox } from "./InProgressBox";
+import { TransferredBox } from "./TransferredBox";
+import type { Project } from "../../store/projectStore";
+import type { TransferApiResponse } from "../../api/transfers";
+import { Meta4ERPInputField } from "../ui/Meta4ERPInputField";
+import { SearchIcon } from "../ui/icons/SearchIcon";
+import {
+  DESIGN_WORKSTATION_TABS,
+  getDesignStatusAtStation,
+  designWorkstationBucketLabel,
+} from "../../utils/designWorkstationStatus";
 
 const STANDARD_TABS = [
-  'Incoming',
-  'In Progress',
-  'Paused',
-  'Transferred',
+  "Incoming",
+  "In Progress",
+  "Paused",
+  "Transferred",
 ] as const;
-type StandardTabKey = (typeof STANDARD_TABS)[number];
+const FULFILLMENT_TABS = ["Pending Delivery", "Delivered"] as const;
 
-const FULFILLMENT_TABS = ['Pending Delivery', 'Delivered'] as const;
-type FulfillmentTabKey = (typeof FULFILLMENT_TABS)[number];
-
-const OMOLE_FINISHED_STORE_TABS = ['In Progress'] as const;
-type OmoleFinishedTabKey = (typeof OMOLE_FINISHED_STORE_TABS)[number];
+const OMOLE_FINISHED_STORE_TABS = ["In Progress"] as const;
 
 function FulfillmentStatusBox({
   project,
   label,
   showDeliverButton,
   onDeliver,
+  onSubmitDesign,
 }: {
   project: Project;
   label: string;
   showDeliverButton?: boolean;
   onDeliver?: (project: Project) => void;
+  /** Design workstation: resubmit after rejection */
+  onSubmitDesign?: (projectId: string) => void;
 }) {
   return (
     <Box
@@ -41,8 +45,7 @@ function FulfillmentStatusBox({
       overflow="hidden"
       p={0}
       mb={4}
-      boxShadow="md"
-    >
+      boxShadow="md">
       <Box p={4}>
         <Text fontSize="18px" fontWeight={400} color="#111723">
           {project.name}
@@ -58,16 +61,28 @@ function FulfillmentStatusBox({
         <Text color="#091A23" fontSize="14px">
           Quantity: {project.quantity ?? 0}
         </Text>
-        {showDeliverButton && onDeliver && label === 'Completed' && (
+        {showDeliverButton && onDeliver && label === "Completed" && (
           <Button
             size="sm"
             mt={2}
             bg="#059669"
             color="white"
-            _hover={{ bg: '#047857' }}
-            onClick={() => onDeliver(project)}
-          >
+            _hover={{ bg: "#047857" }}
+            onClick={() => onDeliver(project)}>
             Mark delivered
+          </Button>
+        )}
+        {onSubmitDesign && label === "Rejected" && (
+          <Button
+            size="sm"
+            mt={2}
+            w="100%"
+            bg="#111723"
+            color="white"
+            borderRadius="8px"
+            _hover={{ bg: "#2D3748" }}
+            onClick={() => onSubmitDesign(project.id)}>
+            Submit design
           </Button>
         )}
       </Box>
@@ -90,6 +105,12 @@ interface WorkstationMobileViewProps {
   onDeliverCompletedProject?: (project: Project) => void;
   /** Omole-Finished-Store: single In Progress tab */
   omoleFinishedStore?: boolean;
+  /** Design workstation: tabs follow design workflow buckets from the dashboard API. */
+  designWorkstation?: boolean;
+  /** When set, tab lists filter by {@link StationDesignStatus} at this station (merged dashboard projects). */
+  designProjectsPool?: Project[];
+  /** Design workstation: open submit-design flow for a project (e.g. from Rejected tab). */
+  onOpenSubmitDesign?: (projectId: string) => void;
 }
 
 export const WorkstationMobileView = ({
@@ -105,32 +126,35 @@ export const WorkstationMobileView = ({
   fulfillmentCanDeliverCompleted = false,
   onDeliverCompletedProject,
   omoleFinishedStore = false,
+  designWorkstation = false,
+  designProjectsPool,
+  onOpenSubmitDesign,
 }: WorkstationMobileViewProps) => {
-  const [activeStandardTab, setActiveStandardTab] =
-    useState<StandardTabKey>('Incoming');
-  const [activeFulfillmentTab, setActiveFulfillmentTab] =
-    useState<FulfillmentTabKey>('Pending Delivery');
-  const [activeOmoleTab, setActiveOmoleTab] =
-    useState<OmoleFinishedTabKey>('In Progress');
+  const defaultTab = (): string => {
+    if (fulfillmentStation) return "Pending Delivery";
+    if (omoleFinishedStore) return "In Progress";
+    if (designWorkstation) return "All";
+    return "Incoming";
+  };
 
-  useLayoutEffect(() => {
-    if (fulfillmentStation) setActiveFulfillmentTab('Pending Delivery');
-    else if (omoleFinishedStore) setActiveOmoleTab('In Progress');
-    else setActiveStandardTab('Incoming');
-  }, [fulfillmentStation, omoleFinishedStore, workstationId]);
+  const [activeTab, setActiveTab] = useState<string>(defaultTab);
 
-  const activeTab = fulfillmentStation
-    ? activeFulfillmentTab
-    : omoleFinishedStore
-      ? activeOmoleTab
-      : activeStandardTab;
+  // Reset tab when station type or workstation changes (render-time update avoids setState-in-effect)
+  const resetKey = `${workstationId ?? ""}-${Number(fulfillmentStation)}-${Number(omoleFinishedStore)}-${Number(designWorkstation)}`;
+  const [prevResetKey, setPrevResetKey] = useState(resetKey);
+  if (prevResetKey !== resetKey) {
+    setPrevResetKey(resetKey);
+    setActiveTab(defaultTab());
+  }
 
   const tabList = fulfillmentStation
     ? FULFILLMENT_TABS
     : omoleFinishedStore
       ? OMOLE_FINISHED_STORE_TABS
-      : STANDARD_TABS;
-  const [search, setSearch] = useState('');
+      : designWorkstation
+        ? DESIGN_WORKSTATION_TABS
+        : STANDARD_TABS;
+  const [search, setSearch] = useState("");
   const [isTabLoading, setIsTabLoading] = useState(false);
 
   // Simulate a short loading state when switching tabs for better feedback
@@ -146,8 +170,8 @@ export const WorkstationMobileView = ({
     const term = search.trim().toLowerCase();
     if (!term) return incomingProjects;
     return incomingProjects.filter((p) => {
-      const name = p.name?.toLowerCase() ?? '';
-      const idTag = p.idTag?.toLowerCase() ?? '';
+      const name = p.name?.toLowerCase() ?? "";
+      const idTag = p.idTag?.toLowerCase() ?? "";
       return name.includes(term) || idTag.includes(term);
     });
   }, [incomingProjects, search]);
@@ -156,8 +180,8 @@ export const WorkstationMobileView = ({
     const term = search.trim().toLowerCase();
     if (!term) return inProgressProjects;
     return inProgressProjects.filter((p) => {
-      const name = p.name?.toLowerCase() ?? '';
-      const idTag = p.idTag?.toLowerCase() ?? '';
+      const name = p.name?.toLowerCase() ?? "";
+      const idTag = p.idTag?.toLowerCase() ?? "";
       return name.includes(term) || idTag.includes(term);
     });
   }, [inProgressProjects, search]);
@@ -166,8 +190,8 @@ export const WorkstationMobileView = ({
     const term = search.trim().toLowerCase();
     if (!term) return pausedProjects;
     return pausedProjects.filter((p) => {
-      const name = p.name?.toLowerCase() ?? '';
-      const idTag = p.idTag?.toLowerCase() ?? '';
+      const name = p.name?.toLowerCase() ?? "";
+      const idTag = p.idTag?.toLowerCase() ?? "";
       return name.includes(term) || idTag.includes(term);
     });
   }, [pausedProjects, search]);
@@ -176,8 +200,8 @@ export const WorkstationMobileView = ({
     const term = search.trim().toLowerCase();
     if (!term) return transferredProjects;
     return transferredProjects.filter((p) => {
-      const name = p.name?.toLowerCase() ?? '';
-      const idTag = p.idTag?.toLowerCase() ?? '';
+      const name = p.name?.toLowerCase() ?? "";
+      const idTag = p.idTag?.toLowerCase() ?? "";
       return name.includes(term) || idTag.includes(term);
     });
   }, [transferredProjects, search]);
@@ -186,8 +210,8 @@ export const WorkstationMobileView = ({
     const term = search.trim().toLowerCase();
     if (!term) return fulfillmentCompletedProjects;
     return fulfillmentCompletedProjects.filter((p) => {
-      const name = p.name?.toLowerCase() ?? '';
-      const idTag = p.idTag?.toLowerCase() ?? '';
+      const name = p.name?.toLowerCase() ?? "";
+      const idTag = p.idTag?.toLowerCase() ?? "";
       return name.includes(term) || idTag.includes(term);
     });
   }, [fulfillmentCompletedProjects, search]);
@@ -196,11 +220,38 @@ export const WorkstationMobileView = ({
     const term = search.trim().toLowerCase();
     if (!term) return fulfillmentDeliveredProjects;
     return fulfillmentDeliveredProjects.filter((p) => {
-      const name = p.name?.toLowerCase() ?? '';
-      const idTag = p.idTag?.toLowerCase() ?? '';
+      const name = p.name?.toLowerCase() ?? "";
+      const idTag = p.idTag?.toLowerCase() ?? "";
       return name.includes(term) || idTag.includes(term);
     });
   }, [fulfillmentDeliveredProjects, search]);
+
+  const designListForActiveTab = useMemo(() => {
+    if (
+      !designWorkstation ||
+      !workstationId ||
+      designProjectsPool === undefined
+    )
+      return [];
+    const base =
+      activeTab === "All"
+        ? designProjectsPool.filter(
+            (p) => getDesignStatusAtStation(p, workstationId) !== "ACCEPTED",
+          )
+        : designProjectsPool.filter(
+            (p) =>
+              designWorkstationBucketLabel(
+                getDesignStatusAtStation(p, workstationId),
+              ) === activeTab,
+          );
+    const term = search.trim().toLowerCase();
+    if (!term) return base;
+    return base.filter((p) => {
+      const name = p.name?.toLowerCase() ?? "";
+      const idTag = p.idTag?.toLowerCase() ?? "";
+      return name.includes(term) || idTag.includes(term);
+    });
+  }, [designWorkstation, workstationId, designProjectsPool, activeTab, search]);
 
   const renderTabContent = () => {
     if (omoleFinishedStore) {
@@ -209,21 +260,106 @@ export const WorkstationMobileView = ({
       ));
     }
 
+    if (
+      designWorkstation &&
+      workstationId &&
+      designProjectsPool !== undefined
+    ) {
+      const list = designListForActiveTab;
+
+      if (activeTab === "All") {
+        return list.map((p) => {
+          const s = getDesignStatusAtStation(p, workstationId);
+          const key = `${p.id}-${s}`;
+          if (designWorkstationBucketLabel(s) === "Incoming") {
+            return (
+              <IncomingBox
+                key={key}
+                project={p}
+                workstationId={workstationId}
+                incomingTransfers={incomingTransfers}
+              />
+            );
+          }
+          if (s === "IN_PROGRESS") {
+            return (
+              <InProgressBox
+                key={key}
+                project={p}
+                workstationId={workstationId}
+              />
+            );
+          }
+          if (s === "IN_REVIEW") {
+            return <TransferredBox key={key} project={p} />;
+          }
+          if (s === "REJECTED") {
+            return (
+              <FulfillmentStatusBox
+                key={key}
+                project={p}
+                label="Rejected"
+                onSubmitDesign={onOpenSubmitDesign}
+              />
+            );
+          }
+          return null;
+        });
+      }
+
+      if (activeTab === "Incoming") {
+        return list.map((p) => (
+          <IncomingBox
+            key={p.id}
+            project={p}
+            workstationId={workstationId}
+            incomingTransfers={incomingTransfers}
+          />
+        ));
+      }
+      if (activeTab === "In progress") {
+        return list.map((p) => (
+          <InProgressBox key={p.id} project={p} workstationId={workstationId} />
+        ));
+      }
+      if (activeTab === "In review") {
+        return list.map((p) => <TransferredBox key={p.id} project={p} />);
+      }
+      if (activeTab === "Accepted" || activeTab === "Rejected") {
+        return list.map((p) => (
+          <FulfillmentStatusBox
+            key={p.id}
+            project={p}
+            label={activeTab}
+            onSubmitDesign={
+              activeTab === "Rejected" ? onOpenSubmitDesign : undefined
+            }
+          />
+        ));
+      }
+      return null;
+    }
+
     if (fulfillmentStation) {
-      if (activeTab === 'Pending Delivery') {
+      if (activeTab === "Pending Delivery") {
         const pipeline = [
-          ...filteredIncoming.map((p) => ({ p, label: 'Incoming' })),
-          ...filteredInProgress.map((p) => ({ p, label: 'In Progress' })),
-          ...filteredPaused.map((p) => ({ p, label: 'Paused' })),
-          ...filteredTransferred.map((p) => ({ p, label: 'Transferred' })),
-          ...filteredFulfillmentCompleted.map((p) => ({ p, label: 'Completed' })),
+          ...filteredIncoming.map((p) => ({ p, label: "Incoming" })),
+          ...filteredInProgress.map((p) => ({ p, label: "In Progress" })),
+          ...filteredPaused.map((p) => ({ p, label: "Paused" })),
+          ...filteredTransferred.map((p) => ({ p, label: "Transferred" })),
+          ...filteredFulfillmentCompleted.map((p) => ({
+            p,
+            label: "Completed",
+          })),
         ];
         return pipeline.map(({ p, label }) => (
           <FulfillmentStatusBox
             key={p.id}
             project={p}
             label={label}
-            showDeliverButton={fulfillmentCanDeliverCompleted && label === 'Completed'}
+            showDeliverButton={
+              fulfillmentCanDeliverCompleted && label === "Completed"
+            }
             onDeliver={onDeliverCompletedProject}
           />
         ));
@@ -233,7 +369,7 @@ export const WorkstationMobileView = ({
       ));
     }
 
-    if (activeTab === 'Incoming') {
+    if (activeTab === "Incoming") {
       return filteredIncoming.map((p) => (
         <IncomingBox
           key={p.id}
@@ -243,12 +379,12 @@ export const WorkstationMobileView = ({
         />
       ));
     }
-    if (activeTab === 'In Progress') {
+    if (activeTab === "In Progress") {
       return filteredInProgress.map((p) => (
         <InProgressBox key={p.id} project={p} workstationId={workstationId} />
       ));
     }
-    if (activeTab === 'Paused') {
+    if (activeTab === "Paused") {
       return filteredPaused.map((p) => (
         <InProgressBox key={p.id} project={p} workstationId={workstationId} />
       ));
@@ -262,7 +398,7 @@ export const WorkstationMobileView = ({
     <Box>
       <Box mb={4}>
         <Meta4ERPInputField
-          icon={searchIcon}
+          icon={SearchIcon}
           placeholder="Search projects"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
@@ -270,35 +406,34 @@ export const WorkstationMobileView = ({
         />
       </Box>
 
-      <Flex bg="white" mb={4} borderBottom="1px solid #D1D5DC">
+      <Flex
+        bg="white"
+        mb={4}
+        borderBottom="1px solid #D1D5DC"
+        overflowX="auto"
+        css={{ WebkitOverflowScrolling: "touch" }}>
         {tabList.map((tab) => {
           const isActive = tab === activeTab;
           return (
             <Box
               key={tab}
-              flex={1}
+              flex="1 0 auto"
+              minW="fit-content"
+              px={2}
               py={2}
               textAlign="center"
               cursor="pointer"
               borderBottom={
-                isActive ? '2px solid #1447E6' : '2px solid transparent'
+                isActive ? "2px solid #1447E6" : "2px solid transparent"
               }
               onClick={() => {
-                if (fulfillmentStation) {
-                  setActiveFulfillmentTab(tab as FulfillmentTabKey);
-                } else if (omoleFinishedStore) {
-                  setActiveOmoleTab(tab as OmoleFinishedTabKey);
-                } else {
-                  setActiveStandardTab(tab as StandardTabKey);
-                }
+                setActiveTab(tab);
                 setIsTabLoading(true);
-              }}
-            >
+              }}>
               <Text
                 fontSize="14px"
                 fontWeight={isActive ? 600 : 400}
-                color={isActive ? '#111723' : '#4A5565'}
-              >
+                color={isActive ? "#111723" : "#4A5565"}>
                 {tab}
               </Text>
             </Box>
@@ -312,8 +447,7 @@ export const WorkstationMobileView = ({
             py={6}
             display="flex"
             alignItems="center"
-            justifyContent="center"
-          >
+            justifyContent="center">
             <Spinner size="sm" color="#111723" mr={2} />
             <Text fontSize="14px" color="#4A5565">
               Loading {activeTab.toLowerCase()}...

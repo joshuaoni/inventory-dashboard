@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import actionsIcon from "../../assets/icons/actions-icon.svg";
+import { BreadCrumb } from "../ui/Breadcrumb";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   fetchTransfers,
@@ -9,6 +11,7 @@ import {
 } from "../../api/transfers";
 import {
   approvePauseProject,
+  markDesignProcessComplete,
   rejectPauseProject,
   type ProjectApiResponse,
 } from "../../api/projects";
@@ -16,6 +19,7 @@ import {
   fetchDesignReviews,
   updateDesignReviewStatus,
   assignDesignReviewToUser,
+  getDesignReviewRowId,
   type DesignReviewApiResponse,
 } from "../../api/designReviews";
 import { TransferOrdersTable } from "../TransferOrdersTable";
@@ -33,24 +37,6 @@ import { PendingOrdersMobile } from "../PendingOrdersMobile";
 import { ReadyForProductionModal } from "../ProjectScreen/ProjectsTable";
 import { pendingJobsQueryOptions, projectKeys } from "../../queries/projects";
 
-const ThreeDotsIcon = () => (
-  <Box
-    as="span"
-    display="inline-block"
-    cursor="pointer"
-    _hover={{ opacity: 0.7 }}>
-    <svg
-      width="20"
-      height="20"
-      viewBox="0 0 24 24"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg">
-      <circle cx="12" cy="5" r="2" fill="#4A5565" />
-      <circle cx="12" cy="12" r="2" fill="#4A5565" />
-      <circle cx="12" cy="19" r="2" fill="#4A5565" />
-    </svg>
-  </Box>
-);
 
 const DESKTOP_TABS = [
   "Pending design jobs",
@@ -78,6 +64,7 @@ export function TransferOrders() {
   const currentUserProfile = useAuthStore((s) => s.currentUserProfile);
   const queryClient = useQueryClient();
   const { openSuccessPopup, openStartJobPopup } = useProjectStore();
+  const isAdmin = currentUserProfile?.role === "ADMIN";
   const [isMobile] = useMediaQuery(["(max-width: 768px)"]);
   const [actingTransferId, setActingTransferId] = useState<string | null>(null);
   const [desktopTab, setDesktopTab] = useState<DesktopTab>("Pending transfers");
@@ -87,6 +74,8 @@ export function TransferOrders() {
   const [actingDesignReviewId, setActingDesignReviewId] = useState<
     string | null
   >(null);
+  const [actingMarkDesignCompleteProjectId, setActingMarkDesignCompleteProjectId] =
+    useState<string | null>(null);
   const [readyForProductionTarget, setReadyForProductionTarget] =
     useState<Project | null>(null);
   const [pendingJobMenuKey, setPendingJobMenuKey] = useState<string | null>(
@@ -242,14 +231,14 @@ export function TransferOrders() {
       (entry) => entry.stationType === "design",
     );
     if (canSeePendingDesigns) return allDesignJobs; // managers/admins see all
-    const currentUserId = currentUserProfile?._id;
+    const currentUserId = currentUserProfile?.id;
     if (!currentUserId) return allDesignJobs;
     return allDesignJobs.filter(
       (entry) =>
         !entry.assignedToIds?.length ||
         entry.assignedToIds.includes(currentUserId),
     );
-  }, [pendingStationJobs, canSeePendingDesigns, currentUserProfile?._id]);
+  }, [pendingStationJobs, canSeePendingDesigns, currentUserProfile?.id]);
   // const designStationIds = useMemo(
   //   () =>
   //     new Set(
@@ -380,19 +369,19 @@ export function TransferOrders() {
         // Pass toStationId so the backend updates the target station's assignedTo,
         // not the source station — the reassignee works at the destination.
         await assignDesignReviewToUser(
-          review._id,
+          getDesignReviewRowId(review),
           reassignToUserId,
           token,
           toStationId,
         );
       }
       return updateDesignReviewStatus(
-        review._id,
+        getDesignReviewRowId(review),
         { status: "ACCEPTED", ...(toStationId && { toStationId }) },
         token,
       );
     },
-    onMutate: ({ review }) => setActingDesignReviewId(review._id),
+    onMutate: ({ review }) => setActingDesignReviewId(getDesignReviewRowId(review)),
     onSuccess: () => {
       void refetchDesignReviews();
       void queryClient.invalidateQueries({
@@ -419,15 +408,19 @@ export function TransferOrders() {
     }) => {
       if (!token) throw new Error("Not authenticated");
       if (reassignToUserId) {
-        await assignDesignReviewToUser(review._id, reassignToUserId, token);
+        await assignDesignReviewToUser(
+          getDesignReviewRowId(review),
+          reassignToUserId,
+          token,
+        );
       }
       return updateDesignReviewStatus(
-        review._id,
+        getDesignReviewRowId(review),
         { status: "REJECTED", reviewComment: reason },
         token,
       );
     },
-    onMutate: ({ review }) => setActingDesignReviewId(review._id),
+    onMutate: ({ review }) => setActingDesignReviewId(getDesignReviewRowId(review)),
     onSuccess: () => {
       void refetchDesignReviews();
       openSuccessPopup(
@@ -436,6 +429,47 @@ export function TransferOrders() {
       );
     },
     onSettled: () => setActingDesignReviewId(null),
+  });
+
+  const markDesignCompleteMutation = useMutation({
+    mutationFn: async ({
+      review,
+    }: {
+      review: DesignReviewApiResponse;
+    }) => {
+      if (!token) throw new Error("Not authenticated");
+      const projectId =
+        typeof review.project === "string"
+          ? review.project
+          : review.project?.id ?? review.project?._id;
+      if (!projectId) throw new Error("Missing project id");
+      return markDesignProcessComplete(projectId, token);
+    },
+    onMutate: ({ review }) => {
+      const projectId =
+        typeof review.project === "string"
+          ? review.project
+          : review.project?.id ?? review.project?._id;
+      setActingMarkDesignCompleteProjectId(projectId ?? null);
+    },
+    onSuccess: () => {
+      void refetchDesignReviews();
+      void queryClient.invalidateQueries({
+        queryKey: projectKeys.pendingJobsRoot,
+        exact: true,
+      });
+      openSuccessPopup(
+        "Design process complete",
+        "The design phase has been marked complete for this project.",
+      );
+    },
+    onError: (err: unknown) => {
+      openSuccessPopup(
+        "Could not complete design process",
+        err instanceof Error ? err.message : "Request failed.",
+      );
+    },
+    onSettled: () => setActingMarkDesignCompleteProjectId(null),
   });
 
   const stats = useMemo(() => {
@@ -500,12 +534,18 @@ export function TransferOrders() {
           rejectDesignMutation.mutate({ review, reason })
         }
         actingDesignReviewId={actingDesignReviewId}
+        showMarkDesignComplete={isAdmin}
+        onMarkDesignComplete={(review) =>
+          markDesignCompleteMutation.mutate({ review })
+        }
+        actingMarkDesignCompleteProjectId={actingMarkDesignCompleteProjectId}
       />
     );
   }
 
   return (
     <Box bg="white" minH="100vh" p={5}>
+      <BreadCrumb segments={[{ label: "Pending Approvals" }]} />
       <Text fontSize="22px" fontWeight={600} color="#111723" mb={1}>
         Pending approvals
       </Text>
@@ -669,7 +709,7 @@ export function TransferOrders() {
                         onClick={toggleMenu}
                         display="inline-block"
                         cursor="pointer">
-                        <ThreeDotsIcon />
+                        <img src={actionsIcon} alt="" width={20} height={20} style={{ display: 'block', cursor: 'pointer' }} />
                       </Box>
                       {menuOpen && pendingJobMenuPos && (
                         <Portal>
@@ -781,6 +821,11 @@ export function TransferOrders() {
             name: p.name,
             workstationIds: p.workstationIds ?? [],
           }))}
+          showMarkDesignComplete={isAdmin}
+          onMarkDesignComplete={(review) =>
+            markDesignCompleteMutation.mutate({ review })
+          }
+          actingMarkCompleteProjectId={actingMarkDesignCompleteProjectId}
         />
       )}
 

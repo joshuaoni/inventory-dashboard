@@ -6,6 +6,7 @@ import projectsIcon from '../../assets/icons/projects.svg';
 import xCloseIcon from '../../assets/icons/x-close.svg';
 import { useProjectStore } from '../../store/projectStore';
 import { useAuthStore } from '../../store/authStore';
+import { queryKeys } from '../../queries/queryKeys';
 import { receiveTransfer, type TransferApiResponse } from '../../api/transfers';
 import { startProjectAtStation } from '../../api/projects';
 
@@ -75,25 +76,25 @@ export const StartJobPopup = () => {
             startJobWorkstationId,
             token ?? undefined
           );
-          queryClient.invalidateQueries({ queryKey: ['transfers'] });
-          queryClient.invalidateQueries({ queryKey: ['transfers-all'] });
-          queryClient.invalidateQueries({ queryKey: ['transfersToStation'] });
-          queryClient.invalidateQueries({ queryKey: ['transfersFromStation'] });
-          queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
-          queryClient.invalidateQueries({ queryKey: ['projectsByStation-pendingJobs'] });
-          queryClient.invalidateQueries({ queryKey: ['stationDashboard'] });
+          queryClient.invalidateQueries({ queryKey: queryKeys.transfers.all() });
+          queryClient.invalidateQueries({ queryKey: queryKeys.transfers.allList() });
+          queryClient.invalidateQueries({ queryKey: queryKeys.transfers.toStation() });
+          queryClient.invalidateQueries({ queryKey: queryKeys.transfers.fromStation() });
+          queryClient.invalidateQueries({ queryKey: queryKeys.projects.byStationRoot() });
+          queryClient.invalidateQueries({ queryKey: queryKeys.projects.pendingJobsRoot() });
+          queryClient.invalidateQueries({ queryKey: queryKeys.workstations.dashboardRoot() });
           if (token) {
             await Promise.all([
               queryClient.refetchQueries({
-                queryKey: ['transfersToStation', startJobWorkstationId, token],
+                queryKey: queryKeys.transfers.toStation(startJobWorkstationId, token),
                 exact: true,
               }),
               queryClient.refetchQueries({
-                queryKey: ['projectsByStation', startJobWorkstationId, token],
+                queryKey: queryKeys.projects.byStation(startJobWorkstationId, token),
                 exact: true,
               }),
               queryClient.refetchQueries({
-                queryKey: ['stationDashboard', startJobWorkstationId, token],
+                queryKey: queryKeys.workstations.dashboard(startJobWorkstationId, token),
                 exact: true,
               }),
             ]);

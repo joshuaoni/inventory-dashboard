@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { Box, Flex, Text } from '@chakra-ui/react';
+import { BreadCrumb } from '../components/ui/Breadcrumb';
 import {
   ResponsiveContainer,
   BarChart,
@@ -50,6 +51,12 @@ export const WorkstationsStatsPage = () => {
 
   return (
     <Box p={5} bg="white" minH="100vh">
+      <BreadCrumb
+        segments={[
+          { label: "Workstations", href: "/workstations" },
+          { label: "Statistics" },
+        ]}
+      />
       <Text fontSize="22px" fontWeight={600} color="#111723" mb={4}>
         Workstation Statistics
       </Text>

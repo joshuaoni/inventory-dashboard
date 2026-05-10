@@ -1,4 +1,4 @@
-import { Box, Text } from '@chakra-ui/react';
+import { Box, Text } from "@chakra-ui/react";
 
 export interface TimelineBoxProps {
   workstationName: string;
@@ -20,8 +20,7 @@ export const TimelineBox = ({
       borderRadius="8px"
       p={{ base: 4, md: 6 }}
       boxShadow="md"
-      mb={{ base: 0, sm: 4 }}
-    >
+      mb={{ base: 0, sm: 4 }}>
       <Text color="#111723" fontWeight={500} wordBreak="break-word">
         {workstationName}
       </Text>

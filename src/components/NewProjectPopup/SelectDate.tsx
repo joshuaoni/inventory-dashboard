@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { Box, Flex, Text } from "@chakra-ui/react";
+import { Box, Flex, Image, Text } from "@chakra-ui/react";
 import { Meta4ERPInputField } from "../ui/Meta4ERPInputField";
 import { Meta4ERPSelect } from "../ui/Meta4ERPSelect";
 import { usePersonnelStore } from "../../store/personnelStore";
 import { useAuthStore } from "../../store/authStore";
+import circleArrow from "../../assets/icons/circle-arrow.svg";
 
 export interface SelectedWorkstation {
   id: string;
@@ -28,8 +29,6 @@ interface SelectDateProps {
    * When true: staff is optional and the list includes "None" (create project uses this for all flows).
    */
   staffOptional?: boolean;
-  /** When true (e.g. create project): both station start and due dates are required — validation in parent. */
-  datesRequired?: boolean;
 }
 
 export const SelectDate = ({
@@ -42,7 +41,6 @@ export const SelectDate = ({
   projectEndDate,
   timelineOnly = false,
   staffOptional = false,
-  datesRequired = false,
 }: SelectDateProps) => {
   const [open, setOpen] = useState<Record<string, boolean>>({});
 
@@ -82,22 +80,6 @@ export const SelectDate = ({
 
   return (
     <Box>
-      <Text fontWeight={600} fontSize="16px" color="#111723" mb={3}>
-        Workflow Timeline
-      </Text>
-      {datesRequired && (
-        <Text fontSize="13px" color="#4A5565" mb={2}>
-          {staffOptional
-            ? "Start Date and End Date are required for each workstation. Staff assignment is optional."
-            : "Start Date, End Date, and staff assignment are required for each workstation."}
-        </Text>
-      )}
-      {(projectStartDate || projectEndDate) && (
-        <Text fontSize="13px" color="#4A5565" mb={3}>
-          {`Project timeline (reference): ${projectStartDate || "—"} to ${projectEndDate || "—"}. Each workstation's end date must be on or after that station's start date.`}
-        </Text>
-      )}
-
       {selectedWorkstations.map((ws) => {
         const staffOptions = getPersonnelOptionsForWorkstation(ws.name);
         /** Design flow: no dropdown choices at all. */
@@ -109,37 +91,78 @@ export const SelectDate = ({
           staffOptions[0]?.value === "";
 
         return (
-          <Box key={ws.id} borderBottom="1px solid #D1D5DC" my={3}>
-            <Flex
-              cursor="pointer"
-              py={3}
-              alignItems="center"
-              justifyContent="space-between"
-              w="100%"
-              textAlign="left"
-              bg="transparent"
-              _hover={{ bg: "rgba(0,0,0,0.02)" }}
-              onClick={() =>
-                setOpen((prev) => ({
-                  ...prev,
-                  [ws.id]: !prev[ws.id],
-                }))
-              }>
-              <Text color="#20252C" fontSize="14px">
-                {ws.name}
-              </Text>
-              <Text fontSize="12px" color="#2C3747">
-                {open[ws.id] ? "−" : "+"}
-              </Text>
-            </Flex>
+          <Box
+            key={ws.id}
+            borderBottom={`${open[ws.id] ? "none" : "1px solid #E7EBF0"}`}
+            my={3}>
+            {/* <Text color="#102A3C" fontSize="18px" fontWeight={600}>
+              Workstations
+            </Text> */}
+
+            {!open[ws.id] && (
+              <Flex
+                cursor="pointer"
+                py={3}
+                alignItems="center"
+                justifyContent="space-between"
+                w="100%"
+                textAlign="left"
+                bg="transparent"
+                // _hover={{ bg: "rgba(0,0,0,0.02)" }}
+                onClick={() =>
+                  setOpen((prev) => ({
+                    ...prev,
+                    [ws.id]: !prev[ws.id],
+                  }))
+                }>
+                <Text color="#20252C" fontWeight={500} py={4}>
+                  {ws.name}
+                </Text>
+                <Image
+                  alignContent={"self-end"}
+                  src={circleArrow}
+                  alt="Toggle workstation details"
+                  transform={open[ws.id] ? "rotate(0deg)" : "rotate(180deg)"}
+                  transition="transform 0.2s"
+                />
+              </Flex>
+            )}
             {open[ws.id] && (
-              <Box pt={3} pb={4} px={2}>
+              <Box p={4} border="1px solid #E7EBF0" borderRadius="12px">
+                <Flex
+                  cursor="pointer"
+                  py={3}
+                  alignItems="center"
+                  justifyContent="space-between"
+                  w="100%"
+                  textAlign="left"
+                  bg="transparent"
+                  // _hover={{ bg: "rgba(0,0,0,0.02)" }}
+                  onClick={() =>
+                    setOpen((prev) => ({
+                      ...prev,
+                      [ws.id]: !prev[ws.id],
+                    }))
+                  }>
+                  <Text color="#20252C" fontSize="14px" py={4}>
+                    {ws.name}
+                  </Text>
+                  <Image
+                    alignContent={"self-end"}
+                    src={circleArrow}
+                    alt="Toggle workstation details"
+                    transform={open[ws.id] ? "rotate(0deg)" : "rotate(180deg)"}
+                    transition="transform 0.2s"
+                  />
+                </Flex>
                 <Flex gap={4} flexWrap="wrap" mb={4}>
                   <Box flex="1" minW="140px">
-                    <Text fontSize="12px" color="#2C3747" mb={1}>
-                      Start Date{datesRequired ? " (required)" : ""}
+                    <Text color="#102A3C" mb={2} fontWeight={500}>
+                      Select Start Date
                     </Text>
                     <Meta4ERPInputField
+                      border="1px solid #B5C0CF"
+                      bg="#F3F5F8"
                       type="date"
                       min={projectStartDate || undefined}
                       max={
@@ -160,10 +183,12 @@ export const SelectDate = ({
                     />
                   </Box>
                   <Box flex="1" minW="140px">
-                    <Text fontSize="12px" color="#2C3747" mb={1}>
-                      End Date{datesRequired ? " (required)" : ""}
+                    <Text mb={2} fontWeight={500} color="#102A3C">
+                      Select End Date
                     </Text>
                     <Meta4ERPInputField
+                      border="1px solid #B5C0CF"
+                      bg="#F3F5F8"
                       type="date"
                       value={workstationDates[ws.id]?.endDate ?? ""}
                       min={workstationDates[ws.id]?.startDate || undefined}
@@ -184,11 +209,12 @@ export const SelectDate = ({
                 {!timelineOnly && (
                   <Box mt={4}>
                     <Meta4ERPSelect
+                      border="1px solid #B5C0CF"
+                      bg="#F3F5F8"
                       label={
-                        staffOptional
-                          ? "Assigned staff (optional)"
-                          : "Assigned staff (required)"
+                        staffOptional ? "Owner(optional)" : "Owner (required)"
                       }
+                      color="#F3F5F8"
                       placeholder={
                         staffOptional ? "No staff assigned" : "Select staff"
                       }

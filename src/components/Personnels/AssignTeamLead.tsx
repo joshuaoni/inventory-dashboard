@@ -1,10 +1,10 @@
-import { useState, useEffect } from 'react';
-import { Box, Button, Flex, Text } from '@chakra-ui/react';
-import { Meta4ERPSelect } from '../ui/Meta4ERPSelect';
-import { usePersonnelStore } from '../../store/personnelStore';
-import { useWorkstationStore } from '../../store/workstationStore';
-import { assignTeamLeads } from '../../api/workstations';
-import { useAuthStore } from '../../store/authStore';
+import { useState, useEffect, useRef } from "react";
+import { Box, Button, Flex, Text } from "@chakra-ui/react";
+import { Meta4ERPSelect } from "../ui/Meta4ERPSelect";
+import { usePersonnelStore } from "../../store/personnelStore";
+import { useWorkstationStore } from "../../store/workstationStore";
+import { assignTeamLeads } from "../../api/workstations";
+import { useAuthStore } from "../../store/authStore";
 
 export const AssignTeamLead = () => {
   const {
@@ -18,10 +18,21 @@ export const AssignTeamLead = () => {
   const [selectedStationIds, setSelectedStationIds] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const hasSetInitial = useRef(false);
 
   useEffect(() => {
     if (token) fetchWorkstations(token);
   }, [fetchWorkstations, token]);
+
+  useEffect(() => {
+    if (hasSetInitial.current || !selectedPersonnelForAssignTeamLead || workstations.length === 0) return;
+    hasSetInitial.current = true;
+    setSelectedStationIds(
+      workstations
+        .filter((ws) => ws.teamLeadId === selectedPersonnelForAssignTeamLead.id)
+        .map((ws) => ws.id),
+    );
+  }, [workstations, selectedPersonnelForAssignTeamLead]);
 
   const handleSubmit = async () => {
     if (!selectedPersonnelForAssignTeamLead || !token) return;
@@ -30,22 +41,19 @@ export const AssignTeamLead = () => {
     setError(null);
 
     try {
-      await assignTeamLeads(
-        {
-          userId: selectedPersonnelForAssignTeamLead.id,
-          stationIds: selectedStationIds,
-        },
-        token
-      );
+      await assignTeamLeads(selectedPersonnelForAssignTeamLead.id, selectedStationIds, token);
 
       closeAssignTeamLeadPopup();
-      await fetchPersonnels(token);
-      openSuccessPopup('Team lead assigned successfully');
+      await Promise.all([fetchPersonnels(token), fetchWorkstations(token, true)]);
+      openSuccessPopup(
+        "Team lead assigned successfully",
+        "Employee will be notified about their new role.",
+      );
     } catch (err) {
       setError(
         err instanceof Error
           ? err.message
-          : 'Failed to assign team lead. Please try again.'
+          : "Failed to assign team lead. Please try again.",
       );
     } finally {
       setIsLoading(false);
@@ -60,10 +68,10 @@ export const AssignTeamLead = () => {
 
   if (!selectedPersonnelForAssignTeamLead) return null;
 
-  const workstationOptions = workstations.map((ws) => ({
-    label: ws.name,
-    value: ws.id,
-  }));
+  const assignedIds = new Set(selectedPersonnelForAssignTeamLead.workstationIds);
+  const workstationOptions = workstations
+    .filter((ws) => assignedIds.has(ws.id))
+    .map((ws) => ({ label: ws.name, value: ws.id }));
 
   return (
     <Box
@@ -79,27 +87,29 @@ export const AssignTeamLead = () => {
       alignItems="center"
       p={4}
       overflowY="auto"
-      onClick={handleBackdropClick}
-    >
+      onClick={handleBackdropClick}>
       <Box
         bg="white"
         color="#111723"
         borderRadius="16px"
         border="1px solid #D1D5DC"
         w="100%"
-        maxW={{ base: 'calc(100vw - 32px)', sm: '400px' }}
+        maxW={{ base: "calc(100vw - 32px)", sm: "400px" }}
         maxH="90vh"
         overflowY="auto"
         p={6}
         my="auto"
-        onClick={(e) => e.stopPropagation()}
-      >
+        onClick={(e) => e.stopPropagation()}>
         <Box mb={6}>
           <Text fontSize="22px" fontWeight={500} mb={2}>
             Assign Team Lead
           </Text>
           <Text color="#4A5565" fontSize="14px">
-            Assign <Text as="span" fontWeight={600}>{selectedPersonnelForAssignTeamLead.name}</Text> as team lead for one or more workstations.
+            Assign{" "}
+            <Text as="span" fontWeight={600}>
+              {selectedPersonnelForAssignTeamLead.name}
+            </Text>{" "}
+            as team lead for one or more workstations.
           </Text>
         </Box>
 
@@ -120,8 +130,7 @@ export const AssignTeamLead = () => {
             p={3}
             bg="red.50"
             borderRadius="8px"
-            border="1px solid red.200"
-          >
+            border="1px solid red.200">
             <Text color="red.600" fontSize="14px">
               {error}
             </Text>
@@ -136,10 +145,9 @@ export const AssignTeamLead = () => {
             borderRadius="10px"
             py={3}
             bg="transparent"
-            _hover={{ bg: '#F8F8F8' }}
+            _hover={{ bg: "#F8F8F8" }}
             onClick={closeAssignTeamLeadPopup}
-            disabled={isLoading}
-          >
+            disabled={isLoading}>
             Cancel
           </Button>
           <Button
@@ -149,17 +157,16 @@ export const AssignTeamLead = () => {
             color="#fff"
             borderRadius="10px"
             py={3}
-            _hover={{ bg: '#0A0E14' }}
+            _hover={{ bg: "#0A0E14" }}
             onClick={handleSubmit}
             disabled={isLoading || selectedStationIds.length === 0}
             opacity={isLoading || selectedStationIds.length === 0 ? 0.5 : 1}
             cursor={
               isLoading || selectedStationIds.length === 0
-                ? 'not-allowed'
-                : 'pointer'
-            }
-          >
-            {isLoading ? 'Assigning...' : 'Assign'}
+                ? "not-allowed"
+                : "pointer"
+            }>
+            {isLoading ? "Assigning..." : "Assign"}
           </Button>
         </Flex>
       </Box>

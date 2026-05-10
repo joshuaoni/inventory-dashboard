@@ -1,56 +1,81 @@
-import type { ReactNode } from 'react';
-import { useState } from 'react';
-import { SideBar } from './SideBar';
-import { Navbar } from './Navbar';
-import { Box, Flex } from '@chakra-ui/react';
-import { NewProjectPopup } from './NewProjectPopup';
-import { TransferOrderPopup } from './TransferOrderPopup';
-import { DeletePopup } from './Personnels/DeletePopup';
-import { UpdateRolePopup } from './Personnels/UpdateRolePopup';
-import { AssignWorkstation } from './Personnels/AssignWorkstation';
-import { AssignTeamLead } from './Personnels/AssignTeamLead';
-import { StartJobPopup } from './Workstations/StartJobPopup';
-import { SuccessPopupModal } from './SuccessPopupModal';
-import { BugReportButton } from './BugReportButton';
-import { useProjectStore } from '../store';
-import { usePersonnelStore } from '../store/personnelStore';
+import type { ReactNode } from "react";
+import { useState } from "react";
+import { SideBar } from "./SideBar";
+import { NewNavBar } from "./NewNavBar";
+import { Box, Flex } from "@chakra-ui/react";
+import { NewProjectPopup } from "./NewProjectPopup";
+import { TransferOrderPopup } from "./TransferOrderPopup";
+import { DeletePopup } from "./Personnels/DeletePopup";
+import { UpdateRolePopup } from "./Personnels/UpdateRolePopup";
+import { AssignWorkstation } from "./Personnels/AssignWorkstation";
+import { AssignTeamLead } from "./Personnels/AssignTeamLead";
+import { UnassignTeamLead } from "./Personnels/UnassignTeamLead";
+import { BulkDeletePopup } from "./Personnels/BulkDeletePopup";
+import { BulkUpdateRolePopup } from "./Personnels/BulkUpdateRolePopup";
+import { StartJobPopup } from "./Workstations/StartJobPopup";
+import { SuccessPopupModal } from "./SuccessPopupModal";
+// import { BugReportButton } from "./BugReportButton";
+import { useProjectStore } from "../store";
+import { usePersonnelStore } from "../store/personnelStore";
+import { EditProjectModal } from "./ProjectScreen/EditProjectModal";
+import {
+  CollapsibleSideBar,
+  ICON_RAIL_W,
+  TOTAL_SIDEBAR_W,
+} from "./CollapsibleSideBar";
+import { StaffSideBar, STAFF_SIDEBAR_W } from "./StaffSideBar";
+import { useSidebarStore } from "../store/sidebarStore";
+import { useAuthStore } from "../store/authStore";
 
 interface LayoutProps {
   children: ReactNode;
 }
 
 export function Layout({ children }: LayoutProps) {
-  const { isNewProjectOpen, isTransferOrderOpen, isStartJobPopupOpen } =
-    useProjectStore();
+  const {
+    isNewProjectOpen,
+    isTransferOrderOpen,
+    isStartJobPopupOpen,
+    editProjectModalProject,
+    editProjectOnAfterSave,
+    closeEditProjectModal,
+  } = useProjectStore();
   const {
     isDeletePopupOpen,
     isUpdateRolePopupOpen,
     isAssignWorkstationPopupOpen,
     isAssignTeamLeadPopupOpen,
+    isUnassignTeamLeadPopupOpen,
   } = usePersonnelStore();
-  // Session restoration is now handled by AuthInitializer
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const { isExpanded } = useSidebarStore();
+  const { currentUserProfile } = useAuthStore();
+
+  const isStaff = currentUserProfile?.role === "STAFF";
+  const sidebarMl = isStaff
+    ? STAFF_SIDEBAR_W
+    : isExpanded
+      ? TOTAL_SIDEBAR_W
+      : ICON_RAIL_W;
 
   return (
     <Flex minH="100vh" className="bg-slate-900">
       {/* Desktop Sidebar */}
-      <Box display={{ base: 'none', md: 'block' }}>
-        <SideBar />
+      <Box display={{ base: "none", md: "block" }}>
+        {isStaff ? <StaffSideBar /> : <CollapsibleSideBar />}
       </Box>
 
       {/* Mobile Sidebar Drawer */}
-      {/* Backdrop only when open */}
       {isSidebarOpen && (
         <Box
           position="fixed"
           inset={0}
           bg="blackAlpha.400"
           zIndex={1400}
-          display={{ base: 'block', md: 'none' }}
+          display={{ base: "block", md: "none" }}
           onClick={() => setIsSidebarOpen(false)}
         />
       )}
-      {/* Sliding panel (always mounted on mobile so we can animate) */}
       <Box
         position="fixed"
         top={0}
@@ -60,12 +85,11 @@ export function Layout({ children }: LayoutProps) {
         bg="white"
         zIndex={1500}
         boxShadow="lg"
-        display={{ base: 'block', md: 'none' }}
-        transform={isSidebarOpen ? 'translateX(0)' : 'translateX(-100%)'}
+        display={{ base: "block", md: "none" }}
+        transform={isSidebarOpen ? "translateX(0)" : "translateX(-100%)"}
         transition="transform 0.2s ease-out"
-        pointerEvents={isSidebarOpen ? 'auto' : 'none'}
-      >
-        <SideBar isMobile />
+        pointerEvents={isSidebarOpen ? "auto" : "none"}>
+        {isStaff ? <StaffSideBar /> : <SideBar isMobile />}
       </Box>
 
       {/* Main Content Area with Navbar */}
@@ -74,16 +98,25 @@ export function Layout({ children }: LayoutProps) {
         display="flex"
         flexDirection="column"
         overflow="hidden"
-        ml={{ base: 0, md: '280px' }} // match sidebar width so content doesn't sit under it on desktop
-      >
-        {/* Navbar (fixed in Navbar component) */}
-        <Navbar onOpenSidebar={() => setIsSidebarOpen(true)} />
+        ml={{ base: 0, md: sidebarMl }}
+        style={{ transition: isStaff ? undefined : "margin-left 0.25s ease" }}>
+        {/* Navbar */}
+        <NewNavBar
+          onOpenSidebar={() => setIsSidebarOpen(true)}
+          leftOffset={isStaff ? STAFF_SIDEBAR_W : undefined}
+        />
 
-        {/* Main Content (padded down so it doesn't hide under navbar); max-width for smaller desktops */}
-        <Box flex={1} overflow="auto" bg="white" pt="32px">
-          <Box px={{ base: 3, sm: 4, lg: 6 }} py={{ base: 4, sm: 6 }} maxW={{ base: '100%', xl: '1600px' }} mx="auto">
-            {children}
-          </Box>
+        {/* Main Content (padded down so it doesn't hide under navbar) */}
+        <Box
+          flex={1}
+          overflow="auto"
+          bg="white"
+          pt="56px"
+          style={{
+            colorScheme: "light",
+            "--chakra-colors-border": "#E5E5E5",
+          } as React.CSSProperties}>
+          {children}
         </Box>
       </Box>
 
@@ -95,8 +128,18 @@ export function Layout({ children }: LayoutProps) {
       {isUpdateRolePopupOpen && <UpdateRolePopup />}
       {isAssignWorkstationPopupOpen && <AssignWorkstation />}
       {isAssignTeamLeadPopupOpen && <AssignTeamLead />}
+      {isUnassignTeamLeadPopupOpen && <UnassignTeamLead />}
+      <BulkDeletePopup />
+      <BulkUpdateRolePopup />
       <SuccessPopupModal />
-      <BugReportButton />
+      {editProjectModalProject && (
+        <EditProjectModal
+          project={editProjectModalProject}
+          onClose={closeEditProjectModal}
+          onAfterSave={editProjectOnAfterSave ?? undefined}
+        />
+      )}
+      {/* <BugReportButton /> */}
     </Flex>
   );
 }

@@ -1,0 +1,128 @@
+name: PR Checks
+
+on:
+  pull_request:
+    branches:
+      - staging
+      - main
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+
+      - uses: actions/setup-node@v3
+        with:
+          node-version: 18
+
+      - run: npm ci
+
+      - name: Type check
+        run: npm run type-check
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Build check
+        run: npm run build
+
+  ai-review:
+    runs-on: ubuntu-latest
+    needs: checks
+    permissions:
+      pull-requests: write
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v3
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v3
+        with:
+          node-version: 18
+
+      - name: Get PR diff
+        run: |
+          git diff origin/${{ github.base_ref }}...origin/${{ github.head_ref }} > pr_diff.txt
+          echo "Diff size: $(wc -c < pr_diff.txt) bytes"
+
+      - name: Check diff size
+        run: |
+          SIZE=$(wc -c < pr_diff.txt)
+          if [ $SIZE -gt 50000 ]; then
+            echo "Diff too large for AI review, skipping"
+            exit 0
+          fi
+
+      - name: Run Claude Review
+        run: |
+          node << 'EOF'
+          const fs = require('fs');
+          const https = require('https');
+
+          const diff = fs.readFileSync('pr_diff.txt', 'utf8');
+
+          const body = JSON.stringify({
+            model: 'claude-haiku-4-5-20251001',
+            max_tokens: 1024,
+            messages: [{
+              role: 'user',
+              content: `You are a senior code reviewer for a React/TypeScript/ViteJS ERP system. Review this PR diff and provide concise, actionable feedback. Focus on: bugs, security issues, performance problems, TypeScript type safety, and component structure. Be direct and practical. Skip minor style issues.\n\nHere is the diff:\n\n${diff}`
+            }]
+          });
+
+          const options = {
+            hostname: 'api.anthropic.com',
+            path: '/v1/messages',
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-api-key': process.env.ANTHROPIC_API_KEY,
+              'anthropic-version': '2023-06-01',
+              'Content-Length': Buffer.byteLength(body)
+            }
+          };
+
+          const req = https.request(options, (res) => {
+            let data = '';
+            res.on('data', chunk => data += chunk);
+            res.on('end', () => {
+              try {
+                const parsed = JSON.parse(data);
+                const review = parsed.content[0].text;
+                fs.writeFileSync('review.txt', review);
+                console.log('Review written successfully');
+              } catch(e) {
+                console.error('Parse error:', e);
+                console.error('Raw response:', data);
+                fs.writeFileSync('review.txt', 'AI review failed to parse response.');
+              }
+            });
+          });
+
+          req.on('error', (e) => {
+            console.error('Request error:', e);
+            fs.writeFileSync('review.txt', 'AI review request failed.');
+          });
+
+          req.write(body);
+          req.end();
+          EOF
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+
+      - name: Post Review Comment
+        uses: actions/github-script@v6
+        with:
+          script: |
+            const fs = require('fs');
+            const review = fs.readFileSync('review.txt', 'utf8');
+            const body = `## 🤖 Claude AI Review\n\n${review}`;
+            github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: body
+            });

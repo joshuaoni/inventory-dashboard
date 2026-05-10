@@ -3,6 +3,8 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 // import { useAuthStore } from '../store/authStore';
 import { useProjectStore } from '../store/projectStore';
 import { useWorkstationStore } from '../store/workstationStore';
+import { useSidebarStore } from '../store/sidebarStore';
+import { ICON_RAIL_W, TOTAL_SIDEBAR_W } from './CollapsibleSideBar';
 import bellIcon from '../assets/icons/bell.svg';
 import chevronLeftIcon from '../assets/icons/chevron-left.svg';
 
@@ -67,6 +69,8 @@ export const Navbar = ({ onOpenSidebar }: NavbarProps) => {
   const location = useLocation();
   const navigate = useNavigate();
   const { getProjectById } = useProjectStore();
+  const { isExpanded } = useSidebarStore();
+  const navbarLeft = isExpanded ? TOTAL_SIDEBAR_W : ICON_RAIL_W;
   const { workstations } = useWorkstationStore();
 
   const rawBreadcrumbs = buildBreadcrumbs(location.pathname);
@@ -107,7 +111,8 @@ export const Navbar = ({ onOpenSidebar }: NavbarProps) => {
       w="100%"
       position="fixed"
       top={0}
-      left={{ base: 0, md: '280px' }}
+      left={{ base: 0, md: navbarLeft }}
+      style={{ transition: 'left 0.25s ease' }}
       right={0}
       zIndex={1000}
     >

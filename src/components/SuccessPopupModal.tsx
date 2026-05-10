@@ -1,7 +1,7 @@
-import { Box } from '@chakra-ui/react';
-import { Meta4ERPSuccessPopup } from './ui/Meta4ERPSuccessPopup';
-import { useProjectStore } from '../store';
-import { usePersonnelStore } from '../store/personnelStore';
+import { Box } from "@chakra-ui/react";
+import { Meta4ERPSuccessPopup } from "./ui/Meta4ERPSuccessPopup";
+import { useProjectStore } from "../store";
+import { usePersonnelStore } from "../store/personnelStore";
 
 export const SuccessPopupModal = () => {
   const {
@@ -20,8 +20,12 @@ export const SuccessPopupModal = () => {
 
   const isOpen = isProjectSuccessOpen || isPersonnelSuccessOpen;
   const title = isProjectSuccessOpen ? projectTitle : personnelTitle;
-  const description = isProjectSuccessOpen ? projectDescription : personnelDescription;
-  const onClose = isProjectSuccessOpen ? closeProjectSuccess : closePersonnelSuccess;
+  const description = isProjectSuccessOpen
+    ? projectDescription
+    : personnelDescription;
+  const onClose = isProjectSuccessOpen
+    ? closeProjectSuccess
+    : closePersonnelSuccess;
 
   if (!isOpen) return null;
 
@@ -43,21 +47,19 @@ export const SuccessPopupModal = () => {
         if (e.target === e.currentTarget) {
           onClose();
         }
-      }}
-    >
+      }}>
       <Box
         bg="white"
         color="#111723"
         borderRadius="16px"
         border="1px solid #D1D5DC"
         w="100%"
-        maxW={{ base: 'calc(100vw - 32px)', sm: '400px' }}
+        maxW={{ base: "calc(100vw - 32px)", sm: "400px" }}
         maxH="90vh"
         overflowY="auto"
         p={6}
         my="auto"
-        onClick={(e) => e.stopPropagation()}
-      >
+        onClick={(e) => e.stopPropagation()}>
         <Meta4ERPSuccessPopup
           title={title}
           description={description || undefined}

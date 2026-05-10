@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { fetchAllUsers, type UserApiResponse } from '../api/personnel';
+import { fetchAllUsers, updateUserRole, type UserApiResponse } from '../api/personnel';
 import { deleteUserAccount } from '../api/auth';
 
 export interface Personnel {
@@ -12,6 +12,7 @@ export interface Personnel {
   role?: 'STAFF' | 'MANAGER' | 'ADMIN';
   department?: string;
   isActive?: boolean;
+  isTeamLead?: boolean;
 }
 
 // Map API response to Personnel format
@@ -25,9 +26,20 @@ const mapApiUserToPersonnel = (apiUser: UserApiResponse): Personnel => {
         workstationIds.push(station);
         workstations.push(station);
       } else if (station && typeof station === 'object') {
-        const s = station as { _id?: string; name?: string };
-        if (s._id) workstationIds.push(s._id);
-        workstations.push(s.name || s._id || '');
+        // Postgres/Prisma: { station: { id, name, ... } }
+        const wrap = station as { station?: { id?: string; _id?: string; name?: string } };
+        if (wrap.station && typeof wrap.station === 'object') {
+          const st = wrap.station;
+          const sid = st.id ?? st._id;
+          if (sid) workstationIds.push(sid);
+          workstations.push(st.name || sid || '');
+          continue;
+        }
+        // Legacy Mongo: flat { _id, name }
+        const s = station as { _id?: string; id?: string; name?: string };
+        const sid = s._id ?? s.id;
+        if (sid) workstationIds.push(sid);
+        workstations.push(s.name || sid || '');
       }
     }
   }
@@ -37,8 +49,10 @@ const mapApiUserToPersonnel = (apiUser: UserApiResponse): Personnel => {
     `${apiUser.firstName || ''} ${apiUser.lastName || ''}`.trim() ||
     apiUser.email;
 
+  const userId = apiUser._id ?? apiUser.id ?? '';
+
   return {
-    id: apiUser._id,
+    id: userId || apiUser.email,
     name: fullName,
     email: apiUser.email,
     workstations,
@@ -49,6 +63,7 @@ const mapApiUserToPersonnel = (apiUser: UserApiResponse): Personnel => {
         ? apiUser.department
         : apiUser.department?.name,
     isActive: apiUser.isActive,
+    isTeamLead: apiUser.isTeamLead ?? false,
   };
 };
 
@@ -65,9 +80,15 @@ interface PersonnelStore {
   selectedPersonnelForAssignWorkstation: Personnel | null;
   isAssignTeamLeadPopupOpen: boolean;
   selectedPersonnelForAssignTeamLead: Personnel | null;
+  isUnassignTeamLeadPopupOpen: boolean;
+  selectedPersonnelForUnassignTeamLead: Personnel | null;
   isSuccessPopupOpen: boolean;
   successPopupTitle: string;
   successPopupDescription: string | null;
+  isBulkDeletePopupOpen: boolean;
+  bulkDeletePersonnelIds: string[];
+  isBulkUpdateRolePopupOpen: boolean;
+  bulkUpdateRolePersonnelIds: string[];
 
   // Actions
   fetchPersonnels: (token?: string) => Promise<void>;
@@ -80,8 +101,16 @@ interface PersonnelStore {
   closeAssignWorkstationPopup: () => void;
   openAssignTeamLeadPopup: (personnel: Personnel) => void;
   closeAssignTeamLeadPopup: () => void;
+  openUnassignTeamLeadPopup: (personnel: Personnel) => void;
+  closeUnassignTeamLeadPopup: () => void;
   openSuccessPopup: (title: string, description?: string) => void;
   closeSuccessPopup: () => void;
+  openBulkDeletePopup: (ids: string[]) => void;
+  closeBulkDeletePopup: () => void;
+  openBulkUpdateRolePopup: (ids: string[]) => void;
+  closeBulkUpdateRolePopup: () => void;
+  bulkDeletePersonnels: (ids: string[], token?: string) => Promise<void>;
+  bulkUpdateRoles: (ids: string[], role: string, token?: string) => Promise<void>;
 }
 
 export const usePersonnelStore = create<PersonnelStore>((set) => ({
@@ -97,11 +126,30 @@ export const usePersonnelStore = create<PersonnelStore>((set) => ({
   selectedPersonnelForAssignWorkstation: null,
   isAssignTeamLeadPopupOpen: false,
   selectedPersonnelForAssignTeamLead: null,
+  isUnassignTeamLeadPopupOpen: false,
+  selectedPersonnelForUnassignTeamLead: null,
   isSuccessPopupOpen: false,
   successPopupTitle: '',
   successPopupDescription: null,
+  isBulkDeletePopupOpen: false,
+  bulkDeletePersonnelIds: [],
+  isBulkUpdateRolePopupOpen: false,
+  bulkUpdateRolePersonnelIds: [],
 
   // Actions
+  openBulkDeletePopup: (ids) => set({ isBulkDeletePopupOpen: true, bulkDeletePersonnelIds: ids }),
+  closeBulkDeletePopup: () => set({ isBulkDeletePopupOpen: false, bulkDeletePersonnelIds: [] }),
+  openBulkUpdateRolePopup: (ids) => set({ isBulkUpdateRolePopupOpen: true, bulkUpdateRolePersonnelIds: ids }),
+  closeBulkUpdateRolePopup: () => set({ isBulkUpdateRolePopupOpen: false, bulkUpdateRolePersonnelIds: [] }),
+  bulkDeletePersonnels: async (ids, token) => {
+    await Promise.all(ids.map((id) => deleteUserAccount(id, token)));
+    set((state) => ({ personnels: state.personnels.filter((p) => !ids.includes(p.id)) }));
+  },
+  bulkUpdateRoles: async (ids, role, token) => {
+    await Promise.all(
+      ids.map((id) => updateUserRole(id, role as 'STAFF' | 'MANAGER' | 'ADMIN', token)),
+    );
+  },
   openDeletePopup: (personnel: Personnel) => {
     set({ isDeletePopupOpen: true, selectedPersonnelForDelete: personnel });
   },
@@ -139,6 +187,18 @@ export const usePersonnelStore = create<PersonnelStore>((set) => ({
     set({
       isAssignTeamLeadPopupOpen: false,
       selectedPersonnelForAssignTeamLead: null,
+    });
+  },
+  openUnassignTeamLeadPopup: (personnel: Personnel) => {
+    set({
+      isUnassignTeamLeadPopupOpen: true,
+      selectedPersonnelForUnassignTeamLead: personnel,
+    });
+  },
+  closeUnassignTeamLeadPopup: () => {
+    set({
+      isUnassignTeamLeadPopupOpen: false,
+      selectedPersonnelForUnassignTeamLead: null,
     });
   },
   openSuccessPopup: (title: string, description?: string) => {

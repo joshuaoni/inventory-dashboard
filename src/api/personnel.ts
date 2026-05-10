@@ -17,6 +17,7 @@ export interface StationApiResponse {
 
 export interface UserApiResponse {
   _id: string;
+  id?: string;
   firstName: string;
   lastName: string;
   email: string;
@@ -25,6 +26,7 @@ export interface UserApiResponse {
   stations?: StationApiResponse[] | string[];
   departments?: DepartmentApiResponse[];
   isActive?: boolean;
+  isTeamLead?: boolean;
   createdAt?: string;
   updatedAt?: string;
 }
