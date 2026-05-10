@@ -22,10 +22,9 @@ export const DesignWorkstation = ({ workstation }: DesignWorkstationProps) => {
       to={`/workstation/${workstation.id}`}
       style={{ ...routerLinkBlockStyle, height: "100%" }}>
       <Box
-        border="1px solid #E4E7EC"
+        border="1px solid #D2D9E4"
         borderRadius="xl"
         overflow="hidden"
-        boxShadow="sm"
         bg="white"
         maxW="100%"
         minW={0}
@@ -36,7 +35,7 @@ export const DesignWorkstation = ({ workstation }: DesignWorkstationProps) => {
         flexDirection="column"
         _hover={{
           borderColor: "#1447E6",
-          boxShadow: "md",
+          boxShadow: "0 2px 8px rgba(0,0,0,0.07)",
           transform: "translateY(-2px)",
         }}
         transition="all 0.2s">
