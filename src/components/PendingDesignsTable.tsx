@@ -5,7 +5,7 @@ import { Box, Flex, Spinner, Text, Link } from '@chakra-ui/react';
 import { Meta4ERPTable, type TableColumn, type TableAction } from './ui/Meta4ERPTable';
 import { TableActionMenu } from './ui/TableActionMenu';
 import { TableToolbar, BulkRejectModal } from './ui/TableToolbar';
-import { Meta4ERPSelect } from './ui/Meta4ERPSelect';
+import { StationFilterModal } from './StationFilterModal';
 import { ApproveWithStationModal } from './Approvals/ApproveWithStationModal';
 import { RejectReasonModal } from './Approvals/RejectReasonModal';
 import { formatDate } from '../utils/formatDate';
@@ -86,6 +86,7 @@ export function PendingDesignsTable({
     getProjectName(r), getSubmittedByName(r),
   ]);
   const [filterStation, setFilterStation] = useState('');
+  const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [bulkConfirmReject, setBulkConfirmReject] = useState(false);
   const [rejectTarget, setRejectTarget] = useState<DesignReviewApiResponse | null>(null);
@@ -181,28 +182,13 @@ export function PendingDesignsTable({
     },
   ];
 
-  const filterContent = (
-    <Box>
-      <Text fontSize="sm" fontWeight={600} color="#111723" mb={3}>Filter reviews</Text>
-      <Meta4ERPSelect
-        label="Station" options={stationOptions} value={filterStation}
-        onChange={(v) => setFilterStation(typeof v === 'string' ? v : '')}
-      />
-      {filterStation && (
-        <Box mt={3}>
-          <Box as="button" fontSize="13px" color="#1447E6" onClick={() => setFilterStation('')}>Clear filter</Box>
-        </Box>
-      )}
-    </Box>
-  );
-
   return (
     <>
       <TableToolbar
         search={search} onSearchChange={setSearch}
         searchPlaceholder="Search by project or submitted by…"
         selectedCount={selectedIds.length} totalCount={filteredReviews.length}
-        filterContent={filterContent} filterActiveCount={filterStation ? 1 : 0}
+        onOpenFilter={() => setIsFilterOpen(true)} filterActiveCount={filterStation ? 1 : 0}
         bulkActions={[
           ...(onBulkReject ? [{ label: 'Reject selected', onClick: () => setBulkConfirmReject(true), danger: true }] : []),
         ]}
@@ -260,6 +246,14 @@ export function PendingDesignsTable({
           onClose={() => setBulkConfirmReject(false)}
         />
       )}
+
+      <StationFilterModal
+        isOpen={isFilterOpen}
+        onClose={() => setIsFilterOpen(false)}
+        currentStation={filterStation}
+        stationOptions={stationOptions.filter(o => o.value).map(o => o.value)}
+        onApply={(station) => setFilterStation(station)}
+      />
     </>
   );
 }

@@ -6,7 +6,7 @@ import { Meta4ERPTable, type TableColumn, type TableAction } from './ui/Meta4ERP
 import { TableActionMenu } from './ui/TableActionMenu';
 import { ApproveWithStationModal } from './Approvals/ApproveWithStationModal';
 import { TableToolbar, BulkConfirmModal, BulkRejectModal } from './ui/TableToolbar';
-import { Meta4ERPSelect } from './ui/Meta4ERPSelect';
+import { StationFilterModal } from './StationFilterModal';
 import { Eye, CheckCircle, PlayCircle, XCircle } from 'lucide-react';
 import { RejectReasonModal } from './Approvals/RejectReasonModal';
 import { formatDate } from '../utils/formatDate';
@@ -90,6 +90,7 @@ export function TransferOrdersTable({
     resolveStationDisplay(o.toStation, workstations),
   ]);
   const [filterToStation, setFilterToStation] = useState('');
+  const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [bulkConfirmApprove, setBulkConfirmApprove] = useState(false);
   const [bulkConfirmReject, setBulkConfirmReject] = useState(false);
@@ -196,28 +197,13 @@ export function TransferOrdersTable({
     });
   }
 
-  const filterContent = (
-    <Box>
-      <Text fontSize="sm" fontWeight={600} color="#111723" mb={3}>Filter transfers</Text>
-      <Meta4ERPSelect
-        label="To station" options={toStationOptions} value={filterToStation}
-        onChange={(v) => setFilterToStation(typeof v === 'string' ? v : '')}
-      />
-      {filterToStation && (
-        <Box mt={3}>
-          <Box as="button" fontSize="13px" color="#1447E6" onClick={() => setFilterToStation('')}>Clear filter</Box>
-        </Box>
-      )}
-    </Box>
-  );
-
   return (
     <>
       <TableToolbar
         search={search} onSearchChange={setSearch}
         searchPlaceholder="Search by project or station…"
         selectedCount={selectedIds.length} totalCount={filteredOrders.length}
-        filterContent={filterContent} filterActiveCount={filterToStation ? 1 : 0}
+        onOpenFilter={() => setIsFilterOpen(true)} filterActiveCount={filterToStation ? 1 : 0}
         bulkActions={[
           ...(onBulkApprove ? [{ label: 'Approve selected', onClick: () => setBulkConfirmApprove(true) }] : []),
           ...(onBulkReject ? [{ label: 'Reject selected', onClick: () => setBulkConfirmReject(true), danger: true }] : []),
@@ -267,6 +253,14 @@ export function TransferOrdersTable({
           onClose={() => setBulkConfirmReject(false)}
         />
       )}
+
+      <StationFilterModal
+        isOpen={isFilterOpen}
+        onClose={() => setIsFilterOpen(false)}
+        currentStation={filterToStation}
+        stationOptions={toStationOptions.filter(o => o.value).map(o => o.value)}
+        onApply={(station) => setFilterToStation(station)}
+      />
     </>
   );
 }
