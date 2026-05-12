@@ -49,7 +49,9 @@ export interface TransferApiResponse {
 }
 
 export function getTransferId(t: TransferApiResponse): string {
-  return t._id ?? t.id ?? '';
+  const id = t._id ?? t.id ?? '';
+  if (!id) console.warn('Transfer object has no ID:', t);
+  return id;
 }
 
 export interface TransfersListResponse {
