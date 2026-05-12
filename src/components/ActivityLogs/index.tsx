@@ -144,7 +144,7 @@ export const ActivityLogs = () => {
   return (
     <Box bg="white" minH="100vh" p={{ base: 4, md: 5 }}>
       <Text fontSize={{ base: '20px', md: '22px' }} fontWeight={600} color="#111723" mb={1}>
-        Activity logs
+        Activity Logs
       </Text>
       <Text fontSize="14px" color="#4A5565" mb={5}>
         See who did what across the platform.

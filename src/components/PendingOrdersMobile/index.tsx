@@ -1,36 +1,32 @@
-import { useMemo, useRef, useEffect, useState } from 'react';
-import actionsIcon from '../../assets/icons/actions-icon.svg';
-import { Box, Flex, Spinner, Text, Button, Textarea, Portal, Link } from '@chakra-ui/react';
+import { useRef, useEffect, useState, useMemo } from 'react';
+import { createPortal } from 'react-dom';
+import { Box, Flex, Spinner, Text } from '@chakra-ui/react';
 import { Meta4ERPInputField } from '../ui/Meta4ERPInputField';
-import { PendingTransferOrder } from './PendingTransferOrder';
-import type { TransferApiResponse } from '../../api/transfers';
+import { Filter } from '../ui/Filter';
+import { TransferCard, resolveTransferStation } from './TransferCard';
+import { PendingJobCard, type PendingJobEntryMobile } from './PendingJobCard';
+import { PausedProjectCard, getPauseStationName } from './PausedProjectCard';
+import { PendingDesignCard, getDesignStationName, getDesignReviewRowId } from './PendingDesignCard';
+import { getTransferId, type TransferApiResponse } from '../../api/transfers';
 import type { ProjectApiResponse } from '../../api/projects';
-import {
-  getDesignReviewRowId,
-  type DesignReviewApiResponse,
-} from '../../api/designReviews';
-import { useWorkstationStore } from '../../store/workstationStore';
+import type { DesignReviewApiResponse } from '../../api/designReviews';
 
-const TABS = ['Pending jobs', 'Pending transfers', 'Paused projects', 'Pending designs'] as const;
+export type { PendingJobEntryMobile };
+
+const TABS = ['Pending design jobs', 'Pending production jobs', 'Pending transfers', 'Paused projects', 'Pending designs'] as const;
 type TabId = (typeof TABS)[number];
-
-
-export interface PendingJobEntryMobile {
-  project: { id: string; name: string; idTag: string };
-  station: { id: string; name: string };
-  stationId: string;
-  onStartJob: (e: React.MouseEvent) => void;
-}
 
 interface PendingOrdersMobileProps {
   orders: TransferApiResponse[];
   isLoading?: boolean;
   onApprove: (order: TransferApiResponse) => void;
   onReject: (order: TransferApiResponse, reason?: string) => void;
+  onStartJobTransfer?: (order: TransferApiResponse, e: React.MouseEvent) => void;
   actingTransferId: string | null;
   isApprovePending: boolean;
   isRejectPending: boolean;
-  pendingJobs?: PendingJobEntryMobile[];
+  pendingDesignJobs?: PendingJobEntryMobile[];
+  pendingProductionJobs?: PendingJobEntryMobile[];
   isLoadingPendingJobs?: boolean;
   pausedProjects?: ProjectApiResponse[];
   isLoadingPaused?: boolean;
@@ -39,734 +35,255 @@ interface PendingOrdersMobileProps {
   actingPauseProjectId?: string | null;
   isPauseApprovePending?: boolean;
   isPauseRejectPending?: boolean;
+  workstations?: { id: string; name: string; category?: string }[];
+  personnels?: { id: string; name: string; workstationIds?: string[] }[];
   pendingDesignReviews?: DesignReviewApiResponse[];
   isLoadingDesignReviews?: boolean;
-  onApproveDesign?: (review: DesignReviewApiResponse) => void;
+  onApproveDesign?: (review: DesignReviewApiResponse, toStationId?: string, reassignToUserId?: string) => void;
   onRejectDesign?: (review: DesignReviewApiResponse, reason?: string) => void;
   actingDesignReviewId?: string | null;
-  /** Admin only: mark design phase complete for the project. */
   showMarkDesignComplete?: boolean;
   onMarkDesignComplete?: (review: DesignReviewApiResponse) => void;
   actingMarkDesignCompleteProjectId?: string | null;
 }
-
-function filterByProjectSearch(
-  list: TransferApiResponse[],
-  search: string
-): TransferApiResponse[] {
-  if (!search.trim()) return list;
-  const q = search.trim().toLowerCase();
-  return list.filter((o) => {
-    const name =
-      typeof o.project === 'object' && o.project?.projectName
-        ? o.project.projectName
-        : '';
-    return name.toLowerCase().includes(q);
-  });
-}
-
-function getRequesterName(p: ProjectApiResponse): string {
-  const req = p.pauseRequest?.requestedBy;
-  if (!req) return '—';
-  if (typeof req === 'string') return req;
-  const parts = [req.firstName, req.lastName].filter(Boolean);
-  return parts.length > 0 ? parts.join(' ') : req.email ?? '—';
-}
-
-function getStationName(
-  p: ProjectApiResponse,
-  workstations: { id: string; name?: string }[]
-): string {
-  const sid = p.pauseRequest?.stationId;
-  if (!sid) return '—';
-  if (typeof sid === 'object' && sid.name) return sid.name;
-  const id = typeof sid === 'string' ? sid : sid._id;
-  const ws = workstations.find((w) => w.id === id);
-  return ws?.name || '—';
-}
-
-// Mobile reject-with-reason modal
-const MobileRejectModal = ({
-  projectName,
-  onClose,
-  onConfirm,
-  title = 'Reject pause request',
-  description = 'Reject the pause request for',
-}: {
-  projectName: string;
-  onClose: () => void;
-  onConfirm: (reason?: string) => void;
-  title?: string;
-  description?: string;
-}) => {
-  const [reason, setReason] = useState('');
-
-  return (
-    <Portal>
-      <Box
-        position="fixed"
-        top={0}
-        left={0}
-        right={0}
-        bottom={0}
-        bg="rgba(0,0,0,0.35)"
-        zIndex={10000}
-        display="flex"
-        alignItems="center"
-        justifyContent="center"
-        onClick={onClose}
-      >
-        <Box
-          bg="white"
-          borderRadius="12px"
-          p={5}
-          maxW="92%"
-          w="100%"
-          boxShadow="0 8px 30px rgba(0,0,0,0.15)"
-          onClick={(e: React.MouseEvent) => e.stopPropagation()}
-        >
-          <Text fontSize="16px" fontWeight={600} color="#111723" mb={1}>
-            {title}
-          </Text>
-          <Text fontSize="13px" color="#4A5565" mb={4}>
-            {description} <strong>{projectName}</strong>.
-          </Text>
-          <Text fontSize="13px" fontWeight={500} color="#111723" mb={1}>
-            Reason (optional)
-          </Text>
-          <Textarea
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-            placeholder="Why is this request being rejected?"
-            fontSize="13px"
-            borderColor="#E2E8F0"
-            color="#111723"
-            rows={3}
-            mb={3}
-          />
-          <Flex gap={2} justifyContent="flex-end">
-            <Button variant="ghost" size="sm" onClick={onClose}>
-              Cancel
-            </Button>
-            <Button
-              size="sm"
-              bg="#E07070"
-              color="white"
-              _hover={{ bg: '#C55' }}
-              onClick={() => {
-                onConfirm(reason || undefined);
-                onClose();
-              }}
-            >
-              Reject
-            </Button>
-          </Flex>
-        </Box>
-      </Box>
-    </Portal>
-  );
-};
-
-// Mobile card for a paused project
-const PausedProjectCard = ({
-  project,
-  onApprove,
-  onReject,
-  isApproving,
-  isRejecting,
-  workstations,
-}: {
-  project: ProjectApiResponse;
-  onApprove: () => void;
-  onReject: (reason?: string) => void;
-  isApproving: boolean;
-  isRejecting: boolean;
-  workstations: { id: string; name?: string }[];
-}) => {
-  const [showReject, setShowReject] = useState(false);
-
-  return (
-    <>
-      <Box
-        bg="#F8F8F8"
-        border="1px solid #E5E5E5"
-        borderRadius="xl"
-        overflow="hidden"
-        p={0}
-        mb={4}
-        boxShadow="md"
-      >
-        <Box p={4}>
-          <Text fontSize="18px" fontWeight={400} color="#111723">
-            {project.projectName}
-          </Text>
-        </Box>
-        <Box bg="white" p={4} spaceY={3}>
-          <Box>
-            <Text color="#091A23" fontWeight={500} fontSize="14px">
-              Requested by
-            </Text>
-            <Text fontSize="14px" color="#4A5565">
-              {getRequesterName(project)}
-            </Text>
-          </Box>
-          <Box>
-            <Text color="#091A23" fontWeight={500} fontSize="14px">
-              Station
-            </Text>
-            <Text fontSize="14px" color="#4A5565">
-              {getStationName(project, workstations)}
-            </Text>
-          </Box>
-          {project.pauseRequest?.reason && (
-            <Box>
-              <Text color="#091A23" fontWeight={500} fontSize="14px">
-                Reason
-              </Text>
-              <Text fontSize="14px" color="#4A5565">
-                {project.pauseRequest.reason}
-              </Text>
-            </Box>
-          )}
-          <Flex gap={5}>
-            <Button
-              w="50%"
-              px={5}
-              py={3}
-              bg="#111723"
-              color="white"
-              borderRadius="8px"
-              disabled={isRejecting}
-              onClick={onApprove}
-              _hover={{ bg: '#2d3748' }}
-              loading={isApproving}
-            >
-              <Text fontSize="14px" textAlign="center">
-                Approve pause
-              </Text>
-            </Button>
-            <Button
-              w="50%"
-              px={5}
-              py={3}
-              bg="white"
-              color="#111723"
-              border="1px solid #111723"
-              borderRadius="8px"
-              disabled={isApproving}
-              onClick={() => setShowReject(true)}
-              _hover={{ bg: 'gray.50' }}
-              loading={isRejecting}
-            >
-              <Text fontSize="14px" textAlign="center">
-                Reject pause
-              </Text>
-            </Button>
-          </Flex>
-        </Box>
-      </Box>
-      {showReject && (
-        <MobileRejectModal
-          projectName={project.projectName}
-          onClose={() => setShowReject(false)}
-          onConfirm={(reason) => onReject(reason)}
-        />
-      )}
-    </>
-  );
-};
-
-function getDesignProjectName(r: DesignReviewApiResponse): string {
-  const p = r.project;
-  if (typeof p === 'object' && p?.projectName) return p.projectName;
-  if (typeof p === 'object' && p?.projectCode) return p.projectCode;
-  return typeof p === 'string' ? p : '—';
-}
-
-function getDesignProjectId(r: DesignReviewApiResponse): string | undefined {
-  const p = r.project;
-  if (!p) return undefined;
-  if (typeof p === 'string') return p;
-  return p.id ?? p._id;
-}
-
-function getDesignStationName(station: DesignReviewApiResponse['station'] | undefined): string {
-  if (!station) return '—';
-  if (typeof station === 'object' && station?.name) return station.name;
-  return typeof station === 'string' ? station : '—';
-}
-
-function getDesignSubmittedByName(r: DesignReviewApiResponse): string {
-  const u = r.submittedBy;
-  if (!u || typeof u === 'string') return '—';
-  const parts = [u.firstName, u.lastName].filter(Boolean);
-  return parts.length > 0 ? parts.join(' ') : u.email ?? '—';
-}
-
-// Mobile card for a pending design review
-const PendingDesignCard = ({
-  review,
-  onApprove,
-  onReject,
-  isApproving,
-  isRejecting,
-  showMarkDesignComplete,
-  onMarkDesignComplete,
-  isMarkingDesignComplete,
-}: {
-  review: DesignReviewApiResponse;
-  onApprove: () => void;
-  onReject: (reason?: string) => void;
-  isApproving: boolean;
-  isRejecting: boolean;
-  showMarkDesignComplete?: boolean;
-  onMarkDesignComplete?: () => void;
-  isMarkingDesignComplete?: boolean;
-}) => {
-  const [showReject, setShowReject] = useState(false);
-
-  return (
-    <>
-      <Box
-        bg="#F8F8F8"
-        border="1px solid #E5E5E5"
-        borderRadius="xl"
-        overflow="hidden"
-        p={0}
-        mb={4}
-        boxShadow="md"
-      >
-        <Box p={4}>
-          <Text fontSize="18px" fontWeight={400} color="#111723">
-            {getDesignProjectName(review)}
-          </Text>
-        </Box>
-        <Box bg="white" p={4} spaceY={3}>
-          <Box>
-            <Text color="#091A23" fontWeight={500} fontSize="14px">
-              Station
-            </Text>
-            <Text fontSize="14px" color="#4A5565">
-              {getDesignStationName(review.station)}
-            </Text>
-          </Box>
-          <Box>
-            <Text color="#091A23" fontWeight={500} fontSize="14px">
-              Submitted by
-            </Text>
-            <Text fontSize="14px" color="#4A5565">
-              {getDesignSubmittedByName(review)}
-            </Text>
-          </Box>
-          <Box>
-            <Text color="#091A23" fontWeight={500} fontSize="14px">
-              Send to
-            </Text>
-            <Text fontSize="14px" color="#4A5565">
-              {getDesignStationName(review.requestedToStation)}
-            </Text>
-          </Box>
-          <Box>
-            <Text color="#091A23" fontWeight={500} fontSize="14px">
-              Design link
-            </Text>
-            <Link
-              href={review.link}
-              target="_blank"
-              rel="noopener noreferrer"
-              fontSize="14px"
-              color="#1447E6"
-              _hover={{ textDecoration: 'underline' }}
-            >
-              Open design
-            </Link>
-          </Box>
-          {review.comment && (
-            <Box>
-              <Text color="#091A23" fontWeight={500} fontSize="14px">
-                Comment
-              </Text>
-              <Text fontSize="14px" color="#4A5565">
-                {review.comment}
-              </Text>
-            </Box>
-          )}
-          <Flex gap={5}>
-            <Button
-              w="50%"
-              px={5}
-              py={3}
-              bg="#111723"
-              color="white"
-              borderRadius="8px"
-              disabled={isRejecting || isMarkingDesignComplete}
-              onClick={onApprove}
-              _hover={{ bg: '#2d3748' }}
-              loading={isApproving}
-            >
-              <Text fontSize="14px" textAlign="center">
-                Accept
-              </Text>
-            </Button>
-            <Button
-              w="50%"
-              px={5}
-              py={3}
-              bg="white"
-              color="#111723"
-              border="1px solid #111723"
-              borderRadius="8px"
-              disabled={isApproving || isMarkingDesignComplete}
-              onClick={() => setShowReject(true)}
-              _hover={{ bg: 'gray.50' }}
-              loading={isRejecting}
-            >
-              <Text fontSize="14px" textAlign="center">
-                Reject
-              </Text>
-            </Button>
-          </Flex>
-          {showMarkDesignComplete && onMarkDesignComplete && (
-            <Button
-              w="100%"
-              mt={3}
-              px={5}
-              py={3}
-              bg="white"
-              color="#1447E6"
-              border="1px solid #1447E6"
-              borderRadius="8px"
-              disabled={isApproving || isRejecting}
-              onClick={onMarkDesignComplete}
-              _hover={{ bg: '#EFF6FF' }}
-              loading={isMarkingDesignComplete}
-            >
-              <Text fontSize="14px" textAlign="center">
-                Complete design process
-              </Text>
-            </Button>
-          )}
-        </Box>
-      </Box>
-      {showReject && (
-        <MobileRejectModal
-          projectName={getDesignProjectName(review)}
-          title="Reject design review"
-          description="Reject the design for"
-          onClose={() => setShowReject(false)}
-          onConfirm={(reason) => {
-            onReject(reason);
-            setShowReject(false);
-          }}
-        />
-      )}
-    </>
-  );
-};
 
 export const PendingOrdersMobile = ({
   orders,
   isLoading = false,
   onApprove,
   onReject,
+  onStartJobTransfer,
   actingTransferId,
   isApprovePending,
   isRejectPending,
+  pendingDesignJobs = [],
+  pendingProductionJobs = [],
+  isLoadingPendingJobs = false,
   pausedProjects = [],
   isLoadingPaused = false,
   onApprovePause,
   onRejectPause,
   actingPauseProjectId,
-  isPauseApprovePending = false,
-  isPauseRejectPending = false,
-  pendingJobs = [],
-  isLoadingPendingJobs = false,
+  isPauseApprovePending,
+  isPauseRejectPending,
+  workstations = [],
+  personnels = [],
   pendingDesignReviews = [],
   isLoadingDesignReviews = false,
   onApproveDesign,
   onRejectDesign,
-  actingDesignReviewId = null,
-  showMarkDesignComplete = false,
-  onMarkDesignComplete,
-  actingMarkDesignCompleteProjectId = null,
+  actingDesignReviewId,
 }: PendingOrdersMobileProps) => {
   const [search, setSearch] = useState('');
-  const [activeTab, setActiveTab] = useState<TabId>('Pending jobs');
-  const [pendingJobMenuKey, setPendingJobMenuKey] = useState<string | null>(null);
-  const [pendingJobMenuPos, setPendingJobMenuPos] = useState<{ top: number; left: number } | null>(null);
-  const pendingJobTriggerRefs = useRef<Record<string, HTMLDivElement | null>>({});
-  const pendingJobMenuRef = useRef<HTMLDivElement | null>(null);
-  const { workstations } = useWorkstationStore();
+  const [activeTab, setActiveTab] = useState<TabId>('Pending design jobs');
+  const [filterStation, setFilterStation] = useState('');
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [filterPos, setFilterPos] = useState<{ top: number; right: number } | null>(null);
+  const filterBtnRef = useRef<HTMLDivElement>(null);
+  const filterPanelRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => { setFilterStation(''); }, [activeTab]);
 
   useEffect(() => {
-    if (!pendingJobMenuKey) return;
-    const handleClick = (e: MouseEvent) => {
-      if (
-        pendingJobMenuRef.current &&
-        !pendingJobMenuRef.current.contains(e.target as Node) &&
-        pendingJobTriggerRefs.current[pendingJobMenuKey] &&
-        !pendingJobTriggerRefs.current[pendingJobMenuKey]!.contains(e.target as Node)
-      ) {
-        setPendingJobMenuKey(null);
-        setPendingJobMenuPos(null);
-      }
+    if (!filterOpen) return;
+    const handle = (e: MouseEvent) => {
+      if (filterPanelRef.current?.contains(e.target as Node) || filterBtnRef.current?.contains(e.target as Node)) return;
+      setFilterOpen(false);
     };
-    document.addEventListener('mousedown', handleClick);
-    return () => document.removeEventListener('mousedown', handleClick);
-  }, [pendingJobMenuKey]);
+    document.addEventListener('mousedown', handle);
+    return () => document.removeEventListener('mousedown', handle);
+  }, [filterOpen]);
 
-  const filteredOrders = useMemo(
-    () => filterByProjectSearch(orders, search),
-    [orders, search]
-  );
+  const stationOptions = useMemo(() => {
+    if (activeTab === 'Pending transfers')
+      return [...new Set(orders.map((o) => resolveTransferStation(o.toStation, workstations)).filter((n) => n !== '—'))];
+    if (activeTab === 'Pending design jobs')
+      return [...new Set(pendingDesignJobs.map((j) => j.station.name))];
+    if (activeTab === 'Pending production jobs')
+      return [...new Set(pendingProductionJobs.map((j) => j.station.name))];
+    if (activeTab === 'Paused projects')
+      return [...new Set(pausedProjects.map((p) => getPauseStationName(p, workstations)).filter((n) => n !== '—'))];
+    if (activeTab === 'Pending designs')
+      return [...new Set(pendingDesignReviews.map((r) => getDesignStationName(r.station)).filter((n) => n !== '—'))];
+    return [];
+  }, [activeTab, orders, pendingDesignJobs, pendingProductionJobs, pausedProjects, pendingDesignReviews, workstations]);
+
+  const q = search.trim().toLowerCase();
+
+  const filteredOrders = useMemo(() => {
+    let list = orders;
+    if (q) list = list.filter((o) => { const name = typeof o.project === 'object' && o.project?.projectName ? o.project.projectName : ''; return name.toLowerCase().includes(q); });
+    if (filterStation) list = list.filter((o) => resolveTransferStation(o.toStation, workstations) === filterStation);
+    return list;
+  }, [orders, q, filterStation, workstations]);
+
+  const filteredDesignJobs = useMemo(() => {
+    let list = pendingDesignJobs;
+    if (q) list = list.filter((j) => j.project.name.toLowerCase().includes(q));
+    if (filterStation) list = list.filter((j) => j.station.name === filterStation);
+    return list;
+  }, [pendingDesignJobs, q, filterStation]);
+
+  const filteredProductionJobs = useMemo(() => {
+    let list = pendingProductionJobs;
+    if (q) list = list.filter((j) => j.project.name.toLowerCase().includes(q));
+    if (filterStation) list = list.filter((j) => j.station.name === filterStation);
+    return list;
+  }, [pendingProductionJobs, q, filterStation]);
 
   const filteredPaused = useMemo(() => {
-    if (!search.trim()) return pausedProjects;
-    const q = search.trim().toLowerCase();
-    return pausedProjects.filter((p) =>
-      p.projectName.toLowerCase().includes(q)
-    );
-  }, [pausedProjects, search]);
+    let list = pausedProjects;
+    if (q) list = list.filter((p) => p.projectName.toLowerCase().includes(q));
+    if (filterStation) list = list.filter((p) => getPauseStationName(p, workstations) === filterStation);
+    return list;
+  }, [pausedProjects, q, filterStation, workstations]);
+
+  const filteredDesigns = useMemo(() => {
+    let list = pendingDesignReviews;
+    if (q) list = list.filter((r) => { const p = r.project; const name = typeof p === 'object' && p?.projectName ? p.projectName : ''; return name.toLowerCase().includes(q); });
+    if (filterStation) list = list.filter((r) => getDesignStationName(r.station) === filterStation);
+    return list;
+  }, [pendingDesignReviews, q, filterStation]);
 
   const isTabLoading =
     (activeTab === 'Pending transfers' && isLoading) ||
-    (activeTab === 'Pending jobs' && isLoadingPendingJobs) ||
+    ((activeTab === 'Pending design jobs' || activeTab === 'Pending production jobs') && isLoadingPendingJobs) ||
     (activeTab === 'Paused projects' && isLoadingPaused) ||
     (activeTab === 'Pending designs' && isLoadingDesignReviews);
 
-  const showPendingList = activeTab === 'Pending transfers';
-  const showPendingJobsList = activeTab === 'Pending jobs';
-  const showPausedList = activeTab === 'Paused projects';
-  const showPendingDesignsList = activeTab === 'Pending designs';
+  const counts: Record<TabId, number> = {
+    'Pending design jobs': pendingDesignJobs.length,
+    'Pending production jobs': pendingProductionJobs.length,
+    'Pending transfers': orders.length,
+    'Paused projects': pausedProjects.length,
+    'Pending designs': pendingDesignReviews.length,
+  };
 
   return (
     <Box bg="white" minH="100vh">
-      <Box py={4} pb={5}>
-        <Text fontSize="22px" fontWeight={600} color="#111723" mb={1}>
-          Pending approvals
-        </Text>
-        <Text fontSize="14px" color="#4A5565" mb={3}>
-          Review and approve or reject transfer and pause requests.
-        </Text>
-
-        <Meta4ERPInputField
-          placeholder="Search by project name"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
+      <Box pt={7} pb={3}>
+        <Text fontSize="24px" fontWeight={600} color="#111723" mb={4}>Pending approvals</Text>
+        <Flex gap={2} align="center" mb={4}>
+          <Meta4ERPInputField
+            flex={1} placeholder="Search by project name"
+            value={search} onChange={(e) => setSearch(e.target.value)}
+          />
+          <Box ref={filterBtnRef} position="relative" flexShrink={0}>
+            <Box position="relative" display="inline-block">
+              <Filter onClick={() => {
+                if (!filterOpen && filterBtnRef.current) {
+                  const rect = filterBtnRef.current.getBoundingClientRect();
+                  setFilterPos({ top: rect.bottom + 6, right: window.innerWidth - rect.right });
+                }
+                setFilterOpen((p) => !p);
+              }} />
+              {filterStation && (
+                <Box position="absolute" top="-4px" right="-4px" w="10px" h="10px" borderRadius="full" bg="#1447E6" border="2px solid white" />
+              )}
+            </Box>
+            {filterOpen && filterPos && stationOptions.length > 0 && createPortal(
+              <Box
+                ref={filterPanelRef}
+                position="fixed" style={{ top: `${filterPos.top}px`, right: `${filterPos.right}px` }}
+                bg="white" border="1px solid #E2E8F0" borderRadius="12px"
+                boxShadow="0 8px 24px rgba(0,0,0,0.12)" zIndex={9999} minW="200px" p={3}
+              >
+                <Text fontSize="12px" fontWeight={600} color="#4A5565" mb={2} textTransform="uppercase" letterSpacing="0.05em">Station</Text>
+                <Flex direction="column" gap={1}>
+                  {filterStation && (
+                    <Box px={3} py={1.5} borderRadius="full" cursor="pointer" bg="#F1F5F9" onClick={() => { setFilterStation(''); setFilterOpen(false); }}>
+                      <Text fontSize="13px" color="#4A5565">Clear filter</Text>
+                    </Box>
+                  )}
+                  {stationOptions.map((s) => (
+                    <Box key={s} px={3} py={1.5} borderRadius="full" cursor="pointer"
+                      bg={filterStation === s ? '#102A3C' : '#F1F5F9'}
+                      onClick={() => { setFilterStation(filterStation === s ? '' : s); setFilterOpen(false); }}
+                    >
+                      <Text fontSize="13px" color={filterStation === s ? 'white' : '#111723'} fontWeight={filterStation === s ? 600 : 400}>{s}</Text>
+                    </Box>
+                  ))}
+                </Flex>
+              </Box>,
+              document.body,
+            )}
+          </Box>
+        </Flex>
       </Box>
 
-      <Flex bg="white" px={4} borderBottom="1px solid #D1D5DC">
+      <Flex overflowX="auto" gap={2} pb={3} css={{ '&::-webkit-scrollbar': { display: 'none' }, scrollbarWidth: 'none' }}>
         {TABS.map((tab) => {
           const isActive = tab === activeTab;
-          const count =
-            tab === 'Pending transfers'
-              ? orders.length
-              : tab === 'Pending jobs'
-                ? pendingJobs.length
-                : tab === 'Paused projects'
-                  ? pausedProjects.length
-                  : tab === 'Pending designs'
-                    ? pendingDesignReviews.length
-                    : 0;
+          const count = counts[tab];
           return (
-            <Box
-              key={tab}
-              flex={1}
-              py={2}
-              textAlign="center"
-              cursor="pointer"
-              borderBottom={
-                isActive ? '2px solid #1447E6' : '2px solid transparent'
-              }
-              onClick={() => setActiveTab(tab)}
+            <Box key={tab} flexShrink={0} px={5} py={2.5} borderRadius="full"
+              bg={isActive ? '#102A3C' : '#F1F5F9'} cursor="pointer" onClick={() => setActiveTab(tab)}
             >
-              <Text
-                fontSize="14px"
-                fontWeight={isActive ? 600 : 400}
-                color={isActive ? '#111723' : '#4A5565'}
-              >
-                {tab} {count > 0 ? `(${count})` : ''}
+              <Text fontSize="13px" fontWeight={500} color={isActive ? 'white' : '#4A5565'} whiteSpace="nowrap">
+                {tab}{count > 0 ? ` (${count})` : ''}
               </Text>
             </Box>
           );
         })}
       </Flex>
 
-      <Box bg="white" w="100%" py={4}>
+      <Box py={4}>
         {isTabLoading ? (
-          <Flex py={8} justifyContent="center" alignItems="center">
+          <Flex py={8} justify="center" align="center" gap={3}>
             <Spinner size="lg" />
-            <Text ml={3} color="#4A5565">
-              Loading...
-            </Text>
+            <Text color="#4A5565">Loading...</Text>
           </Flex>
-        ) : showPendingList && filteredOrders.length === 0 ? (
-          <Box py={8}>
-            <Text color="#4A5565" textAlign="center">
-              {orders.length === 0
-                ? 'No pending transfer orders.'
-                : 'No orders match your search.'}
-            </Text>
-          </Box>
-        ) : showPendingList ? (
-          <Box mt={2}>
-            {filteredOrders.map((order) => (
-              <PendingTransferOrder
-                key={order._id}
-                order={order}
-                onApprove={() => onApprove(order)}
-                onReject={() => onReject(order)}
-                isApproving={actingTransferId === order._id && isApprovePending}
-                isRejecting={actingTransferId === order._id && isRejectPending}
-              />
-            ))}
-          </Box>
-        ) : showPendingJobsList && pendingJobs.length === 0 && !isLoadingPendingJobs ? (
-          <Box py={8} px={4}>
-            <Text color="#4A5565" textAlign="center">
-              No pending jobs. All jobs that need to be started will appear here.
-            </Text>
-          </Box>
-        ) : showPendingJobsList ? (
-          <Box mt={2} px={2}>
-            {pendingJobs.map((job) => {
-              const rowKey = `${job.project.id}-${job.stationId}`;
-              const menuOpen = pendingJobMenuKey === rowKey;
-              const toggleMenu = (e: React.MouseEvent) => {
-                e.stopPropagation();
-                if (!menuOpen && pendingJobTriggerRefs.current[rowKey]) {
-                  const rect = pendingJobTriggerRefs.current[rowKey]!.getBoundingClientRect();
-                  setPendingJobMenuPos({ top: rect.bottom + 4, left: rect.left });
-                }
-                setPendingJobMenuKey(menuOpen ? null : rowKey);
-              };
-              return (
-                <Box
-                  key={rowKey}
-                  borderWidth="1px"
-                  borderRadius="8px"
-                  borderColor="#E2E8F0"
-                  p={4}
-                  mb={3}
-                >
-                  <Flex justify="space-between" align="flex-start" mb={2}>
-                    <Box flex={1}>
-                      <Text fontSize="15px" fontWeight={600} color="#111723" mb={1}>
-                        {job.project.name}
-                      </Text>
-                      <Text fontSize="12px" color="#4A5565" mb={1}>{job.project.idTag}</Text>
-                      <Text fontSize="13px" color="#4A5565">Station: {job.station.name}</Text>
-                    </Box>
-                    <Box
-                      ref={(el: HTMLDivElement | null) => { pendingJobTriggerRefs.current[rowKey] = el; }}
-                      onClick={toggleMenu}
-                      display="inline-block"
-                      cursor="pointer"
-                    >
-                      <img src={actionsIcon} alt="" width={20} height={20} style={{ display: 'block', cursor: 'pointer' }} />
-                    </Box>
-                  </Flex>
-                  {menuOpen && pendingJobMenuPos && (
-                    <Portal>
-                      <Box
-                        ref={pendingJobMenuRef}
-                        position="fixed"
-                        top={`${pendingJobMenuPos.top}px`}
-                        left={`${pendingJobMenuPos.left}px`}
-                        bg="white"
-                        border="1px solid #E2E8F0"
-                        borderRadius="8px"
-                        boxShadow="0 4px 12px rgba(0,0,0,0.1)"
-                        zIndex={9999}
-                        minW="140px"
-                        py={1}
-                      >
-                        <Box
-                          px={3}
-                          py={2}
-                          cursor="pointer"
-                          _hover={{ bg: '#F0F4FF' }}
-                          onClick={(e: React.MouseEvent) => {
-                            e.stopPropagation();
-                            setPendingJobMenuKey(null);
-                            setPendingJobMenuPos(null);
-                            job.onStartJob(e);
-                          }}
-                        >
-                          <Text fontSize="13px" color="#1447E6">Start job</Text>
-                        </Box>
-                      </Box>
-                    </Portal>
-                  )}
-                </Box>
-              );
-            })}
-          </Box>
-        ) : showPausedList && filteredPaused.length === 0 ? (
-          <Box py={8}>
-            <Text color="#4A5565" textAlign="center">
-              {pausedProjects.length === 0
-                ? 'No pending pause requests.'
-                : 'No pause requests match your search.'}
-            </Text>
-          </Box>
-        ) : showPausedList ? (
-          <Box mt={2} px={2}>
-            {filteredPaused.map((project) => (
-              <PausedProjectCard
-                key={project._id}
-                project={project}
-                onApprove={() => onApprovePause?.(project._id)}
-                onReject={(reason) => onRejectPause?.(project._id, reason)}
-                isApproving={actingPauseProjectId === project._id && isPauseApprovePending}
-                isRejecting={actingPauseProjectId === project._id && isPauseRejectPending}
-                workstations={workstations}
-              />
-            ))}
-          </Box>
-        ) : showPendingDesignsList ? (
-          isLoadingDesignReviews ? (
-            <Flex py={8} justifyContent="center" alignItems="center">
-              <Spinner size="lg" />
-              <Text ml={3} color="#4A5565">
-                Loading...
-              </Text>
-            </Flex>
-          ) : pendingDesignReviews.length === 0 ? (
-            <Box py={8} px={4}>
-              <Text color="#4A5565" textAlign="center">
-                No pending design reviews.
-              </Text>
-            </Box>
-          ) : (
-            <Box mt={2} px={2}>
-              {pendingDesignReviews.map((review) => {
-                const designProjectId = getDesignProjectId(review);
-                const reviewRowId = getDesignReviewRowId(review);
-                return (
-                  <PendingDesignCard
-                    key={reviewRowId}
-                    review={review}
-                    onApprove={() => onApproveDesign?.(review)}
-                    onReject={(reason) => onRejectDesign?.(review, reason)}
-                    isApproving={actingDesignReviewId === reviewRowId}
-                    isRejecting={actingDesignReviewId === reviewRowId}
-                    showMarkDesignComplete={showMarkDesignComplete}
-                    onMarkDesignComplete={
-                      onMarkDesignComplete
-                        ? () => onMarkDesignComplete(review)
-                        : undefined
-                    }
-                    isMarkingDesignComplete={
-                      !!designProjectId &&
-                      actingMarkDesignCompleteProjectId === designProjectId
-                    }
-                  />
-                );
-              })}
-            </Box>
-          )
+        ) : activeTab === 'Pending transfers' ? (
+          filteredOrders.length === 0 ? (
+            <Box py={8}><Text color="#4A5565" textAlign="center">{orders.length === 0 ? 'No pending transfer orders.' : 'No orders match your search.'}</Text></Box>
+          ) : filteredOrders.map((order) => (
+            <TransferCard
+              key={getTransferId(order)} order={order}
+              onApprove={() => onApprove(order)}
+              onReject={(reason) => onReject(order, reason)}
+              onStartJob={onStartJobTransfer ? (e) => onStartJobTransfer(order, e) : undefined}
+              personnels={personnels}
+              isApproving={isApprovePending && actingTransferId === getTransferId(order)}
+              isRejecting={isRejectPending && actingTransferId === getTransferId(order)}
+            />
+          ))
+        ) : activeTab === 'Pending design jobs' ? (
+          filteredDesignJobs.length === 0 ? (
+            <Box py={8}><Text color="#4A5565" textAlign="center">{pendingDesignJobs.length === 0 ? 'No pending design jobs.' : 'No design jobs match your search.'}</Text></Box>
+          ) : filteredDesignJobs.map((job) => (
+            <PendingJobCard key={`${job.project.id}-${job.stationId}`} job={job} workstations={workstations} personnels={personnels} />
+          ))
+        ) : activeTab === 'Pending production jobs' ? (
+          filteredProductionJobs.length === 0 ? (
+            <Box py={8}><Text color="#4A5565" textAlign="center">{pendingProductionJobs.length === 0 ? 'No pending production jobs.' : 'No production jobs match your search.'}</Text></Box>
+          ) : filteredProductionJobs.map((job) => (
+            <PendingJobCard key={`${job.project.id}-${job.stationId}`} job={job} workstations={workstations} personnels={personnels} />
+          ))
+        ) : activeTab === 'Paused projects' ? (
+          filteredPaused.length === 0 ? (
+            <Box py={8}><Text color="#4A5565" textAlign="center">{pausedProjects.length === 0 ? 'No pending pause requests.' : 'No pause requests match your search.'}</Text></Box>
+          ) : filteredPaused.map((project) => (
+            <PausedProjectCard
+              key={project._id} project={project}
+              onApprove={() => onApprovePause?.(project._id)}
+              onReject={(reason) => onRejectPause?.(project._id, reason)}
+              personnels={personnels}
+              isApproving={isPauseApprovePending && actingPauseProjectId === project._id}
+              isRejecting={isPauseRejectPending && actingPauseProjectId === project._id}
+            />
+          ))
+        ) : activeTab === 'Pending designs' ? (
+          filteredDesigns.length === 0 ? (
+            <Box py={8}><Text color="#4A5565" textAlign="center">{pendingDesignReviews.length === 0 ? 'No pending design reviews.' : 'No design reviews match your search.'}</Text></Box>
+          ) : filteredDesigns.map((review) => (
+            <PendingDesignCard
+              key={getDesignReviewRowId(review)} review={review}
+              workstations={workstations} personnels={personnels}
+              onApprove={(toStationId, reassignToUserId) => onApproveDesign?.(review, toStationId, reassignToUserId)}
+              onReject={(reason) => onRejectDesign?.(review, reason)}
+              isActing={actingDesignReviewId === getDesignReviewRowId(review)}
+            />
+          ))
         ) : null}
       </Box>
     </Box>

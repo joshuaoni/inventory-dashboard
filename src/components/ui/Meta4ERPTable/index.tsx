@@ -155,6 +155,7 @@ export function Meta4ERPTable<T extends object>({
       border="1px solid #E5E5E5"
       style={{ "--chakra-colors-border": "#E7EBF0" } as React.CSSProperties}>
       <Box
+        overflowX="auto"
         overflowY={stickyHeader ? "auto" : undefined}
         maxH={stickyHeader ? maxHeight : undefined}>
         <Table.Root

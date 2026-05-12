@@ -1,7 +1,15 @@
-import { useState, useRef, useEffect } from 'react';
-import { Box, Flex, Portal, Spinner, Text, Textarea, Button } from '@chakra-ui/react';
-import actionsIcon from '../assets/icons/actions-icon.svg';
+import { useState, useRef, useEffect, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useTableSearch } from '../hooks/useTableSearch';
+import { Box, Flex, Spinner, Text } from '@chakra-ui/react';
 import { Meta4ERPTable, type TableColumn, type TableAction } from './ui/Meta4ERPTable';
+import { TableActionMenu } from './ui/TableActionMenu';
+import { ApproveWithStationModal } from './Approvals/ApproveWithStationModal';
+import { TableToolbar, BulkConfirmModal, BulkRejectModal } from './ui/TableToolbar';
+import { Meta4ERPSelect } from './ui/Meta4ERPSelect';
+import { Eye, CheckCircle, PlayCircle, XCircle } from 'lucide-react';
+import { RejectReasonModal } from './Approvals/RejectReasonModal';
+import { formatDate } from '../utils/formatDate';
 import {
   getTransferStationName,
   isTransferAwaitingApproval,
@@ -9,98 +17,20 @@ import {
   type TransferStationRef,
 } from '../api/transfers';
 import { useWorkstationStore } from '../store/workstationStore';
-
-
-const RejectReasonModal = ({
-  projectLabel,
-  onClose,
-  onConfirm,
-}: {
-  projectLabel: string;
-  onClose: () => void;
-  onConfirm: (reason?: string) => void;
-}) => {
-  const [reason, setReason] = useState('');
-
-  return (
-    <Portal>
-      <Box
-        position="fixed"
-        top={0}
-        left={0}
-        right={0}
-        bottom={0}
-        bg="rgba(0,0,0,0.35)"
-        zIndex={10000}
-        display="flex"
-        alignItems="center"
-        justifyContent="center"
-        p={4}
-        overflowY="auto"
-        onClick={onClose}
-      >
-        <Box
-          bg="white"
-          borderRadius="12px"
-          p={6}
-          maxW={{ base: 'calc(100vw - 32px)', sm: '420px' }}
-          w="100%"
-          maxH="90vh"
-          overflowY="auto"
-          boxShadow="0 8px 30px rgba(0,0,0,0.15)"
-          onClick={(e: React.MouseEvent) => e.stopPropagation()}
-          my="auto"
-        >
-          <Text fontSize="16px" fontWeight={600} color="#111723" mb={1}>
-            Reject transfer
-          </Text>
-          <Text fontSize="13px" color="#4A5565" mb={4}>
-            Reject the transfer for <strong>{projectLabel}</strong>.
-          </Text>
-
-          <Text fontSize="13px" fontWeight={500} color="#111723" mb={1}>
-            Reason (optional)
-          </Text>
-          <Textarea
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-            placeholder="Why is this transfer being rejected?"
-            fontSize="13px"
-            borderColor="#E2E8F0"
-            color="#111723"
-            _focus={{ borderColor: '#3182CE' }}
-            rows={3}
-            mb={3}
-          />
-
-          <Flex gap={2} justifyContent="flex-end">
-            <Button variant="ghost" size="sm" onClick={onClose}>
-              Cancel
-            </Button>
-            <Button
-              size="sm"
-              bg="#E07070"
-              color="white"
-              _hover={{ bg: '#C55' }}
-              onClick={() => {
-                onConfirm(reason || undefined);
-                onClose();
-              }}
-            >
-              Reject
-            </Button>
-          </Flex>
-        </Box>
-      </Box>
-    </Portal>
-  );
-};
+import { usePersonnelStore } from '../store/personnelStore';
 
 interface TransferOrdersTableProps {
   orders: TransferApiResponse[];
   isLoading?: boolean;
+  isApproving?: boolean;
+  isRejecting?: boolean;
   onApprove?: (order: TransferApiResponse) => void;
   onReject?: (order: TransferApiResponse, reason?: string) => void;
+  onStartJob?: (order: TransferApiResponse, e: React.MouseEvent) => void;
+  onBulkApprove?: (orders: TransferApiResponse[]) => void;
+  onBulkReject?: (orders: TransferApiResponse[], reason?: string) => void;
+  workstationsList?: { id: string; name: string; category?: string }[];
+  personnelsList?: { id: string; name: string; workstationIds?: string[] }[];
 }
 
 function projectName(t: TransferApiResponse): string {
@@ -116,9 +46,8 @@ function normalizeStationId(ref: string | TransferStationRef | undefined): strin
   const raw = ref._id;
   if (raw == null) return undefined;
   if (typeof raw === 'string') return raw.trim() || undefined;
-  if (typeof raw === 'object' && raw !== null && '$oid' in raw) {
+  if (typeof raw === 'object' && raw !== null && '$oid' in raw)
     return String((raw as { $oid: string }).$oid).trim() || undefined;
-  }
   return String(raw).trim() || undefined;
 }
 
@@ -144,44 +73,63 @@ function createdByName(t: TransferApiResponse): string {
 }
 
 export function TransferOrdersTable({
-  orders,
-  isLoading,
-  onApprove,
-  onReject,
+  orders, isLoading, isApproving, isRejecting,
+  onApprove, onReject, onStartJob, onBulkApprove, onBulkReject,
+  workstationsList, personnelsList,
 }: TransferOrdersTableProps) {
-  const { workstations } = useWorkstationStore();
+  const navigate = useNavigate();
+  const { workstations: storeWorkstations } = useWorkstationStore();
+  const { personnels: storePersonnels } = usePersonnelStore();
+  const workstations = storeWorkstations;
+  const modalWorkstations = workstationsList ?? storeWorkstations.map((ws) => ({ id: ws.id, name: ws.name ?? ws.id, category: ws.category }));
+  const modalPersonnels = personnelsList ?? storePersonnels.map((p) => ({ id: p.id, name: p.name, workstationIds: p.workstationIds }));
 
+  const { search, setSearch, filtered: searchedOrders } = useTableSearch(orders, (o) => [
+    projectName(o),
+    resolveStationDisplay(o.fromStation, workstations),
+    resolveStationDisplay(o.toStation, workstations),
+  ]);
+  const [filterToStation, setFilterToStation] = useState('');
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkConfirmApprove, setBulkConfirmApprove] = useState(false);
+  const [bulkConfirmReject, setBulkConfirmReject] = useState(false);
   const [rejectTarget, setRejectTarget] = useState<TransferApiResponse | null>(null);
-  const [menuOpenForId, setMenuOpenForId] = useState<string | null>(null);
-  const [menuPos, setMenuPos] = useState<{ top: number; left: number } | null>(null);
-  const triggerRefMap = useRef<Record<string, HTMLDivElement | null>>({});
-  const menuRef = useRef<HTMLDivElement>(null);
+  const [acceptTarget, setAcceptTarget] = useState<TransferApiResponse | null>(null);
 
+  const wasApproving = useRef(false);
   useEffect(() => {
-    if (!menuOpenForId) return;
-    const handleClick = (e: MouseEvent) => {
-      if (
-        menuRef.current &&
-        !menuRef.current.contains(e.target as Node) &&
-        triggerRefMap.current[menuOpenForId] &&
-        !triggerRefMap.current[menuOpenForId]!.contains(e.target as Node)
-      ) {
-        setMenuOpenForId(null);
-        setMenuPos(null);
-      }
-    };
-    document.addEventListener('mousedown', handleClick);
-    return () => document.removeEventListener('mousedown', handleClick);
-  }, [menuOpenForId]);
+    if (wasApproving.current && !isApproving) setAcceptTarget(null);
+    wasApproving.current = isApproving ?? false;
+  }, [isApproving]);
+
+  const wasRejecting = useRef(false);
+  useEffect(() => {
+    if (wasRejecting.current && !isRejecting) setRejectTarget(null);
+    wasRejecting.current = isRejecting ?? false;
+  }, [isRejecting]);
+
+  const toStationOptions = useMemo(() => {
+    const names = new Set(orders.map(o => resolveStationDisplay(o.toStation, workstations)).filter(n => n !== '—'));
+    return [{ label: 'All stations', value: '' }, ...Array.from(names).map(n => ({ label: n, value: n }))];
+  }, [orders, workstations]);
+
+  const filteredOrders = useMemo(() =>
+    filterToStation
+      ? searchedOrders.filter(o => resolveStationDisplay(o.toStation, workstations) === filterToStation)
+      : searchedOrders,
+  [searchedOrders, filterToStation, workstations]);
+
+  const selectedOrders = useMemo(
+    () => filteredOrders.filter(o => selectedIds.includes(o._id)),
+    [filteredOrders, selectedIds],
+  );
 
   if (isLoading) {
     return (
-      <Box borderWidth="1px" borderRadius="12px" p={6}>
+      <Box borderWidth="1px" borderRadius="12px" p={10}>
         <Flex alignItems="center" justifyContent="center" gap={3}>
-          <Spinner size="sm" />
-          <Text fontSize="14px" color="#4A5565">
-            Loading transfer orders...
-          </Text>
+          <Spinner size="md" color="#1447E6" />
+          <Text fontSize="14px" color="#4A5565">Loading transfer orders...</Text>
         </Flex>
       </Box>
     );
@@ -189,199 +137,134 @@ export function TransferOrdersTable({
 
   const columns: TableColumn<TransferApiResponse>[] = [
     {
-      key: 'project',
-      label: 'Project',
-      render: (item) => (
-        <Text fontSize="14px" fontWeight={500} color="#111723">
-          {projectName(item)}
-        </Text>
-      ),
+      key: 'project', label: 'Project',
+      render: (item) => <Text fontSize="14px" fontWeight={500} color="#111723">{projectName(item)}</Text>,
     },
     {
-      key: 'createdBy',
-      label: 'Requested by',
-      render: (item) => (
-        <Text fontSize="14px" color="#4A5565">
-          {createdByName(item)}
-        </Text>
-      ),
+      key: 'createdBy', label: 'Requested by',
+      render: (item) => <Text fontSize="14px" color="#4A5565">{createdByName(item)}</Text>,
     },
     {
-      key: 'fromStation',
-      label: 'From → To',
+      key: 'fromStation', label: 'From → To',
       render: (item) => {
         const fromId = normalizeStationId(item.fromStation);
         const toId = normalizeStationId(item.toStation);
         const fromName = resolveStationDisplay(item.fromStation, workstations);
         const toName = resolveStationDisplay(item.toStation, workstations);
-        const text =
-          fromId && toId && fromId === toId
-            ? `${fromName} (start at station)`
-            : `${fromName} → ${toName}`;
-        return (
-          <Text fontSize="14px" color="#4A5565">
-            {text}
-          </Text>
-        );
+        const text = fromId && toId && fromId === toId
+          ? `${fromName} (start at station)`
+          : `${fromName} → ${toName}`;
+        return <Text fontSize="14px" color="#4A5565">{text}</Text>;
       },
     },
     {
-      key: 'quantity',
-      label: 'Quantity',
+      key: 'quantity', label: 'Quantity',
+      render: (item) => <Text fontSize="14px" fontWeight={500} color="#111723">{item.quantity}</Text>,
+    },
+    {
+      key: 'status', label: 'Status',
       render: (item) => (
-        <Text fontSize="14px" fontWeight={500} color="#111723">
-          {item.quantity}
+        <Text fontSize="14px" color="#4A5565">
+          {isTransferAwaitingApproval(item) ? 'Pending approval' : item.status.replace('_', ' ')}
         </Text>
       ),
     },
     {
-      key: 'status',
-      label: 'Status',
-      render: (item) => (
-        <Text fontSize="14px" color="#4A5565">
-          {isTransferAwaitingApproval(item)
-            ? 'Pending approval'
-            : item.status.replace('_', ' ')}
-        </Text>
-      ),
-    },
-    {
-      key: 'createdAt',
-      label: 'Created At',
-      render: (item) => (
-        <Text fontSize="14px" color="#4A5565">
-          {item.createdAt
-            ? new Date(item.createdAt).toLocaleDateString('en-GB', {
-                day: '2-digit',
-                month: 'short',
-                year: 'numeric',
-              })
-            : 'N/A'}
-        </Text>
-      ),
+      key: 'createdAt', label: 'Created At',
+      render: (item) => <Text fontSize="14px" color="#4A5565">{item.createdAt ? formatDate(item.createdAt) : 'N/A'}</Text>,
     },
   ];
 
   const actions: TableAction<TransferApiResponse>[] = [];
-
   if (onApprove || onReject) {
     actions.push({
       render: (item) => {
-        const id = item._id;
-        const isPending = item.status === 'PENDING';
-        const open = menuOpenForId === id;
-
-        const toggle = (e: React.MouseEvent) => {
-          e.stopPropagation();
-          if (!isPending) return;
-          if (!open && triggerRefMap.current[id]) {
-            const rect = triggerRefMap.current[id]!.getBoundingClientRect();
-            setMenuPos({ top: rect.bottom + 4, left: rect.left });
-          }
-          setMenuOpenForId(open ? null : id);
-        };
-
+        const isPending = isTransferAwaitingApproval(item) || item.status === 'PENDING';
+        const projectId = typeof item.project === 'object' ? (item.project as any)._id || (item.project as any).id : item.project;
         return (
-          <Box position="relative" display="inline-block">
-            <Box
-              ref={(el: HTMLDivElement | null) => {
-                triggerRefMap.current[id] = el;
-              }}
-              onClick={toggle}
-              display="inline-block"
-              opacity={isPending ? 1 : 0.5}
-              cursor={isPending ? 'pointer' : 'default'}
-            >
-              <img src={actionsIcon} alt="" width={20} height={20} style={{ display: 'block', cursor: 'pointer' }} />
-            </Box>
-            {open && menuPos && (
-              <Portal>
-                <Box
-                  ref={menuRef}
-                  position="fixed"
-                  top={`${menuPos.top}px`}
-                  left={`${menuPos.left}px`}
-                  bg="white"
-                  border="1px solid #E2E8F0"
-                  borderRadius="8px"
-                  boxShadow="0 4px 12px rgba(0,0,0,0.1)"
-                  zIndex={9999}
-                  minW="120px"
-                  py={1}
-                >
-                  {onApprove && (
-                    <Box
-                      px={3}
-                      py={2}
-                      cursor="pointer"
-                      _hover={{ bg: '#F0FDF4' }}
-                      onClick={(e: React.MouseEvent) => {
-                        e.stopPropagation();
-                        setMenuOpenForId(null);
-                        setMenuPos(null);
-                        onApprove(item);
-                      }}
-                    >
-                      <Text fontSize="13px" color="#059669">
-                        Accept
-                      </Text>
-                    </Box>
-                  )}
-                  {onReject && (
-                    <Box
-                      px={3}
-                      py={2}
-                      cursor="pointer"
-                      _hover={{ bg: '#FEF2F2' }}
-                      onClick={(e: React.MouseEvent) => {
-                        e.stopPropagation();
-                        setMenuOpenForId(null);
-                        setMenuPos(null);
-                        setRejectTarget(item);
-                      }}
-                    >
-                      <Text fontSize="13px" color="#E07070">
-                        Reject
-                      </Text>
-                    </Box>
-                  )}
-                </Box>
-              </Portal>
-            )}
-          </Box>
+          <TableActionMenu
+            disabled={!isPending}
+            items={[
+              { icon: <Eye size={18} />, label: 'View', iconColor: '#4A5565', onClick: (e) => { e.stopPropagation(); if (projectId) navigate(`/projects/${projectId}`); } },
+              ...(onApprove ? [{ icon: <CheckCircle size={16} />, label: 'Approve Request', iconColor: '#4A5565', onClick: (e: React.MouseEvent) => { e.stopPropagation(); setAcceptTarget(item); } }] : []),
+              ...(onStartJob ? [{ icon: <PlayCircle size={18} />, label: 'Start job', iconColor: '#4A5565', onClick: (e: React.MouseEvent) => { e.stopPropagation(); onStartJob(item, e); } }] : []),
+              ...(onReject ? [{ icon: <XCircle size={16} />, label: 'Reject Request', iconColor: '#E07070', onClick: (e: React.MouseEvent) => { e.stopPropagation(); setRejectTarget(item); } }] : []),
+            ]}
+          />
         );
       },
-      onClick: () => {},
     });
   }
 
+  const filterContent = (
+    <Box>
+      <Text fontSize="sm" fontWeight={600} color="#111723" mb={3}>Filter transfers</Text>
+      <Meta4ERPSelect
+        label="To station" options={toStationOptions} value={filterToStation}
+        onChange={(v) => setFilterToStation(typeof v === 'string' ? v : '')}
+      />
+      {filterToStation && (
+        <Box mt={3}>
+          <Box as="button" fontSize="13px" color="#1447E6" onClick={() => setFilterToStation('')}>Clear filter</Box>
+        </Box>
+      )}
+    </Box>
+  );
+
   return (
     <>
-      <Box borderWidth="1px" borderRadius="12px" overflow="hidden">
-        <Meta4ERPTable<TransferApiResponse>
-          data={orders}
-          columns={columns}
-          actions={actions.length ? actions : undefined}
-          showCheckboxes={false}
-          idKey="_id"
+      <TableToolbar
+        search={search} onSearchChange={setSearch}
+        searchPlaceholder="Search by project or station…"
+        selectedCount={selectedIds.length} totalCount={filteredOrders.length}
+        filterContent={filterContent} filterActiveCount={filterToStation ? 1 : 0}
+        bulkActions={[
+          ...(onBulkApprove ? [{ label: 'Approve selected', onClick: () => setBulkConfirmApprove(true) }] : []),
+          ...(onBulkReject ? [{ label: 'Reject selected', onClick: () => setBulkConfirmReject(true), danger: true }] : []),
+        ]}
+      />
+      <Meta4ERPTable<TransferApiResponse>
+        data={filteredOrders} columns={columns}
+        actions={actions.length ? actions : undefined}
+        showCheckboxes idKey="_id" onSelectionChange={setSelectedIds}
+        emptyState={<Box py={4}><Text fontSize="14px" color="#4A5565" textAlign="center">No transfer orders found.</Text></Box>}
+      />
+
+      {acceptTarget && onApprove && (
+        <ApproveWithStationModal
+          projectName={projectName(acceptTarget)}
+          workstations={modalWorkstations}
+          personnels={modalPersonnels}
+          isSubmitting={isApproving}
+          onClose={() => setAcceptTarget(null)}
+          onAccept={() => onApprove(acceptTarget)}
         />
-        {orders.length === 0 && !isLoading && (
-          <Box py={4}>
-            <Text fontSize="14px" color="#4A5565" textAlign="center">
-              No transfer orders found.
-            </Text>
-          </Box>
-        )}
-      </Box>
+      )}
 
       {rejectTarget && onReject && (
         <RejectReasonModal
-          projectLabel={projectName(rejectTarget)}
+          projectName={projectName(rejectTarget)}
+          workstationId={normalizeStationId(rejectTarget.toStation)}
+          personnels={modalPersonnels}
+          isSubmitting={isRejecting}
           onClose={() => setRejectTarget(null)}
-          onConfirm={(reason) => {
-            onReject(rejectTarget, reason);
-            setRejectTarget(null);
-          }}
+          onConfirm={(reason) => onReject(rejectTarget, reason)}
+        />
+      )}
+
+      {bulkConfirmApprove && onBulkApprove && (
+        <BulkConfirmModal
+          count={selectedOrders.length} actionLabel="Approve"
+          onConfirm={() => { onBulkApprove(selectedOrders); setSelectedIds([]); }}
+          onClose={() => setBulkConfirmApprove(false)}
+        />
+      )}
+
+      {bulkConfirmReject && onBulkReject && (
+        <BulkRejectModal
+          count={selectedOrders.length}
+          onConfirm={(reason) => { onBulkReject(selectedOrders, reason); setSelectedIds([]); }}
+          onClose={() => setBulkConfirmReject(false)}
         />
       )}
     </>

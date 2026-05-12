@@ -4,7 +4,6 @@ import { useState, type MouseEvent } from "react";
 import { Box, Text, Image, Flex } from "@chakra-ui/react";
 // import meta4logo from '../../assets/4-logo.png';
 import personnelIcon from "../../assets/icons/personnel.svg";
-import { LogOut } from "lucide-react";
 import plusIcon from "../../assets/icons/plus.svg";
 import minusIcon from "../../assets/icons/minus.svg";
 import dashboardIcon from "../../assets/icons/dashboard-icon.svg";
@@ -42,7 +41,7 @@ export const SideBar = ({ isMobile = false }: SideBarProps) => {
   const location = useLocation();
   const params = useParams<{ projectId?: string; workstationId?: string }>();
   const { recentWorkstations, recentProjects } = useRecentItemsStore();
-  const { currentUserProfile, logout } = useAuthStore();
+  const { currentUserProfile } = useAuthStore();
 
   // Check roles and team-lead (STAFF with leadingStations from backend)
   const isStaff = currentUserProfile?.role === "STAFF";
@@ -84,14 +83,6 @@ export const SideBar = ({ isMobile = false }: SideBarProps) => {
     }
   };
 
-  const handleLogout = async () => {
-    try {
-      await logout();
-    } catch (error) {
-      console.error("Logout error:", error);
-    }
-    navigate("/login");
-  };
 
   const NavItem = ({
     icon,
@@ -238,7 +229,7 @@ export const SideBar = ({ isMobile = false }: SideBarProps) => {
 
                 {isTeamLead && (
                   <NavItem
-                    label="Pending requests"
+                    label="Pending Requests"
                     to="/pending-requests"
                     icon={projectsIcon}
                   />
@@ -303,7 +294,7 @@ export const SideBar = ({ isMobile = false }: SideBarProps) => {
 
                 {/* All projects - expandable with project subitems */}
                 <NavItem
-                  label="All projects"
+                  label="All Projects"
                   to="/projects"
                   icon={projectsIcon}
                   dropdown={true}
@@ -350,7 +341,7 @@ export const SideBar = ({ isMobile = false }: SideBarProps) => {
                 {/* Pending requests for admins/managers */}
 
                 <NavItem
-                  label="Pending requests"
+                  label="Pending Requests"
                   to="/pending-requests"
                   icon={projectsIcon}
                 />
@@ -375,12 +366,12 @@ export const SideBar = ({ isMobile = false }: SideBarProps) => {
               <>
                 <>
                   <NavItem
-                    label="Personnel"
+                    label="Personnel Overview"
                     to="/personnels"
                     icon={personnelIcon}
                   />
                   <NavItem
-                    label="Activity logs"
+                    label="Activity Logs"
                     to="/activity-logs"
                     icon={projectsIcon}
                   />
@@ -390,25 +381,6 @@ export const SideBar = ({ isMobile = false }: SideBarProps) => {
           </Box>
         )}
 
-        {/* Logout pinned at bottom */}
-          <Box
-            as="button"
-            w="100%"
-            px={4}
-            py={3}
-            position="fixed" bottom={10} width="full"
-            display="flex"
-            alignItems="center"
-            gap={3}
-            cursor="pointer"
-            _hover={{ bg: "#FFF5F5" }}
-            onClick={handleLogout}
-          >
-            <LogOut size={16} color="#E53E3E" />
-            <Text fontSize="14px" color="#E53E3E" fontWeight={500}>
-              Logout
-            </Text>
-          </Box>
       </Box>
     </Box>
   );

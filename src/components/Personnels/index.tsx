@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Box, Flex, Text, useMediaQuery, Portal, Span } from "@chakra-ui/react";
+import { Box, Checkbox, Flex, Text, useMediaQuery, Portal, Span } from "@chakra-ui/react";
 import { ChevronDown } from "lucide-react";
 import { BreadCrumb } from "../ui/Breadcrumb";
 import { Meta4ERPInputField } from "../ui/Meta4ERPInputField";
@@ -224,6 +224,9 @@ export const Personnels = () => {
     null,
   );
   const [isMobile] = useMediaQuery(["(max-width: 768px)"]);
+  const [mobilePage, setMobilePage] = useState(1);
+  const MOBILE_PAGE_SIZE = 10;
+  useEffect(() => { setMobilePage(1); }, [search, appliedFilters]);
 
   const teamLeadIds = useMemo(() => {
     const ids = new Set<string>();
@@ -332,7 +335,7 @@ export const Personnels = () => {
         {/* Top row: input + filter */}
         <Flex align="center" gap="8px">
           <Meta4ERPInputField
-            placeholder="Search using project name or employee name"
+            placeholder="Search using employee name"
             icon={SearchIcon}
             value={search}
             border="1px solid #D2D9E4"
@@ -376,19 +379,60 @@ export const Personnels = () => {
 
       <Box overflowX={isMobile ? undefined : "auto"}>
         {isMobile ? (
+          <>
+          {(() => {
+            const pageItems = displayPersonnels.slice((mobilePage - 1) * MOBILE_PAGE_SIZE, mobilePage * MOBILE_PAGE_SIZE);
+            const pageIds = pageItems.map((p) => p.id);
+            const allPageSelected = pageIds.length > 0 && pageIds.every((id) => selectedPersonnelIds.includes(id));
+            const toggleAll = () => {
+              if (allPageSelected) {
+                setSelectedPersonnelIds((prev) => prev.filter((id) => !pageIds.includes(id)));
+              } else {
+                setSelectedPersonnelIds((prev) => [...new Set([...prev, ...pageIds])]);
+              }
+            };
+            const toggleOne = (id: string) => {
+              setSelectedPersonnelIds((prev) =>
+                prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+              );
+            };
+            return (
+              <>
+              <Flex align="center" gap={2} mb={2} px={1}>
+                <Checkbox.Root
+                  checked={allPageSelected}
+                  onCheckedChange={toggleAll}
+                >
+                  <Checkbox.HiddenInput />
+                  <Checkbox.Control borderRadius="4px" />
+                </Checkbox.Root>
+                <Text fontSize="13px" color="#5E7490" fontWeight={500}>
+                  {allPageSelected ? "Deselect all" : "Select all"}
+                </Text>
+              </Flex>
           <Flex flexDirection="column" gap={3}>
-            {displayPersonnels.map((item) => {
+            {pageItems.map((item) => {
               const isYou = !!currentUserId && item.id === currentUserId;
               // const isAdmin = item.role === "ADMIN";
               const isTeamLead = teamLeadIds.has(item.id);
+              const isSelected = selectedPersonnelIds.includes(item.id);
               return (
                 <Box
                   key={item.id}
-                  border="1px solid #E4E7EC"
+                  border={isSelected ? "1px solid #0C5696" : "1px solid #E4E7EC"}
                   borderRadius="xl"
                   p={4}
                   boxShadow="sm"
+                  bg={isSelected ? "#F0F6FF" : "white"}
                 >
+                  <Checkbox.Root
+                    checked={isSelected}
+                    onCheckedChange={() => toggleOne(item.id)}
+                    mb={3}
+                  >
+                    <Checkbox.HiddenInput />
+                    <Checkbox.Control borderRadius="4px" />
+                  </Checkbox.Root>
                   <Flex
                     justifyContent="space-between"
                     alignItems="flex-start"
@@ -456,11 +500,11 @@ export const Personnels = () => {
                           </Span>
                         </Text>
                       </Flex>
-                      <Flex flexWrap="wrap" gap={2}>
+                      <Flex flexWrap="wrap" gap={2} align="center">
                         <Text fontSize="14px" color="#4A5565">
                           <Span opacity="80%">Workstation:</Span>{" "}
                         </Text>
-                        {item.workstations.map((ws) => (
+                        {item.workstations.slice(0, 2).map((ws) => (
                           <Box
                             key={ws}
                             as="span"
@@ -475,6 +519,28 @@ export const Personnels = () => {
                             {ws}
                           </Box>
                         ))}
+                        {item.workstations.length > 0 && (
+                          <button
+                            type="button"
+                            aria-label="View all workstations"
+                            title="View all workstations"
+                            style={{
+                              padding: 4,
+                              lineHeight: 0,
+                              borderRadius: 6,
+                              background: "transparent",
+                              border: "none",
+                              cursor: "pointer",
+                              flexShrink: 0,
+                            }}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setExpandedPersonnel(item);
+                            }}
+                          >
+                            <img src={expandIcon} alt="" width={18} height={18} style={{ display: "block" }} />
+                          </button>
+                        )}
                       </Flex>
                     </Box>
                     <PersonnelActionsMenu
@@ -494,6 +560,62 @@ export const Personnels = () => {
               );
             })}
           </Flex>
+          </>
+            );
+          })()}
+          {displayPersonnels.length > MOBILE_PAGE_SIZE && (() => {
+            const totalPages = Math.ceil(displayPersonnels.length / MOBILE_PAGE_SIZE);
+            return (
+              <Flex align="center" justify="center" gap={2} mt={4} mb={2} flexWrap="wrap">
+                <Box
+                  as="button"
+                  px={3} py={1.5}
+                  borderRadius="8px"
+                  border="1px solid #D1D5DC"
+                  fontSize="13px"
+                  color={mobilePage === 1 ? "#9AA5B4" : "#111723"}
+                  cursor={mobilePage === 1 ? "not-allowed" : "pointer"}
+                  bg="white"
+                  aria-disabled={mobilePage === 1}
+                  onClick={() => setMobilePage((p) => Math.max(1, p - 1))}
+                >
+                  Previous
+                </Box>
+                {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
+                  <Box
+                    key={p}
+                    as="button"
+                    px={3} py={1.5}
+                    borderRadius="8px"
+                    border={mobilePage === p ? "1px solid #0C5696" : "1px solid #E2E8F0"}
+                    fontSize="13px"
+                    fontWeight={mobilePage === p ? 600 : 400}
+                    color={mobilePage === p ? "#102A3C" : "#5E7490"}
+                    bg="white"
+                    cursor="pointer"
+                    onClick={() => setMobilePage(p)}
+                  >
+                    {p}
+                  </Box>
+                ))}
+                <Box
+                  as="button"
+                  px={3} py={1.5}
+                  borderRadius="8px"
+                  border="1px solid #D1D5DC"
+                  fontSize="13px"
+                  color={mobilePage === totalPages ? "#9AA5B4" : "#111723"}
+                  cursor={mobilePage === totalPages ? "not-allowed" : "pointer"}
+                  bg="white"
+                  aria-disabled={mobilePage === totalPages}
+                  onClick={() => setMobilePage((p) => Math.min(totalPages, p + 1))}
+                >
+                  Next
+                </Box>
+              </Flex>
+            );
+          })()}
+          </>
         ) : (
           <Meta4ERPTable
             data={displayPersonnels}
