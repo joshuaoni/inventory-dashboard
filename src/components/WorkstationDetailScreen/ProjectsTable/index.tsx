@@ -32,6 +32,7 @@ interface WorkstationProjectsTableProps {
   /** Completed tab: admin/manager opens deliver flow (parent hosts modal). */
   onRequestDeliver?: (project: Project) => void;
   onSelectionChange?: (ids: string[]) => void;
+  isFulfillmentWorkstation?: boolean;
 }
 
 // 3-dots menu icon component
@@ -45,6 +46,7 @@ const getColumns = (
   hideQuantityColumn?: boolean,
   isDesignWorkstation?: boolean,
   projectBucketMap?: Map<string, string>,
+  isFulfillmentWorkstation?: boolean,
 ): TableColumn<Project>[] => {
   // Exclude "start at station" self-transfers (fromStation === toStation) - they are not real transfers out.
   // Dashboard outgoing transfers omit fromStation (implied as the current station), and use { id, name } shape
@@ -168,7 +170,7 @@ const getColumns = (
           </Link>
         ),
     },
-    {
+    ...(!isFulfillmentWorkstation ? [{
       key: "id" as const,
       label: "Assigned to",
       render: (item: Project) => {
@@ -183,7 +185,7 @@ const getColumns = (
           </Text>
         );
       },
-    },
+    }] : []),
     ...(hideQuantityColumn
       ? []
       : [
@@ -222,9 +224,8 @@ const getColumns = (
             },
           },
         ]),
-    ...(isDesignWorkstation
-      ? []
-      : [
+    ...(!isDesignWorkstation && !isFulfillmentWorkstation
+      ? [
           {
             key: "quantityOrdered" as const,
             label: "Qty Transferred",
@@ -232,7 +233,8 @@ const getColumns = (
               <Text>{getTransferredQuantity(item.id, item.name)}</Text>
             ),
           },
-        ]),
+        ]
+      : []),
     {
       key: "dateStarted" as const,
       label: "Start Date",
@@ -990,6 +992,7 @@ export const WorkstationProjectsTable = ({
   workstationId,
   projectBucketMap,
   isDesignWorkstation = false,
+  isFulfillmentWorkstation = false,
   onOpenSubmitDesign,
   onRequestDeliver,
   onSelectionChange,
@@ -1287,6 +1290,7 @@ export const WorkstationProjectsTable = ({
           isDesignWorkstation,
           isDesignWorkstation,
           projectBucketMap,
+          isFulfillmentWorkstation,
         )}
         showCheckboxes={!isStaff}
         onSelectionChange={handleSelectionChange}

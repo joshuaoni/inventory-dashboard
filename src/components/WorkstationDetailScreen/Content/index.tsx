@@ -142,7 +142,7 @@ export function WorkstationContent({
         </Flex>
       </Box>
 
-      {isFulfillmentWorkstation && (
+      {isFulfillmentWorkstation && activeTab !== 'Delivered' && (
         <Box mb={8}>
           <Text color="#4A5565" mb={2} fontWeight={500}>
             Work at this station
@@ -156,6 +156,7 @@ export function WorkstationContent({
               workstationId={workstationId}
               projectBucketMap={projectBucketMap}
               isDesignWorkstation={isDesignWorkstationRoute}
+              isFulfillmentWorkstation={isFulfillmentWorkstation}
               onOpenSubmitDesign={(projectId) => {
                 setSubmitDesignProjectId(projectId);
                 setSubmitDesignOpen(true);
@@ -176,6 +177,7 @@ export function WorkstationContent({
           workstationId={workstationId}
           projectBucketMap={projectBucketMap}
           isDesignWorkstation={isDesignWorkstationRoute}
+          isFulfillmentWorkstation={isFulfillmentWorkstation}
           onOpenSubmitDesign={(projectId) => {
             setSubmitDesignProjectId(projectId);
             setSubmitDesignOpen(true);

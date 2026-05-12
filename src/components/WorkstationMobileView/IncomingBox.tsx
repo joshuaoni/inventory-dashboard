@@ -1,12 +1,12 @@
-import { Box, Button, Flex, Text, Textarea, Portal } from '@chakra-ui/react';
 import { useState } from 'react';
+import { Box, Button, Flex, Text, Textarea, Portal } from '@chakra-ui/react';
+import { useQueryClient } from '@tanstack/react-query';
 import type { Project } from '../../store/projectStore';
 import { useProjectStore } from '../../store';
 import { useAuthStore } from '../../store/authStore';
-import { useQueryClient } from '@tanstack/react-query';
 import { startProjectAtStation, requestPauseProject } from '../../api/projects';
 import { receiveTransfer, type TransferApiResponse } from '../../api/transfers';
-// import startIcon from '../../assets/icons/play-icon.svg';
+import { ProjectCard } from './ProjectCard';
 
 interface IncomingBoxProps {
   project: Project;
@@ -43,21 +43,17 @@ export const IncomingBox = ({
         project.id,
         workstationId,
         pauseReason || undefined,
-        token ?? undefined
+        token ?? undefined,
       );
       openSuccessPopup(
-        isAdminOrManager
-          ? 'Project paused successfully.'
-          : 'Request sent successfully.'
+        isAdminOrManager ? 'Project paused successfully.' : 'Request sent successfully.',
       );
       setShowPauseModal(false);
       setPauseReason('');
       queryClient.invalidateQueries({ queryKey: ['projectsByStation'] });
       queryClient.invalidateQueries({ queryKey: ['projects-all'] });
     } catch (err: unknown) {
-      setPauseError(
-        err instanceof Error ? err.message : 'Failed to pause project'
-      );
+      setPauseError(err instanceof Error ? err.message : 'Failed to pause project');
     } finally {
       setIsPausing(false);
     }
@@ -70,8 +66,6 @@ export const IncomingBox = ({
     const incomingForProjectAtStation = (incomingTransfers || []).filter(
       (transfer: TransferApiResponse) => {
         const t = transfer as any;
-        // Dashboard transfers carry projectId (the real ID) and project (the name string).
-        // Always prefer projectId when available.
         if (t.projectId) return t.projectId === project.id;
         if (!transfer.project) return false;
         const transferProjectId =
@@ -79,17 +73,12 @@ export const IncomingBox = ({
             ? transfer.project
             : transfer.project._id;
         return transferProjectId === project.id;
-      }
+      },
     );
 
-    // Case 1: No incoming transfers at this station for this project → "start job" without transfer
     if (incomingForProjectAtStation.length === 0) {
       try {
-        await startProjectAtStation(
-          project.id,
-          workstationId,
-          token ?? undefined
-        );
+        await startProjectAtStation(project.id, workstationId, token ?? undefined);
         queryClient.invalidateQueries({ queryKey: ['transfers'] });
         queryClient.invalidateQueries({ queryKey: ['transfersToStation'] });
         queryClient.invalidateQueries({ queryKey: ['transfersFromStation'] });
@@ -111,38 +100,25 @@ export const IncomingBox = ({
             }),
           ]);
         }
-        openSuccessPopup(
-          'Job started successfully. Project moved to In Progress.'
-        );
+        openSuccessPopup('Job started successfully. Project moved to In Progress.');
       } catch (err: unknown) {
-        console.error(
-          'Failed to start job at station:',
-          err instanceof Error ? err.message : String(err)
-        );
-        openSuccessPopup(
-          'Error',
-          err instanceof Error ? err.message : String(err)
-        );
+        openSuccessPopup('Error', err instanceof Error ? err.message : String(err));
       } finally {
         setIsLoading(false);
       }
       return;
     }
 
-    // 2) Look for a receivable transfer (PENDING/IN_TRANSIT/PAUSED) for this project at this station
-    const projectTransfer = incomingForProjectAtStation.find(
-      (transfer: TransferApiResponse) => {
-        const isReceivable =
-          transfer.status === 'PENDING' ||
-          transfer.status === 'IN_TRANSIT' ||
-          transfer.status === 'PAUSED';
-        return isReceivable;
-      }
+    const projectTransfer = incomingForProjectAtStation.find((transfer) =>
+      ['PENDING', 'IN_TRANSIT', 'PAUSED'].includes(transfer.status ?? ''),
     );
 
     if (projectTransfer) {
       try {
-        await receiveTransfer((projectTransfer as any).id ?? projectTransfer._id, token ?? undefined);
+        await receiveTransfer(
+          (projectTransfer as any).id ?? projectTransfer._id,
+          token ?? undefined,
+        );
         queryClient.invalidateQueries({ queryKey: ['transfers'] });
         queryClient.invalidateQueries({ queryKey: ['transfersToStation'] });
         queryClient.invalidateQueries({ queryKey: ['transfersFromStation'] });
@@ -164,103 +140,35 @@ export const IncomingBox = ({
             }),
           ]);
         }
-        openSuccessPopup(
-          'Transfer received successfully. Project moved to In Progress.'
-        );
+        openSuccessPopup('Transfer received successfully. Project moved to In Progress.');
       } catch (error: unknown) {
-        console.error(
-          'Failed to receive transfer:',
-          error instanceof Error ? error.message : String(error)
-        );
-        openSuccessPopup(
-          'Error',
-          error instanceof Error ? error.message : String(error)
-        );
+        openSuccessPopup('Error', error instanceof Error ? error.message : String(error));
       } finally {
         setIsLoading(false);
       }
       return;
     }
 
-    // 3) Any other transfer for this project at this station (already received / not receivable)
-    const anyTransferForProject = incomingForProjectAtStation.length > 0;
-    if (anyTransferForProject) {
-      openSuccessPopup(
-        'Notice',
-        'This transfer has already been received or is not in a receivable state.'
-      );
+    if (incomingForProjectAtStation.length > 0) {
+      openSuccessPopup('Notice', 'This transfer has already been received or is not in a receivable state.');
       setIsLoading(false);
       return;
     }
 
-    // 4) No receivable transfer and no matching transfer at this station
-    openSuccessPopup(
-      'Error',
-      'No incoming transfer found for this project at this workstation.'
-    );
+    openSuccessPopup('Error', 'No incoming transfer found for this project at this workstation.');
     setIsLoading(false);
   };
 
+  const menuItems = [
+    { label: isLoading ? 'Starting…' : 'Start Job', onClick: handleStartJobImmediate },
+    ...(canPause
+      ? [{ label: isAdminOrManager ? 'Pause' : 'Request Pause', onClick: () => setShowPauseModal(true) }]
+      : []),
+  ];
+
   return (
     <>
-      <Box
-        bg="#F8F8F8"
-        border="1px solid #E5E5E5"
-        borderRadius="xl"
-        overflow="hidden"
-        p={0}
-        mb={4}
-        boxShadow="md"
-      >
-        <Box p={4}>
-          <Text fontSize="18px" fontWeight={400} color="#111723">
-            {project.name}
-          </Text>
-        </Box>
-        <Box bg="white" p={4} spaceY={3}>
-          <Text fontSize="14px" color="#0F2A39">
-            Incoming to this station
-          </Text>
-          <Text color="#808080" fontSize="14px">
-            Project ID: {project.idTag}
-          </Text>
-          <Text color="#091A23" fontSize="14px">
-            Quantity: {project.quantity}
-          </Text>
-          <Flex gap={3}>
-            <Button
-              flex={1}
-              bg="#111723"
-              borderRadius="8px"
-              loading={isLoading}
-              onClick={handleStartJobImmediate}
-            >
-              <Flex
-                w="100%"
-                gap={2}
-                alignItems="center"
-                justifyContent="center"
-              >
-                <Text>Start Job</Text>
-                <Text fontSize="18px">→</Text>
-              </Flex>
-            </Button>
-            {canPause && (
-              <Button
-                flex={1}
-                bg="white"
-                color="#111723"
-                border="1px solid #111723"
-                borderRadius="8px"
-                _hover={{ bg: '#F8F8F8' }}
-                onClick={() => setShowPauseModal(true)}
-              >
-                {isAdminOrManager ? 'Pause' : 'Request Pause'}
-              </Button>
-            )}
-          </Flex>
-        </Box>
-      </Box>
+      <ProjectCard project={project} statusLabel="Incoming" menuItems={menuItems} />
 
       {showPauseModal && (
         <Portal>
@@ -275,8 +183,7 @@ export const IncomingBox = ({
             display="flex"
             alignItems="center"
             justifyContent="center"
-            onClick={() => setShowPauseModal(false)}
-          >
+            onClick={() => setShowPauseModal(false)}>
             <Box
               bg="white"
               borderRadius="12px"
@@ -284,8 +191,7 @@ export const IncomingBox = ({
               maxW="92%"
               w="100%"
               boxShadow="0 8px 30px rgba(0,0,0,0.15)"
-              onClick={(e: React.MouseEvent) => e.stopPropagation()}
-            >
+              onClick={(e: React.MouseEvent) => e.stopPropagation()}>
               <Text fontSize="16px" fontWeight={600} color="#111723" mb={1}>
                 {isAdminOrManager ? 'Pause Project' : 'Request Pause'}
               </Text>
@@ -317,8 +223,7 @@ export const IncomingBox = ({
                   variant="ghost"
                   size="sm"
                   onClick={() => setShowPauseModal(false)}
-                  disabled={isPausing}
-                >
+                  disabled={isPausing}>
                   Cancel
                 </Button>
                 <Button
@@ -327,8 +232,7 @@ export const IncomingBox = ({
                   color="white"
                   _hover={{ bg: isAdminOrManager ? '#C55' : '#D09730' }}
                   onClick={handlePause}
-                  disabled={isPausing}
-                >
+                  disabled={isPausing}>
                   {isPausing
                     ? 'Processing…'
                     : isAdminOrManager

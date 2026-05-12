@@ -102,7 +102,7 @@ export function useWorkstationDetail() {
 
   useLayoutEffect(() => {
     if (!workstation?.name) return;
-    if (isFulfillmentWorkstationName(workstation.name)) setActiveTab('Completed');
+    if (isFulfillmentWorkstationName(workstation.name)) setActiveTab('Pending Delivery');
     else if (isOmoleFinishedStoreName(workstation.name)) setActiveTab('In Progress');
     else setActiveTab('All');
   }, [workstationId, workstation?.name]);
@@ -298,7 +298,7 @@ export function useWorkstationDetail() {
   const tabCounts = useMemo(() => {
     if (isFulfillmentWorkstation) {
       return {
-        Completed: completedProjects.filter((p) => p.status === 'Completed').length,
+        'Pending Delivery': completedProjects.filter((p) => p.status === 'Completed').length,
         Delivered: completedProjects.filter((p) => p.status === 'Delivered').length,
       };
     }
@@ -345,7 +345,7 @@ export function useWorkstationDetail() {
 
   const workstationProjects = useMemo(() => {
     if (isFulfillmentWorkstation) {
-      if (activeTab === 'Completed') return completedProjects.filter((p) => p.status === 'Completed');
+      if (activeTab === 'Pending Delivery') return completedProjects.filter((p) => p.status === 'Completed');
       if (activeTab === 'Delivered') return completedProjects.filter((p) => p.status === 'Delivered');
       return [];
     }

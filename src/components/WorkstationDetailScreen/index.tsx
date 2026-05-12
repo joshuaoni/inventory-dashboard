@@ -1,4 +1,4 @@
-import { Box, Flex, Text } from "@chakra-ui/react";
+import { Box, Text } from "@chakra-ui/react";
 import { LoadingScreen } from "../LoadingScreen";
 import { WorkstationMobileView } from "../WorkstationMobileView";
 import { useWorkstationDetail } from "./useWorkstationDetail";
@@ -150,28 +150,11 @@ export function WorkstationDetailScreen() {
       : [];
 
     return (
-      <Box bg="white" minH="100vh" p={4}>
-        {isDesignWorkstationRoute && (
-          <Flex mb={3} alignItems="center" gap={2}>
-            <Box
-              as="span"
-              px={2}
-              py={0.5}
-              fontSize="xs"
-              fontWeight={600}
-              borderRadius="full"
-              bg="#E9EEF9"
-              color="#4A5565">
-              Design
-            </Box>
-          </Flex>
-        )}
-        {isDesignWorkstationRoute && currentUserProfile?.role === "STAFF" && (
-          <Text fontSize="13px" color="#4A5565" mb={3}>
-            Projects assigned to you at this station (or unassigned)
-          </Text>
-        )}
+      <Box bg="#F7F9FC" minH="100vh">
         <WorkstationMobileView
+          workstationName={workstation.name}
+          tabCounts={tabCounts as Record<string, number>}
+          isStaffUser={currentUserProfile?.role === "STAFF"}
           incomingProjects={incomingMobile}
           inProgressProjects={inProgressMobile}
           pausedProjects={pausedMobile}
