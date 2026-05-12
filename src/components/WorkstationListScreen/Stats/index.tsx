@@ -1,29 +1,29 @@
-import { Box, Flex, Image, Text } from "@chakra-ui/react";
-import { useMemo } from "react";
-import tickImage from "../../assets/icons/tick.svg";
-import tickDouble from "../../assets/icons/tick-double.svg";
-import workstationIcon from "../../assets/icons/workstations-icon.svg";
-import { useProjectStore } from "../../store/projectStore";
-import { useWorkstationStore } from "../../store/workstationStore";
+import { Box, Flex, Image, Text } from '@chakra-ui/react';
+import { useMemo } from 'react';
+import tickImage from '../../../assets/icons/tick.svg';
+import tickDouble from '../../../assets/icons/tick-double.svg';
+import workstationIcon from '../../../assets/icons/workstations-icon.svg';
+import { useProjectStore } from '../../../store/projectStore';
+import { useWorkstationStore } from '../../../store/workstationStore';
 
-export const WorkstationStats = () => {
+export function WorkstationStats() {
   const { projects } = useProjectStore();
   const { workstations } = useWorkstationStore();
 
   const completedCount = useMemo(
-    () => projects.filter((p) => p.status === "Completed").length,
+    () => projects.filter((p) => p.status === 'Completed').length,
     [projects],
   );
   const deliveredCount = useMemo(
-    () => projects.filter((p) => p.status === "Delivered").length,
+    () => projects.filter((p) => p.status === 'Delivered').length,
     [projects],
   );
 
   return (
     <Box my={7}>
-      <Flex justifyContent={"space-between"} gap={6} color="#223E58">
+      <Flex justifyContent="space-between" gap={6} color="#223E58">
         <Box flex="1" border="1px solid #D2D9E4" p={4} borderRadius="8px">
-          <Flex alignItems={"center"} gap={2}>
+          <Flex alignItems="center" gap={2}>
             <Box
               border="1px solid #D2D9E4"
               borderRadius="8px"
@@ -41,8 +41,8 @@ export const WorkstationStats = () => {
             {completedCount}
           </Text>
         </Box>
-        <Box flex="1" border="1px solid #D2D9E4" p={4} borderRadius={"8px"}>
-          <Flex alignItems={"center"} gap={2}>
+        <Box flex="1" border="1px solid #D2D9E4" p={4} borderRadius="8px">
+          <Flex alignItems="center" gap={2}>
             <Box
               border="1px solid #D2D9E4"
               borderRadius="8px"
@@ -60,8 +60,8 @@ export const WorkstationStats = () => {
             {deliveredCount}
           </Text>
         </Box>
-        <Box flex="1" border="1px solid #D2D9E4" p={4} borderRadius={"8px"}>
-          <Flex alignItems={"center"} gap={2}>
+        <Box flex="1" border="1px solid #D2D9E4" p={4} borderRadius="8px">
+          <Flex alignItems="center" gap={2}>
             <Box
               border="1px solid #D2D9E4"
               borderRadius="8px"
@@ -82,4 +82,4 @@ export const WorkstationStats = () => {
       </Flex>
     </Box>
   );
-};
+}

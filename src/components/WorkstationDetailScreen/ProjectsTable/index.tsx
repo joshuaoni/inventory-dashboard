@@ -1,20 +1,21 @@
-import { useState, useRef, useEffect } from 'react';
-import { Box, Text, Flex, Button, Textarea, Portal } from '@chakra-ui/react';
-import { Link, useNavigate } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
+import { useState, useRef, useEffect } from "react";
+import { Box, Text, Flex, Button, Textarea, Portal } from "@chakra-ui/react";
+import { Link, useNavigate } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   Meta4ERPTable,
   type TableColumn,
   type TableAction,
-} from '../ui/Meta4ERPTable';
-import type { Project, Workstation } from '../../store/projectStore';
-import { useProjectStore } from '../../store';
-import { useAuthStore } from '../../store/authStore';
-import type { TransferApiResponse } from '../../api/transfers';
-import { requestPauseProject, resumeProject } from '../../api/projects';
-import { projectKeys } from '../../queries/projects';
-import { DESIGN_STATUS_TAB_LABEL } from '../../utils/designWorkstationStatus';
-import actionsIcon from '../../assets/icons/actions-icon.svg';
+} from "../../ui/Meta4ERPTable";
+import type { Project, Workstation } from "../../../store/projectStore";
+import { useProjectStore } from "../../../store";
+import { useAuthStore } from "../../../store/authStore";
+import type { TransferApiResponse } from "../../../api/transfers";
+import { requestPauseProject, resumeProject } from "../../../api/projects";
+import { projectKeys } from "../../../queries/projects";
+import { DESIGN_STATUS_TAB_LABEL } from "../../../utils/designWorkstationStatus";
+import { formatDateOnly } from "../../../utils/dateFormat";
+import actionsIcon from "../../../assets/icons/actions-icon.svg";
 
 interface WorkstationProjectsTableProps {
   data: Project[];
@@ -30,6 +31,7 @@ interface WorkstationProjectsTableProps {
   onOpenSubmitDesign?: (projectId: string) => void;
   /** Completed tab: admin/manager opens deliver flow (parent hosts modal). */
   onRequestDeliver?: (project: Project) => void;
+  onSelectionChange?: (ids: string[]) => void;
 }
 
 // 3-dots menu icon component
@@ -42,14 +44,14 @@ const getColumns = (
   incomingTransfers?: TransferApiResponse[],
   hideQuantityColumn?: boolean,
   isDesignWorkstation?: boolean,
-  projectBucketMap?: Map<string, string>
+  projectBucketMap?: Map<string, string>,
 ): TableColumn<Project>[] => {
   // Exclude "start at station" self-transfers (fromStation === toStation) - they are not real transfers out.
   // Dashboard outgoing transfers omit fromStation (implied as the current station), and use { id, name } shape
   // instead of { _id, name }, so we extract both .id and ._id.
   const getStationIdFromField = (s: any): string | undefined => {
     if (!s) return undefined;
-    if (typeof s === 'string') return s;
+    if (typeof s === "string") return s;
     return s._id ?? s.id; // handle both TransferApiResponse ({ _id }) and dashboard ({ id }) shapes
   };
 
@@ -60,18 +62,20 @@ const getColumns = (
     return !!fromId && !!toId && fromId !== toId;
   };
 
-  // Match a transfer to a project.
-  // Priority: explicit projectId field (added to dashboard endpoint) → ObjectId string match → project name match.
-  const transferMatchesProject = (t: TransferApiResponse, projectId: string, projectName?: string): boolean => {
+  const transferMatchesProject = (
+    t: TransferApiResponse,
+    projectId: string,
+    projectName?: string,
+  ): boolean => {
     const tAny = t as any;
-    // 1. Explicit projectId field from dashboard endpoint
     if (tAny.projectId) return tAny.projectId === projectId;
     if (!t.project) return false;
-    const val = typeof t.project === 'string' ? t.project : (t.project as any)?._id?.toString?.();
+    const val =
+      typeof t.project === "string"
+        ? t.project
+        : (t.project as any)?._id?.toString?.();
     if (!val) return false;
-    // 2. Looks like a MongoDB ObjectId (24 hex chars) — match by ID
-    if (/^[0-9a-f]{24}$/i.test(val)) return val === projectId;
-    // 3. Name-based fallback (dashboard transfers store project name when projectId is absent)
+    if (val === projectId) return true;
     if (projectName) return val === projectName;
     return false;
   };
@@ -83,138 +87,132 @@ const getColumns = (
     const sum = incomingTransfers
       .filter((t) => {
         const isIncomingStatus =
-          t.status === 'PENDING' || t.status === 'IN_TRANSIT' || t.status === 'PAUSED';
-        return transferMatchesProject(t, projectId, project.name) && isIncomingStatus;
+          t.status === "PENDING" ||
+          t.status === "IN_TRANSIT" ||
+          t.status === "PAUSED";
+        return (
+          transferMatchesProject(t, projectId, project.name) && isIncomingStatus
+        );
       })
       .reduce((sum, t) => sum + (t.quantity ?? 0), 0);
     if (sum > 0) return sum;
-    const stationEntry = project.workstations.find((w) => w.id === workstationId);
-    if (stationEntry?.quantity && stationEntry.quantity > 0) return stationEntry.quantity;
-    if (typeof project.quantityAtStation === 'number' && project.quantityAtStation > 0) return project.quantityAtStation;
+    const stationEntry = project.workstations.find(
+      (w) => w.id === workstationId,
+    );
+    if (stationEntry?.quantity && stationEntry.quantity > 0)
+      return stationEntry.quantity;
+    if (
+      typeof project.quantityAtStation === "number" &&
+      project.quantityAtStation > 0
+    )
+      return project.quantityAtStation;
     if (project.quantity && project.quantity > 0) return project.quantity;
     return getTransferredQuantity(projectId, project.name);
   };
 
-  // Derive a simple status label per project at this workstation
-  const getStatus = (project: Project): string => {
-    if (!workstationId) {
-      if (
-        activeTab === 'Transferred' ||
-        (isDesignWorkstation && activeTab === DESIGN_STATUS_TAB_LABEL.IN_REVIEW)
-      )
-        return activeTab;
-      return activeTab || '';
-    }
-    if (activeTab && activeTab !== 'All') return activeTab;
-
-    // Trust the backend bucket if available
-    if (projectBucketMap) {
-      return projectBucketMap.get(project.id) ?? '';
-    }
-
-    const projectId = project.id;
-    const quantityAtStation = project.quantity ?? 0;
-
-    const hasIncomingPending = incomingTransfers?.some(
-      (t) => transferMatchesProject(t, projectId) &&
-        (t.status === 'PENDING' || t.status === 'IN_TRANSIT' || t.status === 'PAUSED')
-    ) ?? false;
-
-    const hasReceived = incomingTransfers?.some(
-      (t) => transferMatchesProject(t, projectId) &&
-        (t.status === 'RECEIVED' || t.status === 'COMPLETED')
-    ) ?? false;
-
-    const hasRealOutgoing =
-      outgoingTransfers?.some((t) => isRealOutgoingTransfer(t) && transferMatchesProject(t, projectId)) ?? false;
-
-    if (hasIncomingPending) return 'Incoming';
-    if (!hasReceived && quantityAtStation > 0 && !hasRealOutgoing) return 'Incoming';
-    if (quantityAtStation > 0) return 'In Progress';
-
-    const isAssignedToThisStation =
-      project.workstations?.some((ws) => String(ws.id) === String(workstationId)) ?? false;
-    if (isAssignedToThisStation && quantityAtStation === 0 && !hasIncomingPending && !hasRealOutgoing && !hasReceived) {
-      return 'In Progress';
-    }
-
-    if (hasRealOutgoing || hasReceived) return 'Transferred';
-    return '';
-  };
-
   // For Transferred tab: sum quantity transferred out (real transfers to other stations only)
-  const getTransferredQuantity = (projectId: string, projectName?: string): number => {
+  const getTransferredQuantity = (
+    projectId: string,
+    projectName?: string,
+  ): number => {
     if (!outgoingTransfers || !workstationId) return 0;
     return outgoingTransfers
-      .filter((t) => isRealOutgoingTransfer(t) && transferMatchesProject(t, projectId, projectName))
+      .filter(
+        (t) =>
+          isRealOutgoingTransfer(t) &&
+          transferMatchesProject(t, projectId, projectName),
+      )
       .reduce((sum, t) => sum + (t.quantity ?? 0), 0);
   };
 
   // For Transferred tab: list of destinations (station name + quantity) for this project
-  const getTransferredTo = (projectId: string, projectName?: string): { name: string; quantity: number }[] => {
+  const getTransferredTo = (
+    projectId: string,
+    projectName?: string,
+  ): { name: string; quantity: number }[] => {
     if (!outgoingTransfers) return [];
     return outgoingTransfers
-      .filter((t) => isRealOutgoingTransfer(t) && transferMatchesProject(t, projectId, projectName))
+      .filter(
+        (t) =>
+          isRealOutgoingTransfer(t) &&
+          transferMatchesProject(t, projectId, projectName),
+      )
       .map((t) => {
         const toName =
-          typeof t.toStation === 'string' ? 'Station' : t.toStation?.name ?? 'Station';
+          typeof t.toStation === "string"
+            ? "Station"
+            : (t.toStation?.name ?? "Station");
         return { name: toName, quantity: t.quantity ?? 0 };
       });
   };
 
   const columns: TableColumn<Project>[] = [
     {
-      key: 'name',
-      label: 'Project Name',
+      key: "name",
+      label: "Project Name",
       render: (item) =>
         isStaff ? (
           <Text color="#111723">{item.name}</Text>
         ) : (
           <Link
             to={`/projects/${item.id}`}
-            style={{ textDecoration: 'none' }}
-            onClick={(e) => e.stopPropagation()}
-          >
+            style={{ textDecoration: "none" }}
+            onClick={(e) => e.stopPropagation()}>
             <Text
               as="span"
               cursor="pointer"
               color="#111723"
-              _hover={{ textDecoration: 'underline' }}
-            >
+              _hover={{ textDecoration: "underline" }}>
               {item.name}
             </Text>
           </Link>
         ),
     },
-    { key: 'idTag', label: 'ID Tag' },
+    {
+      key: "id" as const,
+      label: "Assigned to",
+      render: (item: Project) => {
+        if (!workstationId) return <Text color="#4A5565">—</Text>;
+        const ws = item.workstations?.find(
+          (w: Workstation) => String(w.id) === String(workstationId),
+        );
+        const names = ws?.assignedTo?.length ? ws.assignedTo.join(", ") : null;
+        return (
+          <Text color="#4A5565" fontSize="sm">
+            {names ?? "—"}
+          </Text>
+        );
+      },
+    },
     ...(hideQuantityColumn
       ? []
       : [
           {
-            key: 'quantity' as const,
+            key: "quantity" as const,
             label:
-              activeTab === 'Transferred' ||
-              (isDesignWorkstation && activeTab === DESIGN_STATUS_TAB_LABEL.IN_REVIEW)
-                ? 'Transferred'
-                : activeTab === 'Incoming'
-                  ? 'Incoming'
-                  : 'Quantity',
+              activeTab === "Transferred" ||
+              (isDesignWorkstation &&
+                activeTab === DESIGN_STATUS_TAB_LABEL.IN_REVIEW)
+                ? "Transferred"
+                : activeTab === "Incoming"
+                  ? "Incoming"
+                  : "Quantity",
             render: (item: Project) => {
-              // On a specific tab, trust activeTab as the bucket — projectBucketMap can be
-              // stale for projects that appear in multiple backend buckets (transferredProjects
-              // writes last and can overwrite an incoming project's real bucket to 'Transferred').
-              const bucket = activeTab !== 'All'
-                ? activeTab
-                : (projectBucketMap?.get(item.id) ?? '');
+              const bucket =
+                activeTab !== "All"
+                  ? activeTab
+                  : (projectBucketMap?.get(item.id) ?? "");
               let qty: number;
               if (
-                activeTab === 'Transferred' ||
-                (isDesignWorkstation && activeTab === DESIGN_STATUS_TAB_LABEL.IN_REVIEW)
+                activeTab === "Transferred" ||
+                (isDesignWorkstation &&
+                  activeTab === DESIGN_STATUS_TAB_LABEL.IN_REVIEW)
               ) {
                 qty = getTransferredQuantity(item.id, item.name);
               } else if (
-                (bucket === 'Transferred' || bucket === DESIGN_STATUS_TAB_LABEL.IN_REVIEW) &&
-                typeof item.quantityAtStation === 'number'
+                (bucket === "Transferred" ||
+                  bucket === DESIGN_STATUS_TAB_LABEL.IN_REVIEW) &&
+                typeof item.quantityAtStation === "number"
               ) {
                 qty = item.quantityAtStation;
               } else {
@@ -225,30 +223,162 @@ const getColumns = (
           },
         ]),
     ...(isDesignWorkstation
-      ? [
+      ? []
+      : [
           {
-            key: 'id' as const,
-            label: 'Assigned to',
-            render: (item: Project) => {
-              if (!workstationId) return <Text color="#4A5565">—</Text>;
-              const ws = item.workstations?.find(
-                (w: Workstation) => String(w.id) === String(workstationId)
-              );
-              const names = ws?.assignedTo?.length ? ws.assignedTo.join(', ') : null;
-              return <Text color="#4A5565" fontSize="sm">{names ?? '—'}</Text>;
-            },
+            key: "quantityOrdered" as const,
+            label: "Qty Transferred",
+            render: (item: Project) => (
+              <Text>{getTransferredQuantity(item.id, item.name)}</Text>
+            ),
           },
-        ]
-      : []),
+        ]),
+    {
+      key: "dateStarted" as const,
+      label: "Start Date",
+      render: (item: Project) => (
+        <Text color="#4A5565">{item.dateStarted ? formatDateOnly(item.dateStarted) : "—"}</Text>
+      ),
+    },
+    {
+      key: "deadline" as const,
+      label: "End Date",
+      render: (item: Project) => (
+        <Text color="#4A5565">{item.deadline || "—"}</Text>
+      ),
+    },
   ];
 
-  // Status column: on All tab
-  if (activeTab === 'All') {
-    columns.splice(2, 0, {
-      key: 'status',
-      label: 'Status',
+  // Transferred to column: Transferred tab, or design IN_REVIEW
+  if (
+    activeTab === "Transferred" ||
+    (isDesignWorkstation && activeTab === DESIGN_STATUS_TAB_LABEL.IN_REVIEW)
+  ) {
+    columns.push({
+      key: "id",
+      label: "Transferred to",
       render: (item) => {
-        if (item.status === 'On Hold') {
+        const destinations = getTransferredTo(item.id, item.name);
+        if (destinations.length === 0) return <Text color="#4A5565">—</Text>;
+        const text = destinations
+          .map((d) => (d.quantity > 0 ? `${d.name} (${d.quantity})` : d.name))
+          .join(", ");
+        return <Text color="#4A5565">{text}</Text>;
+      },
+    });
+  }
+
+  // Status column
+  if (activeTab === "All") {
+    columns.push({
+      key: "status",
+      label: "Status",
+      render: (item) => {
+        const label = projectBucketMap?.get(item.id) ?? "";
+        if (label === "Transferred") {
+          return (
+            <Box
+              as="span"
+              px={2}
+              py={0.5}
+              fontSize="sm"
+              borderRadius="full"
+              bg="#ECFDF5"
+              color="#059669">
+              Completed
+            </Box>
+          );
+        }
+        if (label === "Incoming") {
+          return (
+            <Box
+              as="span"
+              px={2}
+              py={0.5}
+              fontSize="sm"
+              borderRadius="full"
+              bg="#E8EEF2"
+              color="#3E5A6B">
+              Incoming
+            </Box>
+          );
+        }
+        if (item.status === "On Hold") {
+          return (
+            <Box
+              as="span"
+              px={2}
+              py={0.5}
+              fontSize="sm"
+              borderRadius="full"
+              bg="#FEF2F2"
+              color="#EF4444">
+              Paused
+            </Box>
+          );
+        }
+        if (label === "In Progress" || item.status === "In Progress") {
+          return (
+            <Box bg="#FFFAED" w="fit-content" borderRadius={4} px={2}>
+              <Text color="#E4A614">In Progress</Text>
+            </Box>
+          );
+        }
+        if (label === "Not Submitted") {
+          return (
+            <Box as="span" px={2} py={0.5} fontSize="sm" borderRadius="full" bg="#F1F5F9" color="#64748B">
+              Not Submitted
+            </Box>
+          );
+        }
+        if (label === "In Review") {
+          return (
+            <Box as="span" px={2} py={0.5} fontSize="sm" borderRadius="full" bg="#F3F0FF" color="#6D28D9">
+              In Review
+            </Box>
+          );
+        }
+        if (label === "Approved") {
+          return (
+            <Box as="span" px={2} py={0.5} fontSize="sm" borderRadius="full" bg="#ECFDF5" color="#059669">
+              Approved
+            </Box>
+          );
+        }
+        if (label === "Rejected") {
+          return (
+            <Box as="span" px={2} py={0.5} fontSize="sm" borderRadius="full" bg="#FEF2F2" color="#EF4444">
+              Rejected
+            </Box>
+          );
+        }
+        return <Text color="#4A5565">{label}</Text>;
+      },
+    });
+  } else if (activeTab === "Paused") {
+    columns.push({
+      key: "status",
+      label: "Status",
+      render: () => (
+        <Box
+          as="span"
+          px={2}
+          py={0.5}
+          fontSize="sm"
+          borderRadius="full"
+          bg="#FEF2F2"
+          color="#EF4444">
+          Paused
+        </Box>
+      ),
+    });
+  } else if (activeTab === "Pending Delivery") {
+    columns.push({
+      key: "status",
+      label: "Status",
+      render: (item) => {
+        const bucket = projectBucketMap?.get(item.id) ?? "";
+        if (bucket === "Completed") {
           return (
             <Box
               as="span"
@@ -257,99 +387,68 @@ const getColumns = (
               fontSize="sm"
               fontWeight={600}
               borderRadius="full"
-              bg="#FEF2F2"
-              color="#EF4444"
-            >
-              Paused
-            </Box>
-          );
-        }
-        return <Text>{getStatus(item)}</Text>;
-      },
-    });
-  } else if (activeTab === 'Paused') {
-    columns.splice(2, 0, {
-      key: 'status',
-      label: 'Status',
-      render: () => (
-        <Box
-          as="span"
-          px={2}
-          py={0.5}
-          fontSize="sm"
-          fontWeight={600}
-          borderRadius="full"
-          bg="#FEF2F2"
-          color="#EF4444"
-        >
-          Paused
-        </Box>
-      ),
-    });
-  }
-
-  // Status column: Pending Delivery tab (Fulfillment) – shows pipeline stage or "Ready to deliver"
-  if (activeTab === 'Pending Delivery') {
-    columns.splice(2, 0, {
-      key: 'status',
-      label: 'Status',
-      render: (item) => {
-        const bucket = projectBucketMap?.get(item.id) ?? getStatus(item);
-        if (bucket === 'Completed') {
-          return (
-            <Box as="span" px={2} py={0.5} fontSize="sm" fontWeight={600} borderRadius="full" bg="#ECFDF5" color="#059669">
+              bg="#ECFDF5"
+              color="#059669">
               Ready to deliver
             </Box>
           );
         }
-        if (bucket === 'Incoming') {
+        if (bucket === "Incoming") {
           return (
-            <Box as="span" px={2} py={0.5} fontSize="sm" fontWeight={600} borderRadius="full" bg="#EFF6FF" color="#3B82F6">
+            <Box
+              as="span"
+              px={2}
+              py={0.5}
+              fontSize="sm"
+              borderRadius="full"
+              bg="#E8EEF2"
+              color="#3E5A6B">
               Incoming
             </Box>
           );
         }
-        if (bucket === 'Paused') {
+        if (bucket === "Paused") {
           return (
-            <Box as="span" px={2} py={0.5} fontSize="sm" fontWeight={600} borderRadius="full" bg="#FEF2F2" color="#EF4444">
+            <Box
+              as="span"
+              px={2}
+              py={0.5}
+              fontSize="sm"
+              borderRadius="full"
+              bg="#FEF2F2"
+              color="#EF4444">
               Paused
             </Box>
           );
         }
-        if (bucket === 'Transferred') {
+        if (bucket === "Transferred") {
           return (
-            <Box as="span" px={2} py={0.5} fontSize="sm" fontWeight={600} borderRadius="full" bg="#F3F4F6" color="#6B7280">
+            <Box
+              as="span"
+              px={2}
+              py={0.5}
+              fontSize="sm"
+              fontWeight={600}
+              borderRadius="full"
+              bg="#F3F4F6"
+              color="#6B7280">
               Partial — awaiting more
             </Box>
           );
         }
-        // In Progress
         return (
-          <Box as="span" px={2} py={0.5} fontSize="sm" fontWeight={600} borderRadius="full" bg="#F0FDF4" color="#16A34A">
+          <Box
+            as="span"
+            px={2}
+            py={0.5}
+            fontSize="sm"
+            fontWeight={600}
+            borderRadius="full"
+            bg="#F0FDF4"
+            color="#16A34A">
             In Progress
           </Box>
         );
-      },
-    });
-  }
-
-  // Transferred to column: Transferred tab, or design IN_REVIEW (may be empty when review is internal)
-  if (
-    activeTab === 'Transferred' ||
-    (isDesignWorkstation && activeTab === DESIGN_STATUS_TAB_LABEL.IN_REVIEW)
-  ) {
-    columns.splice(3, 0, {
-      // Use an existing key from Project just to satisfy typing;
-      // actual content is fully controlled via render.
-      key: 'id',
-      label: 'Transferred to',
-      render: (item) => {
-        const destinations = getTransferredTo(item.id, item.name);
-        if (destinations.length === 0) return <Text color="#4A5565">—</Text>;
-        const text = destinations
-          .map((d) => (d.quantity > 0 ? `${d.name} (${d.quantity})` : d.name))
-          .join(', ');
-        return <Text color="#4A5565">{text}</Text>;
       },
     });
   }
@@ -381,8 +480,8 @@ const DeliverActionMenu = ({
         setOpen(false);
       }
     };
-    document.addEventListener('mousedown', handleClick);
-    return () => document.removeEventListener('mousedown', handleClick);
+    document.addEventListener("mousedown", handleClick);
+    return () => document.removeEventListener("mousedown", handleClick);
   }, [open]);
 
   const toggle = (e: React.MouseEvent) => {
@@ -397,7 +496,13 @@ const DeliverActionMenu = ({
   return (
     <>
       <Box ref={triggerRef} onClick={toggle}>
-        <img src={actionsIcon} alt="" width={20} height={20} style={{ display: 'block', cursor: 'pointer' }} />
+        <img
+          src={actionsIcon}
+          alt=""
+          width={20}
+          height={20}
+          style={{ display: "block", cursor: "pointer" }}
+        />
       </Box>
       {open && pos && (
         <Portal>
@@ -412,20 +517,20 @@ const DeliverActionMenu = ({
             boxShadow="0 4px 12px rgba(0,0,0,0.1)"
             zIndex={9999}
             minW="160px"
-            py={1}
-          >
+            py={1}>
             <Box
               px={3}
               py={2}
               cursor="pointer"
-              _hover={{ bg: '#ECFDF5' }}
+              _hover={{ bg: "#ECFDF5" }}
               onClick={(e: React.MouseEvent) => {
                 e.stopPropagation();
                 setOpen(false);
                 onDeliver(project);
-              }}
-            >
-              <Text fontSize="13px" color="#059669">Mark as delivered</Text>
+              }}>
+              <Text fontSize="13px" color="#059669">
+                Mark as delivered
+              </Text>
             </Box>
           </Box>
         </Portal>
@@ -465,8 +570,8 @@ const IncomingActionMenu = ({
         setOpen(false);
       }
     };
-    document.addEventListener('mousedown', handleClick);
-    return () => document.removeEventListener('mousedown', handleClick);
+    document.addEventListener("mousedown", handleClick);
+    return () => document.removeEventListener("mousedown", handleClick);
   }, [open]);
 
   const toggle = (e: React.MouseEvent) => {
@@ -487,7 +592,13 @@ const IncomingActionMenu = ({
   return (
     <>
       <Box ref={triggerRef} onClick={toggle}>
-        <img src={actionsIcon} alt="" width={20} height={20} style={{ display: 'block', cursor: 'pointer' }} />
+        <img
+          src={actionsIcon}
+          alt=""
+          width={20}
+          height={20}
+          style={{ display: "block", cursor: "pointer" }}
+        />
       </Box>
       {open && pos && (
         <Portal>
@@ -502,31 +613,30 @@ const IncomingActionMenu = ({
             boxShadow="0 4px 12px rgba(0,0,0,0.1)"
             zIndex={9999}
             minW="160px"
-            py={1}
-          >
+            py={1}>
             <Box
               px={3}
               py={2}
               cursor="pointer"
-              _hover={{ bg: '#F7F8FA' }}
-              onClick={handleStartJob}
-            >
-              <Text fontSize="13px" color="#111723">Start Job</Text>
+              _hover={{ bg: "#F7F8FA" }}
+              onClick={handleStartJob}>
+              <Text fontSize="13px" color="#111723">
+                Start Job
+              </Text>
             </Box>
             {canPause && (
               <Box
                 px={3}
                 py={2}
                 cursor="pointer"
-                _hover={{ bg: '#FEF3C7' }}
+                _hover={{ bg: "#FEF3C7" }}
                 onClick={(e: React.MouseEvent) => {
                   e.stopPropagation();
                   setOpen(false);
                   onPause(project);
-                }}
-              >
+                }}>
                 <Text fontSize="13px" color="#92400E">
-                  {isDirectPause ? 'Pause project' : 'Request pause'}
+                  {isDirectPause ? "Pause project" : "Request pause"}
                 </Text>
               </Box>
             )}
@@ -577,8 +687,8 @@ const InProgressActionMenu = ({
         setOpen(false);
       }
     };
-    document.addEventListener('mousedown', handleClick);
-    return () => document.removeEventListener('mousedown', handleClick);
+    document.addEventListener("mousedown", handleClick);
+    return () => document.removeEventListener("mousedown", handleClick);
   }, [open]);
 
   const toggle = (e: React.MouseEvent) => {
@@ -592,8 +702,19 @@ const InProgressActionMenu = ({
 
   if (!canPause && !onSubmitDesign) {
     return (
-      <Box ref={triggerRef} onClick={(e: React.MouseEvent) => { e.stopPropagation(); onTransfer(); }}>
-        <img src={actionsIcon} alt="" width={20} height={20} style={{ display: 'block', cursor: 'pointer' }} />
+      <Box
+        ref={triggerRef}
+        onClick={(e: React.MouseEvent) => {
+          e.stopPropagation();
+          onTransfer();
+        }}>
+        <img
+          src={actionsIcon}
+          alt=""
+          width={20}
+          height={20}
+          style={{ display: "block", cursor: "pointer" }}
+        />
       </Box>
     );
   }
@@ -602,7 +723,13 @@ const InProgressActionMenu = ({
     return (
       <>
         <Box ref={triggerRef} onClick={toggle}>
-          <img src={actionsIcon} alt="" width={20} height={20} style={{ display: 'block', cursor: 'pointer' }} />
+          <img
+            src={actionsIcon}
+            alt=""
+            width={20}
+            height={20}
+            style={{ display: "block", cursor: "pointer" }}
+          />
         </Box>
         {open && pos && (
           <Portal>
@@ -617,20 +744,20 @@ const InProgressActionMenu = ({
               boxShadow="0 4px 12px rgba(0,0,0,0.1)"
               zIndex={9999}
               minW="160px"
-              py={1}
-            >
+              py={1}>
               <Box
                 px={3}
                 py={2}
                 cursor="pointer"
-                _hover={{ bg: '#F7F8FA' }}
+                _hover={{ bg: "#F7F8FA" }}
                 onClick={(e: React.MouseEvent) => {
                   e.stopPropagation();
                   setOpen(false);
                   onSubmitDesign(project.id);
-                }}
-              >
-                <Text fontSize="13px" color="#111723">Submit design</Text>
+                }}>
+                <Text fontSize="13px" color="#111723">
+                  Submit design
+                </Text>
               </Box>
             </Box>
           </Portal>
@@ -642,7 +769,13 @@ const InProgressActionMenu = ({
   return (
     <>
       <Box ref={triggerRef} onClick={toggle}>
-        <img src={actionsIcon} alt="" width={20} height={20} style={{ display: 'block', cursor: 'pointer' }} />
+        <img
+          src={actionsIcon}
+          alt=""
+          width={20}
+          height={20}
+          style={{ display: "block", cursor: "pointer" }}
+        />
       </Box>
       {open && pos && (
         <Portal>
@@ -657,44 +790,45 @@ const InProgressActionMenu = ({
             boxShadow="0 4px 12px rgba(0,0,0,0.1)"
             zIndex={9999}
             minW="160px"
-            py={1}
-          >
+            py={1}>
             {showTransfer && (
-            <Box
-              px={3}
-              py={2}
-              cursor="pointer"
-              _hover={{ bg: '#F7F8FA' }}
-              onClick={(e: React.MouseEvent) => {
-                e.stopPropagation();
-                setOpen(false);
-                onTransfer();
-              }}
-            >
-              <Text fontSize="13px" color="#111723">Transfer</Text>
-            </Box>
+              <Box
+                px={3}
+                py={2}
+                cursor="pointer"
+                _hover={{ bg: "#F7F8FA" }}
+                onClick={(e: React.MouseEvent) => {
+                  e.stopPropagation();
+                  setOpen(false);
+                  onTransfer();
+                }}>
+                <Text fontSize="13px" color="#111723">
+                  Transfer
+                </Text>
+              </Box>
             )}
             {onSubmitDesign && (
               <Box
                 px={3}
                 py={2}
                 cursor="pointer"
-                _hover={{ bg: '#F7F8FA' }}
+                _hover={{ bg: "#F7F8FA" }}
                 onClick={(e: React.MouseEvent) => {
                   e.stopPropagation();
                   setOpen(false);
                   onSubmitDesign(project.id);
-                }}
-              >
-                <Text fontSize="13px" color="#111723">Submit design</Text>
+                }}>
+                <Text fontSize="13px" color="#111723">
+                  Submit design
+                </Text>
               </Box>
             )}
-            {(canResume || (canPause && project.status !== 'On Hold')) && (
+            {(canResume || (canPause && project.status !== "On Hold")) && (
               <Box
                 px={3}
                 py={2}
                 cursor="pointer"
-                _hover={{ bg: canResume ? '#E8F5E9' : '#FEF3C7' }}
+                _hover={{ bg: canResume ? "#E8F5E9" : "#FEF3C7" }}
                 onClick={(e: React.MouseEvent) => {
                   e.stopPropagation();
                   setOpen(false);
@@ -703,10 +837,13 @@ const InProgressActionMenu = ({
                   } else {
                     onPause(project);
                   }
-                }}
-              >
-                <Text fontSize="13px" color={canResume ? '#2E7D32' : '#92400E'}>
-                  {canResume ? 'Resume Project' : isDirectPause ? 'Pause Project' : 'Request Pause'}
+                }}>
+                <Text fontSize="13px" color={canResume ? "#2E7D32" : "#92400E"}>
+                  {canResume
+                    ? "Resume Project"
+                    : isDirectPause
+                      ? "Pause Project"
+                      : "Request Pause"}
                 </Text>
               </Box>
             )}
@@ -731,32 +868,37 @@ const PauseReasonModal = ({
   onClose: () => void;
   onSuccess: () => void;
 }) => {
-  const [reason, setReason] = useState('');
+  const [reason, setReason] = useState("");
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState("");
   const { token } = useAuthStore();
 
   const handleSubmit = async () => {
     setLoading(true);
-    setError('');
+    setError("");
     try {
       const t = token ?? undefined;
-      await requestPauseProject(project.id, workstationId, reason || undefined, t);
+      await requestPauseProject(
+        project.id,
+        workstationId,
+        reason || undefined,
+        t,
+      );
       // Backend pauses immediately for admin/manager; no approve-pause needed
       onSuccess();
       onClose();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to pause project');
+      setError(err instanceof Error ? err.message : "Failed to pause project");
     } finally {
       setLoading(false);
     }
   };
 
-  const title = isDirectPause ? 'Pause Project' : 'Request Pause';
+  const title = isDirectPause ? "Pause Project" : "Request Pause";
   const description = isDirectPause
     ? `This will immediately pause <strong>${project.name}</strong>.`
     : `Request to pause <strong>${project.name}</strong>. An admin or manager must approve before the project is paused.`;
-  const buttonLabel = isDirectPause ? 'Pause Project' : 'Request Pause';
+  const buttonLabel = isDirectPause ? "Pause Project" : "Request Pause";
 
   return (
     <Portal>
@@ -773,20 +915,18 @@ const PauseReasonModal = ({
         justifyContent="center"
         p={4}
         overflowY="auto"
-        onClick={onClose}
-      >
+        onClick={onClose}>
         <Box
           bg="white"
           borderRadius="12px"
           p={6}
-          maxW={{ base: 'calc(100vw - 32px)', sm: '440px' }}
+          maxW={{ base: "calc(100vw - 32px)", sm: "440px" }}
           w="100%"
           maxH="90vh"
           overflowY="auto"
           boxShadow="0 8px 30px rgba(0,0,0,0.15)"
           onClick={(e: React.MouseEvent) => e.stopPropagation()}
-          my="auto"
-        >
+          my="auto">
           <Text fontSize="16px" fontWeight={600} color="#111723" mb={1}>
             {title}
           </Text>
@@ -807,7 +947,7 @@ const PauseReasonModal = ({
             fontSize="13px"
             borderColor="#E2E8F0"
             color="#111723"
-            _focus={{ borderColor: '#3182CE' }}
+            _focus={{ borderColor: "#3182CE" }}
             rows={3}
             mb={3}
           />
@@ -823,19 +963,17 @@ const PauseReasonModal = ({
               variant="ghost"
               size="sm"
               onClick={onClose}
-              disabled={loading}
-            >
+              disabled={loading}>
               Cancel
             </Button>
             <Button
               size="sm"
-              bg={isDirectPause ? '#E07070' : '#E8A838'}
+              bg={isDirectPause ? "#E07070" : "#E8A838"}
               color="white"
-              _hover={{ bg: isDirectPause ? '#C55' : '#D09730' }}
+              _hover={{ bg: isDirectPause ? "#C55" : "#D09730" }}
               onClick={handleSubmit}
-              disabled={loading}
-            >
-              {loading ? 'Processing…' : buttonLabel}
+              disabled={loading}>
+              {loading ? "Processing…" : buttonLabel}
             </Button>
           </Flex>
         </Box>
@@ -848,34 +986,43 @@ export const WorkstationProjectsTable = ({
   data,
   incomingTransfers = [],
   outgoingTransfers = [],
-  activeTab = 'All',
+  activeTab = "All",
   workstationId,
   projectBucketMap,
   isDesignWorkstation = false,
   onOpenSubmitDesign,
   onRequestDeliver,
+  onSelectionChange,
 }: WorkstationProjectsTableProps) => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { openStartJobPopup, openTransferOrder, setProjectForTransfer, openSuccessPopup } = useProjectStore();
+  const {
+    openStartJobPopup,
+    openTransferOrder,
+    setProjectForTransfer,
+    openSuccessPopup,
+  } = useProjectStore();
   const { currentUserProfile, token } = useAuthStore();
 
-  const isStaff = currentUserProfile?.role === 'STAFF';
+  const isStaff = currentUserProfile?.role === "STAFF";
   const role = currentUserProfile?.role;
-  const isAdminOrManager = role === 'ADMIN' || role === 'MANAGER';
-  const isTeamLead = isStaff && (currentUserProfile?.leadingStations?.length ?? 0) > 0;
+  const isAdminOrManager = role === "ADMIN" || role === "MANAGER";
+  const isTeamLead =
+    isStaff && (currentUserProfile?.leadingStations?.length ?? 0) > 0;
   const canPause = isAdminOrManager || isTeamLead;
 
   const [pauseTarget, setPauseTarget] = useState<Project | null>(null);
 
   const handleSelectionChange = (selectedIds: string[]) => {
-    console.log('Selected project IDs:', selectedIds);
+    onSelectionChange?.(selectedIds);
   };
 
-  const shouldShowStartJob = activeTab === 'Incoming';
+  const shouldShowStartJob =
+    activeTab === "Incoming" ||
+    (isDesignWorkstation && activeTab === DESIGN_STATUS_TAB_LABEL.NOT_SUBMITTED);
   const shouldShowTransfer =
-    activeTab === 'In Progress' ||
-    activeTab === 'Paused' ||
+    activeTab === "In Progress" ||
+    activeTab === "Paused" ||
     (isDesignWorkstation &&
       (activeTab === DESIGN_STATUS_TAB_LABEL.IN_PROGRESS ||
         activeTab === DESIGN_STATUS_TAB_LABEL.REJECTED));
@@ -885,16 +1032,16 @@ export const WorkstationProjectsTable = ({
   const getRowStatus = (project: Project): string => {
     if (!workstationId) {
       if (
-        activeTab === 'Transferred' ||
+        activeTab === "Transferred" ||
         (isDesignWorkstation && activeTab === DESIGN_STATUS_TAB_LABEL.IN_REVIEW)
       )
         return activeTab;
-      return activeTab || '';
+      return activeTab || "";
     }
-    if (activeTab && activeTab !== 'All') return activeTab;
+    if (activeTab && activeTab !== "All") return activeTab;
 
     // Trust the backend bucket if available
-    if (projectBucketMap) return projectBucketMap.get(project.id) ?? '';
+    if (projectBucketMap) return projectBucketMap.get(project.id) ?? "";
 
     const projectId = project.id;
     const quantityAtStation = project.quantity ?? 0;
@@ -902,7 +1049,7 @@ export const WorkstationProjectsTable = ({
     const isRealOutgoing = (t: TransferApiResponse): boolean => {
       const getStId = (s: any): string | undefined => {
         if (!s) return undefined;
-        if (typeof s === 'string') return s;
+        if (typeof s === "string") return s;
         return s._id ?? s.id;
       };
       const fromId = getStId(t.fromStation);
@@ -915,50 +1062,77 @@ export const WorkstationProjectsTable = ({
       const tAny = t as any;
       if (tAny.projectId) return tAny.projectId === projectId;
       if (!t.project) return false;
-      const pid = typeof t.project === 'string' ? t.project : (t.project as any)._id;
+      const pid =
+        typeof t.project === "string" ? t.project : (t.project as any)._id;
       return pid === projectId;
     };
 
-    const hasIncomingPending = incomingTransfers?.some(
-      (t) => matchesProject(t) && (t.status === 'PENDING' || t.status === 'IN_TRANSIT' || t.status === 'PAUSED')
-    ) ?? false;
+    const hasIncomingPending =
+      incomingTransfers?.some(
+        (t) =>
+          matchesProject(t) &&
+          (t.status === "PENDING" ||
+            t.status === "IN_TRANSIT" ||
+            t.status === "PAUSED"),
+      ) ?? false;
 
-    const hasReceived = incomingTransfers?.some(
-      (t) => matchesProject(t) && (t.status === 'RECEIVED' || t.status === 'COMPLETED')
-    ) ?? false;
+    const hasReceived =
+      incomingTransfers?.some(
+        (t) =>
+          matchesProject(t) &&
+          (t.status === "RECEIVED" || t.status === "COMPLETED"),
+      ) ?? false;
 
-    const hasRealOutgoing = outgoingTransfers?.some(
-      (t) => isRealOutgoing(t) && matchesProject(t)
-    ) ?? false;
+    const hasRealOutgoing =
+      outgoingTransfers?.some((t) => isRealOutgoing(t) && matchesProject(t)) ??
+      false;
 
-    if (hasIncomingPending) return 'Incoming';
-    if (!hasReceived && quantityAtStation > 0 && !hasRealOutgoing) return 'Incoming';
-    if (quantityAtStation > 0) return 'In Progress';
+    if (hasIncomingPending) return "Incoming";
+    if (!hasReceived && quantityAtStation > 0 && !hasRealOutgoing)
+      return "Incoming";
+    if (quantityAtStation > 0) return "In Progress";
 
     const isAssignedToThisStation =
-      project.workstations?.some((ws) => String(ws.id) === String(workstationId)) ?? false;
-    if (isAssignedToThisStation && quantityAtStation === 0 && !hasIncomingPending && !hasRealOutgoing && !hasReceived) {
-      return 'In Progress';
+      project.workstations?.some(
+        (ws) => String(ws.id) === String(workstationId),
+      ) ?? false;
+    if (
+      isAssignedToThisStation &&
+      quantityAtStation === 0 &&
+      !hasIncomingPending &&
+      !hasRealOutgoing &&
+      !hasReceived
+    ) {
+      return "In Progress";
     }
 
-    if (hasRealOutgoing || hasReceived) return 'Transferred';
-    return '';
+    if (hasRealOutgoing || hasReceived) return "Transferred";
+    return "";
   };
 
-  const handleIncomingStartJob = (item: Project, triggerEl: HTMLElement | null) => {
+  const handleIncomingStartJob = (
+    item: Project,
+    triggerEl: HTMLElement | null,
+  ) => {
     const syntheticEvent = triggerEl
-      ? { currentTarget: triggerEl } as unknown as React.MouseEvent
+      ? ({ currentTarget: triggerEl } as unknown as React.MouseEvent)
       : undefined;
     if (syntheticEvent) {
       // Always pass 'Incoming' so Start Job does receive/start at station, not open Transfer Order
       // (on "All" tab activeTab is 'All', which would wrongly open the transfer form)
-      openStartJobPopup(item, syntheticEvent, 'Incoming', incomingTransfers, workstationId);
+      openStartJobPopup(
+        item,
+        syntheticEvent,
+        "Incoming",
+        incomingTransfers,
+        workstationId,
+      );
     }
   };
 
   if (shouldShowStartJob) {
     actions.push({
-      tooltip: 'Actions',
+      tooltip: "Actions",
       render: (item) => (
         <IncomingActionMenu
           project={item}
@@ -972,8 +1146,11 @@ export const WorkstationProjectsTable = ({
   }
 
   const handleTransferOrBlock = (item: Project) => {
-    if (item.status === 'On Hold') {
-      openSuccessPopup('Project currently paused', 'Resume the project first to transfer.');
+    if (item.status === "On Hold") {
+      openSuccessPopup(
+        "Project currently paused",
+        "Resume the project first to transfer.",
+      );
       return;
     }
     setProjectForTransfer(item);
@@ -983,11 +1160,14 @@ export const WorkstationProjectsTable = ({
   const handleResume = async (p: Project) => {
     try {
       await resumeProject(p.id, token ?? undefined);
-      openSuccessPopup('Project resumed successfully.');
+      openSuccessPopup("Project resumed successfully.");
       queryClient.invalidateQueries({ queryKey: projectKeys.byStationRoot() });
       queryClient.invalidateQueries({ queryKey: projectKeys.lists() });
     } catch (err: unknown) {
-      openSuccessPopup('Error', err instanceof Error ? err.message : 'Failed to resume project');
+      openSuccessPopup(
+        "Error",
+        err instanceof Error ? err.message : "Failed to resume project",
+      );
     }
   };
 
@@ -997,7 +1177,7 @@ export const WorkstationProjectsTable = ({
         <InProgressActionMenu
           project={item}
           canPause={canPause}
-          canResume={isAdminOrManager && item.status === 'On Hold'}
+          canResume={isAdminOrManager && item.status === "On Hold"}
           isDirectPause={isAdminOrManager}
           onTransfer={() => handleTransferOrBlock(item)}
           onPause={(p) => setPauseTarget(p)}
@@ -1006,32 +1186,41 @@ export const WorkstationProjectsTable = ({
           showTransfer={!isDesignWorkstation}
         />
       ),
-      tooltip: 'Actions',
+      tooltip: "Actions",
     });
   }
 
   if (
-    (activeTab === 'Completed' || activeTab === 'Pending Delivery') &&
+    (activeTab === "Completed" || activeTab === "Pending Delivery") &&
     isAdminOrManager &&
     onRequestDeliver
   ) {
     actions.push({
-      tooltip: 'Deliver',
+      tooltip: "Deliver",
       render: (item) => {
         const bucket = projectBucketMap?.get(item.id);
-        if (activeTab === 'Pending Delivery' && bucket !== 'Completed') return <Text color="#4A5565" fontSize="13px">—</Text>;
-        return <DeliverActionMenu project={item} onDeliver={onRequestDeliver} />;
+        if (activeTab === "Pending Delivery" && bucket !== "Completed")
+          return (
+            <Text color="#4A5565" fontSize="13px">
+              —
+            </Text>
+          );
+        return (
+          <DeliverActionMenu project={item} onDeliver={onRequestDeliver} />
+        );
       },
     });
   }
 
-  if (activeTab === 'All') {
+  if (activeTab === "All") {
     actions.push({
       render: (item) => {
         const status = getRowStatus(item);
         const isDesignIncomingLike =
-          isDesignWorkstation && status === DESIGN_STATUS_TAB_LABEL.INCOMING;
-        if (status === 'Incoming' || isDesignIncomingLike) {
+          isDesignWorkstation &&
+          (status === DESIGN_STATUS_TAB_LABEL.INCOMING ||
+            status === DESIGN_STATUS_TAB_LABEL.NOT_SUBMITTED);
+        if (status === "Incoming" || isDesignIncomingLike) {
           return (
             <IncomingActionMenu
               project={item}
@@ -1043,7 +1232,7 @@ export const WorkstationProjectsTable = ({
           );
         }
         const isInProgressLike =
-          status === 'In Progress' ||
+          status === "In Progress" ||
           status === DESIGN_STATUS_TAB_LABEL.IN_PROGRESS ||
           (isDesignWorkstation && status === DESIGN_STATUS_TAB_LABEL.REJECTED);
         if (isInProgressLike && (canPause || isDesignWorkstation)) {
@@ -1051,12 +1240,14 @@ export const WorkstationProjectsTable = ({
             <InProgressActionMenu
               project={item}
               canPause={canPause}
-              canResume={isAdminOrManager && item.status === 'On Hold'}
+              canResume={isAdminOrManager && item.status === "On Hold"}
               isDirectPause={isAdminOrManager}
               onTransfer={() => handleTransferOrBlock(item)}
               onPause={(p) => setPauseTarget(p)}
               onResume={handleResume}
-              onSubmitDesign={isDesignWorkstation ? onOpenSubmitDesign : undefined}
+              onSubmitDesign={
+                isDesignWorkstation ? onOpenSubmitDesign : undefined
+              }
               showTransfer={!isDesignWorkstation}
             />
           );
@@ -1068,13 +1259,18 @@ export const WorkstationProjectsTable = ({
               if (isInProgressLike) {
                 handleTransferOrBlock(item);
               }
-            }}
-          >
-            <img src={actionsIcon} alt="" width={20} height={20} style={{ display: 'block', cursor: 'pointer' }} />
+            }}>
+            <img
+              src={actionsIcon}
+              alt=""
+              width={20}
+              height={20}
+              style={{ display: "block", cursor: "pointer" }}
+            />
           </Box>
         );
       },
-      tooltip: 'Actions',
+      tooltip: "Actions",
     });
   }
 
@@ -1090,7 +1286,7 @@ export const WorkstationProjectsTable = ({
           incomingTransfers,
           isDesignWorkstation,
           isDesignWorkstation,
-          projectBucketMap
+          projectBucketMap,
         )}
         showCheckboxes={!isStaff}
         onSelectionChange={handleSelectionChange}
@@ -1110,10 +1306,12 @@ export const WorkstationProjectsTable = ({
           onSuccess={() => {
             openSuccessPopup(
               isAdminOrManager
-                ? 'Project paused successfully.'
-                : 'Request sent successfully.'
+                ? "Project paused successfully."
+                : "Request sent successfully.",
             );
-            queryClient.invalidateQueries({ queryKey: projectKeys.byStationRoot() });
+            queryClient.invalidateQueries({
+              queryKey: projectKeys.byStationRoot(),
+            });
             queryClient.invalidateQueries({ queryKey: projectKeys.lists() });
           }}
         />
