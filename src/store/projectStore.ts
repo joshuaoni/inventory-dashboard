@@ -341,6 +341,9 @@ interface ProjectStore {
   isSuccessPopupOpen: boolean;
   successPopupTitle: string;
   successPopupDescription: string | null;
+  isErrorPopupOpen: boolean;
+  errorPopupTitle: string;
+  errorPopupDescription: string | null;
 
   // Actions
   openEditProjectModal: (project: Project, onAfterSave?: () => void | Promise<void>) => void;
@@ -378,6 +381,8 @@ interface ProjectStore {
   ) => Promise<void>;
   openSuccessPopup: (title: string, description?: string) => void;
   closeSuccessPopup: () => void;
+  openErrorPopup: (title: string, description?: string) => void;
+  closeErrorPopup: () => void;
 }
 
 // // Hardcoded project data - will be replaced with API endpoints later
@@ -502,6 +507,9 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
   isSuccessPopupOpen: false,
   successPopupTitle: "",
   successPopupDescription: null,
+  isErrorPopupOpen: false,
+  errorPopupTitle: "",
+  errorPopupDescription: null,
 
   // Actions
   openEditProjectModal: (project, onAfterSave) =>
@@ -566,6 +574,20 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
       isSuccessPopupOpen: false,
       successPopupTitle: "",
       successPopupDescription: null,
+    });
+  },
+  openErrorPopup: (title: string, description?: string) => {
+    set({
+      isErrorPopupOpen: true,
+      errorPopupTitle: title,
+      errorPopupDescription: description || null,
+    });
+  },
+  closeErrorPopup: () => {
+    set({
+      isErrorPopupOpen: false,
+      errorPopupTitle: "",
+      errorPopupDescription: null,
     });
   },
   getProjectById: (id: string) => {

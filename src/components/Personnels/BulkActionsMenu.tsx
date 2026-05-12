@@ -62,7 +62,7 @@ export const BulkActionsMenu = ({ selectedIds, trigger }: BulkActionsMenuProps) 
 
   return (
     <Box position="relative" display="inline-block">
-      <Box ref={triggerRef} onClick={handleToggle} display="inline-block">
+      <Box ref={triggerRef} onClickCapture={handleToggle} display="inline-block">
         {trigger}
       </Box>
 

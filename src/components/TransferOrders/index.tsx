@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import actionsIcon from "../../assets/icons/actions-icon.svg";
+import { useEffect, useMemo, useState } from "react";
 import { BreadCrumb } from "../ui/Breadcrumb";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   fetchTransfers,
+  getTransferId,
   isTransferAwaitingApproval,
   receiveTransfer,
   rejectTransfer,
@@ -25,13 +25,14 @@ import {
 import { TransferOrdersTable } from "../TransferOrdersTable";
 import { PausedProjectsTable } from "../PausedProjectsTable";
 import { PendingDesignsTable } from "../PendingDesignsTable";
+import { PendingJobsTable, type PendingJobEntry } from "../PendingJobsTable";
 import { useAuthStore } from "../../store/authStore";
 import { useWorkstationStore } from "../../store/workstationStore";
 import { usePersonnelStore } from "../../store/personnelStore";
 import { useProjectStore } from "../../store";
 import { mapApiProjectToProject } from "../../store/projectStore";
-import type { Project, StartJobActionMode } from "../../store/projectStore";
-import { Box, Flex, Text, Portal } from "@chakra-ui/react";
+import type { Project } from "../../store/projectStore";
+import { Box, Flex, Text } from "@chakra-ui/react";
 import { useMediaQuery } from "@chakra-ui/react";
 import { PendingOrdersMobile } from "../PendingOrdersMobile";
 import { ReadyForProductionModal } from "../ProjectScreen/ProjectsTable";
@@ -47,23 +48,12 @@ const DESKTOP_TABS = [
 ] as const;
 type DesktopTab = (typeof DESKTOP_TABS)[number];
 
-export interface PendingJobEntry {
-  project: Project;
-  station: { id: string; name: string };
-  stationId: string;
-  stationType?: string;
-  incomingTransfers: TransferApiResponse[];
-  assignedTo?: string[];
-  assignedToIds?: string[];
-  actionMode?: StartJobActionMode;
-  canStartJob?: boolean;
-}
 
 export function TransferOrders() {
   const token = useAuthStore((s) => s.token);
   const currentUserProfile = useAuthStore((s) => s.currentUserProfile);
   const queryClient = useQueryClient();
-  const { openSuccessPopup, openStartJobPopup } = useProjectStore();
+  const { openSuccessPopup, openErrorPopup, openStartJobPopup } = useProjectStore();
   const isAdmin = currentUserProfile?.role === "ADMIN";
   const [isMobile] = useMediaQuery(["(max-width: 768px)"]);
   const [actingTransferId, setActingTransferId] = useState<string | null>(null);
@@ -78,18 +68,7 @@ export function TransferOrders() {
     useState<string | null>(null);
   const [readyForProductionTarget, setReadyForProductionTarget] =
     useState<Project | null>(null);
-  const [pendingJobMenuKey, setPendingJobMenuKey] = useState<string | null>(
-    null,
-  );
-  const [pendingJobMenuPos, setPendingJobMenuPos] = useState<{
-    top: number;
-    left: number;
-  } | null>(null);
-  const pendingJobTriggerRefs = useRef<Record<string, HTMLDivElement | null>>(
-    {},
-  );
-  const pendingJobMenuRef = useRef<HTMLDivElement | null>(null);
-  const { workstations, fetchWorkstations } = useWorkstationStore();
+const { workstations, fetchWorkstations } = useWorkstationStore();
   const { personnels, fetchPersonnels } = usePersonnelStore();
 
   const canSeePendingDesigns =
@@ -108,26 +87,7 @@ export function TransferOrders() {
     }
   }, [token, canSeePendingDesigns, personnels.length, fetchPersonnels]);
 
-  useEffect(() => {
-    if (!pendingJobMenuKey) return;
-    const handleClick = (e: MouseEvent) => {
-      if (
-        pendingJobMenuRef.current &&
-        !pendingJobMenuRef.current.contains(e.target as Node) &&
-        pendingJobTriggerRefs.current[pendingJobMenuKey] &&
-        !pendingJobTriggerRefs.current[pendingJobMenuKey]!.contains(
-          e.target as Node,
-        )
-      ) {
-        setPendingJobMenuKey(null);
-        setPendingJobMenuPos(null);
-      }
-    };
-    document.addEventListener("mousedown", handleClick);
-    return () => document.removeEventListener("mousedown", handleClick);
-  }, [pendingJobMenuKey]);
-
-  // ── Transfer orders query ──
+// ── Transfer orders query ──
   const { data, isLoading, refetch } = useQuery({
     queryKey: ["transfers-pending", token],
     queryFn: () => fetchTransfers({ status: "PENDING" }, token ?? undefined),
@@ -271,9 +231,9 @@ export function TransferOrders() {
   const approveMutation = useMutation({
     mutationFn: async (order: TransferApiResponse) => {
       if (!token) throw new Error("Not authenticated");
-      return receiveTransfer(order._id, token);
+      return receiveTransfer(getTransferId(order), token);
     },
-    onMutate: (order) => setActingTransferId(order._id),
+    onMutate: (order) => setActingTransferId(getTransferId(order)),
     onSuccess: () => {
       void refetch();
       void queryClient.invalidateQueries({
@@ -283,6 +243,12 @@ export function TransferOrders() {
       openSuccessPopup(
         "Transfer approved",
         "The transfer order has been approved successfully.",
+      );
+    },
+    onError: (err: unknown) => {
+      openErrorPopup(
+        "Could not approve transfer",
+        err instanceof Error ? err.message : "Request failed. Please try again.",
       );
     },
     onSettled: () => setActingTransferId(null),
@@ -297,9 +263,9 @@ export function TransferOrders() {
       reason?: string;
     }) => {
       if (!token) throw new Error("Not authenticated");
-      return rejectTransfer(order._id, token, reason);
+      return rejectTransfer(getTransferId(order), token, reason);
     },
-    onMutate: ({ order }) => setActingTransferId(order._id),
+    onMutate: ({ order }) => setActingTransferId(getTransferId(order)),
     onSuccess: () => {
       void refetch();
       void queryClient.invalidateQueries({
@@ -309,6 +275,12 @@ export function TransferOrders() {
       openSuccessPopup(
         "Transfer rejected",
         "The transfer order has been rejected.",
+      );
+    },
+    onError: (err: unknown) => {
+      openErrorPopup(
+        "Could not reject transfer",
+        err instanceof Error ? err.message : "Request failed. Please try again.",
       );
     },
     onSettled: () => setActingTransferId(null),
@@ -326,6 +298,12 @@ export function TransferOrders() {
       openSuccessPopup(
         "Pause request approved",
         "The project pause request has been approved.",
+      );
+    },
+    onError: (err: unknown) => {
+      openErrorPopup(
+        "Could not approve pause request",
+        err instanceof Error ? err.message : "Request failed. Please try again.",
       );
     },
     onSettled: () => setActingPauseProjectId(null),
@@ -348,6 +326,12 @@ export function TransferOrders() {
       openSuccessPopup(
         "Pause request rejected",
         "The project pause request has been rejected.",
+      );
+    },
+    onError: (err: unknown) => {
+      openErrorPopup(
+        "Could not reject pause request",
+        err instanceof Error ? err.message : "Request failed. Please try again.",
       );
     },
     onSettled: () => setActingPauseProjectId(null),
@@ -393,6 +377,12 @@ export function TransferOrders() {
         "The design has been approved and a transfer has been created.",
       );
     },
+    onError: (err: unknown) => {
+      openErrorPopup(
+        "Could not approve design",
+        err instanceof Error ? err.message : "Request failed. Please try again.",
+      );
+    },
     onSettled: () => setActingDesignReviewId(null),
   });
 
@@ -426,6 +416,12 @@ export function TransferOrders() {
       openSuccessPopup(
         "Design rejected",
         "The design review has been rejected.",
+      );
+    },
+    onError: (err: unknown) => {
+      openErrorPopup(
+        "Could not reject design",
+        err instanceof Error ? err.message : "Request failed. Please try again.",
       );
     },
     onSettled: () => setActingDesignReviewId(null),
@@ -464,7 +460,7 @@ export function TransferOrders() {
       );
     },
     onError: (err: unknown) => {
-      openSuccessPopup(
+      openErrorPopup(
         "Could not complete design process",
         err instanceof Error ? err.message : "Request failed.",
       );
@@ -481,29 +477,42 @@ export function TransferOrders() {
     return { totalOrders, totalQuantity };
   }, [pendingApprovalOrders]);
 
-  const pendingJobsForMobile = useMemo(
-    () =>
-      pendingStationJobs.map((entry) => ({
-        project: {
-          id: entry.project.id,
-          name: entry.project.name,
-          idTag: entry.project.idTag,
-        },
-        station: entry.station,
-        stationId: entry.stationId,
-        onStartJob: (e: React.MouseEvent) => {
-          if (entry.canStartJob === false) return;
-          openStartJobPopup(
-            entry.project,
-            e,
-            "Incoming",
-            entry.incomingTransfers,
-            entry.stationId,
-            entry.actionMode,
-          );
-        },
-      })),
-    [pendingStationJobs, openStartJobPopup],
+  const mapJobsForMobile = (entries: typeof pendingStationJobs) =>
+    entries.map((entry) => ({
+      project: {
+        id: entry.project.id,
+        name: entry.project.name,
+        idTag: entry.project.idTag,
+      },
+      station: entry.station,
+      stationId: entry.stationId,
+      onStartJob: (e: React.MouseEvent) => {
+        if (entry.canStartJob === false) return;
+        openStartJobPopup(
+          entry.project,
+          e,
+          "Incoming",
+          entry.incomingTransfers,
+          entry.stationId,
+          entry.actionMode,
+        );
+      },
+      onApproveRequest: (toStationId: string, reassignToUserId?: string) => {
+        console.log("Approve request:", entry, toStationId, reassignToUserId);
+      },
+      onRejectRequest: (reason?: string) => {
+        console.log("Reject request:", entry, reason);
+      },
+    }));
+
+  const pendingDesignJobsForMobile = useMemo(
+    () => mapJobsForMobile(pendingDesignJobs),
+    [pendingDesignJobs, openStartJobPopup],
+  );
+
+  const pendingProductionJobsForMobile = useMemo(
+    () => mapJobsForMobile(pendingProductionStationJobs),
+    [pendingProductionStationJobs, openStartJobPopup],
   );
 
   if (isMobile) {
@@ -513,10 +522,29 @@ export function TransferOrders() {
         isLoading={isLoading}
         onApprove={(order) => approveMutation.mutate(order)}
         onReject={(order, reason) => rejectMutation.mutate({ order, reason })}
+        onStartJobTransfer={(order, e) => {
+          const projectId = typeof order.project === "string" ? order.project : order.project._id;
+          const projectDisplayName = typeof order.project === "object"
+            ? order.project.projectName || order.project.projectCode || ""
+            : "";
+          const projectCode = typeof order.project === "object" ? order.project.projectCode || "" : "";
+          const stationId = typeof order.toStation === "string" ? order.toStation : order.toStation?._id;
+          const minimalProject: Project = {
+            id: projectId,
+            name: projectDisplayName,
+            idTag: projectCode,
+            quantity: order.quantity,
+            dateStarted: order.createdAt,
+            workstations: [],
+            status: "In Progress",
+          };
+          openStartJobPopup(minimalProject, e, "Incoming", [order], stationId, "station");
+        }}
         actingTransferId={actingTransferId}
         isApprovePending={approveMutation.isPending}
         isRejectPending={rejectMutation.isPending}
-        pendingJobs={pendingJobsForMobile}
+        pendingDesignJobs={pendingDesignJobsForMobile}
+        pendingProductionJobs={pendingProductionJobsForMobile}
         isLoadingPendingJobs={isLoadingPendingJobs}
         pausedProjects={pausedProjects}
         isLoadingPaused={isLoadingProjects}
@@ -527,9 +555,13 @@ export function TransferOrders() {
         actingPauseProjectId={actingPauseProjectId}
         isPauseApprovePending={approvePauseMutation.isPending}
         isPauseRejectPending={rejectPauseMutation.isPending}
+        workstations={workstations.map((ws) => ({ id: ws.id, name: ws.name ?? ws.id, category: ws.category }))}
+        personnels={personnels.map((p) => ({ id: p.id, name: p.name, workstationIds: p.workstationIds ?? [] }))}
         pendingDesignReviews={pendingDesignReviews}
         isLoadingDesignReviews={isLoadingDesignReviews}
-        onApproveDesign={(review) => approveDesignMutation.mutate({ review })}
+        onApproveDesign={(review, toStationId, reassignToUserId) =>
+          approveDesignMutation.mutate({ review, toStationId, reassignToUserId })
+        }
         onRejectDesign={(review, reason) =>
           rejectDesignMutation.mutate({ review, reason })
         }
@@ -546,12 +578,12 @@ export function TransferOrders() {
   return (
     <Box bg="white" minH="100vh" p={5}>
       <BreadCrumb segments={[{ label: "Pending Approvals" }]} />
-      <Text fontSize="22px" fontWeight={600} color="#111723" mb={1}>
+      <Text fontSize="25px" fontWeight={600} color="#111723" mb={5} mt={7}>
         Pending approvals
       </Text>
-      <Text fontSize="14px" color="#4A5565" mb={4}>
+      {/* <Text fontSize="14px" color="#4A5565" mb={4}>
         Review and approve pending transfer requests and project pause requests.
-      </Text>
+      </Text> */}
 
       {/* Tabs */}
       <Flex borderBottom="1px solid #E2E8F0" mb={4}>
@@ -599,13 +631,45 @@ export function TransferOrders() {
           </Text>
           <TransferOrdersTable
             orders={pendingApprovalOrders}
-            isLoading={
-              isLoading || approveMutation.isPending || rejectMutation.isPending
-            }
+            isLoading={isLoading}
+            isApproving={approveMutation.isPending}
+            isRejecting={rejectMutation.isPending}
             onApprove={(order) => approveMutation.mutate(order)}
             onReject={(order, reason) =>
               rejectMutation.mutate({ order, reason })
             }
+            onStartJob={(order, e) => {
+              const projectId =
+                typeof order.project === "string"
+                  ? order.project
+                  : order.project._id;
+              const projectDisplayName =
+                typeof order.project === "object"
+                  ? order.project.projectName || order.project.projectCode || ""
+                  : "";
+              const projectCode =
+                typeof order.project === "object"
+                  ? order.project.projectCode || ""
+                  : "";
+              const stationId =
+                typeof order.toStation === "string"
+                  ? order.toStation
+                  : order.toStation?._id;
+              const minimalProject: Project = {
+                id: projectId,
+                name: projectDisplayName,
+                idTag: projectCode,
+                quantity: order.quantity,
+                dateStarted: order.createdAt,
+                workstations: [],
+                status: "In Progress",
+              };
+              openStartJobPopup(minimalProject, e, "Incoming", [order], stationId, "station");
+            }}
+            onBulkApprove={(orders) => orders.forEach((o) => approveMutation.mutate(o))}
+            onBulkReject={(orders, reason) => orders.forEach((o) => rejectMutation.mutate({ order: o, reason }))}
+            workstationsList={workstations.map((ws) => ({ id: ws.id, name: ws.name ?? ws.id, category: ws.category }))}
+            personnelsList={personnels.map((p) => ({ id: p.id, name: p.name, workstationIds: p.workstationIds ?? [] }))}
           />
         </>
       )}
@@ -613,168 +677,43 @@ export function TransferOrders() {
       {(desktopTab === "Pending design jobs" ||
         desktopTab === "Pending production jobs") && (
         <>
-          <Text fontSize="13px" color="#4A5565" mb={3}>
+          {/* <Text fontSize="13px" color="#4A5565" mb={3}>
             {desktopTab === "Pending design jobs"
               ? "Projects that need design work to be started. Use the action menu (⋮) to start the design project."
               : "Production projects awaiting a start: either newly production-ready (from design) or stations with incoming transfers that need work begun."}
-          </Text>
-          {isLoadingPendingJobs ? (
-            <Text fontSize="14px" color="#4A5565">
-              Loading…
-            </Text>
-          ) : pendingJobsForTab.length === 0 ? (
+          </Text> */}
+          {!isLoadingPendingJobs && pendingJobsForTab.length === 0 ? (
             <Text fontSize="14px" color="#4A5565">
               {desktopTab === "Pending design jobs"
                 ? "No pending design jobs."
                 : "No pending production jobs."}
             </Text>
           ) : (
-            <Box
-              borderWidth="1px"
-              borderRadius="8px"
-              borderColor="#E2E8F0"
-              overflow="hidden">
-              <Flex
-                bg="#F7F8FA"
-                px={4}
-                py={3}
-                borderBottom="1px solid #E2E8F0"
-                fontWeight={600}
-                fontSize="13px"
-                color="#4A5565">
-                <Box flex="1">Project</Box>
-                <Box flex="1">Station</Box>
-                <Box flex="1">Assigned to</Box>
-                <Box w="80px" textAlign="right">
-                  Action
-                </Box>
-              </Flex>
-              {pendingJobsForTab.map((entry) => {
-                const rowKey = `${entry.project.id}-${entry.stationId}`;
-                const menuOpen = pendingJobMenuKey === rowKey;
-                const toggleMenu = (e: React.MouseEvent) => {
-                  e.stopPropagation();
-                  if (!menuOpen && pendingJobTriggerRefs.current[rowKey]) {
-                    const rect =
-                      pendingJobTriggerRefs.current[
-                        rowKey
-                      ]!.getBoundingClientRect();
-                    setPendingJobMenuPos({
-                      top: rect.bottom + 4,
-                      left: rect.left,
-                    });
-                  }
-                  setPendingJobMenuKey(menuOpen ? null : rowKey);
-                };
-                return (
-                  <Flex
-                    key={rowKey}
-                    px={4}
-                    py={3}
-                    align="center"
-                    borderBottom="1px solid #E2E8F0"
-                    _last={{ borderBottom: "none" }}
-                    _hover={{ bg: "#F8FAFF" }}>
-                    <Box flex="1">
-                      <Text fontSize="14px" color="#111723" fontWeight={500}>
-                        {entry.project.name}
-                      </Text>
-                      <Text fontSize="12px" color="#4A5565">
-                        {entry.project.idTag}
-                      </Text>
-                    </Box>
-                    <Box flex="1">
-                      <Text fontSize="14px" color="#111723">
-                        {entry.station.name}
-                      </Text>
-                    </Box>
-                    <Box flex="1">
-                      <Text fontSize="14px" color="#4A5565">
-                        {entry.assignedTo?.join(", ") ??
-                          entry.project.workstations
-                            .find((ws) => ws.id === entry.stationId)
-                            ?.assignedTo?.join(", ") ??
-                          "—"}
-                      </Text>
-                    </Box>
-                    <Box
-                      w="80px"
-                      textAlign="right"
-                      position="relative"
-                      display="inline-block">
-                      <Box
-                        ref={(el: HTMLDivElement | null) => {
-                          pendingJobTriggerRefs.current[rowKey] = el;
-                        }}
-                        onClick={toggleMenu}
-                        display="inline-block"
-                        cursor="pointer">
-                        <img src={actionsIcon} alt="" width={20} height={20} style={{ display: 'block', cursor: 'pointer' }} />
-                      </Box>
-                      {menuOpen && pendingJobMenuPos && (
-                        <Portal>
-                          <Box
-                            ref={pendingJobMenuRef}
-                            position="fixed"
-                            top={`${pendingJobMenuPos.top}px`}
-                            left={`${pendingJobMenuPos.left}px`}
-                            bg="white"
-                            border="1px solid #E2E8F0"
-                            borderRadius="8px"
-                            boxShadow="0 4px 12px rgba(0,0,0,0.1)"
-                            zIndex={9999}
-                            minW="160px"
-                            py={1}>
-                            {entry.canStartJob === false ? (
-                              <Box
-                                px={3}
-                                py={2}
-                                cursor="pointer"
-                                _hover={{ bg: "#F0F4FF" }}
-                                onClick={(e: React.MouseEvent) => {
-                                  e.stopPropagation();
-                                  setPendingJobMenuKey(null);
-                                  setPendingJobMenuPos(null);
-                                  setReadyForProductionTarget(entry.project);
-                                }}>
-                                <Text fontSize="13px" color="#1447E6">
-                                  Move to production
-                                </Text>
-                              </Box>
-                            ) : (
-                              <Box
-                                px={3}
-                                py={2}
-                                cursor="pointer"
-                                _hover={{ bg: "#F0F4FF" }}
-                                onClick={(e: React.MouseEvent) => {
-                                  e.stopPropagation();
-                                  setPendingJobMenuKey(null);
-                                  setPendingJobMenuPos(null);
-                                  openStartJobPopup(
-                                    entry.project,
-                                    e,
-                                    "Incoming",
-                                    entry.incomingTransfers,
-                                    entry.stationId,
-                                    entry.actionMode,
-                                  );
-                                }}>
-                                <Text fontSize="13px" color="#1447E6">
-                                  {entry.incomingTransfers.length > 0
-                                    ? "Receive"
-                                    : "Start job"}
-                                </Text>
-                              </Box>
-                            )}
-                          </Box>
-                        </Portal>
-                      )}
-                    </Box>
-                  </Flex>
-                );
-              })}
-            </Box>
+            <PendingJobsTable
+              isLoading={isLoadingPendingJobs}
+              entries={pendingJobsForTab}
+              onMoveToProduction={(project) => setReadyForProductionTarget(project)}
+              onBulkMoveToProduction={(projects) => projects.forEach((p) => setReadyForProductionTarget(p))}
+              onStartJob={(project, e, mode, transfers, stationId, actionMode) =>
+                openStartJobPopup(project, e, mode, transfers, stationId, actionMode)
+              }
+              workstations={workstations.map((ws) => ({
+                id: ws.id,
+                name: ws.name ?? ws.id,
+                category: ws.category,
+              }))}
+              personnels={personnels.map((p) => ({
+                id: p.id,
+                name: p.name,
+                workstationIds: p.workstationIds ?? [],
+              }))}
+              onApproveRequest={(entry, toStationId, reassignToUserId) => {
+                console.log("Approve design review:", entry, toStationId, reassignToUserId);
+              }}
+              onRejectRequest={(entry, reason, reassignToUserId) => {
+                console.log("Reject request:", entry, reason, reassignToUserId);
+              }}
+            />
           )}
         </>
       )}
@@ -782,15 +721,13 @@ export function TransferOrders() {
       {desktopTab === "Paused projects" && (
         <PausedProjectsTable
           projects={pausedProjects}
-          isLoading={
-            isLoadingProjects ||
-            approvePauseMutation.isPending ||
-            rejectPauseMutation.isPending
-          }
+          isLoading={isLoadingProjects}
           onApprove={(id: string) => approvePauseMutation.mutate(id)}
           onReject={(id: string, reason?: string) =>
             rejectPauseMutation.mutate({ projectId: id, reason })
           }
+          onBulkApprove={(projects) => projects.forEach((p) => approvePauseMutation.mutate(p._id))}
+          onBulkReject={(projects, reason) => projects.forEach((p) => rejectPauseMutation.mutate({ projectId: p._id, reason }))}
           actingProjectId={actingPauseProjectId}
           workstations={workstations}
         />
@@ -826,6 +763,9 @@ export function TransferOrders() {
             markDesignCompleteMutation.mutate({ review })
           }
           actingMarkCompleteProjectId={actingMarkDesignCompleteProjectId}
+          onBulkReject={(reviews, reason) =>
+            reviews.forEach((review) => rejectDesignMutation.mutate({ review, reason }))
+          }
         />
       )}
 

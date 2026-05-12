@@ -610,22 +610,20 @@ export const ReadyForProductionModal = ({
         bg="rgba(0,0,0,0.35)"
         zIndex={10000}
         display="flex"
-        alignItems="center"
+        alignItems={{ base: "flex-end", sm: "center" }}
         justifyContent="center"
-        p={4}
-        overflowY="auto"
+        p={{ base: 0, sm: 4 }}
         onClick={onClose}>
         <Box
           bg="white"
-          borderRadius="12px"
+          borderRadius={{ base: "16px 16px 0 0", sm: "12px" }}
           p={6}
-          maxW={{ base: "calc(100vw - 32px)", sm: "520px" }}
+          maxW={{ base: "100%", sm: "520px" }}
           w="100%"
           maxH="90vh"
           overflowY="auto"
           boxShadow="0 8px 30px rgba(0,0,0,0.15)"
-          onClick={(e: React.MouseEvent) => e.stopPropagation()}
-          my="auto">
+          onClick={(e: React.MouseEvent) => e.stopPropagation()}>
           <Text fontSize="16px" fontWeight={600} color="#111723" mb={1}>
             Move to production
           </Text>

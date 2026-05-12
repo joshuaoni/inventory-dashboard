@@ -23,6 +23,7 @@ export interface TransferStationRef {
 
 export interface TransferApiResponse {
   _id: string;
+  id?: string;
   project: string | TransferProjectRef;
   fromStation?: string | TransferStationRef;
   toStation: string | TransferStationRef;
@@ -45,6 +46,10 @@ export interface TransferApiResponse {
   pendingApproval?: boolean;
   isPendingApproval?: boolean;
   isPendingTransfer?: boolean;
+}
+
+export function getTransferId(t: TransferApiResponse): string {
+  return t._id ?? t.id ?? '';
 }
 
 export interface TransfersListResponse {
