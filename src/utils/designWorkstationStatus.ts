@@ -16,20 +16,23 @@ export const STATION_DESIGN_STATUS = [
 
 export type StationDesignStatus = (typeof STATION_DESIGN_STATUS)[number];
 
-/** UI tab labels aligned with {@link STATION_DESIGN_STATUS}. No separate tab for NOT_SUBMITTED — it is grouped under Incoming. */
 export const DESIGN_STATUS_TAB_LABEL: Record<StationDesignStatus, string> = {
-  NOT_SUBMITTED: 'Not submitted',
-  INCOMING: 'Incoming',
-  IN_PROGRESS: 'In progress',
-  IN_REVIEW: 'In review',
-  ACCEPTED: 'Accepted',
-  REJECTED: 'Rejected',
+  INCOMING:      'Incoming',
+  NOT_SUBMITTED: 'Not Submitted',
+  IN_PROGRESS:   'In Progress',
+  IN_REVIEW:     'In Review',
+  ACCEPTED:      'Approved',
+  REJECTED:      'Rejected',
 };
 
-/** Statuses shown as own tabs (excludes NOT_SUBMITTED — merged into Incoming). */
-export const DESIGN_WORKSTATION_TAB_STATUSES = STATION_DESIGN_STATUS.filter(
-  (s): s is Exclude<StationDesignStatus, 'NOT_SUBMITTED'> => s !== 'NOT_SUBMITTED'
-);
+export const DESIGN_WORKSTATION_TAB_STATUSES: readonly StationDesignStatus[] = [
+  'INCOMING',
+  'NOT_SUBMITTED',
+  'IN_PROGRESS',
+  'IN_REVIEW',
+  'ACCEPTED',
+  'REJECTED',
+];
 
 export const DESIGN_WORKSTATION_TABS = [
   'All',
@@ -50,14 +53,8 @@ export function designTabLabelForStatus(status: StationDesignStatus): string {
   return DESIGN_STATUS_TAB_LABEL[status];
 }
 
-/** Bucket / tab counts: NOT_SUBMITTED rolls into Incoming (no separate Not submitted tab). */
 export function designWorkstationBucketLabel(status: StationDesignStatus): string {
-  if (status === 'NOT_SUBMITTED') return DESIGN_STATUS_TAB_LABEL.INCOMING;
   return DESIGN_STATUS_TAB_LABEL[status];
-}
-
-export function isIncomingDesignStatus(status: StationDesignStatus): boolean {
-  return status === 'NOT_SUBMITTED' || status === 'INCOMING';
 }
 
 export function getDesignStatusAtStation(

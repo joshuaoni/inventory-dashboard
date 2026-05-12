@@ -3,6 +3,7 @@ import { useState } from "react";
 import { SideBar } from "./SideBar";
 import { NewNavBar } from "./NewNavBar";
 import { Box, Flex } from "@chakra-ui/react";
+import { XCircle } from "lucide-react";
 import { NewProjectPopup } from "./NewProjectPopup";
 import { TransferOrderPopup } from "./TransferOrderPopup";
 import { DeletePopup } from "./Personnels/DeletePopup";
@@ -14,6 +15,7 @@ import { BulkDeletePopup } from "./Personnels/BulkDeletePopup";
 import { BulkUpdateRolePopup } from "./Personnels/BulkUpdateRolePopup";
 import { StartJobPopup } from "./Workstations/StartJobPopup";
 import { SuccessPopupModal } from "./SuccessPopupModal";
+import { ErrorPopupModal } from "./ErrorPopupModal";
 // import { BugReportButton } from "./BugReportButton";
 import { useProjectStore } from "../store";
 import { usePersonnelStore } from "../store/personnelStore";
@@ -89,6 +91,23 @@ export function Layout({ children }: LayoutProps) {
         transform={isSidebarOpen ? "translateX(0)" : "translateX(-100%)"}
         transition="transform 0.2s ease-out"
         pointerEvents={isSidebarOpen ? "auto" : "none"}>
+        <Box
+          as="button"
+          position="absolute"
+          top={3}
+          right={3}
+          zIndex={1}
+          cursor="pointer"
+          color="#E07070"
+          _hover={{ color: "#C55" }}
+          lineHeight={0}
+          bg="transparent"
+          border="none"
+          p={0}
+          onClick={() => setIsSidebarOpen(false)}
+        >
+          <XCircle size={24} />
+        </Box>
         {isStaff ? <StaffSideBar /> : <SideBar isMobile />}
       </Box>
 
@@ -132,6 +151,7 @@ export function Layout({ children }: LayoutProps) {
       <BulkDeletePopup />
       <BulkUpdateRolePopup />
       <SuccessPopupModal />
+      <ErrorPopupModal />
       {editProjectModalProject && (
         <EditProjectModal
           project={editProjectModalProject}

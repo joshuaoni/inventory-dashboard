@@ -1,14 +1,11 @@
 import { useState, useEffect } from 'react';
 import { Box, Text, Flex, Button, Input, Portal } from '@chakra-ui/react';
-import type { Project } from '../../store/projectStore';
-import { useAuthStore } from '../../store/authStore';
-import { deliverProject } from '../../api/projects';
+import type { Project } from '../../../store/projectStore';
+import { useAuthStore } from '../../../store/authStore';
+import { deliverProject } from '../../../api/projects';
 
 function defaultDeliveredQuantity(project: Project): string {
-  const q =
-    project.quantityOrdered ??
-    project.quantityProduced ??
-    project.quantity;
+  const q = project.quantityOrdered ?? project.quantityProduced ?? project.quantity;
   if (q == null || Number.isNaN(q) || q <= 0) return '';
   return String(Math.floor(Number(q)));
 }
@@ -19,15 +16,9 @@ interface DeliverProjectModalProps {
   onSuccess: () => void;
 }
 
-export function DeliverProjectModal({
-  project,
-  onClose,
-  onSuccess,
-}: DeliverProjectModalProps) {
+export function DeliverProjectModal({ project, onClose, onSuccess }: DeliverProjectModalProps) {
   const { token } = useAuthStore();
-  const [quantityStr, setQuantityStr] = useState(() =>
-    defaultDeliveredQuantity(project)
-  );
+  const [quantityStr, setQuantityStr] = useState(() => defaultDeliveredQuantity(project));
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -48,9 +39,7 @@ export function DeliverProjectModal({
       onSuccess();
       onClose();
     } catch (err: unknown) {
-      setError(
-        err instanceof Error ? err.message : 'Failed to mark as delivered'
-      );
+      setError(err instanceof Error ? err.message : 'Failed to mark as delivered');
     } finally {
       setLoading(false);
     }
@@ -71,8 +60,7 @@ export function DeliverProjectModal({
         justifyContent="center"
         p={4}
         overflowY="auto"
-        onClick={onClose}
-      >
+        onClick={onClose}>
         <Box
           bg="white"
           borderRadius="12px"
@@ -83,15 +71,13 @@ export function DeliverProjectModal({
           overflowY="auto"
           boxShadow="0 8px 30px rgba(0,0,0,0.15)"
           onClick={(e: React.MouseEvent) => e.stopPropagation()}
-          my="auto"
-        >
+          my="auto">
           <Text fontSize="16px" fontWeight={600} color="#111723" mb={1}>
             Mark as delivered
           </Text>
           <Text fontSize="13px" color="#4A5565" mb={4}>
-            Confirm the quantity delivered for{' '}
-            <strong>{project.name}</strong>. The project status will be set to
-            delivered.
+            Confirm the quantity delivered for <strong>{project.name}</strong>. The project status
+            will be set to delivered.
           </Text>
 
           <Text fontSize="13px" fontWeight={500} color="#111723" mb={1}>
@@ -118,12 +104,7 @@ export function DeliverProjectModal({
           )}
 
           <Flex gap={2} justifyContent="flex-end">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={onClose}
-              disabled={loading}
-            >
+            <Button variant="ghost" size="sm" onClick={onClose} disabled={loading}>
               Cancel
             </Button>
             <Button
@@ -132,8 +113,7 @@ export function DeliverProjectModal({
               color="white"
               _hover={{ bg: '#047857' }}
               onClick={handleSubmit}
-              disabled={loading}
-            >
+              disabled={loading}>
               {loading ? 'Processing…' : 'Confirm delivery'}
             </Button>
           </Flex>
