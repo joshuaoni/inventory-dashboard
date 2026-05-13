@@ -6,7 +6,7 @@ import { useWorkstationStore } from "../../store/workstationStore";
 import { usePersonnelStore } from "../../store/personnelStore";
 import { useProjectStore } from "../../store";
 import {
-  activityTableActivityText,
+  activityTableActivityParts,
   fetchActivityLogs,
   formatLogUserName,
   type ActivityLog,
@@ -58,11 +58,10 @@ interface LogEntryProps {
 }
 
 function LogEntry({ log, entityNames }: LogEntryProps) {
-  const userName = formatLogUserName(log);
-  const rawActivityText = activityTableActivityText(log, entityNames);
-  const actionText = rawActivityText.startsWith(`${userName} `)
-    ? rawActivityText.slice(userName.length).trimStart()
-    : rawActivityText;
+  const fallbackUserName = formatLogUserName(log);
+  const activity = activityTableActivityParts(log, entityNames);
+  const actorName = activity.actor ?? fallbackUserName;
+  const actionText = activity.text;
 
   const resourceLabel =
     RESOURCE_LABELS[log.resource?.toLowerCase()] ?? log.resource;
@@ -77,7 +76,7 @@ function LogEntry({ log, entityNames }: LogEntryProps) {
         <Box color="#102A3C">
           <Text mb="5px">
             <Box as="span" fontWeight={600}>
-              {userName}
+              {actorName}
             </Box>{" "}
             {actionText}
           </Text>
@@ -273,9 +272,13 @@ export const NewActivityLogs = () => {
       )}
 
       {!isLoading &&
-        logs.map((log) => (
-          <LogEntry key={log.id ?? log._id ?? log.createdAt} log={log} entityNames={entityNames} />
-        ))}
+        logs.map((log, idx) => (
+  <LogEntry 
+    key={log.id || log._id || `fallback-${idx}`} 
+    log={log} 
+    entityNames={entityNames} 
+  />
+))}
 
       <FilterLogs
         isOpen={isFilterOpen}

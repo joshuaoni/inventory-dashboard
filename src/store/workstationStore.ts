@@ -22,6 +22,7 @@ export interface WorkstationData {
   stationType?: string;
   teamLeadId?: string;
   teamLeadName?: string;
+  teamLeadIds?: string[];
 }
 
 export function toWorkstationData(
@@ -47,6 +48,7 @@ export function toWorkstationData(
     stationType: ws.stationType,
     teamLeadId: ws.teamLeadId,
     teamLeadName: ws.teamLeadName,
+    teamLeadIds: ws.teamLeadIds ?? (ws.teamLeadId ? [ws.teamLeadId] : []),
   };
 }
 
@@ -59,27 +61,33 @@ export function workstationsListQueryOptions(token?: string) {
     queryKey: [...workstationKeys.all, token] as const,
     queryFn: async (): Promise<WorkstationData[]> => {
       const res = await fetchStationsOverview(token);
-      return res.stations.map((s) => ({
-        id: s.id,
-        name: s.name,
-        status: 'Active' as const,
-        activeProjects: s.counts.inProgress,
-        pausedProjects: s.counts.paused,
-        adminName: '',
-        adminRole: '',
-        notStarted: 0,
-        active: s.counts.inProgress,
-        inProgress: s.counts.inProgress,
-        completed: s.counts.transferred,
-        onHold: s.counts.paused,
-        incoming: s.counts.incoming,
-        location: s.location ?? undefined,
-        description: undefined,
-        category: s.category ?? undefined,
-        stationType: s.stationType ?? undefined,
-        teamLeadId: s.teamLead?.id,
-        teamLeadName: s.teamLead?.name ?? undefined,
-      }));
+      return res.stations.map((s) => {
+        const leadIds = (s.teamLeads ?? []).map((lead) => lead.id).filter(Boolean);
+        const normalizedLeadIds = leadIds.length > 0 ? leadIds : s.teamLead?.id ? [s.teamLead.id] : [];
+
+        return {
+          id: s.id,
+          name: s.name,
+          status: 'Active' as const,
+          activeProjects: s.counts.inProgress,
+          pausedProjects: s.counts.paused,
+          adminName: '',
+          adminRole: '',
+          notStarted: 0,
+          active: s.counts.inProgress,
+          inProgress: s.counts.inProgress,
+          completed: s.counts.transferred,
+          onHold: s.counts.paused,
+          incoming: s.counts.incoming,
+          location: s.location ?? undefined,
+          description: undefined,
+          category: s.category ?? undefined,
+          stationType: s.stationType ?? undefined,
+          teamLeadId: normalizedLeadIds[0],
+          teamLeadName: s.teamLead?.name ?? undefined,
+          teamLeadIds: normalizedLeadIds,
+        };
+      });
     },
   };
 }
