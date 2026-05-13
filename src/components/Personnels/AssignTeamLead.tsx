@@ -29,7 +29,11 @@ export const AssignTeamLead = () => {
     hasSetInitial.current = true;
     setSelectedStationIds(
       workstations
-        .filter((ws) => ws.teamLeadId === selectedPersonnelForAssignTeamLead.id)
+        .filter((ws) =>
+          (ws.teamLeadIds ?? (ws.teamLeadId ? [ws.teamLeadId] : [])).includes(
+            selectedPersonnelForAssignTeamLead.id,
+          ),
+        )
         .map((ws) => ws.id),
     );
   }, [workstations, selectedPersonnelForAssignTeamLead]);

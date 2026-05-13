@@ -6,8 +6,8 @@ import { useWorkstationStore } from "../../store/workstationStore";
 import { usePersonnelStore } from "../../store/personnelStore";
 import { useProjectStore } from "../../store";
 import {
+  activityTableActivityParts,
   fetchActivityLogs,
-  friendlyLogParts,
   formatLogUserName,
   type ActivityLog,
 } from "../../api/logs";
@@ -58,11 +58,10 @@ interface LogEntryProps {
 }
 
 function LogEntry({ log, entityNames }: LogEntryProps) {
-  const parts = friendlyLogParts(log, entityNames);
-  const userName = formatLogUserName(log);
-  const actionText = parts.before.startsWith(userName)
-    ? parts.before.slice(userName.length).trimStart()
-    : parts.before;
+  const fallbackUserName = formatLogUserName(log);
+  const activity = activityTableActivityParts(log, entityNames);
+  const actorName = activity.actor ?? fallbackUserName;
+  const actionText = activity.text;
 
   const resourceLabel =
     RESOURCE_LABELS[log.resource?.toLowerCase()] ?? log.resource;
@@ -77,18 +76,9 @@ function LogEntry({ log, entityNames }: LogEntryProps) {
         <Box color="#102A3C">
           <Text mb="5px">
             <Box as="span" fontWeight={600}>
-              {userName}
+              {actorName}
             </Box>{" "}
             {actionText}
-            {parts.entity && (
-              <>
-                {" "}
-                <Box as="span" fontWeight={600}>
-                  {parts.entity}
-                </Box>
-              </>
-            )}
-            {parts.after ?? ""}
           </Text>
           <Flex color="#5E7490" fontSize="14px" gap={2} alignItems="center">
             <Text>{formatTime(log.createdAt)}</Text>
@@ -282,9 +272,13 @@ export const NewActivityLogs = () => {
       )}
 
       {!isLoading &&
-        logs.map((log) => (
-          <LogEntry key={log._id} log={log} entityNames={entityNames} />
-        ))}
+        logs.map((log, idx) => (
+  <LogEntry 
+    key={log.id || log._id || `fallback-${idx}`} 
+    log={log} 
+    entityNames={entityNames} 
+  />
+))}
 
       <FilterLogs
         isOpen={isFilterOpen}
