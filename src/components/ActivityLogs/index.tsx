@@ -5,8 +5,8 @@ import { useAuthStore } from '../../store/authStore';
 import { useWorkstationStore } from '../../store/workstationStore';
 import { fetchAllProjects, type ProjectsApiResponse } from '../../api/projects';
 import {
+  activityTableActivityParts,
   fetchActivityLogs,
-  friendlyLogParts,
   formatLogUserName,
   type ActivityLog,
   type ActivityLogsQuery,
@@ -102,14 +102,17 @@ export const ActivityLogs = () => {
       label: 'Activity',
       width: '360px',
       render: (item) => {
-        const parts = friendlyLogParts(item, entityNames);
+        const activity = activityTableActivityParts(item, entityNames);
         return (
           <Text fontSize="14px" color="#4A5565">
-            {parts.before}
-            {parts.entity && (
-              <Text as="span" fontWeight={600}>{' '}{parts.entity}</Text>
-            )}
-            {parts.after ?? ''}
+            {activity.segments.map((segment, index) => (
+              <Text
+                as="span"
+                key={`${item._id}-table-activity-${index}`}
+                fontWeight={segment.bold ? 600 : 400}>
+                {segment.text}
+              </Text>
+            ))}
           </Text>
         );
       },

@@ -51,6 +51,17 @@ export interface FriendlyLogParts {
   after?: string;
 }
 
+export interface ActivityTextSegment {
+  text: string;
+  bold?: boolean;
+}
+
+export interface ActivityTextParts {
+  actor?: string;
+  text: string;
+  segments: ActivityTextSegment[];
+}
+
 /**
  * Converts a raw activity log entry into structured human-readable parts.
  * `entity` is the key noun (workstation/project name) that should be rendered bold.
@@ -257,11 +268,34 @@ export function activityTableActivityText(
   log: ActivityLog,
   entityNames?: Record<string, string>,
 ): string {
+  return activityTableActivityParts(log, entityNames).text;
+}
+
+export function activityTableActivityParts(
+  log: ActivityLog,
+  entityNames?: Record<string, string>,
+): ActivityTextParts {
   const raw = log.message?.trim();
-  if (raw) return raw;
+  const actor = formatLogUserName(log);
+  if (raw) {
+    const cleaned = removeEmailFromActivityMessage(raw);
+    const actorPrefix = `${actor} `;
+    const startsWithActor = cleaned.startsWith(actorPrefix);
+    const actorInMessage = containsActorName(cleaned, actor);
+    const text = cleaned.startsWith(actorPrefix)
+      ? cleaned.slice(actorPrefix.length).trimStart()
+      : cleaned;
+    return {
+      actor: startsWithActor || !actorInMessage ? actor : undefined,
+      text,
+      segments: highlightActivitySegments(
+        text,
+        startsWithActor || !actorInMessage ? undefined : actor,
+      ),
+    };
+  }
 
   const parts = friendlyLogParts(log, entityNames);
-  const actor = formatLogUserName(log);
   let before = parts.before;
   const prefix = `${actor} `;
   if (before.startsWith(prefix)) {
@@ -270,7 +304,58 @@ export function activityTableActivityText(
   const chunks: string[] = [before.trim()];
   if (parts.entity?.trim()) chunks.push(parts.entity.trim());
   if (parts.after?.trim()) chunks.push(parts.after.trim());
-  return chunks.filter(Boolean).join(' ');
+  const text = chunks.filter(Boolean).join(' ');
+  return {
+    actor,
+    text,
+    segments: highlightActivitySegments(text),
+  };
+}
+
+function removeEmailFromActivityMessage(message: string): string {
+  return message
+    .replace(/\s*\([A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\)/gi, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
+function containsActorName(message: string, actorName: string): boolean {
+  if (!actorName.trim()) return false;
+  return new RegExp(`\\b${escapeRegExp(actorName.trim())}\\b`).test(message);
+}
+
+function highlightActivitySegments(
+  text: string,
+  actorName?: string,
+): ActivityTextSegment[] {
+  const segments: ActivityTextSegment[] = [];
+  const patterns = ['Project\\s+"[^"]+"\\s+\\(PRJ-[^)]+\\)'];
+  if (actorName?.trim()) {
+    patterns.push(escapeRegExp(actorName.trim()));
+  }
+  const regex = new RegExp(patterns.join('|'), 'g');
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+
+  while ((match = regex.exec(text)) !== null) {
+    const start = match.index;
+    const end = start + match[0].length;
+    if (start > lastIndex) {
+      segments.push({ text: text.slice(lastIndex, start) });
+    }
+    segments.push({ text: match[0], bold: true });
+    lastIndex = end;
+  }
+
+  if (lastIndex < text.length) {
+    segments.push({ text: text.slice(lastIndex) });
+  }
+
+  return segments.length ? segments : [{ text }];
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 function extractSegmentAfter(path: string, marker: string): string | undefined {

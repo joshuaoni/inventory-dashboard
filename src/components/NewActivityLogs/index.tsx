@@ -5,9 +5,8 @@ import { useAuthStore } from "../../store/authStore";
 import { useWorkstationStore } from "../../store/workstationStore";
 import { usePersonnelStore } from "../../store/personnelStore";
 import {
+  activityTableActivityParts,
   fetchActivityLogs,
-  friendlyLogParts,
-  formatLogUserName,
   type ActivityLog,
 } from "../../api/logs";
 import { Meta4ERPInputField } from "../ui/Meta4ERPInputField";
@@ -57,11 +56,7 @@ interface LogEntryProps {
 }
 
 function LogEntry({ log, entityNames }: LogEntryProps) {
-  const parts = friendlyLogParts(log, entityNames);
-  const userName = formatLogUserName(log);
-  const actionText = parts.before.startsWith(userName)
-    ? parts.before.slice(userName.length).trimStart()
-    : parts.before;
+  const activity = activityTableActivityParts(log, entityNames);
 
   const resourceLabel =
     RESOURCE_LABELS[log.resource?.toLowerCase()] ?? log.resource;
@@ -75,19 +70,20 @@ function LogEntry({ log, entityNames }: LogEntryProps) {
       <Flex justifyContent="space-between">
         <Box color="#102A3C">
           <Text>
-            <Box as="span" fontWeight={600}>
-              {userName}
-            </Box>{" "}
-            {actionText}
-            {parts.entity && (
-              <>
-                {" "}
-                <Box as="span" fontWeight={600}>
-                  {parts.entity}
-                </Box>
-              </>
+            {activity.actor && (
+              <Box as="span" fontWeight={600}>
+                {activity.actor}{" "}
+              </Box>
             )}
-            {parts.after ?? ""}
+            {activity.segments.map((segment, index) => (
+              <Box
+                key={`${log._id}-segment-${index}`}
+                as="span"
+                fontWeight={segment.bold ? 600 : 400}>
+                {segment.text}
+              </Box>
+            ))}
+            {/* Keep the old rendering fallback removed; the formatter now handles full text + bold sections */}
           </Text>
           <Flex color="#5E7490" fontSize="14px" gap={2} alignItems="center">
             <Text>{formatTime(log.createdAt)}</Text>
