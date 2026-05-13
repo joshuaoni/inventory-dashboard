@@ -82,10 +82,6 @@ const STATUS_COLORS: Record<string, string> = {
   Archived: "#6B7280",
 };
 
-function isFulfillmentWorkstation(ws: { name?: string }): boolean {
-  return ws.name?.trim().toLowerCase() === "fulfillment";
-}
-
 function getDisplayedWorkstations(
   item: Project,
   options: {
@@ -1062,7 +1058,6 @@ export const ProjectsTable = ({
     (currentUser?.leadingStations?.length ?? 0) > 0;
   const canPause = isAdminOrManager || isTeamLead;
   const {
-    updateProject,
     deleteProjects,
     fetchProjects,
     openSuccessPopup,
@@ -1232,7 +1227,6 @@ export const ProjectsTable = ({
       designStationIds={designStationIds}
       isAdmin={Boolean(isAdmin)}
       isAdminOrManager={isAdminOrManager}
-      isTeamLead={isTeamLead}
       canPause={canPause}
       onEditDetails={(proj) => setEditProject(proj)}
       onDelete={(proj) => setDeleteConfirmIds([proj.id])}

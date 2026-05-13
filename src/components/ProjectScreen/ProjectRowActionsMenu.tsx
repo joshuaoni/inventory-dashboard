@@ -51,7 +51,6 @@ export interface ProjectRowActionsMenuProps {
   designStationIds: Set<string>;
   isAdmin: boolean;
   isAdminOrManager: boolean;
-  isTeamLead: boolean;
   canPause: boolean;
   onEditDetails: (p: Project) => void;
   onDelete: (p: Project) => void;
@@ -70,7 +69,6 @@ export function ProjectRowActionsMenu({
   designStationIds,
   isAdmin,
   isAdminOrManager,
-  isTeamLead,
   canPause,
   onEditDetails,
   onDelete,
@@ -137,7 +135,6 @@ export function ProjectRowActionsMenu({
 
   const hasPrimary =
     showEditDetails ||
-    showEditQuantities ||
     showMarkDesignComplete ||
     showMarkProductionReady ||
     showMoveToProduction ||
