@@ -208,7 +208,8 @@ export const Personnels = () => {
   const token = useAuthStore((s) => s.token);
   const currentUserProfile = useAuthStore((s) => s.currentUserProfile);
   const currentUserId = currentUserProfile?.id;
-  const { workstations } = useWorkstationStore();
+  const { workstations, fetchWorkstations, hasFetchedWorkstations } =
+    useWorkstationStore();
   const [search, setSearch] = useState("");
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [appliedFilters, setAppliedFilters] = useState<PersonnelFilters>({
@@ -234,6 +235,10 @@ export const Personnels = () => {
   useEffect(() => {
     if (token) fetchPersonnels(token);
   }, [fetchPersonnels, token]);
+
+  useEffect(() => {
+    if (token && !hasFetchedWorkstations) fetchWorkstations(token);
+  }, [fetchWorkstations, hasFetchedWorkstations, token]);
 
   const handleSelectionChange = (selectedIds: string[]) => {
     setSelectedPersonnelIds(selectedIds);

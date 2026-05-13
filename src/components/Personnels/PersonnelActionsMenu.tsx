@@ -1,6 +1,7 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useMemo } from "react";
 import { Box, Text, Image, Flex, Portal } from "@chakra-ui/react";
 import { type Personnel, usePersonnelStore } from "../../store/personnelStore";
+import { useWorkstationStore } from "../../store/workstationStore";
 import deleteIcon from "../../assets/icons/delete.svg";
 // import updateRoleIcon from "../../assets/icons/user-update.svg";
 import userUpdateIcon from "../../assets/icons/user-add.svg";
@@ -29,7 +30,15 @@ export const PersonnelActionsMenu = ({
     openUpdateRolePopup,
     openAssignWorkstationPopup,
     openAssignTeamLeadPopup,
+    openUnassignTeamLeadPopup,
   } = usePersonnelStore();
+  const workstations = useWorkstationStore((s) => s.workstations);
+
+  const isTeamLead = useMemo(
+    () => workstations.some((ws) => ws.teamLeadId === personnel.id),
+    [workstations, personnel.id],
+  );
+  const isStaff = personnel.role !== "ADMIN" && personnel.role !== "MANAGER";
 
   const handleDelete = () => {
     openDeletePopup(personnel);
@@ -48,6 +57,11 @@ export const PersonnelActionsMenu = ({
 
   const handleAssignTeamLead = () => {
     openAssignTeamLeadPopup(personnel);
+    setIsOpen(false);
+  };
+
+  const handleUnassignTeamLead = () => {
+    openUnassignTeamLeadPopup(personnel);
     setIsOpen(false);
   };
 
@@ -184,70 +198,112 @@ export const PersonnelActionsMenu = ({
               </Text>
             </Flex>
 
-            <Flex
-              gap={3}
-              px={"16px"}
-              py={"12px"}
-              alignItems={"center"}
-              borderRadius="8px"
-              cursor="pointer"
-              color={hoveredItem === "reassign" ? "white" : "#111723"}
-              bg={hoveredItem === "reassign" ? "#111723" : "transparent"}
-              onMouseEnter={() => setHoveredItem("reassign")}
-              onMouseLeave={() => setHoveredItem(null)}
-              onClick={handleReassignWorkstation}
-              transition="all 0.2s">
-              <Box transition="filter 0.2s">
-                <Image
-                  src={assignWorkstationIcon}
-                  alt="assign workstation"
-                  w={4}
-                  h={4}
-                  style={{
-                    filter:
-                      hoveredItem === "reassign"
-                        ? "brightness(0) invert(1)"
-                        : "brightness(0)",
-                    transition: "filter 0.2s",
-                  }}
-                />
-              </Box>
-              <Text fontSize="14px" color="inherit">
-                Assign Workstation
-              </Text>
-            </Flex>
+            {isStaff && (
+              <Flex
+                gap={3}
+                px={"16px"}
+                py={"12px"}
+                alignItems={"center"}
+                borderRadius="8px"
+                cursor="pointer"
+                color={hoveredItem === "reassign" ? "white" : "#111723"}
+                bg={hoveredItem === "reassign" ? "#111723" : "transparent"}
+                onMouseEnter={() => setHoveredItem("reassign")}
+                onMouseLeave={() => setHoveredItem(null)}
+                onClick={handleReassignWorkstation}
+                transition="all 0.2s">
+                <Box transition="filter 0.2s">
+                  <Image
+                    src={assignWorkstationIcon}
+                    alt="assign workstation"
+                    w={4}
+                    h={4}
+                    style={{
+                      filter:
+                        hoveredItem === "reassign"
+                          ? "brightness(0) invert(1)"
+                          : "brightness(0)",
+                      transition: "filter 0.2s",
+                    }}
+                  />
+                </Box>
+                <Text fontSize="14px" color="inherit">
+                  Assign Workstation
+                </Text>
+              </Flex>
+            )}
 
-            <Flex
-              gap={3}
-              px={"16px"}
-              py={"12px"}
-              borderRadius="8px"
-              cursor="pointer"
-              color={hoveredItem === "assignTeamLead" ? "white" : "#111723"}
-              bg={hoveredItem === "assignTeamLead" ? "#111723" : "transparent"}
-              onMouseEnter={() => setHoveredItem("assignTeamLead")}
-              onMouseLeave={() => setHoveredItem(null)}
-              onClick={handleAssignTeamLead}
-              transition="all 0.2s">
-              <Box transition="filter 0.2s">
-                <Image
-                  src={assignLeadIcon}
-                  alt="assign team lead"
-                  w={4}
-                  h={4}
-                  style={{
-                    filter:
-                      hoveredItem === "assignTeamLead"
-                        ? "brightness(0) invert(1)"
-                        : "brightness(0)",
-                    transition: "filter 0.2s",
-                  }}
-                />
-              </Box>
-              <Text fontSize="14px" color="inherit">
-                Assign Team Lead
-              </Text>
-            </Flex>
+            {isStaff && (
+              <Flex
+                gap={3}
+                px={"16px"}
+                py={"12px"}
+                borderRadius="8px"
+                cursor="pointer"
+                color={hoveredItem === "assignTeamLead" ? "white" : "#111723"}
+                bg={
+                  hoveredItem === "assignTeamLead" ? "#111723" : "transparent"
+                }
+                onMouseEnter={() => setHoveredItem("assignTeamLead")}
+                onMouseLeave={() => setHoveredItem(null)}
+                onClick={handleAssignTeamLead}
+                transition="all 0.2s">
+                <Box transition="filter 0.2s">
+                  <Image
+                    src={assignLeadIcon}
+                    alt="assign team lead"
+                    w={4}
+                    h={4}
+                    style={{
+                      filter:
+                        hoveredItem === "assignTeamLead"
+                          ? "brightness(0) invert(1)"
+                          : "brightness(0)",
+                      transition: "filter 0.2s",
+                    }}
+                  />
+                </Box>
+                <Text fontSize="14px" color="inherit">
+                  Assign Team Lead
+                </Text>
+              </Flex>
+            )}
+
+            {isTeamLead && (
+              <Flex
+                gap={3}
+                px={"16px"}
+                py={"12px"}
+                borderRadius="8px"
+                cursor="pointer"
+                color={hoveredItem === "unassignTeamLead" ? "white" : "#111723"}
+                bg={
+                  hoveredItem === "unassignTeamLead" ? "#111723" : "transparent"
+                }
+                onMouseEnter={() => setHoveredItem("unassignTeamLead")}
+                onMouseLeave={() => setHoveredItem(null)}
+                onClick={handleUnassignTeamLead}
+                transition="all 0.2s">
+                <Box transition="filter 0.2s">
+                  <Image
+                    src={assignLeadIcon}
+                    alt="unassign team lead"
+                    w={4}
+                    h={4}
+                    style={{
+                      filter:
+                        hoveredItem === "unassignTeamLead"
+                          ? "brightness(0) invert(1)"
+                          : "brightness(0)",
+                      transition: "filter 0.2s",
+                    }}
+                  />
+                </Box>
+                <Text fontSize="14px" color="inherit">
+                  Unassign as Team Lead
+                </Text>
+              </Flex>
+            )}
           </Box>
         </Portal>
       )}

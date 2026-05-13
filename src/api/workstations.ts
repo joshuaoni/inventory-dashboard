@@ -243,6 +243,38 @@ export async function assignTeamLeads(
   return response.json();
 }
 
+export async function unassignTeamLead(
+  stationId: string,
+  token?: string
+): Promise<AssignStaffResponse> {
+  const headers: HeadersInit = {
+    'Content-Type': 'application/json',
+  };
+
+  const authToken = token || API_TOKEN;
+  if (authToken) {
+    headers['Authorization'] = `Bearer ${authToken}`;
+  }
+
+  const response = await fetch(
+    `${API_BASE_URL}/api/stations/${stationId}/unassign-team-lead`,
+    {
+      method: 'POST',
+      headers,
+    }
+  );
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(
+      errorData.message ||
+        `Failed to unassign team lead: ${response.statusText}`
+    );
+  }
+
+  return response.json();
+}
+
 export async function unassignStaffFromStation(
   stationId: string,
   userId: string,
