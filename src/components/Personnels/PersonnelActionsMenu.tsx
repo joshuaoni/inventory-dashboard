@@ -58,6 +58,7 @@ export const PersonnelActionsMenu = ({
     openAssignTeamLeadPopup,
     openUnassignTeamLeadPopup,
   } = usePersonnelStore();
+  const isTeamLead = !!personnel.isTeamLead;
 
   return (
     <Menu.Root>
@@ -90,12 +91,16 @@ export const PersonnelActionsMenu = ({
             <Menu.Item value="assign-workstation" asChild>
               <MenuItemRow icon={assignWorkstationIcon} label="Assign Workstation" onClick={() => openAssignWorkstationPopup(personnel)} />
             </Menu.Item>
-            <Menu.Item value="assign-team-lead" asChild>
-              <MenuItemRow icon={assignLeadIcon} label="Set as Team Lead" onClick={() => openAssignTeamLeadPopup(personnel)} />
-            </Menu.Item>
-            <Menu.Item value="unassign-team-lead" asChild>
-              <MenuItemRow icon={assignLeadIcon} label="Unassign Team Lead" onClick={() => openUnassignTeamLeadPopup(personnel)} />
-            </Menu.Item>
+            {!isTeamLead && (
+              <Menu.Item value="assign-team-lead" asChild>
+                <MenuItemRow icon={assignLeadIcon} label="Set as Team Lead" onClick={() => openAssignTeamLeadPopup(personnel)} />
+              </Menu.Item>
+            )}
+            {isTeamLead && (
+              <Menu.Item value="unassign-team-lead" asChild>
+                <MenuItemRow icon={assignLeadIcon} label="Unassign Team Lead" onClick={() => openUnassignTeamLeadPopup(personnel)} />
+              </Menu.Item>
+            )}
           </Menu.Content>
         </Menu.Positioner>
       </Portal>

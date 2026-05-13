@@ -24,8 +24,10 @@ export const UnassignTeamLead = () => {
     if (token) fetchWorkstations(token);
   }, [fetchWorkstations, token]);
 
-  const currentLeadStations = workstations.filter(
-    (ws) => ws.teamLeadId === selectedPersonnelForUnassignTeamLead?.id,
+  const currentLeadStations = workstations.filter((ws) =>
+    (ws.teamLeadIds ?? (ws.teamLeadId ? [ws.teamLeadId] : [])).includes(
+      selectedPersonnelForUnassignTeamLead?.id ?? "",
+    ),
   );
 
   const stationOptions = currentLeadStations.map((ws) => ({
@@ -119,14 +121,34 @@ export const UnassignTeamLead = () => {
               This person is not currently a team lead for any workstation.
             </Text>
           ) : (
-            <Meta4ERPSelect
-              label="Workstations"
-              options={stationOptions}
-              placeholder="Select Workstations"
-              value={selectedStationIds}
-              onChange={(value) => setSelectedStationIds(value as string[])}
-              multiple={true}
-            />
+            <Box>
+              <Text fontSize="14px" fontWeight={500} mb={2}>
+                Stations currently led
+              </Text>
+              <Flex wrap="wrap" gap={2} mb={4}>
+                {currentLeadStations.map((ws) => (
+                  <Box
+                    key={ws.id}
+                    px={2}
+                    py={1}
+                    borderRadius="8px"
+                    bg="#E7EBF0"
+                    color="#101828"
+                    fontSize="12px"
+                    fontWeight={500}>
+                    {ws.name}
+                  </Box>
+                ))}
+              </Flex>
+              <Meta4ERPSelect
+                label="Select station(s) to unassign"
+                options={stationOptions}
+                placeholder="Select Workstations"
+                value={selectedStationIds}
+                onChange={(value) => setSelectedStationIds(value as string[])}
+                multiple={true}
+              />
+            </Box>
           )}
         </Box>
 

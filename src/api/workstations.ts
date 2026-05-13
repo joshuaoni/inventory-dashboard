@@ -528,6 +528,7 @@ export interface StationsOverviewStation {
   category: string | null;
   stationType: string | null;
   teamLead: { id: string; name?: string | null } | null;
+  teamLeads?: Array<{ id: string; name?: string | null }>;
   counts: {
     incoming: number;
     inProgress: number;

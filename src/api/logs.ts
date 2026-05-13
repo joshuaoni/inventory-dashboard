@@ -2,13 +2,15 @@ import { API_BASE_URL, API_TOKEN } from './config';
 
 export interface ActivityLogUser {
   _id: string;
+  id?: string;
   firstName?: string;
   lastName?: string;
   email?: string;
 }
 
 export interface ActivityLog {
-  _id: string;
+  _id?: string;
+  id?: string;
   user?: ActivityLogUser | string;
   action: string;
   resource: string;
@@ -20,6 +22,7 @@ export interface ActivityLog {
   message?: string;
   metadata?: Record<string, unknown>;
   createdAt: string;
+  updatedAt?: string;
 }
 
 export interface ActivityLogsResponse {
@@ -49,6 +52,11 @@ export interface FriendlyLogParts {
   before: string;
   entity?: string;
   after?: string;
+}
+
+export interface ActivityTextParts {
+  actor?: string;
+  text: string;
 }
 
 /**
@@ -337,20 +345,32 @@ export function activityTableActivityText(
   log: ActivityLog,
   entityNames?: Record<string, string>,
 ): string {
+  return activityTableActivityParts(log, entityNames).text;
+}
+
+export function activityTableActivityParts(
+  log: ActivityLog,
+  entityNames?: Record<string, string>,
+): ActivityTextParts {
   const raw = log.message?.trim();
-  if (raw) return raw;
+  const actor = formatLogUserName(log);
+
+  if (raw) {
+    const actorPrefix = `${actor} `;
+    if (raw.startsWith(actorPrefix)) {
+      return { actor, text: raw.slice(actorPrefix.length).trimStart() };
+    }
+    return { text: raw };
+  }
 
   const parts = friendlyLogParts(log, entityNames);
-  const actor = formatLogUserName(log);
   let before = parts.before;
   const prefix = `${actor} `;
-  if (before.startsWith(prefix)) {
-    before = before.slice(prefix.length);
-  }
+  if (before.startsWith(prefix)) before = before.slice(prefix.length);
   const chunks: string[] = [before.trim()];
   if (parts.entity?.trim()) chunks.push(parts.entity.trim());
   if (parts.after?.trim()) chunks.push(parts.after.trim());
-  return chunks.filter(Boolean).join(' ');
+  return { actor, text: chunks.filter(Boolean).join(' ') };
 }
 
 function extractSegmentAfter(path: string, marker: string): string | undefined {
@@ -405,6 +425,40 @@ export async function fetchActivityLogs(
     );
   }
 
-  return response.json();
+  const payload = (await response.json()) as ActivityLogsResponse;
+  return normalizeActivityLogsResponse(payload);
+}
+
+function normalizeActivityLogsResponse(
+  payload: ActivityLogsResponse,
+): ActivityLogsResponse {
+  return {
+    ...payload,
+    logs: (payload.logs ?? []).map((log) => normalizeActivityLog(log)),
+  };
+}
+
+function normalizeActivityLog(log: ActivityLog): ActivityLog {
+  const userObj = asActivityLogUser(log.user);
+  const normalizedUser =
+    userObj
+      ? {
+          ...userObj,
+          _id: userObj._id ?? userObj.id,
+          id: userObj.id ?? userObj._id,
+        }
+      : log.user;
+
+  return {
+    ...log,
+    _id: log._id ?? log.id,
+    id: log.id ?? log._id,
+    user: normalizedUser,
+  };
+}
+
+function asActivityLogUser(value: ActivityLog["user"]): ActivityLogUser | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  return value as ActivityLogUser;
 }
 
