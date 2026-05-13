@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Box, Flex, Text, Textarea, Input } from '@chakra-ui/react';
+import { Box, Flex, Text, Textarea } from '@chakra-ui/react';
 import type { Project } from '../../store/projectStore';
 import { useWorkstationStore } from '../../store/workstationStore';
 import { Meta4ERPButton } from '../ui/Meta4ERPButton';
@@ -60,7 +60,6 @@ export function EditProjectModal({
   const [editProjectType, setEditProjectType] = useState<'INTERNAL' | 'CLIENT'>(
     'INTERNAL'
   );
-  const [editDeadline, setEditDeadline] = useState('');
   const [editProjectTag, setEditProjectTag] = useState('');
   const [editComponents, setEditComponents] = useState<ProjectComponentOption[]>([]);
   const [editDesignWorkflowMode, setEditDesignWorkflowMode] =
@@ -125,7 +124,6 @@ export function EditProjectModal({
     setEditProjectType(
       (project.projectType as 'INTERNAL' | 'CLIENT') ?? 'INTERNAL'
     );
-    setEditDeadline(project.rawDeadline?.slice(0, 10) ?? '');
     setEditProjectTag(project.projectTag ?? '');
     setEditComponents((project.components ?? []) as ProjectComponentOption[]);
     setEditDesignWorkflowMode(
@@ -157,11 +155,6 @@ export function EditProjectModal({
         (project.projectType as 'INTERNAL' | 'CLIENT') ?? 'INTERNAL';
       if (editProjectType !== origType) {
         patch.projectType = editProjectType;
-      }
-      const origDeadline = project.rawDeadline?.slice(0, 10) ?? '';
-      const newDeadline = editDeadline || '';
-      if (newDeadline !== origDeadline) {
-        patch.deadline = newDeadline || undefined;
       }
       const origTag =
         project.projectTag === 'PROTOTYPE' || project.projectTag === 'MASS_PRODUCTION'
@@ -292,20 +285,6 @@ export function EditProjectModal({
               <option value="INTERNAL">Internal</option>
               <option value="CLIENT">Client</option>
             </select>
-          </Box>
-          <Box>
-            <Text fontSize="12px" fontWeight={500} color="#4A5565" mb={1}>
-              Due Date
-            </Text>
-            <Input
-              type="date"
-              size="sm"
-              value={editDeadline}
-              onChange={(e) => setEditDeadline(e.target.value)}
-              borderColor="#E2E8F0"
-              borderRadius="6px"
-              color="#111723"
-            />
           </Box>
           <Box>
             <Text fontSize="12px" fontWeight={500} color="#4A5565" mb={1}>

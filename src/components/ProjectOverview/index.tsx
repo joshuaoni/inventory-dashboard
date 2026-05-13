@@ -3,7 +3,6 @@ import { BreadCrumb } from "../ui/Breadcrumb";
 import { TabShell } from "../ui/TabShell";
 import { TransferTimelineTabs } from "../ui/GroupTab";
 import { EditProjectModal } from "../ProjectScreen/EditProjectModal";
-import { EditQuantityModal } from "../ProjectScreen/EditQuantityModal";
 import { useProjectOverview } from "./useProjectOverview";
 import { ProjectOverviewHeader } from "./Header";
 import { ProjectDetailsGrid } from "./DetailsGrid";
@@ -23,15 +22,9 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
     isAdmin,
     isEditOpen,
     setIsEditOpen,
-    isEditQuantityOpen,
-    setIsEditQuantityOpen,
-    isUpdatingQuantity,
     workstationSectionTab,
     setWorkstationSectionTab,
-    editQuantitySections,
     openEdit,
-    openEditQuantity,
-    handleEditQuantityUpdate,
     refreshProject,
   } = useProjectOverview(projectId);
 
@@ -84,7 +77,6 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
         project={displayProject}
         isAdmin={isAdmin}
         onEditDetails={openEdit}
-        onEditQuantity={openEditQuantity}
       />
 
       <ProjectDetailsGrid project={displayProject} />
@@ -123,14 +115,6 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
         />
       )}
 
-      {isEditQuantityOpen && (
-        <EditQuantityModal
-          onClose={() => setIsEditQuantityOpen(false)}
-          sections={editQuantitySections}
-          onUpdate={handleEditQuantityUpdate}
-          isUpdating={isUpdatingQuantity}
-        />
-      )}
     </Box>
   );
 };

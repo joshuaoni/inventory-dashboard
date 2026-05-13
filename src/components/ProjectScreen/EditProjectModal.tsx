@@ -44,15 +44,6 @@ export function EditProjectModal({
   const [components, setComponents] = useState<ProjectComponentOption[]>(
     (project.components ?? []) as ProjectComponentOption[],
   );
-  const [quantity, setQuantity] = useState(
-    String(project.quantityOrdered ?? project.quantity ?? ""),
-  );
-  const [startDate, setStartDate] = useState(
-    project.rawStartDate?.slice(0, 10) ?? "",
-  );
-  const [deadline, setDeadline] = useState(
-    project.rawDeadline?.slice(0, 10) ?? "",
-  );
   const [clientName, setClientName] = useState(project.clientName ?? "");
   // Full set of selected workstation IDs — starts from the project's current workstations
   const [selectedWsIds, setSelectedWsIds] = useState<string[]>(
@@ -110,11 +101,6 @@ export function EditProjectModal({
         components,
         // Explicitly preserve productionRequired to prevent backend side-effects
         productionRequired: project.productionRequired === true,
-        ...(quantity.trim() && !isNaN(Number(quantity))
-          ? { quantity: Number(quantity) }
-          : {}),
-        ...(startDate ? { startDate } : {}),
-        ...(deadline ? { deadline } : {}),
         ...(projectType === "CLIENT" && clientName.trim()
           ? { clientName: clientName.trim() }
           : {}),
@@ -344,66 +330,6 @@ export function EditProjectModal({
                   zIndex={1600}
                 />
               </Box>
-
-              {/* Quantity */}
-              <Box>
-                <Text fontSize="16px" fontWeight={500} color="#102A3C" mb={3}>
-                  Quantity
-                </Text>
-                <Input
-                  type="number"
-                  value={quantity}
-                  onChange={(e) => setQuantity(e.target.value)}
-                  placeholder="Enter quantity"
-                  bg="#F3F5F8"
-                  border="1px solid #B5C0CF"
-                  borderRadius="10px"
-                  h="48px"
-                  px="11px"
-                  fontSize="16px"
-                  color="#102A3C"
-                  _placeholder={{ color: "#7890A2" }}
-                  min={0}
-                />
-              </Box>
-
-              {/* Start Date & Deadline in a row */}
-              <Flex gap={4}>
-                <Box flex={1}>
-                  <Text fontSize="16px" fontWeight={500} color="#102A3C" mb={3}>
-                    Start Date
-                  </Text>
-                  <Input
-                    type="date"
-                    value={startDate}
-                    onChange={(e) => setStartDate(e.target.value)}
-                    bg="#F3F5F8"
-                    border="1px solid #B5C0CF"
-                    borderRadius="10px"
-                    h="48px"
-                    px="11px"
-                    fontSize="16px"
-                    color={startDate ? "#102A3C" : "#7890A2"}
-                  />
-                </Box>
-                <Box flex={1}>
-                  <Text fontSize="16px" fontWeight={500} color="#102A3C" mb={3}>
-                    Deadline
-                  </Text>
-                  <Input
-                    type="date"
-                    value={deadline}
-                    onChange={(e) => setDeadline(e.target.value)}
-                    bg="#F3F5F8"
-                    border="1px solid #B5C0CF"
-                    borderRadius="10px"
-                    h="48px"
-                    px="11px"
-                    fontSize="16px"
-                    color={deadline ? "#102A3C" : "#7890A2"}
-                  />
-                </Box>
-              </Flex>
 
               {/* Edit Workstation */}
               <Box position="relative">

@@ -17,7 +17,7 @@ import {
   type TableAction,
 } from "../ui/Meta4ERPTable";
 import type { Project, Workstation } from "../../store/projectStore";
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Meta4ERPInputField } from "../ui/Meta4ERPInputField";
 import { Meta4ERPButton } from "../ui/Meta4ERPButton";
 import { useProjectStore } from "../../store";
@@ -32,7 +32,6 @@ import {
   markProjectProductionReady,
   markDesignProcessComplete,
   updateProject,
-  updateProjectQuantities,
 } from "../../api/projects";
 import { EditProjectModal } from "./EditProjectModal";
 import { useWorkstationStore } from "../../store/workstationStore";
@@ -41,11 +40,6 @@ import { SelectDate } from "../NewProjectPopup/SelectDate";
 import { assignStaffToStation } from "../../api/workstations";
 import expandIcon from "../../assets/icons/expand-icon.svg";
 import { routerLinkBlockStyle } from "../RouterLinkChakra";
-import {
-  EditQuantityModal,
-  type EditQuantitySection,
-  type EditQuantityValue,
-} from "./EditQuantityModal";
 import emptyProjectImg from "../../assets/empty-project-2.png";
 import {
   ProjectRowActionsMenu,
@@ -90,16 +84,6 @@ const STATUS_COLORS: Record<string, string> = {
 
 function isFulfillmentWorkstation(ws: { name?: string }): boolean {
   return ws.name?.trim().toLowerCase() === "fulfillment";
-}
-
-function buildEditQuantitySectionsFromProject(
-  project: Project,
-): EditQuantitySection[] {
-  return (project.workstations ?? []).map((ws) => ({
-    id: ws.id,
-    name: ws.name,
-    currentQuantity: ws.incomingQuantity ?? ws.quantity ?? 0,
-  }));
 }
 
 function getDisplayedWorkstations(
@@ -1105,9 +1089,6 @@ export const ProjectsTable = ({
     null,
   );
   const [isDeleting, setIsDeleting] = useState(false);
-  const [quantityEditProject, setQuantityEditProject] =
-    useState<Project | null>(null);
-  const [isUpdatingQuantity, setIsUpdatingQuantity] = useState(false);
   const [allWorkstationsProject, setAllWorkstationsProject] =
     useState<Project | null>(null);
   const [isMobile] = useMediaQuery(["(max-width: 768px)"]);
@@ -1239,82 +1220,6 @@ export const ProjectsTable = ({
     }
   };
 
-  const handleEditQuantityUpdate = useCallback(
-    async (values: EditQuantityValue[]) => {
-      const p = quantityEditProject;
-      if (!p || !token) return;
-      setIsUpdatingQuantity(true);
-      try {
-        const byId = Object.fromEntries(
-          values.map((v) => [v.sectionId, v.newQuantity.trim()]),
-        );
-        const getQty = (sectionId: string, fallback: number) => {
-          const raw = byId[sectionId];
-          if (raw === undefined || raw === "") return fallback;
-          return Math.max(0, parseInt(raw, 10) || 0);
-        };
-
-        const wss = p.workstations ?? [];
-        const productionStationIds =
-          designStationIds.size > 0
-            ? wss
-                .filter(
-                  (ws) =>
-                    !designStationIds.has(ws.id) &&
-                    !isFulfillmentWorkstation(ws),
-                )
-                .map((ws) => ws.id)
-            : [];
-
-        if (productionStationIds.length > 0) {
-          const stationQuantities = productionStationIds.map((stationId) => {
-            const ws = wss.find((w) => w.id === stationId);
-            return {
-              stationId,
-              quantity: getQty(stationId, ws?.quantity ?? 0),
-            };
-          });
-          await updateProjectQuantities(
-            p.id,
-            {
-              totalQuantity: p.quantityOrdered ?? p.quantity ?? 0,
-              stationQuantities,
-            },
-            token,
-          );
-        } else {
-          const primary = wss[0];
-          const q = primary
-            ? getQty(primary.id, p.quantityOrdered ?? p.quantity ?? 0)
-            : (p.quantityOrdered ?? p.quantity ?? 0);
-          await updateProject(p.id, { quantity: q }, token);
-        }
-
-        openSuccessPopup("Quantities updated.");
-        queryClient.invalidateQueries({ queryKey: ["projectsByStation"] });
-        queryClient.invalidateQueries({ queryKey: ["projects-all"] });
-        await fetchProjects(token);
-        setQuantityEditProject(null);
-      } catch (err) {
-        openSuccessPopup(
-          "Error",
-          err instanceof Error ? err.message : "Failed to update quantities",
-        );
-      } finally {
-        setIsUpdatingQuantity(false);
-      }
-    },
-    [
-      quantityEditProject,
-      token,
-      designStationIds,
-      openSuccessPopup,
-      queryClient,
-      fetchProjects,
-      updateProject,
-    ],
-  );
-
   const handleSelectionChange = (selectedIds: string[]) => {
     setSelectedIds(selectedIds);
     onSelectionChangeProp?.(selectedIds);
@@ -1330,7 +1235,6 @@ export const ProjectsTable = ({
       isTeamLead={isTeamLead}
       canPause={canPause}
       onEditDetails={(proj) => setEditProject(proj)}
-      onEditQuantities={(proj) => setQuantityEditProject(proj)}
       onDelete={(proj) => setDeleteConfirmIds([proj.id])}
       onMarkDesignComplete={(proj) => setConfirmMarkDesignCompleteTarget(proj)}
       onMarkProductionReady={(proj) => setConfirmProductionReadyTarget(proj)}
@@ -1673,18 +1577,6 @@ export const ProjectsTable = ({
             queryClient.invalidateQueries({ queryKey: ["projectsByStation"] });
             setReadyForProductionTarget(null);
           }}
-        />
-      )}
-
-      {quantityEditProject && (
-        <EditQuantityModal
-          key={quantityEditProject.id}
-          onClose={() => {
-            if (!isUpdatingQuantity) setQuantityEditProject(null);
-          }}
-          sections={buildEditQuantitySectionsFromProject(quantityEditProject)}
-          onUpdate={handleEditQuantityUpdate}
-          isUpdating={isUpdatingQuantity}
         />
       )}
 

@@ -54,7 +54,6 @@ export interface ProjectRowActionsMenuProps {
   isTeamLead: boolean;
   canPause: boolean;
   onEditDetails: (p: Project) => void;
-  onEditQuantities: (p: Project) => void;
   onDelete: (p: Project) => void;
   onMarkDesignComplete: (p: Project) => void;
   onMarkProductionReady: (p: Project) => void;
@@ -74,7 +73,6 @@ export function ProjectRowActionsMenu({
   isTeamLead,
   canPause,
   onEditDetails,
-  onEditQuantities,
   onDelete,
   onMarkDesignComplete,
   onMarkProductionReady,
@@ -92,14 +90,6 @@ export function ProjectRowActionsMenu({
     project.status === "Delivered" || project.status === "Archived";
 
   const showEditDetails = isAdminOrManager && !terminal;
-
-  const showEditQuantities =
-    (isAdminOrManager || isTeamLead) &&
-    !terminal &&
-    (projectsTab === "all" ||
-      projectsTab === "design" ||
-      projectsTab === "production_ready" ||
-      projectsTab === "production");
 
   const showDelete = isAdmin;
 
@@ -231,15 +221,6 @@ export function ProjectRowActionsMenu({
                 onClick={() => onEditDetails(project)}>
                 <Pencil size={16} />
                 Edit Project Details
-              </Menu.Item>
-            )}
-            {showEditQuantities && (
-              <Menu.Item
-                value="edit-quantities"
-                {...itemStyles}
-                onClick={() => onEditQuantities(project)}>
-                <Pencil size={16} />
-                Edit Project Quantities
               </Menu.Item>
             )}
             {showMarkDesignComplete && (

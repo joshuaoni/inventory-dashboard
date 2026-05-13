@@ -6,14 +6,12 @@ interface ProjectOverviewHeaderProps {
   project: Project;
   isAdmin: boolean;
   onEditDetails: () => void;
-  onEditQuantity: () => void;
 }
 
 export function ProjectOverviewHeader({
   project,
   isAdmin,
   onEditDetails,
-  onEditQuantity,
 }: ProjectOverviewHeaderProps) {
   return (
     <Flex
@@ -65,7 +63,6 @@ export function ProjectOverviewHeader({
         {isAdmin && project.status !== "Archived" && (
           <EditProjectDropdown
             onEditDetails={onEditDetails}
-            onEditQuantity={onEditQuantity}
           />
         )}
       </Flex>

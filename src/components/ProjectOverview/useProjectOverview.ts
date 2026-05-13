@@ -7,23 +7,17 @@ import {
 import { useAuthStore } from "../../store/authStore";
 import { useRecentItemsStore } from "../../store/recentItemsStore";
 import type { Project } from "../../store/projectStore";
-import type {
-  EditQuantitySection,
-  EditQuantityValue,
-} from "../ProjectScreen/EditQuantityModal";
 
 export function useProjectOverview(projectId: string | undefined) {
   const token = useAuthStore((s) => s.token);
   const currentUser = useAuthStore((s) => s.currentUserProfile);
-  const { getProjectById, openSuccessPopup } = useProjectStore();
+  const { getProjectById } = useProjectStore();
   const addRecentProject = useRecentItemsStore((s) => s.addRecentProject);
 
   const [project, setProject] = useState<Project | null>(null);
   const [isLoading, setIsLoading] = useState(!!projectId);
   const [error, setError] = useState<string | null>(null);
   const [isEditOpen, setIsEditOpen] = useState(false);
-  const [isEditQuantityOpen, setIsEditQuantityOpen] = useState(false);
-  const [isUpdatingQuantity, setIsUpdatingQuantity] = useState(false);
   const [workstationSectionTab, setWorkstationSectionTab] =
     useState("workstations");
 
@@ -88,31 +82,6 @@ export function useProjectOverview(projectId: string | undefined) {
     setIsEditOpen(true);
   };
 
-  const openEditQuantity = () => {
-    if (!displayProject) return;
-    setIsEditQuantityOpen(true);
-  };
-
-  const handleEditQuantityUpdate = async (values: EditQuantityValue[]) => {
-    void values;
-    setIsUpdatingQuantity(true);
-    try {
-      await new Promise((r) => setTimeout(r, 400));
-      openSuccessPopup("Quantities updated.");
-      setIsEditQuantityOpen(false);
-      await refreshProject();
-    } finally {
-      setIsUpdatingQuantity(false);
-    }
-  };
-
-  const editQuantitySections: EditQuantitySection[] =
-    displayProject?.workstations?.map((ws) => ({
-      id: ws.id,
-      name: ws.name,
-      currentQuantity: ws.incomingQuantity ?? ws.quantity ?? 0,
-    })) ?? [];
-
   return {
     displayProject,
     isLoading,
@@ -120,15 +89,9 @@ export function useProjectOverview(projectId: string | undefined) {
     isAdmin,
     isEditOpen,
     setIsEditOpen,
-    isEditQuantityOpen,
-    setIsEditQuantityOpen,
-    isUpdatingQuantity,
     workstationSectionTab,
     setWorkstationSectionTab,
-    editQuantitySections,
     openEdit,
-    openEditQuantity,
-    handleEditQuantityUpdate,
     refreshProject,
   };
 }
