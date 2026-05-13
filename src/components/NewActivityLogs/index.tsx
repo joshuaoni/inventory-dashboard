@@ -6,8 +6,8 @@ import { useWorkstationStore } from "../../store/workstationStore";
 import { usePersonnelStore } from "../../store/personnelStore";
 import { useProjectStore } from "../../store";
 import {
+  activityTableActivityText,
   fetchActivityLogs,
-  friendlyLogParts,
   formatLogUserName,
   type ActivityLog,
 } from "../../api/logs";
@@ -58,11 +58,11 @@ interface LogEntryProps {
 }
 
 function LogEntry({ log, entityNames }: LogEntryProps) {
-  const parts = friendlyLogParts(log, entityNames);
   const userName = formatLogUserName(log);
-  const actionText = parts.before.startsWith(userName)
-    ? parts.before.slice(userName.length).trimStart()
-    : parts.before;
+  const rawActivityText = activityTableActivityText(log, entityNames);
+  const actionText = rawActivityText.startsWith(`${userName} `)
+    ? rawActivityText.slice(userName.length).trimStart()
+    : rawActivityText;
 
   const resourceLabel =
     RESOURCE_LABELS[log.resource?.toLowerCase()] ?? log.resource;
@@ -80,15 +80,6 @@ function LogEntry({ log, entityNames }: LogEntryProps) {
               {userName}
             </Box>{" "}
             {actionText}
-            {parts.entity && (
-              <>
-                {" "}
-                <Box as="span" fontWeight={600}>
-                  {parts.entity}
-                </Box>
-              </>
-            )}
-            {parts.after ?? ""}
           </Text>
           <Flex color="#5E7490" fontSize="14px" gap={2} alignItems="center">
             <Text>{formatTime(log.createdAt)}</Text>
@@ -283,7 +274,7 @@ export const NewActivityLogs = () => {
 
       {!isLoading &&
         logs.map((log) => (
-          <LogEntry key={log._id} log={log} entityNames={entityNames} />
+          <LogEntry key={log.id ?? log._id ?? log.createdAt} log={log} entityNames={entityNames} />
         ))}
 
       <FilterLogs

@@ -1,14 +1,16 @@
 import { API_BASE_URL, API_TOKEN } from './config';
 
 export interface ActivityLogUser {
-  _id: string;
+  _id?: string;
+  id?: string;
   firstName?: string;
   lastName?: string;
   email?: string;
 }
 
 export interface ActivityLog {
-  _id: string;
+  _id?: string;
+  id?: string;
   user?: ActivityLogUser | string;
   action: string;
   resource: string;
@@ -20,6 +22,7 @@ export interface ActivityLog {
   message?: string;
   metadata?: Record<string, unknown>;
   createdAt: string;
+  updatedAt?: string;
 }
 
 export interface ActivityLogsResponse {
@@ -405,6 +408,34 @@ export async function fetchActivityLogs(
     );
   }
 
-  return response.json();
+  const payload = (await response.json()) as ActivityLogsResponse;
+  return normalizeActivityLogsResponse(payload);
+}
+
+function normalizeActivityLogsResponse(
+  payload: ActivityLogsResponse,
+): ActivityLogsResponse {
+  return {
+    ...payload,
+    logs: (payload.logs ?? []).map((log) => normalizeActivityLog(log)),
+  };
+}
+
+function normalizeActivityLog(log: ActivityLog): ActivityLog {
+  const normalizedUser =
+    log.user && typeof log.user === "object"
+      ? {
+          ...log.user,
+          _id: log.user._id ?? log.user.id,
+          id: log.user.id ?? log.user._id,
+        }
+      : log.user;
+
+  return {
+    ...log,
+    _id: log._id ?? log.id,
+    id: log.id ?? log._id,
+    user: normalizedUser,
+  };
 }
 
