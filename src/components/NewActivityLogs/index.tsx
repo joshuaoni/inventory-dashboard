@@ -8,7 +8,6 @@ import { useProjectStore } from "../../store";
 import {
   activityTableActivityParts,
   fetchActivityLogs,
-  formatLogUserName,
   type ActivityLog,
 } from "../../api/logs";
 import { Meta4ERPInputField } from "../ui/Meta4ERPInputField";
@@ -58,10 +57,8 @@ interface LogEntryProps {
 }
 
 function LogEntry({ log, entityNames }: LogEntryProps) {
-  const fallbackUserName = formatLogUserName(log);
   const activity = activityTableActivityParts(log, entityNames);
-  const actorName = activity.actor ?? fallbackUserName;
-  const actionText = activity.text;
+  const segments = activity.segments ?? [{ id: 'activity-text', text: activity.text }];
 
   const resourceLabel =
     RESOURCE_LABELS[log.resource?.toLowerCase()] ?? log.resource;
@@ -74,11 +71,21 @@ function LogEntry({ log, entityNames }: LogEntryProps) {
     <Box py="1rem" my="1rem" borderBottom="1px solid #D1D5DC">
       <Flex justifyContent="space-between" width={{ base: "95%", md: "100%" }}>
         <Box color="#102A3C">
-          <Text mb="5px">
-            <Box as="span" fontWeight={600}>
-              {actorName}
-            </Box>{" "}
-            {actionText}
+          <Text>
+            {activity.actor && (
+              <Box as="span" fontWeight={600}>
+                {activity.actor}{" "}
+              </Box>
+            )}
+            {segments.map((segment) => (
+              <Box
+                key={`${log._id ?? log.id}-segment-${segment.id ?? segment.text}`}
+                as="span"
+                fontWeight={segment.bold ? 600 : 400}>
+                {segment.text}
+              </Box>
+            ))}
+            {/* Keep the old rendering fallback removed; the formatter now handles full text + bold sections */}
           </Text>
           <Flex color="#5E7490" fontSize="14px" gap={2} alignItems="center">
             <Text>{formatTime(log.createdAt)}</Text>
