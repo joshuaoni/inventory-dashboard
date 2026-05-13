@@ -28,6 +28,8 @@ interface Meta4ERPSelectOwnProps {
   /** Use when inside a modal so the dropdown list appears above the modal (e.g. 10001 if modal is 10000). */
   zIndex?: number;
   disabled?: boolean;
+  /** Controls trigger height: "sm" ≈ 32px, "md" ≈ 40px, "lg" ≈ 48px. Default "sm". */
+  size?: 'sm' | 'md' | 'lg' | 'xs';
 }
 
 type Meta4ERPSelectProps = Meta4ERPSelectOwnProps &
@@ -44,6 +46,7 @@ export const Meta4ERPSelect = ({
   multiple = false,
   zIndex,
   disabled = false,
+  size = 'sm',
   border,
   borderColor,
   bg,
@@ -116,7 +119,7 @@ export const Meta4ERPSelect = ({
       >
       <Select.Root
         collection={collection}
-        size="sm"
+        size={size}
         width="100%"
         multiple={multiple}
         value={selectedValue}

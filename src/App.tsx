@@ -1,37 +1,76 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
-import { QueryClientProvider } from '@tanstack/react-query';
-import { ChakraProvider, defaultSystem } from '@chakra-ui/react';
-import { lazy, Suspense, type ReactNode } from 'react';
+import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { ChakraProvider, defaultSystem } from "@chakra-ui/react";
+import { lazy, Suspense, type ReactNode } from "react";
 
 // Auth Pages (small — keep eager)
-import { Login } from './pages/Login';
-import { Register } from './pages/Register';
-import { ForgotPassword } from './pages/ForgotPassword';
-import { SetPassword } from './pages/SetPassword';
-import { SuccessScreen } from './pages/SuccessScreen';
-import { StaffNoWorkstation } from './pages/StaffNoWorkstation';
+import { Login } from "./pages/Login";
+import { Register } from "./pages/Register";
+import { ForgotPassword } from "./pages/ForgotPassword";
+import { SetPassword } from "./pages/SetPassword";
+import { SuccessScreen } from "./pages/SuccessScreen";
+import { StaffNoWorkstation } from "./pages/StaffNoWorkstation";
 
 // Heavy app pages — code-split
-const ProjectPage = lazy(() => import('./pages/ProjectPage').then((m) => ({ default: m.ProjectPage })));
-const ProjectFlowPage = lazy(() => import('./pages/ProjectFlowPage').then((m) => ({ default: m.ProjectFlowPage })));
-const WorkstationsPage = lazy(() => import('./pages/WorkstationsPage').then((m) => ({ default: m.WorkstationsPage })));
-const WorkstationPage = lazy(() => import('./pages/WorkstationPage').then((m) => ({ default: m.WorkstationPage })));
-const PersonnelsPage = lazy(() => import('./pages/Personnels').then((m) => ({ default: m.PersonnelsPage })));
-const TransferOrdersPage = lazy(() => import('./pages/TransferOrdersPage').then((m) => ({ default: m.TransferOrdersPage })));
-const WorkstationsZigzagDemoPage = lazy(() => import('./pages/WorkstationsZigzagDemoPage').then((m) => ({ default: m.WorkstationsZigzagDemoPage })));
-const WorkstationsStatsPage = lazy(() => import('./pages/WorkstationsStatsPage').then((m) => ({ default: m.WorkstationsStatsPage })));
-const ActivityLogsPage = lazy(() => import('./pages/ActivityLogsPage').then((m) => ({ default: m.ActivityLogsPage })));
-const AdminDashboard = lazy(() => import('./pages/AdminDashboard').then((m) => ({ default: m.AdminDashboard })));
-const Projects = lazy(() => import('./pages/Projects').then((m) => ({ default: m.Projects })));
+const ProjectPage = lazy(() =>
+  import("./pages/ProjectPage").then((m) => ({ default: m.ProjectPage })),
+);
+const ProjectFlowPage = lazy(() =>
+  import("./pages/ProjectFlowPage").then((m) => ({
+    default: m.ProjectFlowPage,
+  })),
+);
+const WorkstationsPage = lazy(() =>
+  import("./pages/WorkstationsPage").then((m) => ({
+    default: m.WorkstationsPage,
+  })),
+);
+const WorkstationPage = lazy(() =>
+  import("./pages/WorkstationPage").then((m) => ({
+    default: m.WorkstationPage,
+  })),
+);
+const PersonnelsPage = lazy(() =>
+  import("./pages/Personnels").then((m) => ({ default: m.PersonnelsPage })),
+);
+const TransferOrdersPage = lazy(() =>
+  import("./pages/TransferOrdersPage").then((m) => ({
+    default: m.TransferOrdersPage,
+  })),
+);
+const WorkstationsZigzagDemoPage = lazy(() =>
+  import("./pages/WorkstationsZigzagDemoPage").then((m) => ({
+    default: m.WorkstationsZigzagDemoPage,
+  })),
+);
+const WorkstationsStatsPage = lazy(() =>
+  import("./pages/WorkstationsStatsPage").then((m) => ({
+    default: m.WorkstationsStatsPage,
+  })),
+);
+const ActivityLogsPage = lazy(() =>
+  import("./pages/ActivityLogsPage").then((m) => ({
+    default: m.ActivityLogsPage,
+  })),
+);
+const AdminDashboard = lazy(() =>
+  import("./pages/AdminDashboard").then((m) => ({ default: m.AdminDashboard })),
+);
+const Projects = lazy(() =>
+  import("./pages/Projects").then((m) => ({ default: m.Projects })),
+);
+const MyTasksPage = lazy(() =>
+  import("./pages/MyTasksPage").then((m) => ({ default: m.MyTasksPage })),
+);
 
 // Layout
-import { Layout } from './components/Layout';
-import { PageShell } from './components/PageShell';
-import { ProtectedRoute } from './components/ProtectedRoute';
-import { StaffRedirect } from './components/StaffRedirect';
-import { queryClient } from './queryClient';
-import { AuthInitializer } from './components/AuthInitializer';
-import { LoadingScreen } from './components/LoadingScreen';
+import { Layout } from "./components/Layout";
+import { PageShell } from "./components/PageShell";
+import { ProtectedRoute } from "./components/ProtectedRoute";
+import { StaffRedirect } from "./components/StaffRedirect";
+import { queryClient } from "./queryClient";
+import { AuthInitializer } from "./components/AuthInitializer";
+import { LoadingScreen } from "./components/LoadingScreen";
 
 interface RouteConfig {
   path: string;
@@ -42,17 +81,17 @@ interface RouteConfig {
 
 // Auth routes - no sidebar
 const authRoutes: RouteConfig[] = [
-  { path: '/login', element: <Login /> },
-  { path: '/register', element: <Register /> },
-  { path: '/forgot-password', element: <ForgotPassword /> },
-  { path: '/set-password', element: <SetPassword /> },
-  { path: '/success', element: <SuccessScreen /> },
+  { path: "/login", element: <Login /> },
+  { path: "/register", element: <Register /> },
+  { path: "/forgot-password", element: <ForgotPassword /> },
+  { path: "/set-password", element: <SetPassword /> },
+  { path: "/success", element: <SuccessScreen /> },
 ];
 
 // App routes - with sidebar/layout
 const appRoutes: RouteConfig[] = [
   {
-    path: '/',
+    path: "/",
     element: (
       <ProtectedRoute>
         <StaffRedirect />
@@ -60,64 +99,65 @@ const appRoutes: RouteConfig[] = [
     ),
   },
   {
-    path: '/dashboard',
+    path: "/dashboard",
     element: (
-      <ProtectedRoute allowedRoles={['ADMIN']}>
+      <ProtectedRoute allowedRoles={["ADMIN"]}>
         <AdminDashboard />
       </ProtectedRoute>
     ),
   },
   {
-    path: '/projects',
+    path: "/projects",
     element: (
-      <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
+      <ProtectedRoute allowedRoles={["ADMIN", "MANAGER"]}>
         <Projects />
       </ProtectedRoute>
     ),
   },
   {
-    path: '/projects/:projectId',
+    path: "/projects/:projectId",
     fullBleed: true,
     element: (
-      <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
+      <ProtectedRoute allowedRoles={["ADMIN", "MANAGER"]}>
         <ProjectPage />
       </ProtectedRoute>
     ),
   },
   {
-    path: '/projects/:projectId/flow',
+    path: "/projects/:projectId/flow",
     element: (
-      <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
+      <ProtectedRoute allowedRoles={["ADMIN", "MANAGER"]}>
         <ProjectFlowPage />
       </ProtectedRoute>
     ),
   },
   {
-    path: '/workstations',
+    path: "/workstations",
+    fullBleed: true,
     element: (
-      <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
+      <ProtectedRoute allowedRoles={["ADMIN", "MANAGER"]}>
         <WorkstationsPage />
       </ProtectedRoute>
     ),
   },
   {
-    path: '/workstations-zigzag-demo',
+    path: "/workstations-zigzag-demo",
     element: (
-      <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
+      <ProtectedRoute allowedRoles={["ADMIN", "MANAGER"]}>
         <WorkstationsZigzagDemoPage />
       </ProtectedRoute>
     ),
   },
   {
-    path: '/workstations/stats',
+    path: "/workstations/stats",
     element: (
-      <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
+      <ProtectedRoute allowedRoles={["ADMIN", "MANAGER"]}>
         <WorkstationsStatsPage />
       </ProtectedRoute>
     ),
   },
   {
-    path: '/workstation/:workstationId',
+    path: "/workstation/:workstationId",
     element: (
       <ProtectedRoute>
         <WorkstationPage />
@@ -125,37 +165,44 @@ const appRoutes: RouteConfig[] = [
     ),
   },
   {
-    path: '/personnels',
+    path: "/personnels",
     element: (
-      <ProtectedRoute allowedRoles={['ADMIN']}>
+      <ProtectedRoute allowedRoles={["ADMIN"]}>
         <PersonnelsPage />
       </ProtectedRoute>
     ),
   },
   {
-    path: '/pending-requests',
+    path: "/pending-requests",
     element: (
       <ProtectedRoute
-        allowedRoles={['ADMIN', 'MANAGER', 'STAFF']}
-        allowStaffOnlyIfTeamLead
-      >
+        allowedRoles={["ADMIN", "MANAGER", "STAFF"]}
+        allowStaffOnlyIfTeamLead>
         <TransferOrdersPage />
       </ProtectedRoute>
     ),
   },
   {
-    path: '/activity-logs',
+    path: "/activity-logs",
     element: (
-      <ProtectedRoute allowedRoles={['ADMIN']}>
+      <ProtectedRoute allowedRoles={["ADMIN"]}>
         <ActivityLogsPage />
       </ProtectedRoute>
     ),
   },
   {
-    path: '/staff/no-workstation',
+    path: "/staff/no-workstation",
     element: (
-      <ProtectedRoute allowedRoles={['STAFF']}>
+      <ProtectedRoute allowedRoles={["STAFF"]}>
         <StaffNoWorkstation />
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: "/staff/tasks",
+    element: (
+      <ProtectedRoute allowedRoles={["STAFF"]}>
+        <MyTasksPage />
       </ProtectedRoute>
     ),
   },

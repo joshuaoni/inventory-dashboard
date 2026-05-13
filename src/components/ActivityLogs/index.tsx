@@ -5,8 +5,8 @@ import { useAuthStore } from '../../store/authStore';
 import { useWorkstationStore } from '../../store/workstationStore';
 import { fetchAllProjects, type ProjectsApiResponse } from '../../api/projects';
 import {
+  activityTableActivityText,
   fetchActivityLogs,
-  friendlyLogParts,
   formatLogUserName,
   type ActivityLog,
   type ActivityLogsQuery,
@@ -102,14 +102,9 @@ export const ActivityLogs = () => {
       label: 'Activity',
       width: '360px',
       render: (item) => {
-        const parts = friendlyLogParts(item, entityNames);
         return (
           <Text fontSize="14px" color="#4A5565">
-            {parts.before}
-            {parts.entity && (
-              <Text as="span" fontWeight={600}>{' '}{parts.entity}</Text>
-            )}
-            {parts.after ?? ''}
+            {activityTableActivityText(item, entityNames)}
           </Text>
         );
       },
@@ -144,7 +139,7 @@ export const ActivityLogs = () => {
   return (
     <Box bg="white" minH="100vh" p={{ base: 4, md: 5 }}>
       <Text fontSize={{ base: '20px', md: '22px' }} fontWeight={600} color="#111723" mb={1}>
-        Activity logs
+        Activity Logs
       </Text>
       <Text fontSize="14px" color="#4A5565" mb={5}>
         See who did what across the platform.
@@ -211,7 +206,7 @@ export const ActivityLogs = () => {
           data={logs}
           columns={columns}
           showCheckboxes={false}
-          idKey="_id"
+          idKey="id"
         />
         {logs.length === 0 && !isLoading && (
           <Box py={4}>

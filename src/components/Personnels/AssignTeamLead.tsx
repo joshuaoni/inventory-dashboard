@@ -29,7 +29,11 @@ export const AssignTeamLead = () => {
     hasSetInitial.current = true;
     setSelectedStationIds(
       workstations
-        .filter((ws) => ws.teamLeadId === selectedPersonnelForAssignTeamLead.id)
+        .filter((ws) =>
+          (ws.teamLeadIds ?? (ws.teamLeadId ? [ws.teamLeadId] : [])).includes(
+            selectedPersonnelForAssignTeamLead.id,
+          ),
+        )
         .map((ws) => ws.id),
     );
   }, [workstations, selectedPersonnelForAssignTeamLead]);
@@ -41,16 +45,10 @@ export const AssignTeamLead = () => {
     setError(null);
 
     try {
-      await assignTeamLeads(
-        {
-          userId: selectedPersonnelForAssignTeamLead.id,
-          stationIds: selectedStationIds,
-        },
-        token,
-      );
+      await assignTeamLeads(selectedPersonnelForAssignTeamLead.id, selectedStationIds, token);
 
       closeAssignTeamLeadPopup();
-      await fetchPersonnels(token);
+      await Promise.all([fetchPersonnels(token), fetchWorkstations(token, true)]);
       openSuccessPopup(
         "Team lead assigned successfully",
         "Employee will be notified about their new role.",
@@ -74,10 +72,10 @@ export const AssignTeamLead = () => {
 
   if (!selectedPersonnelForAssignTeamLead) return null;
 
-  const workstationOptions = workstations.map((ws) => ({
-    label: ws.name,
-    value: ws.id,
-  }));
+  const assignedIds = new Set(selectedPersonnelForAssignTeamLead.workstationIds);
+  const workstationOptions = workstations
+    .filter((ws) => assignedIds.has(ws.id))
+    .map((ws) => ({ label: ws.name, value: ws.id }));
 
   return (
     <Box

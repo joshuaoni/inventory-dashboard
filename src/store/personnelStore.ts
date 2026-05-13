@@ -12,6 +12,7 @@ export interface Personnel {
   role?: 'STAFF' | 'MANAGER' | 'ADMIN';
   department?: string;
   isActive?: boolean;
+  isTeamLead?: boolean;
 }
 
 // Map API response to Personnel format
@@ -62,6 +63,7 @@ const mapApiUserToPersonnel = (apiUser: UserApiResponse): Personnel => {
         ? apiUser.department
         : apiUser.department?.name,
     isActive: apiUser.isActive,
+    isTeamLead: apiUser.isTeamLead ?? false,
   };
 };
 

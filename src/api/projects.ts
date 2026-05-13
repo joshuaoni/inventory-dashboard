@@ -298,6 +298,8 @@ export interface UpdateProjectRequest {
   startDate?: string;
   deadline?: string;
   designWorkflowMode?: DesignWorkflowMode;
+  /** Explicitly preserve or clear the production-required flag to prevent backend side-effects. */
+  productionRequired?: boolean;
 }
 
 export interface UpdateProjectResponse {

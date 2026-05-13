@@ -248,16 +248,19 @@ const NavRow = ({
 };
 
 const AUTO_COLLAPSE_ROUTES = ["/personnels", "/activity-logs"];
+const AUTO_EXPAND_ROUTES = ["/dashboard"];
 
 const ExpandedPanel = () => {
   const location = useLocation();
-  const { isExpanded, collapse } = useSidebarStore();
+  const { isExpanded, expand, collapse } = useSidebarStore();
 
   useEffect(() => {
     if (AUTO_COLLAPSE_ROUTES.includes(location.pathname)) {
       collapse();
+    } else if (AUTO_EXPAND_ROUTES.includes(location.pathname)) {
+      expand();
     }
-  }, [location.pathname, collapse]);
+  }, [location.pathname, expand, collapse]);
   const {
     recentWorkstations,
     recentProjects,

@@ -16,63 +16,34 @@ export const STATION_DESIGN_STATUS = [
 
 export type StationDesignStatus = (typeof STATION_DESIGN_STATUS)[number];
 
-/** UI tab labels aligned with {@link STATION_DESIGN_STATUS}. No separate tab for NOT_SUBMITTED — it is grouped under Incoming. */
-export const DESIGN_STATUS_TAB_LABEL: Record<StationDesignStatus, string> = {
-  NOT_SUBMITTED: 'Not submitted',
-  INCOMING: 'Incoming',
-  IN_PROGRESS: 'In progress',
-  IN_REVIEW: 'In review',
-  ACCEPTED: 'Accepted',
-  REJECTED: 'Rejected',
-};
-
-/** Statuses shown as own tabs (excludes NOT_SUBMITTED — merged into Incoming). */
-export const DESIGN_WORKSTATION_TAB_STATUSES = STATION_DESIGN_STATUS.filter(
-  (s): s is Exclude<StationDesignStatus, 'NOT_SUBMITTED'> => s !== 'NOT_SUBMITTED'
-);
-
-export const DESIGN_WORKSTATION_TABS = [
-  'All',
-  ...DESIGN_WORKSTATION_TAB_STATUSES.map((s) => DESIGN_STATUS_TAB_LABEL[s]),
+/** Canonical display order for known design statuses. */
+export const DESIGN_STATUS_ORDER = [
+  'INCOMING',
+  'NOT_SUBMITTED',
+  'IN_PROGRESS',
+  'IN_REVIEW',
+  'ACCEPTED',
+  'REJECTED',
 ] as const;
 
-export type DesignWorkstationTab = (typeof DESIGN_WORKSTATION_TABS)[number];
+const DESIGN_STATUS_DISPLAY: Record<string, string> = {
+  NOT_SUBMITTED: 'Not Started',
+  ACCEPTED: 'Approved',
+};
 
-const LABEL_TO_STATUS = Object.fromEntries(
-  DESIGN_WORKSTATION_TAB_STATUSES.map((s) => [DESIGN_STATUS_TAB_LABEL[s], s])
-) as Record<string, StationDesignStatus>;
-
-export function tabLabelToDesignStatus(label: string): StationDesignStatus | undefined {
-  return LABEL_TO_STATUS[label];
+/** Converts a raw designStatus value to its display label. */
+export function formatDesignStatusLabel(raw: string): string {
+  if (raw in DESIGN_STATUS_DISPLAY) return DESIGN_STATUS_DISPLAY[raw];
+  return raw
+    .split('_')
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+    .join(' ');
 }
 
-export function designTabLabelForStatus(status: StationDesignStatus): string {
-  return DESIGN_STATUS_TAB_LABEL[status];
-}
-
-/** Bucket / tab counts: NOT_SUBMITTED rolls into Incoming (no separate Not submitted tab). */
-export function designWorkstationBucketLabel(status: StationDesignStatus): string {
-  if (status === 'NOT_SUBMITTED') return DESIGN_STATUS_TAB_LABEL.INCOMING;
-  return DESIGN_STATUS_TAB_LABEL[status];
-}
-
-export function isIncomingDesignStatus(status: StationDesignStatus): boolean {
-  return status === 'NOT_SUBMITTED' || status === 'INCOMING';
-}
-
-export function getDesignStatusAtStation(
-  project: Project,
-  workstationId: string
-): StationDesignStatus {
+/** Returns the raw `designStatus` string from the project's workstation record, or an empty string if not set. */
+export function getDesignStatusAtStation(project: Project, workstationId: string): string {
   const ws = project.workstations?.find((w) => String(w.id) === String(workstationId));
-  const raw = ws?.designStatus;
-  if (
-    typeof raw === 'string' &&
-    (STATION_DESIGN_STATUS as readonly string[]).includes(raw)
-  ) {
-    return raw as StationDesignStatus;
-  }
-  return 'NOT_SUBMITTED';
+  return ws?.designStatus ?? '';
 }
 
 /** Merge `/api/projects/station/:id/dashboard` project buckets; dedupe by project id (first occurrence wins). */
