@@ -1,6 +1,19 @@
 import { create } from 'zustand';
-import { fetchAllUsers, updateUserRole, type UserApiResponse } from '../api/personnel';
+import {
+  fetchAllUsers,
+  updateUserRole,
+  type StationApiResponse,
+  type UserApiResponse,
+} from '../api/personnel';
 import { deleteUserAccount } from '../api/auth';
+
+export interface PersonnelStation {
+  id: string;
+  name: string;
+  location?: string;
+  category?: string;
+  stationType?: string;
+}
 
 export interface Personnel {
   id: string;
@@ -13,7 +26,23 @@ export interface Personnel {
   department?: string;
   isActive?: boolean;
   isTeamLead?: boolean;
+  teamLeadStations: PersonnelStation[];
 }
+
+const mapStationToPersonnelStation = (
+  station: StationApiResponse,
+): PersonnelStation | null => {
+  const id = station.id ?? station._id;
+  if (!id) return null;
+
+  return {
+    id,
+    name: station.name || id,
+    location: station.location,
+    category: station.category,
+    stationType: station.stationType,
+  };
+};
 
 // Map API response to Personnel format
 const mapApiUserToPersonnel = (apiUser: UserApiResponse): Personnel => {
@@ -44,6 +73,11 @@ const mapApiUserToPersonnel = (apiUser: UserApiResponse): Personnel => {
     }
   }
 
+  const teamLeadStations =
+    apiUser.teamLeadStations
+      ?.map(mapStationToPersonnelStation)
+      .filter((station): station is PersonnelStation => Boolean(station)) ?? [];
+
   // Combine firstName and lastName into name
   const fullName =
     `${apiUser.firstName || ''} ${apiUser.lastName || ''}`.trim() ||
@@ -64,6 +98,7 @@ const mapApiUserToPersonnel = (apiUser: UserApiResponse): Personnel => {
         : apiUser.department?.name,
     isActive: apiUser.isActive,
     isTeamLead: apiUser.isTeamLead ?? false,
+    teamLeadStations,
   };
 };
 

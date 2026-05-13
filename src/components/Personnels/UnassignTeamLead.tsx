@@ -1,9 +1,9 @@
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Box, Button, Flex, Text } from "@chakra-ui/react";
 import { Meta4ERPSelect } from "../ui/Meta4ERPSelect";
 import { usePersonnelStore } from "../../store/personnelStore";
 import { useWorkstationStore } from "../../store/workstationStore";
-import { unassignTeamLead } from "../../api/workstations";
+import { unassignTeamLeadFromStation } from "../../api/workstations";
 import { useAuthStore } from "../../store/authStore";
 
 export const UnassignTeamLead = () => {
@@ -13,19 +13,15 @@ export const UnassignTeamLead = () => {
     fetchPersonnels,
     openSuccessPopup,
   } = usePersonnelStore();
-  const { workstations, fetchWorkstations } = useWorkstationStore();
+  const { fetchWorkstations } = useWorkstationStore();
   const token = useAuthStore((s) => s.token);
   const [selectedStationIds, setSelectedStationIds] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const hasSetInitial = useRef(false);
 
-  const leadStations = useMemo(() => {
-    if (!selectedPersonnelForUnassignTeamLead) return [];
-    return workstations.filter(
-      (ws) => ws.teamLeadId === selectedPersonnelForUnassignTeamLead.id,
-    );
-  }, [workstations, selectedPersonnelForUnassignTeamLead]);
+  const leadStations =
+    selectedPersonnelForUnassignTeamLead?.teamLeadStations ?? [];
 
   useEffect(() => {
     if (hasSetInitial.current || leadStations.length === 0) return;
@@ -42,7 +38,11 @@ export const UnassignTeamLead = () => {
     try {
       await Promise.all(
         selectedStationIds.map((stationId) =>
-          unassignTeamLead(stationId, token),
+          unassignTeamLeadFromStation(
+            stationId,
+            selectedPersonnelForUnassignTeamLead.id,
+            token,
+          ),
         ),
       );
 
@@ -114,6 +114,34 @@ export const UnassignTeamLead = () => {
             </Text>{" "}
             as team lead for the selected workstations.
           </Text>
+        </Box>
+
+        <Box mb={6}>
+          <Text fontSize="14px" fontWeight={600} color="#111723" mb={2}>
+            Stations Available for Unassignment
+          </Text>
+          {leadStations.length > 0 ? (
+            <Flex gap={2} flexWrap="wrap">
+              {leadStations.map((ws) => (
+                <Box
+                  key={ws.id}
+                  as="span"
+                  px={2}
+                  py={1}
+                  borderRadius="8px"
+                  bg="#E7EBF0"
+                  color="#223E58"
+                  fontSize="14px"
+                  fontWeight={500}>
+                  {ws.name}
+                </Box>
+              ))}
+            </Flex>
+          ) : (
+            <Text fontSize="14px" color="#4A5565">
+              No team lead station found for this personnel.
+            </Text>
+          )}
         </Box>
 
         <Box mb={6}>
