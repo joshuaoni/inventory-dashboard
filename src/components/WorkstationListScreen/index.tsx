@@ -3,6 +3,7 @@ import { useWorkstationListScreen } from './useWorkstationListScreen';
 import { WorkstationListHeader } from './Header';
 import { WorkstationStats } from './Stats';
 import { WorkstationGrid } from './Grid';
+import { WorkstationsMobileView } from './MobileView';
 
 export function WorkstationListScreen() {
   const {
@@ -21,6 +22,17 @@ export function WorkstationListScreen() {
       <Box p={5} bg="white" minH="100vh">
         <Text color="red.500">Error: {workstationsError}</Text>
       </Box>
+    );
+  }
+
+  if (isMobile) {
+    return (
+      <WorkstationsMobileView
+        workstations={allWorkstations}
+        search={search}
+        onSearchChange={setSearch}
+        isLoading={isLoadingWorkstations || !hasFetchedWorkstations}
+      />
     );
   }
 

@@ -1,9 +1,10 @@
 import { useRef, useState, useEffect, type ReactNode } from "react";
 import { Box, Flex, Text, Portal, Textarea } from "@chakra-ui/react";
-import { ChevronDown, ListFilter } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { Meta4ERPInputField } from "../Meta4ERPInputField";
 import { Meta4ERPButton } from "../Meta4ERPButton";
 import { SearchIcon } from "../icons/SearchIcon";
+import { Filter } from "../Filter";
 
 export interface BulkAction {
   label: string;
@@ -103,37 +104,20 @@ export function TableToolbar({
         </Box>
 
         {filterContent && (
-          <Box ref={filterTriggerRef} flexShrink={0}>
-            <Meta4ERPButton
-              bg="white"
-              color="#111723"
-              border="1px solid #D1D5DC"
-              _hover={{ bg: "#F5F5F5" }}
-              py="8px"
-              onClick={handleFilterClick}
-              display="flex"
-              alignItems="center"
-              gap={2}>
-              <ListFilter size={16} aria-hidden />
-              Filters
-              {filterActiveCount > 0 && (
-                <Box
-                  as="span"
-                  minW="20px"
-                  h="20px"
-                  px={1}
-                  borderRadius="full"
-                  bg="#1447E6"
-                  color="white"
-                  fontSize="11px"
-                  fontWeight={700}
-                  lineHeight="20px"
-                  textAlign="center">
-                  {filterActiveCount}
-                </Box>
-              )}
-              <ChevronDown size={14} aria-hidden />
-            </Meta4ERPButton>
+          <Box ref={filterTriggerRef} flexShrink={0} position="relative">
+            <Filter onClick={handleFilterClick} />
+            {filterActiveCount > 0 && (
+              <Box
+                position="absolute"
+                top="-4px"
+                right="-4px"
+                w="10px"
+                h="10px"
+                borderRadius="full"
+                bg="#1447E6"
+                border="2px solid white"
+              />
+            )}
           </Box>
         )}
       </Flex>

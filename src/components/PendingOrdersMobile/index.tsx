@@ -1,7 +1,7 @@
 import { createPortal } from "react-dom";
 import { Box, Flex, Text } from "@chakra-ui/react";
 import { Meta4ERPInputField } from "../ui/Meta4ERPInputField";
-import { Filter } from "../ui/Filter";
+import { Filter } from "../ui";
 import { TabContent } from "./TabContent";
 import { type PendingJobEntryMobile } from "./PendingJobCard";
 import { type TransferApiResponse } from "../../api/transfers";

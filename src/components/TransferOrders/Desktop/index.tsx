@@ -15,7 +15,6 @@ export function TransferOrdersDesktop({
   pendingDesignJobs,
   pendingProductionStationJobs,
   pendingJobsForTab,
-  stats,
   workstations,
   workstationsMapped,
   personnelsMapped,
@@ -79,9 +78,6 @@ export function TransferOrdersDesktop({
 
       {desktopTab === "Pending transfers" && (
         <>
-          <Text fontSize="13px" color="#4A5565" mb={3}>
-            Currently {stats.totalOrders} pending with total quantity {stats.totalQuantity}.
-          </Text>
           <TransferOrdersTable
             orders={pendingApprovalOrders}
             isLoading={isLoading}
