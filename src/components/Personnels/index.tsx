@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Box, Flex, Text, useMediaQuery, Portal } from "@chakra-ui/react";
 import { ChevronDown } from "lucide-react";
 import { BreadCrumb } from "../ui/Breadcrumb";
@@ -98,22 +98,18 @@ const AllWorkstationsModal = ({
 );
 
 const getColumns = (
-  teamLeadIds?: Set<string>,
   onExpandWorkstations?: (personnel: Personnel) => void,
 ): TableColumn<Personnel>[] => [
   {
     key: "name",
     label: "Employee Name",
-    render: (item) => {
-      const isTeamLead = teamLeadIds?.has(item.id) ?? false;
-      return (
-        <Flex alignItems="center" gap={2} flexWrap="wrap">
-          <Text>{item.name}</Text>
+    render: (item) => (
+      <Flex alignItems="center" gap={2} flexWrap="wrap">
+        <Text>{item.name}</Text>
 
-          {isTeamLead && <TeamLeadBadge />}
-        </Flex>
-      );
-    },
+        {item.isTeamLead && <TeamLeadBadge />}
+      </Flex>
+    ),
   },
   {
     key: "email",
@@ -208,8 +204,7 @@ export const Personnels = () => {
   const token = useAuthStore((s) => s.token);
   const currentUserProfile = useAuthStore((s) => s.currentUserProfile);
   const currentUserId = currentUserProfile?.id;
-  const { workstations, fetchWorkstations, hasFetchedWorkstations } =
-    useWorkstationStore();
+  const { fetchWorkstations, hasFetchedWorkstations } = useWorkstationStore();
   const [search, setSearch] = useState("");
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [appliedFilters, setAppliedFilters] = useState<PersonnelFilters>({
@@ -223,14 +218,6 @@ export const Personnels = () => {
     null,
   );
   const [isMobile] = useMediaQuery(["(max-width: 768px)"]);
-
-  const teamLeadIds = useMemo(() => {
-    const ids = new Set<string>();
-    workstations.forEach((ws) => {
-      if (ws.teamLeadId) ids.add(ws.teamLeadId);
-    });
-    return ids;
-  }, [workstations]);
 
   useEffect(() => {
     if (token) fetchPersonnels(token);
@@ -368,7 +355,7 @@ export const Personnels = () => {
             {displayPersonnels.map((item) => {
               const isYou = !!currentUserId && item.id === currentUserId;
               const isAdmin = item.role === "ADMIN";
-              const isTeamLead = teamLeadIds.has(item.id);
+              const isTeamLead = !!item.isTeamLead;
               return (
                 <Box
                   key={item.id}
@@ -472,7 +459,7 @@ export const Personnels = () => {
         ) : (
           <Meta4ERPTable
             data={displayPersonnels}
-            columns={getColumns(teamLeadIds, setExpandedPersonnel)}
+            columns={getColumns(setExpandedPersonnel)}
             showCheckboxes={true}
             onSelectionChange={handleSelectionChange}
             actions={actions}

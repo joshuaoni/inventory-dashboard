@@ -8,11 +8,19 @@ export interface DepartmentApiResponse {
 }
 
 export interface StationApiResponse {
-  _id: string;
+  _id?: string;
+  id?: string;
   name: string;
   location?: string;
   description?: string;
   category?: string;
+  code?: string | null;
+  stationType?: string;
+}
+
+export interface UserStationApiResponse {
+  station: StationApiResponse;
+  isTeamLead?: boolean;
 }
 
 export interface UserApiResponse {
@@ -23,10 +31,11 @@ export interface UserApiResponse {
   email: string;
   role: 'STAFF' | 'MANAGER' | 'ADMIN';
   department?: DepartmentApiResponse | string;
-  stations?: StationApiResponse[] | string[];
+  stations?: Array<StationApiResponse | UserStationApiResponse | string>;
   departments?: DepartmentApiResponse[];
   isActive?: boolean;
   isTeamLead?: boolean;
+  teamLeadStations?: StationApiResponse[];
   createdAt?: string;
   updatedAt?: string;
 }
