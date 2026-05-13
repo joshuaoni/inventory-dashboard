@@ -1,7 +1,6 @@
-import { useState, useRef, useEffect, useMemo } from "react";
+import { useState, useRef, useEffect } from "react";
 import { Box, Text, Image, Flex, Portal } from "@chakra-ui/react";
 import { type Personnel, usePersonnelStore } from "../../store/personnelStore";
-import { useWorkstationStore } from "../../store/workstationStore";
 import deleteIcon from "../../assets/icons/delete.svg";
 // import updateRoleIcon from "../../assets/icons/user-update.svg";
 import userUpdateIcon from "../../assets/icons/user-add.svg";
@@ -32,12 +31,8 @@ export const PersonnelActionsMenu = ({
     openAssignTeamLeadPopup,
     openUnassignTeamLeadPopup,
   } = usePersonnelStore();
-  const workstations = useWorkstationStore((s) => s.workstations);
 
-  const isTeamLead = useMemo(
-    () => workstations.some((ws) => ws.teamLeadId === personnel.id),
-    [workstations, personnel.id],
-  );
+  const isTeamLead = !!personnel.isTeamLead;
   const isStaff = personnel.role !== "ADMIN" && personnel.role !== "MANAGER";
 
   const handleDelete = () => {
