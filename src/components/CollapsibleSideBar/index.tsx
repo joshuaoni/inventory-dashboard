@@ -291,7 +291,7 @@ const ExpandedPanel = () => {
 
   const projectSubItems: SubmenuItem[] = recentProjects.map((p) => ({
     id: p.id,
-    label: p.name,
+    label: p.name.length > 24 ? `${p.name.slice(0, 24)}…` : p.name,
     to: `/projects/${p.id}`,
     onRemove: removeRecentProject,
   }));

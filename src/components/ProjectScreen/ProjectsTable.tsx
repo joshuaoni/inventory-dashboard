@@ -358,7 +358,7 @@ const getColumns = (
       : [
           {
             key: "quantityOrdered" as const,
-            label: "Qty ordered",
+            label: "Qty Ordered",
             width: "72px",
             align: "center" as const,
             render: (item: Project) => (
@@ -369,7 +369,7 @@ const getColumns = (
           },
           {
             key: "quantityProduced" as const,
-            label: "Qty produced",
+            label: "Qty Produced",
             width: "72px",
             align: "center" as const,
             render: (item: Project) => (
@@ -380,7 +380,7 @@ const getColumns = (
           },
           {
             key: "quantityDelivered" as const,
-            label: "Qty delivered",
+            label: "Qty Delivered",
             width: "72px",
             align: "center" as const,
             render: (item: Project) => (

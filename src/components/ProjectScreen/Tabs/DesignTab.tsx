@@ -29,6 +29,7 @@ export function DesignTab({
     const searched = searchProjects(baseList, tab.normalizedSearch);
     const slice = searched.filter((p) => {
       if (p.status === "Archived") return false;
+      if (p.status === "On Hold") return false;
       if (p.status === "Design Completed") return true;
       const isDesignOnly =
         p.workstations.length === 0 ||
