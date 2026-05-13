@@ -58,6 +58,7 @@ interface LogEntryProps {
 
 function LogEntry({ log, entityNames }: LogEntryProps) {
   const activity = activityTableActivityParts(log, entityNames);
+  const segments = activity.segments ?? [{ id: 'activity-text', text: activity.text }];
 
   const resourceLabel =
     RESOURCE_LABELS[log.resource?.toLowerCase()] ?? log.resource;
@@ -76,9 +77,9 @@ function LogEntry({ log, entityNames }: LogEntryProps) {
                 {activity.actor}{" "}
               </Box>
             )}
-            {activity.segments.map((segment, index) => (
+            {segments.map((segment) => (
               <Box
-                key={`${log._id}-segment-${index}`}
+                key={`${log._id ?? log.id}-segment-${segment.id ?? segment.text}`}
                 as="span"
                 fontWeight={segment.bold ? 600 : 400}>
                 {segment.text}

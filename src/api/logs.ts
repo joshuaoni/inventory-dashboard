@@ -55,6 +55,7 @@ export interface FriendlyLogParts {
 }
 
 export interface ActivityTextSegment {
+  id?: string;
   text: string;
   bold?: boolean;
 }
@@ -62,8 +63,13 @@ export interface ActivityTextSegment {
 export interface ActivityTextParts {
   actor?: string;
   text: string;
-  segments: ActivityTextSegment[];
+  segments?: ActivityTextSegment[];
 }
+
+const EMAIL_IN_PARENS_REGEX =
+  /\s*\([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\)/g;
+const PROJECT_HIGHLIGHT_REGEX = /Project\s+"[^"]{1,200}"\s+\(PRJ-[^) \t\r\n]{1,40}\)/g;
+const NAME_WORD_CHAR_REGEX = /[A-Za-z0-9]/;
 
 /**
  * Converts a raw activity log entry into structured human-readable parts.
@@ -365,7 +371,7 @@ export function activityTableActivityParts(
     const actorPrefix = `${actor} `;
     const startsWithActor = cleaned.startsWith(actorPrefix);
     const actorInMessage = containsActorName(cleaned, actor);
-    const text = cleaned.startsWith(actorPrefix)
+    const text = startsWithActor
       ? cleaned.slice(actorPrefix.length).trimStart()
       : cleaned;
     return {
@@ -395,48 +401,81 @@ export function activityTableActivityParts(
 
 function removeEmailFromActivityMessage(message: string): string {
   return message
-    .replace(/\s*\([A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\)/gi, '')
+    .replace(EMAIL_IN_PARENS_REGEX, '')
     .replace(/\s{2,}/g, ' ')
     .trim();
 }
 
 function containsActorName(message: string, actorName: string): boolean {
-  if (!actorName.trim()) return false;
-  return new RegExp(`\\b${escapeRegExp(actorName.trim())}\\b`).test(message);
+  if (!message?.trim() || !actorName.trim()) return false;
+
+  const actor = actorName.trim();
+  let start = message.indexOf(actor);
+  while (start !== -1) {
+    const before = start > 0 ? message[start - 1] : '';
+    const after = message[start + actor.length] ?? '';
+    if (isNameBoundary(before) && isNameBoundary(after)) return true;
+    start = message.indexOf(actor, start + actor.length);
+  }
+
+  return false;
 }
 
 function highlightActivitySegments(
   text: string,
   actorName?: string,
 ): ActivityTextSegment[] {
-  const segments: ActivityTextSegment[] = [];
-  const patterns = ['Project\\s+"[^"]+"\\s+\\(PRJ-[^)]+\\)'];
-  if (actorName?.trim()) {
-    patterns.push(escapeRegExp(actorName.trim()));
-  }
-  const regex = new RegExp(patterns.join('|'), 'g');
-  let lastIndex = 0;
-  let match: RegExpExecArray | null;
+  if (!text.trim()) return [{ id: 'empty', text }];
 
-  while ((match = regex.exec(text)) !== null) {
-    const start = match.index;
-    const end = start + match[0].length;
-    if (start > lastIndex) {
-      segments.push({ text: text.slice(lastIndex, start) });
+  const segments: ActivityTextSegment[] = [];
+  const ranges: Array<{ start: number; end: number }> = [];
+
+  PROJECT_HIGHLIGHT_REGEX.lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = PROJECT_HIGHLIGHT_REGEX.exec(text)) !== null) {
+    ranges.push({ start: match.index, end: match.index + match[0].length });
+  }
+
+  const actor = actorName?.trim();
+  if (actor) {
+    let start = text.indexOf(actor);
+    while (start !== -1) {
+      ranges.push({ start, end: start + actor.length });
+      start = text.indexOf(actor, start + actor.length);
     }
-    segments.push({ text: match[0], bold: true });
+  }
+
+  ranges.sort((a, b) => a.start - b.start || b.end - a.end);
+  let lastIndex = 0;
+
+  for (const { start, end } of ranges) {
+    if (start < lastIndex) continue;
+    if (start > lastIndex) {
+      segments.push({
+        id: `${lastIndex}-${start}`,
+        text: text.slice(lastIndex, start),
+      });
+    }
+    segments.push({
+      id: `${start}-${end}`,
+      text: text.slice(start, end),
+      bold: true,
+    });
     lastIndex = end;
   }
 
   if (lastIndex < text.length) {
-    segments.push({ text: text.slice(lastIndex) });
+    segments.push({
+      id: `${lastIndex}-${text.length}`,
+      text: text.slice(lastIndex),
+    });
   }
 
-  return segments.length ? segments : [{ text }];
+  return segments.length ? segments : [{ id: '0-text', text }];
 }
 
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+function isNameBoundary(value: string): boolean {
+  return !value || !NAME_WORD_CHAR_REGEX.test(value);
 }
 
 function extractSegmentAfter(path: string, marker: string): string | undefined {

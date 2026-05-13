@@ -103,12 +103,13 @@ export const ActivityLogs = () => {
       width: '360px',
       render: (item) => {
         const activity = activityTableActivityParts(item, entityNames);
+        const segments = activity.segments ?? [{ id: 'activity-text', text: activity.text }];
         return (
           <Text fontSize="14px" color="#4A5565">
-            {activity.segments.map((segment, index) => (
+            {segments.map((segment) => (
               <Text
                 as="span"
-                key={`${item._id}-table-activity-${index}`}
+                key={`${item._id ?? item.id}-table-activity-${segment.id ?? segment.text}`}
                 fontWeight={segment.bold ? 600 : 400}>
                 {segment.text}
               </Text>
