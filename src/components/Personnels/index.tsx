@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Box, Checkbox, Flex, Text, useMediaQuery, Portal, Span } from "@chakra-ui/react";
+import { Box, Flex, Text, useMediaQuery, Portal } from "@chakra-ui/react";
 import { ChevronDown } from "lucide-react";
 import { BreadCrumb } from "../ui/Breadcrumb";
 import { Meta4ERPInputField } from "../ui/Meta4ERPInputField";
@@ -12,6 +12,7 @@ import {
 import { LoadingScreen } from "../LoadingScreen";
 import { usePersonnelStore, type Personnel } from "../../store/personnelStore";
 import { useAuthStore } from "../../store/authStore";
+import { useWorkstationStore } from "../../store/workstationStore";
 import { PersonnelActionsMenu } from "./PersonnelActionsMenu";
 import { Filter } from "../ui";
 import { PersonnelFilter, type PersonnelFilters } from "./Filter";
@@ -29,14 +30,10 @@ const TeamLeadBadge = () => (
     bg="#D0E4FF"
     fontSize="12px"
     color="#1652C0"
-    fontWeight={600}
-  >
+    fontWeight={600}>
     Lead
   </Box>
 );
-
-const formatStatus = (status: string) =>
-  status.charAt(0).toUpperCase() + status.slice(1).toLowerCase();
 
 const AllWorkstationsModal = ({
   personnel,
@@ -59,8 +56,7 @@ const AllWorkstationsModal = ({
       justifyContent="center"
       p={4}
       overflowY="auto"
-      onClick={onClose}
-    >
+      onClick={onClose}>
       <Box
         bg="white"
         borderRadius="12px"
@@ -72,8 +68,7 @@ const AllWorkstationsModal = ({
         flexDirection="column"
         boxShadow="0 8px 30px rgba(0,0,0,0.15)"
         onClick={(e: React.MouseEvent) => e.stopPropagation()}
-        my="auto"
-      >
+        my="auto">
         <Text fontSize="16px" fontWeight={600} color="#111723" mb={1}>
           All workstations
         </Text>
@@ -89,8 +84,7 @@ const AllWorkstationsModal = ({
                 py={2.5}
                 bg="#F8FAFC"
                 borderRadius="8px"
-                border="1px solid #E2E8F0"
-              >
+                border="1px solid #E2E8F0">
                 <Text fontSize="sm" fontWeight={600} color="#101828">
                   {ws}
                 </Text>
@@ -128,7 +122,13 @@ const getColumns = (
   {
     key: "role",
     label: "Role",
-    render: (item) => <Text>{formatStatus(item?.role || "-")}</Text>,
+    render: (item) => (
+      <Text>
+        {item.role
+          ? item.role.charAt(0).toUpperCase() + item.role.slice(1).toLowerCase()
+          : "—"}
+      </Text>
+    ),
   },
   {
     key: "workstations",
@@ -146,8 +146,7 @@ const getColumns = (
           gap={1.5}
           w="100%"
           flexWrap="wrap"
-          overflow="visible"
-        >
+          overflow="visible">
           <Flex gap={2} flexWrap="wrap" flex="1" minW={0}>
             {visible.map((ws) => (
               <Box
@@ -159,8 +158,7 @@ const getColumns = (
                 bg="#E7EBF0"
                 color="#223E58"
                 fontSize="14px"
-                fontWeight={500}
-              >
+                fontWeight={500}>
                 {ws}
               </Box>
             ))}
@@ -188,8 +186,7 @@ const getColumns = (
               onClick={(e: React.MouseEvent) => {
                 e.stopPropagation();
                 onExpandWorkstations(item);
-              }}
-            >
+              }}>
               <img
                 src={expandIcon}
                 alt=""
@@ -211,6 +208,8 @@ export const Personnels = () => {
   const token = useAuthStore((s) => s.token);
   const currentUserProfile = useAuthStore((s) => s.currentUserProfile);
   const currentUserId = currentUserProfile?.id;
+  const { workstations, fetchWorkstations, hasFetchedWorkstations } =
+    useWorkstationStore();
   const [search, setSearch] = useState("");
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [appliedFilters, setAppliedFilters] = useState<PersonnelFilters>({
@@ -224,21 +223,22 @@ export const Personnels = () => {
     null,
   );
   const [isMobile] = useMediaQuery(["(max-width: 768px)"]);
-  const [mobilePage, setMobilePage] = useState(1);
-  const MOBILE_PAGE_SIZE = 10;
-  useEffect(() => { setMobilePage(1); }, [search, appliedFilters]);
 
   const teamLeadIds = useMemo(() => {
     const ids = new Set<string>();
-    personnels.forEach((p) => {
-      if (p.isTeamLead) ids.add(p.id);
+    workstations.forEach((ws) => {
+      if (ws.teamLeadId) ids.add(ws.teamLeadId);
     });
     return ids;
-  }, [personnels]);
+  }, [workstations]);
 
   useEffect(() => {
     if (token) fetchPersonnels(token);
   }, [fetchPersonnels, token]);
+
+  useEffect(() => {
+    if (token && !hasFetchedWorkstations) fetchWorkstations(token);
+  }, [fetchWorkstations, hasFetchedWorkstations, token]);
 
   const handleSelectionChange = (selectedIds: string[]) => {
     setSelectedPersonnelIds(selectedIds);
@@ -313,47 +313,33 @@ export const Personnels = () => {
 
   return (
     <Box>
-      <Flex display={{ base: "none", md: "flex" }} mb="24px">
-        <BreadCrumb segments={[{ label: "Personnel Overview" }]} />
-      </Flex>
+      <BreadCrumb segments={[{ label: "Personnel Overview" }]} />
       <Text
         fontSize={{ base: "20px", md: "28px" }}
-        pt={{ base: "20px", md: "0" }}
         fontWeight={600}
         color="#102A3C"
-        mb={{ base: "25px", md: "24px" }}
-      >
+        mb={2}>
         Personnel Overview
       </Text>
 
       <Flex
-        direction={{ base: "column", md: "row" }}
-        justifyContent={{ base: "start", md: "space-between" }}
-        gap={{ base: 3, md: 0 }}
-        mb={{ base: "25px", md: "24px" }}
-      >
-        {/* Top row: input + filter */}
-        <Flex align="center" gap="8px">
+        alignItems={"center"}
+        justifyContent={"space-between"}
+        mt={12}
+        mb={5}>
+        <Flex alignItems={"center"} gap={2}>
           <Meta4ERPInputField
-            placeholder="Search using employee name"
             icon={SearchIcon}
+            type="text"
+            placeholder="Search by employee name"
             value={search}
-            border="1px solid #D2D9E4"
             onChange={(e) => setSearch(e.target.value)}
-            width={{ base: "100%", md: "360px" }}
+            width={isMobile ? "100%" : "320px"}
           />
-
-          <Box position="relative">
-            <Filter onClick={() => setIsFilterOpen(true)} />
-          </Box>
+          <Filter onClick={() => setIsFilterOpen(true)} />
         </Flex>
-
-        <Flex
-          alignItems={"center"}
-          gap={4}
-          width={{ base: "100%", md: "auto" }}
-        >
-          <Text fontSize="14px" flex="1" color="#5E7490" fontWeight={500}>
+        <Flex alignItems={"center"} gap={4}>
+          <Text fontSize="14px" color="#5E7490" fontWeight={500}>
             {selectedPersonnelIds.length} out of {displayPersonnels.length}
           </Text>
           <BulkActionsMenu
@@ -367,8 +353,7 @@ export const Personnels = () => {
                 }
                 _hover={{
                   bg: selectedPersonnelIds.length > 0 ? "#1e2a3a" : "#E2E8F0",
-                }}
-              >
+                }}>
                 Bulk Action
                 <ChevronDown size={16} style={{ marginLeft: 4 }} />
               </Meta4ERPButton>
@@ -379,168 +364,92 @@ export const Personnels = () => {
 
       <Box overflowX={isMobile ? undefined : "auto"}>
         {isMobile ? (
-          <>
-          {(() => {
-            const pageItems = displayPersonnels.slice((mobilePage - 1) * MOBILE_PAGE_SIZE, mobilePage * MOBILE_PAGE_SIZE);
-            const pageIds = pageItems.map((p) => p.id);
-            const allPageSelected = pageIds.length > 0 && pageIds.every((id) => selectedPersonnelIds.includes(id));
-            const toggleAll = () => {
-              if (allPageSelected) {
-                setSelectedPersonnelIds((prev) => prev.filter((id) => !pageIds.includes(id)));
-              } else {
-                setSelectedPersonnelIds((prev) => [...new Set([...prev, ...pageIds])]);
-              }
-            };
-            const toggleOne = (id: string) => {
-              setSelectedPersonnelIds((prev) =>
-                prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
-              );
-            };
-            return (
-              <>
-              <Flex align="center" gap={2} mb={2} px={1}>
-                <Checkbox.Root
-                  checked={allPageSelected}
-                  onCheckedChange={toggleAll}
-                >
-                  <Checkbox.HiddenInput />
-                  <Checkbox.Control borderRadius="4px" />
-                </Checkbox.Root>
-                <Text fontSize="13px" color="#5E7490" fontWeight={500}>
-                  {allPageSelected ? "Deselect all" : "Select all"}
-                </Text>
-              </Flex>
           <Flex flexDirection="column" gap={3}>
-            {pageItems.map((item) => {
+            {displayPersonnels.map((item) => {
               const isYou = !!currentUserId && item.id === currentUserId;
-              // const isAdmin = item.role === "ADMIN";
+              const isAdmin = item.role === "ADMIN";
               const isTeamLead = teamLeadIds.has(item.id);
-              const isSelected = selectedPersonnelIds.includes(item.id);
               return (
                 <Box
                   key={item.id}
-                  border={isSelected ? "1px solid #0C5696" : "1px solid #E4E7EC"}
+                  border="1px solid #E4E7EC"
                   borderRadius="xl"
                   p={4}
-                  boxShadow="sm"
-                  bg={isSelected ? "#F0F6FF" : "white"}
-                >
-                  <Checkbox.Root
-                    checked={isSelected}
-                    onCheckedChange={() => toggleOne(item.id)}
-                    mb={3}
-                  >
-                    <Checkbox.HiddenInput />
-                    <Checkbox.Control borderRadius="4px" />
-                  </Checkbox.Root>
+                  bg="white"
+                  boxShadow="sm">
                   <Flex
                     justifyContent="space-between"
                     alignItems="flex-start"
-                    gap={2}
-                  >
+                    gap={2}>
                     <Box flex={1} minW={0}>
-                      <Flex direction="column" gap={2} flexWrap="wrap" mb={1}>
-                        <Flex gap={2} flexWrap="wrap">
-                          {isTeamLead && (
-                            <Box
-                              as="span"
-                              px={2}
-                              py={0.5}
-                              borderRadius="999px"
-                              bg="#FEF3C7"
-                              color="#92400E"
-                              fontSize="11px"
-                              fontWeight={600}
-                            >
-                              Team Lead
-                            </Box>
-                          )}
-                          {isYou && (
-                            <Box
-                              as="span"
-                              px={2}
-                              py={0.5}
-                              borderRadius="999px"
-                              bg="#ECFDF3"
-                              color="#027A48"
-                              fontSize="11px"
-                              fontWeight={600}
-                            >
-                              You
-                            </Box>
-                          )}
-                        </Flex>
-                        <Text
-                          fontSize="16px"
-                          mb="10px"
-                          fontWeight={600}
-                          color="#111723"
-                        >
+                      <Flex alignItems="center" gap={2} flexWrap="wrap" mb={1}>
+                        <Text fontSize="16px" fontWeight={600} color="#111723">
                           {item.name}
                         </Text>
+                        {isAdmin && (
+                          <Box
+                            as="span"
+                            px={2}
+                            py={0.5}
+                            borderRadius="999px"
+                            bg="#EEF2FF"
+                            color="#3730A3"
+                            fontSize="11px"
+                            fontWeight={600}
+                            textTransform="uppercase">
+                            Admin
+                          </Box>
+                        )}
+                        {isTeamLead && (
+                          <Box
+                            as="span"
+                            px={2}
+                            py={0.5}
+                            borderRadius="999px"
+                            bg="#FEF3C7"
+                            color="#92400E"
+                            fontSize="11px"
+                            fontWeight={600}>
+                            Team Lead
+                          </Box>
+                        )}
+                        {isYou && (
+                          <Box
+                            as="span"
+                            px={2}
+                            py={0.5}
+                            borderRadius="999px"
+                            bg="#ECFDF3"
+                            color="#027A48"
+                            fontSize="11px"
+                            fontWeight={600}>
+                            You
+                          </Box>
+                        )}
                       </Flex>
-                      <Flex gap={4} rowGap={1} mb={2} flexWrap="wrap">
-                        <Text
-                          fontSize="14px"
-                          color="#4A5565"
-                          lineClamp={1}
-                          title={item.email}
-                        >
-                          <Span opacity="80%">Email:</Span> {item.email}
-                        </Text>
-                        <Text
-                          fontSize="14px"
-                          color="#4A5565"
-                          lineClamp={1}
-                          title={item.email}
-                        >
-                          <Span opacity="80%">Role:</Span>{" "}
-                          <Span textTransform="capitalize">
-                            {formatStatus(item?.role || "—")}
-                          </Span>
-                        </Text>
-                      </Flex>
-                      <Flex flexWrap="wrap" gap={2} align="center">
-                        <Text fontSize="14px" color="#4A5565">
-                          <Span opacity="80%">Workstation:</Span>{" "}
-                        </Text>
-                        {item.workstations.slice(0, 2).map((ws) => (
+                      <Text
+                        fontSize="14px"
+                        color="#4A5565"
+                        mb={2}
+                        lineClamp={1}
+                        title={item.email}>
+                        {item.email}
+                      </Text>
+                      <Flex flexWrap="wrap" gap={2}>
+                        {item.workstations.map((ws) => (
                           <Box
                             key={ws}
                             as="span"
                             px={2}
                             py={1}
                             borderRadius="8px"
-                            bg="#E7EBF0"
+                            bg="#E9EEF9"
                             color="#101828"
                             fontSize="xs"
-                            fontWeight={500}
-                          >
+                            fontWeight={500}>
                             {ws}
                           </Box>
                         ))}
-                        {item.workstations.length > 0 && (
-                          <button
-                            type="button"
-                            aria-label="View all workstations"
-                            title="View all workstations"
-                            style={{
-                              padding: 4,
-                              lineHeight: 0,
-                              borderRadius: 6,
-                              background: "transparent",
-                              border: "none",
-                              cursor: "pointer",
-                              flexShrink: 0,
-                            }}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setExpandedPersonnel(item);
-                            }}
-                          >
-                            <img src={expandIcon} alt="" width={18} height={18} style={{ display: "block" }} />
-                          </button>
-                        )}
                       </Flex>
                     </Box>
                     <PersonnelActionsMenu
@@ -560,62 +469,6 @@ export const Personnels = () => {
               );
             })}
           </Flex>
-          </>
-            );
-          })()}
-          {displayPersonnels.length > MOBILE_PAGE_SIZE && (() => {
-            const totalPages = Math.ceil(displayPersonnels.length / MOBILE_PAGE_SIZE);
-            return (
-              <Flex align="center" justify="center" gap={2} mt={4} mb={2} flexWrap="wrap">
-                <Box
-                  as="button"
-                  px={3} py={1.5}
-                  borderRadius="8px"
-                  border="1px solid #D1D5DC"
-                  fontSize="13px"
-                  color={mobilePage === 1 ? "#9AA5B4" : "#111723"}
-                  cursor={mobilePage === 1 ? "not-allowed" : "pointer"}
-                  bg="white"
-                  aria-disabled={mobilePage === 1}
-                  onClick={() => setMobilePage((p) => Math.max(1, p - 1))}
-                >
-                  Previous
-                </Box>
-                {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
-                  <Box
-                    key={p}
-                    as="button"
-                    px={3} py={1.5}
-                    borderRadius="8px"
-                    border={mobilePage === p ? "1px solid #0C5696" : "1px solid #E2E8F0"}
-                    fontSize="13px"
-                    fontWeight={mobilePage === p ? 600 : 400}
-                    color={mobilePage === p ? "#102A3C" : "#5E7490"}
-                    bg="white"
-                    cursor="pointer"
-                    onClick={() => setMobilePage(p)}
-                  >
-                    {p}
-                  </Box>
-                ))}
-                <Box
-                  as="button"
-                  px={3} py={1.5}
-                  borderRadius="8px"
-                  border="1px solid #D1D5DC"
-                  fontSize="13px"
-                  color={mobilePage === totalPages ? "#9AA5B4" : "#111723"}
-                  cursor={mobilePage === totalPages ? "not-allowed" : "pointer"}
-                  bg="white"
-                  aria-disabled={mobilePage === totalPages}
-                  onClick={() => setMobilePage((p) => Math.min(totalPages, p + 1))}
-                >
-                  Next
-                </Box>
-              </Flex>
-            );
-          })()}
-          </>
         ) : (
           <Meta4ERPTable
             data={displayPersonnels}
