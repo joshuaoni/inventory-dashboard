@@ -7,13 +7,15 @@ import { ICON_RAIL_W, TOTAL_SIDEBAR_W } from "../CollapsibleSideBar";
 
 interface NewNavBarProps {
   onOpenSidebar?: () => void;
+  /** Overrides the computed sidebar-based left offset (e.g. for the staff fixed sidebar). */
+  leftOffset?: string;
 }
 
-export function NewNavBar({ onOpenSidebar }: NewNavBarProps) {
+export function NewNavBar({ onOpenSidebar, leftOffset }: NewNavBarProps) {
   const { currentUserProfile, logout } = useAuthStore();
   const { isExpanded } = useSidebarStore();
   const [menuOpen, setMenuOpen] = useState(false);
-  const navbarLeft = isExpanded ? TOTAL_SIDEBAR_W : ICON_RAIL_W;
+  const navbarLeft = leftOffset ?? (isExpanded ? TOTAL_SIDEBAR_W : ICON_RAIL_W);
 
   const firstName = currentUserProfile?.firstName ?? "";
   const lastName = currentUserProfile?.lastName ?? "";
@@ -62,96 +64,92 @@ export function NewNavBar({ onOpenSidebar }: NewNavBarProps) {
         </Flex>
 
         {/* User profile — right side */}
-        <Flex align="center" gap="12px" ml="auto">
+        <Box position="relative" ml="auto">
           <Flex
-            bg="#bcdaf5"
-            borderRadius="25px"
-            px="11px"
-            py="10px"
             align="center"
-            justify="center"
-            flexShrink={0}
+            gap="12px"
+            as="button"
+            cursor="pointer"
+            onClick={() => setMenuOpen((o) => !o)}
+            aria-label="User menu"
           >
+            <Flex
+              bg="#bcdaf5"
+              borderRadius="25px"
+              px="11px"
+              py="10px"
+              align="center"
+              justify="center"
+              flexShrink={0}
+            >
+              <Text
+                fontFamily="'DM Sans', sans-serif"
+                fontWeight="400"
+                fontSize="14px"
+                color="black"
+                lineHeight="1.45"
+                textAlign="center"
+              >
+                {initials}
+              </Text>
+            </Flex>
+
             <Text
+              display={{ base: "none", md: "block" }}
               fontFamily="'DM Sans', sans-serif"
               fontWeight="400"
               fontSize="14px"
-              color="black"
+              color="#102a3c"
               lineHeight="1.45"
-              textAlign="center"
+              whiteSpace="nowrap"
             >
-              {initials}
+              {fullName}
             </Text>
+
+            <ChevronDown size={24} color="#102a3c" />
           </Flex>
 
-          <Text
-            display={{ base: "none", md: "block" }}
-            fontFamily="'DM Sans', sans-serif"
-            fontWeight="400"
-            fontSize="14px"
-            color="#102a3c"
-            lineHeight="1.45"
-            whiteSpace="nowrap"
-          >
-            {fullName}
-          </Text>
-
-          {/* Chevron + dropdown */}
-          <Box position="relative" display={{ base: "none", md: "block" }}>
-            <Box
-              as="button"
-              display="flex"
-              alignItems="center"
-              cursor="pointer"
-              onClick={() => setMenuOpen((o) => !o)}
-              aria-label="User menu"
-            >
-              <ChevronDown size={24} color="#102a3c" />
-            </Box>
-
-            {menuOpen && (
-              <>
-                {/* Invisible backdrop to close on outside click */}
+          {menuOpen && (
+            <>
+              <Box
+                position="fixed"
+                inset={0}
+                zIndex={1}
+                onClick={() => setMenuOpen(false)}
+              />
+              <Box
+                position="absolute"
+                top="calc(100% + 8px)"
+                right={0}
+                zIndex={2}
+                bg="white"
+                border="1px solid #E4E7EC"
+                borderRadius="8px"
+                boxShadow="0 4px 12px rgba(0,0,0,0.1)"
+                w="160px"
+                overflow="hidden"
+              >
                 <Box
-                  position="fixed"
-                  inset={0}
-                  zIndex={1}
-                  onClick={() => setMenuOpen(false)}
-                />
-                <Box
-                  position="absolute"
-                  top="calc(100% + 8px)"
-                  right={0}
-                  zIndex={2}
-                  bg="white"
-                  border="1px solid #E4E7EC"
-                  borderRadius="8px"
-                  boxShadow="0 4px 12px rgba(0,0,0,0.1)"
-                  w="160px"
-                  overflow="hidden"
+                  as="button"
+                  w="100%"
+                  px={4}
+                  py={3}
+                  display="flex"
+                  alignItems="center"
+                  gap={3}
+                  cursor="pointer"
+                  _hover={{ bg: "#FFF5F5" }}
+                  onClick={handleLogout}
                 >
-                  <Box
-                    as="button"
-                    w="100%"
-                    px={4}
-                    py={3}
-                    display="flex"
-                    alignItems="center"
-                    gap={3}
-                    cursor="pointer"
-                    _hover={{ bg: "#FFF5F5" }}
-                    onClick={handleLogout}
-                  >
-                    <LogOut size={16} color="#E53E3E" />
-                    <Text fontSize="14px" color="#E53E3E" fontWeight={500}>
-                      Logout
-                    </Text>
-                  </Box>
+                  <LogOut size={16} color="#E53E3E" />
+                  <Text fontSize="14px" color="#E53E3E" fontWeight={500}>
+                    Logout
+                  </Text>
                 </Box>
-              </>
-            )}
-          </Box>
-        </Flex>
+              </Box>
+            </>
+          )}
+        </Box>
       </Flex>
     </Box>
   );

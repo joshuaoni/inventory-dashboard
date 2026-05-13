@@ -55,6 +55,8 @@ export interface Meta4ERPTableProps<T> {
   stickyHeader?: boolean;
   /** Max height of the scrollable table area when stickyHeader is true (e.g. "600px"). */
   maxHeight?: string;
+  /** Rendered instead of an empty tbody when data is empty. */
+  emptyState?: ReactNode;
 }
 
 export function Meta4ERPTable<T extends object>({
@@ -68,6 +70,7 @@ export function Meta4ERPTable<T extends object>({
   pageSize: pageSizeProp,
   stickyHeader = false,
   maxHeight,
+  emptyState,
 }: Meta4ERPTableProps<T>) {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [currentPage, setCurrentPage] = useState(1);
@@ -140,176 +143,187 @@ export function Meta4ERPTable<T extends object>({
     return String(value ?? "");
   };
 
+  if (displayedData.length === 0 && emptyState) {
+    return <>{emptyState}</>;
+  }
+
   return (
     <Box
       color="#4A5565"
       borderRadius="12px"
       overflow="hidden"
-      border="1px solid #E5E5E5">
-      <Box overflowY={stickyHeader ? "auto" : undefined} maxH={stickyHeader ? maxHeight : undefined}>
-      <Table.Root
-        stickyHeader={stickyHeader}
-        size="md"
-        variant="outline"
-        showColumnBorder
-        css={{
-          "& th, & td": {
-            borderColor: "#E5E5E5",
-          },
-        }}>
-        <Table.Header>
-          <Table.Row fontWeight={600} bg="#102A3C">
-            {showCheckboxes && (
-              <Table.ColumnHeader
-                fontWeight={600}
-                width="50px"
-                borderRight="1px solid #E5E5E5">
-                <Box display="flex" justifyContent="center">
-                  <Checkbox.Root
-                    checked={isAllSelected}
-                    onCheckedChange={(e) => handleSelectAll(!!e.checked)}>
-                    <Checkbox.HiddenInput />
-                    <Checkbox.Control borderRadius="4px" />
-                  </Checkbox.Root>
-                </Box>
-              </Table.ColumnHeader>
-            )}
+      border="1px solid #E5E5E5"
+      style={{ "--chakra-colors-border": "#E7EBF0" } as React.CSSProperties}>
+      <Box
+        overflowX="auto"
+        overflowY={stickyHeader ? "auto" : undefined}
+        maxH={stickyHeader ? maxHeight : undefined}>
+        <Table.Root
+          stickyHeader={stickyHeader}
+          size="md"
+          variant="outline"
+          showColumnBorder
+          css={{
+            "& tr th, & tr td": {
+              borderColor: "#E7EBF0",
+            },
+          }}>
+          <Table.Header>
+            <Table.Row fontWeight={600} bg="#102A3C">
+              {showCheckboxes && (
+                <Table.ColumnHeader
+                  fontWeight={600}
+                  width="50px"
+                  borderRight="1px solid #E7EBF0">
+                  <Box display="flex" justifyContent="center">
+                    <Checkbox.Root
+                      checked={isAllSelected}
+                      onCheckedChange={(e) => handleSelectAll(!!e.checked)}>
+                      <Checkbox.HiddenInput />
+                      <Checkbox.Control borderRadius="4px" bg="#F3F3F5" />
+                    </Checkbox.Root>
+                  </Box>
+                </Table.ColumnHeader>
+              )}
 
-            {columns.map((column, colIndex) => (
-              <Table.ColumnHeader
-                key={String(column.key)}
-                width={column.width}
-                maxW={column.maxWidth}
-                textAlign={column.align || "left"}
-                color="white"
-                fontSize="14px"
-                fontWeight={500}
-                py={4}
-                borderRight={
-                  colIndex < columns.length - 1 || actions.length > 0
-                    ? "1px solid #E5E5E5"
-                    : undefined
-                }>
-                {column.label}
-              </Table.ColumnHeader>
-            ))}
+              {columns.map((column, colIndex) => (
+                <Table.ColumnHeader
+                  key={String(column.key)}
+                  width={column.width}
+                  maxW={column.maxWidth}
+                  textAlign={column.align || "left"}
+                  color="white"
+                  fontSize="14px"
+                  fontWeight={500}
+                  py={2.5}
+                  borderRight={
+                    colIndex < columns.length - 1 || actions.length > 0
+                      ? "1px solid #E7EBF0"
+                      : undefined
+                  }>
+                  {column.label}
+                </Table.ColumnHeader>
+              ))}
 
-            {actions.length > 0 && (
-              <Table.ColumnHeader
-                fontSize="14px"
-                color="white"
-                fontWeight={500}
-                py={4}
-                textAlign="center">
-                Actions
-              </Table.ColumnHeader>
-            )}
-          </Table.Row>
-        </Table.Header>
-        <Table.Body>
-          {displayedData.map((item, index) => {
-            const globalIndex =
-              pageSize > 0 ? (safePage - 1) * pageSize + index : index;
-            const itemId = getItemId(item, globalIndex);
-            const isSelected = selectedIds.has(itemId);
+              {actions.length > 0 && (
+                <Table.ColumnHeader
+                  fontSize="14px"
+                  color="white"
+                  fontWeight={500}
+                  py={2.5}
+                  textAlign="center">
+                  Actions
+                </Table.ColumnHeader>
+              )}
+            </Table.Row>
+          </Table.Header>
+          <Table.Body>
+            {displayedData.map((item, index) => {
+              const globalIndex =
+                pageSize > 0 ? (safePage - 1) * pageSize + index : index;
+              const itemId = getItemId(item, globalIndex);
+              const isSelected = selectedIds.has(itemId);
 
-            return (
-              <Table.Row
-                key={itemId}
-                bg={isSelected ? "#D2D9E4" : undefined}
-                _hover={{ bg: isSelected ? "#D2D9E4" : "#EEF2F7" }}
-                cursor={onRowClick ? "pointer" : "default"}
-                onMouseEnter={() => setHoveredRowId(itemId)}
-                onMouseLeave={() => setHoveredRowId(null)}
-                onClick={() => {
-                  if (onRowClick) {
-                    onRowClick(item);
-                  }
-                }}>
-                {showCheckboxes && (
-                  <Table.Cell borderRight="1px solid #E5E5E5">
-                    <Box
-                      display="flex"
-                      justifyContent="center"
-                      alignItems="center"
-                      h="100%"
-                      onClick={(e) => e.stopPropagation()}>
-                      {isSelected || hoveredRowId === itemId ? (
-                        <Checkbox.Root
-                          checked={isSelected}
-                          onCheckedChange={(e) =>
-                            handleSelectItem(itemId, !!e.checked)
-                          }>
-                          <Checkbox.HiddenInput />
-                          <Checkbox.Control borderRadius="4px" />
-                        </Checkbox.Root>
-                      ) : (
-                        <Text fontSize="13px" color="#8C9BB0" fontWeight={500}>
-                          {globalIndex + 1}
-                        </Text>
-                      )}
-                    </Box>
-                  </Table.Cell>
-                )}
-
-                {columns.map((column, colIndex) => (
-                  <Table.Cell
-                    key={String(column.key)}
-                    py={4}
-                    maxW={column.maxWidth}
-                    textAlign={column.align || "left"}
-                    borderRight={
-                      colIndex < columns.length - 1 || actions.length > 0
-                        ? "1px solid #E5E5E5"
-                        : undefined
+              return (
+                <Table.Row
+                  key={itemId}
+                  bg={isSelected ? "#D2D9E4" : undefined}
+                  _hover={{ bg: isSelected ? "#D2D9E4" : "#EEF2F7" }}
+                  cursor={onRowClick ? "pointer" : "default"}
+                  onMouseEnter={() => setHoveredRowId(itemId)}
+                  onMouseLeave={() => setHoveredRowId(null)}
+                  onClick={() => {
+                    if (onRowClick) {
+                      onRowClick(item);
                     }
-                    {...column.cellProps}>
-                    {renderCell(item, column)}
-                  </Table.Cell>
-                ))}
+                  }}>
+                  {showCheckboxes && (
+                    <Table.Cell borderRight="1px solid #E7EBF0">
+                      <Box
+                        display="flex"
+                        justifyContent="center"
+                        alignItems="center"
+                        h="100%"
+                        onClick={(e) => e.stopPropagation()}>
+                        {isSelected || hoveredRowId === itemId ? (
+                          <Checkbox.Root
+                            checked={isSelected}
+                            onCheckedChange={(e) =>
+                              handleSelectItem(itemId, !!e.checked)
+                            }>
+                            <Checkbox.HiddenInput />
+                            <Checkbox.Control borderRadius="4px" />
+                          </Checkbox.Root>
+                        ) : (
+                          <Text
+                            fontSize="13px"
+                            color="#8C9BB0"
+                            fontWeight={500}>
+                            {globalIndex + 1}
+                          </Text>
+                        )}
+                      </Box>
+                    </Table.Cell>
+                  )}
 
-                {actions.length > 0 && (
-                  <Table.Cell py={4} textAlign="center">
-                    <Flex gap={2} justifyContent="center">
-                      {actions.map((action, actionIndex) => {
-                        if (action.render) {
+                  {columns.map((column, colIndex) => (
+                    <Table.Cell
+                      key={String(column.key)}
+                      py={4}
+                      maxW={column.maxWidth}
+                      textAlign={column.align || "left"}
+                      borderRight={
+                        colIndex < columns.length - 1 || actions.length > 0
+                          ? "1px solid #E7EBF0"
+                          : undefined
+                      }
+                      {...column.cellProps}>
+                      {renderCell(item, column)}
+                    </Table.Cell>
+                  ))}
+
+                  {actions.length > 0 && (
+                    <Table.Cell py={4} textAlign="center">
+                      <Flex gap={2} justifyContent="center">
+                        {actions.map((action, actionIndex) => {
+                          if (action.render) {
+                            return (
+                              <Box
+                                key={actionIndex}
+                                title={action.tooltip}
+                                onClick={(e) => e.stopPropagation()}>
+                                {action.render(item)}
+                              </Box>
+                            );
+                          }
                           return (
                             <Box
                               key={actionIndex}
-                              title={action.tooltip}
-                              onClick={(e) => e.stopPropagation()}>
-                              {action.render(item)}
+                              display={"flex"}
+                              justifyContent={"center"}
+                              cursor="pointer"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                action.onClick?.(item, e);
+                              }}
+                              title={action.tooltip}>
+                              <img
+                                src={actionsIcon}
+                                alt="actions"
+                                width={20}
+                                height={20}
+                              />
                             </Box>
                           );
-                        }
-                        return (
-                          <Box
-                            key={actionIndex}
-                            display={"flex"}
-                            justifyContent={"center"}
-                            cursor="pointer"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              action.onClick?.(item, e);
-                            }}
-                            title={action.tooltip}>
-                            <img
-                              src={actionsIcon}
-                              alt="actions"
-                              width={20}
-                              height={20}
-                            />
-                          </Box>
-                        );
-                      })}
-                    </Flex>
-                  </Table.Cell>
-                )}
-              </Table.Row>
-            );
-          })}
-        </Table.Body>
-      </Table.Root>
+                        })}
+                      </Flex>
+                    </Table.Cell>
+                  )}
+                </Table.Row>
+              );
+            })}
+          </Table.Body>
+        </Table.Root>
       </Box>
 
       {pageSize > 0 && totalItems > pageSize && (
@@ -317,7 +331,7 @@ export function Meta4ERPTable<T extends object>({
           fontSize="14px"
           bg="white"
           p="16px"
-          borderTop="1px solid #E5E5E5"
+          borderTop="1px solid #E7EBF0"
           display="grid"
           gridTemplateColumns="1fr auto 1fr"
           alignItems="center">

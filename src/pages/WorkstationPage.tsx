@@ -1,7 +1,7 @@
-import { Workstation } from '../components/Workstation';
+import { WorkstationDetailScreen } from '../components/WorkstationDetailScreen';
 
 export const WorkstationPage = () => {
-  return <Workstation />;
+  return <WorkstationDetailScreen />;
 };
 
 export default WorkstationPage;

@@ -22,7 +22,7 @@ export const projectKeys = {
   lists: () => ['projects-all'] as const,
   /** Prefix for all detail queries – used by queryPersistence to persist the cache. */
   details: () => [...['projects'], 'detail'] as const,
-  detail: (id: string, _token?: string) => [...['projects'], 'detail', id] as const,
+  detail: (id: string) => [...['projects'], 'detail', id] as const,
   pendingJobsRoot: ['projectsByStation-pendingJobs'] as const,
   pendingJobs: (stationId: string, token?: string | null) =>
     ['projectsByStation-pendingJobs', stationId, token] as const,

@@ -1,4 +1,4 @@
-import { create } from 'zustand';
+import { create } from "zustand";
 import {
   createProject,
   updateProject,
@@ -8,15 +8,15 @@ import {
   type UpdateProjectRequest,
   type ProjectComponentOption,
   type DesignWorkflowMode,
-} from '../api/projects';
-import { queryClient } from '../queryClient';
-import { projectKeys, projectsListQueryOptions } from '../queries/projects';
-import { useAuthStore } from './authStore';
-import { formatDateOnly, formatDateTimeShort } from '../utils/dateFormat';
+} from "../api/projects";
+import { queryClient } from "../queryClient";
+import { projectKeys, projectsListQueryOptions } from "../queries/projects";
+import { useAuthStore } from "./authStore";
+import { formatDateOnly, formatDateTimeShort } from "../utils/dateFormat";
 import {
   mapApiProjectStatusToDisplay,
   type ProjectDisplayStatus,
-} from '../utils/projectStatus';
+} from "../utils/projectStatus";
 
 export interface Workstation {
   id: string;
@@ -52,7 +52,7 @@ export interface Project {
   quantityProduced?: number;
   quantityDelivered?: number;
   /** Tag: PROTOTYPE or MASS_PRODUCTION */
-  projectTag?: 'PROTOTYPE' | 'MASS_PRODUCTION';
+  projectTag?: "PROTOTYPE" | "MASS_PRODUCTION";
   /** Components tag: UV Print/Sticker, Nameplate, Box, Carton, Acrylic */
   components?: string[];
   dateStarted: string;
@@ -66,7 +66,7 @@ export interface Project {
   rawStartDate?: string;
   // Additional fields for project overview / edit
   description?: string;
-  projectType?: 'INTERNAL' | 'CLIENT';
+  projectType?: "INTERNAL" | "CLIENT";
   clientName?: string;
   clientDetails?: string;
   lineOperator?: string;
@@ -82,25 +82,29 @@ export interface Project {
   designWorkflowMode?: DesignWorkflowMode;
 }
 
-export type StartJobActionMode = 'station' | 'design-project';
+export type StartJobActionMode = "station" | "design-project";
 
 /** Pass `{ force: true }` after mutations so the list refetches from the server instead of reusing cached React Query data. */
 export type FetchProjectsOptions = { force?: boolean };
 
 // Map API response to Project format
-export const mapApiProjectToProject = (apiProject: ProjectApiResponse): Project => {
+export const mapApiProjectToProject = (
+  apiProject: ProjectApiResponse,
+): Project => {
   // Extract workstations from API response (backend returns them in global display order)
   const workstations: Workstation[] = apiProject.stations
     ? apiProject.stations
         .map((station) => {
           const stationId =
-            typeof station.station === 'string'
+            typeof station.station === "string"
               ? station.station
-              : String(station.station?._id ?? '');
+              : String(station.station?._id ?? "");
           const stationName =
-            typeof station.station === 'object' && station.station !== null && 'name' in station.station
-              ? String((station.station as { name?: string }).name ?? '')
-              : '';
+            typeof station.station === "object" &&
+            station.station !== null &&
+            "name" in station.station
+              ? String((station.station as { name?: string }).name ?? "")
+              : "";
           const quantity =
             (station as any).quantity !== undefined
               ? (station as any).quantity
@@ -113,51 +117,65 @@ export const mapApiProjectToProject = (apiProject: ProjectApiResponse): Project 
               : [];
           const assignedTo: string[] = assignedToItems
             .map((u: any) => {
-              if (typeof u === 'string') return u;
-              const first = u?.firstName ?? '';
-              const last = u?.lastName ?? '';
+              if (typeof u === "string") return u;
+              const first = u?.firstName ?? "";
+              const last = u?.lastName ?? "";
               const name = `${first} ${last}`.trim();
-              return name || (u?.email ?? '');
+              return name || (u?.email ?? "");
             })
             .filter(Boolean);
           const assignedToIds: string[] = assignedToItems
             .map((u: any) => {
-              if (typeof u === 'string') return u; // already an ID string
+              if (typeof u === "string") return u; // already an ID string
               return u?._id?.toString() ?? u?.id?.toString() ?? null;
             })
             .filter((id: string | null): id is string => id !== null);
-          const dueDate = (station as any).dueDate != null
-            ? (typeof (station as any).dueDate === 'string'
+          const dueDate =
+            (station as any).dueDate != null
+              ? typeof (station as any).dueDate === "string"
                 ? (station as any).dueDate
-                : (station as any).dueDate?.toISOString?.() ?? '')
-            : undefined;
-          const startDate = (station as any).startDate != null
-            ? (typeof (station as any).startDate === 'string'
+                : ((station as any).dueDate?.toISOString?.() ?? "")
+              : undefined;
+          const startDate =
+            (station as any).startDate != null
+              ? typeof (station as any).startDate === "string"
                 ? (station as any).startDate
-                : (station as any).startDate?.toISOString?.() ?? '')
-            : undefined;
+                : ((station as any).startDate?.toISOString?.() ?? "")
+              : undefined;
           const st = station as any;
-          const stationObj = typeof st.station === 'object' && st.station != null ? st.station : null;
+          const stationObj =
+            typeof st.station === "object" && st.station != null
+              ? st.station
+              : null;
           const teamLead = stationObj?.teamLead;
           const teamLeadName =
             teamLead != null
-              ? typeof teamLead === 'object' && 'firstName' in teamLead
-                ? `${(teamLead as any).firstName ?? ''} ${(teamLead as any).lastName ?? ''}`.trim() || undefined
+              ? typeof teamLead === "object" && "firstName" in teamLead
+                ? `${(teamLead as any).firstName ?? ""} ${(teamLead as any).lastName ?? ""}`.trim() ||
+                  undefined
                 : undefined
               : undefined;
           return {
             id: stationId,
-            name: stationName || 'Unknown Station',
-            ...(stationObj?.stationType && { stationType: stationObj.stationType }),
+            name: stationName || "Unknown Station",
+            ...(stationObj?.stationType && {
+              stationType: stationObj.stationType,
+            }),
             quantity,
-            ...(st.inProgressQuantity != null && { inProgressQuantity: st.inProgressQuantity }),
-            ...(st.incomingQuantity != null && { incomingQuantity: st.incomingQuantity }),
+            ...(st.inProgressQuantity != null && {
+              inProgressQuantity: st.inProgressQuantity,
+            }),
+            ...(st.incomingQuantity != null && {
+              incomingQuantity: st.incomingQuantity,
+            }),
             ...(teamLeadName && { teamLeadName }),
             ...(assignedTo.length > 0 && { assignedTo }),
             ...(assignedToIds.length > 0 && { assignedToIds }),
             ...(dueDate && { dueDate }),
             ...(startDate && { startDate }),
-            ...(st.estimatedDays != null && { estimatedDays: st.estimatedDays }),
+            ...(st.estimatedDays != null && {
+              estimatedDays: st.estimatedDays,
+            }),
             ...(st.designStatus != null && {
               designStatus: String(st.designStatus),
             }),
@@ -172,28 +190,35 @@ export const mapApiProjectToProject = (apiProject: ProjectApiResponse): Project 
     if (!name) {
       return `PRJ-${id.slice(-6).toUpperCase()}`;
     }
-    const words = name.split(' ').filter((w) => w.length > 0);
+    const words = name.split(" ").filter((w) => w.length > 0);
     const initials = words
       .map((word) => word[0])
-      .join('')
+      .join("")
       .toUpperCase()
       .slice(0, 3);
     const num = id.slice(-3).toUpperCase();
-    return `PRJ-${initials || 'PRO'}${num}`;
+    return `PRJ-${initials || "PRO"}${num}`;
   };
 
-  const determineStatus = (): ProjectDisplayStatus =>
-    mapApiProjectStatusToDisplay(apiProject.status);
+  const determineStatus = (): ProjectDisplayStatus => {
+    const base = mapApiProjectStatusToDisplay(apiProject.status);
+    // Archived and On Hold always take precedence
+    if (base === 'Archived' || base === 'On Hold') return base;
+    if ((apiProject as { productionRequired?: boolean }).productionRequired === true) {
+      return 'Production Ready';
+    }
+    return base;
+  };
 
-  const dateStarted = apiProject.startDate ?? apiProject.createdAt ?? '';
+  const dateStarted = apiProject.startDate ?? apiProject.createdAt ?? "";
   const createdByName =
-    apiProject.createdBy && typeof apiProject.createdBy === 'object'
-      ? `${apiProject.createdBy.firstName ?? ''} ${apiProject.createdBy.lastName ?? ''}`.trim()
+    apiProject.createdBy && typeof apiProject.createdBy === "object"
+      ? `${apiProject.createdBy.firstName ?? ""} ${apiProject.createdBy.lastName ?? ""}`.trim()
       : undefined;
 
   // Prefer explicit project.quantity from API; if missing or zero, fall back to sum of station quantities
   const totalQuantityFromApi =
-    typeof apiProject.quantity === 'number' ? apiProject.quantity : 0;
+    typeof apiProject.quantity === "number" ? apiProject.quantity : 0;
   const totalQuantityFromStations =
     workstations.length > 0
       ? workstations.reduce((sum, ws) => sum + (ws.quantity || 0), 0)
@@ -203,22 +228,28 @@ export const mapApiProjectToProject = (apiProject: ProjectApiResponse): Project 
     totalQuantityFromApi > 0 ? totalQuantityFromApi : totalQuantityFromStations;
 
   // The dashboard API returns `id` instead of `_id`; fall back so projects aren't all mapped to undefined.
-  const projectId = apiProject._id ?? (apiProject as any).id ?? '';
+  const projectId = apiProject._id ?? (apiProject as any).id ?? "";
   return {
     id: projectId,
     name: apiProject.projectName || projectId,
-    idTag: apiProject.projectCode || generateIdTag(apiProject.projectName || '', projectId),
+    idTag:
+      apiProject.projectCode ||
+      generateIdTag(apiProject.projectName || "", projectId),
     quantity: mappedQuantity,
-    ...(typeof apiProject.quantityAtStation === 'number' && { quantityAtStation: apiProject.quantityAtStation }),
+    ...(typeof apiProject.quantityAtStation === "number" && {
+      quantityAtStation: apiProject.quantityAtStation,
+    }),
     quantityOrdered: apiProject.quantityOrdered ?? mappedQuantity,
     quantityProduced: apiProject.quantityProduced ?? 0,
     quantityDelivered: apiProject.quantityDelivered ?? 0,
     projectTag:
-      apiProject.projectTag === 'PROTOTYPE' || apiProject.projectTag === 'MASS_PRODUCTION'
+      apiProject.projectTag === "PROTOTYPE" ||
+      apiProject.projectTag === "MASS_PRODUCTION"
         ? apiProject.projectTag
-        : (apiProject.tags?.projectTag === 'PROTOTYPE' || apiProject.tags?.projectTag === 'MASS_PRODUCTION'
-            ? apiProject.tags.projectTag
-            : undefined),
+        : apiProject.tags?.projectTag === "PROTOTYPE" ||
+            apiProject.tags?.projectTag === "MASS_PRODUCTION"
+          ? apiProject.tags.projectTag
+          : undefined,
     components: Array.isArray(apiProject.components)
       ? apiProject.components
       : Array.isArray(apiProject.tags?.components)
@@ -231,12 +262,15 @@ export const mapApiProjectToProject = (apiProject: ProjectApiResponse): Project 
       ? formatDateOnly(apiProject.deadline)
       : undefined,
     rawDeadline:
-      typeof apiProject.deadline === 'string' ? apiProject.deadline : undefined,
+      typeof apiProject.deadline === "string" ? apiProject.deadline : undefined,
     rawStartDate:
-      typeof apiProject.startDate === 'string' ? apiProject.startDate : undefined,
+      typeof apiProject.startDate === "string"
+        ? apiProject.startDate
+        : undefined,
     description: apiProject.description,
     projectType:
-      apiProject.projectType === 'CLIENT' || apiProject.projectType === 'INTERNAL'
+      apiProject.projectType === "CLIENT" ||
+      apiProject.projectType === "INTERNAL"
         ? apiProject.projectType
         : undefined,
     clientName: apiProject.clientName,
@@ -249,15 +283,17 @@ export const mapApiProjectToProject = (apiProject: ProjectApiResponse): Project 
     confirmationDate: apiProject.createdAt
       ? formatDateTimeShort(apiProject.createdAt)
       : undefined,
-    currentStage: '1st stage of production', // Default, can be calculated based on stations
+    currentStage: "1st stage of production", // Default, can be calculated based on stations
     rawCreatedAt: apiProject.createdAt,
     designStarted: apiProject.designStarted === true,
-    productionRequired: (apiProject as { productionRequired?: boolean }).productionRequired === true,
+    productionRequired:
+      (apiProject as { productionRequired?: boolean }).productionRequired ===
+      true,
     designWorkflowMode:
-      apiProject.designWorkflowMode === 'INDEPENDENT'
-        ? 'INDEPENDENT'
-        : apiProject.designWorkflowMode === 'TRANSFER_REQUIRED'
-          ? 'TRANSFER_REQUIRED'
+      apiProject.designWorkflowMode === "INDEPENDENT"
+        ? "INDEPENDENT"
+        : apiProject.designWorkflowMode === "TRANSFER_REQUIRED"
+          ? "TRANSFER_REQUIRED"
           : undefined,
   };
 };
@@ -286,6 +322,8 @@ export interface CreateProjectDraft {
 interface ProjectStore {
   // State
   isNewProjectOpen: boolean;
+  editProjectModalProject: Project | null;
+  editProjectOnAfterSave: (() => void | Promise<void>) | null;
   createProjectDraft: CreateProjectDraft | null;
   isTransferOrderOpen: boolean;
   isStartJobPopupOpen: boolean;
@@ -303,8 +341,13 @@ interface ProjectStore {
   isSuccessPopupOpen: boolean;
   successPopupTitle: string;
   successPopupDescription: string | null;
+  isErrorPopupOpen: boolean;
+  errorPopupTitle: string;
+  errorPopupDescription: string | null;
 
   // Actions
+  openEditProjectModal: (project: Project, onAfterSave?: () => void | Promise<void>) => void;
+  closeEditProjectModal: () => void;
   openNewProject: () => void;
   closeNewProject: () => void;
   saveCreateProjectDraft: (draft: CreateProjectDraft) => void;
@@ -317,24 +360,29 @@ interface ProjectStore {
     activeTab?: string,
     incomingTransfers?: any[],
     workstationId?: string,
-    actionMode?: StartJobActionMode
+    actionMode?: StartJobActionMode,
   ) => void;
   closeStartJobPopup: (preserveProjectForTransfer?: boolean) => void;
   setProjectForTransfer: (project: Project) => void;
   getProjectById: (id: string) => Project | undefined;
-  fetchProjects: (token?: string, options?: FetchProjectsOptions) => Promise<void>;
+  fetchProjects: (
+    token?: string,
+    options?: FetchProjectsOptions,
+  ) => Promise<void>;
   createNewProject: (
     data: CreateProjectRequest,
-    token?: string
+    token?: string,
   ) => Promise<void>;
   deleteProjects: (ids: string[], token?: string) => Promise<void>;
   updateProject: (
     id: string,
     data: UpdateProjectRequest,
-    token?: string
+    token?: string,
   ) => Promise<void>;
   openSuccessPopup: (title: string, description?: string) => void;
   closeSuccessPopup: () => void;
+  openErrorPopup: (title: string, description?: string) => void;
+  closeErrorPopup: () => void;
 }
 
 // // Hardcoded project data - will be replaced with API endpoints later
@@ -440,25 +488,34 @@ interface ProjectStore {
 export const useProjectStore = create<ProjectStore>((set, get) => ({
   // Initial state
   isNewProjectOpen: false,
+  editProjectModalProject: null,
+  editProjectOnAfterSave: null,
   createProjectDraft: null,
   isTransferOrderOpen: false,
   isStartJobPopupOpen: false,
   selectedProjectForStartJob: null,
   startJobPopupPosition: null,
-  startJobActiveTab: 'All',
+  startJobActiveTab: "All",
   startJobIncomingTransfers: [],
   startJobWorkstationId: undefined,
-  startJobActionMode: 'station',
+  startJobActionMode: "station",
   projects: [], // Start with empty array, show loading instead of hardcoded data
   isLoadingProjects: false,
   projectsError: null,
   isCreatingProject: false,
   createProjectError: null,
   isSuccessPopupOpen: false,
-  successPopupTitle: '',
+  successPopupTitle: "",
   successPopupDescription: null,
+  isErrorPopupOpen: false,
+  errorPopupTitle: "",
+  errorPopupDescription: null,
 
   // Actions
+  openEditProjectModal: (project, onAfterSave) =>
+    set({ editProjectModalProject: project, editProjectOnAfterSave: onAfterSave ?? null }),
+  closeEditProjectModal: () =>
+    set({ editProjectModalProject: null, editProjectOnAfterSave: null }),
   openNewProject: () => set({ isNewProjectOpen: true }),
   closeNewProject: () => set({ isNewProjectOpen: false }),
   saveCreateProjectDraft: (draft: CreateProjectDraft) =>
@@ -470,10 +527,10 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
   openStartJobPopup: (
     project: Project,
     event: React.MouseEvent,
-    activeTab = 'All',
+    activeTab = "All",
     incomingTransfers = [],
     workstationId?: string,
-    actionMode: StartJobActionMode = 'station'
+    actionMode: StartJobActionMode = "station",
   ) => {
     const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
     set({
@@ -497,10 +554,10 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
         ? {}
         : {
             selectedProjectForStartJob: null,
-            startJobActiveTab: 'All',
+            startJobActiveTab: "All",
             startJobIncomingTransfers: [],
             startJobWorkstationId: undefined,
-            startJobActionMode: 'station',
+            startJobActionMode: "station",
           }),
     }),
   setProjectForTransfer: (project: Project) =>
@@ -515,8 +572,22 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
   closeSuccessPopup: () => {
     set({
       isSuccessPopupOpen: false,
-      successPopupTitle: '',
+      successPopupTitle: "",
       successPopupDescription: null,
+    });
+  },
+  openErrorPopup: (title: string, description?: string) => {
+    set({
+      isErrorPopupOpen: true,
+      errorPopupTitle: title,
+      errorPopupDescription: description || null,
+    });
+  },
+  closeErrorPopup: () => {
+    set({
+      isErrorPopupOpen: false,
+      errorPopupTitle: "",
+      errorPopupDescription: null,
     });
   },
   getProjectById: (id: string) => {
@@ -535,7 +606,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
     } catch (error) {
       set({
         projectsError:
-          error instanceof Error ? error.message : 'Failed to fetch projects',
+          error instanceof Error ? error.message : "Failed to fetch projects",
         isLoadingProjects: false,
       });
       // Keep initial data on error
@@ -554,8 +625,8 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
 
       if (createdProject) {
         queryClient.setQueryData(
-          projectKeys.detail(createdProject._id, token),
-          createdProject
+          projectKeys.detail(createdProject._id),
+          createdProject,
         );
       }
 
@@ -567,13 +638,13 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
 
       // Close the popup, clear draft, and show success
       get().openSuccessPopup(
-        'Created project successfully',
-        'Your project has been created and is ready for production.'
+        "Project Created",
+        "Your project has been created successfully.",
       );
     } catch (error) {
       set({
         createProjectError:
-          error instanceof Error ? error.message : 'Failed to create project',
+          error instanceof Error ? error.message : "Failed to create project",
         isCreatingProject: false,
       });
       throw error; // Re-throw so component can handle it
@@ -588,7 +659,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
         (existing) =>
           Array.isArray(existing)
             ? existing.filter((project) => !ids.includes(project._id))
-            : existing
+            : existing,
       );
       set((state) => ({
         projects: state.projects.filter((p) => !ids.includes(p.id)),
@@ -598,16 +669,20 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
         return existing.filter((p) => !ids.includes(p.id));
       });
       get().openSuccessPopup(
-        'Deleted project(s)',
+        "Deleted project(s)",
         ids.length === 1
-          ? 'The project has been deleted.'
-          : `${ids.length} projects have been deleted.`
+          ? "The project has been deleted."
+          : `${ids.length} projects have been deleted.`,
       );
     } catch (error) {
-      console.error('Error deleting projects:', error);
+      console.error("Error deleting projects:", error);
     }
   },
-  updateProject: async (id: string, data: UpdateProjectRequest, token?: string) => {
+  updateProject: async (
+    id: string,
+    data: UpdateProjectRequest,
+    token?: string,
+  ) => {
     try {
       const response = await updateProject(id, data, token);
       if (response.project) {
@@ -617,13 +692,13 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
           (existing) =>
             Array.isArray(existing)
               ? existing.map((project) =>
-                  project._id === id ? response.project! : project
+                  project._id === id ? response.project! : project,
                 )
-              : existing
+              : existing,
         );
         queryClient.setQueryData(
-          projectKeys.detail(id, token),
-          response.project
+          projectKeys.detail(id),
+          response.project,
         );
         set((state) => ({
           projects: state.projects.map((p) => (p.id === id ? updated : p)),
@@ -634,10 +709,12 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
         });
         // Invalidate the pending-pause-requests query so the Pending Approvals
         // page re-fetches and shows the updated assignee immediately.
-        queryClient.invalidateQueries({ queryKey: projectKeys.pauseRequests() });
+        queryClient.invalidateQueries({
+          queryKey: projectKeys.pauseRequests(),
+        });
       }
     } catch (error) {
-      console.error('Error updating project:', error);
+      console.error("Error updating project:", error);
     }
   },
 }));
