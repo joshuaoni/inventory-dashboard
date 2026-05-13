@@ -13,12 +13,14 @@ export function WorkstationDetailScreen() {
   const {
     workstation,
     isLoadingStation,
+    isLoadingDashboard,
     stationError,
     isMobile,
     isDesignWorkstationRoute,
     currentUserProfile,
     workstationId,
     tabs,
+    designTabList,
     activeTab,
     tabCounts,
     handleTabChange,
@@ -167,6 +169,7 @@ export function WorkstationDetailScreen() {
           fulfillmentCanDeliverCompleted={canDeliverCompleted}
           onDeliverCompletedProject={(p) => setDeliverTarget(p)}
           omoleFinishedStore={isOmoleFinishedStore}
+          isLoadingDashboard={isLoadingDashboard}
           designWorkstation={isDesignWorkstationRoute}
           designProjectsPool={
             isDesignWorkstationRoute ? designProjectsPool : undefined
@@ -196,7 +199,7 @@ export function WorkstationDetailScreen() {
         isStaffUser={currentUserProfile?.role === "STAFF"}
       />
       <WorkstationTabBar
-        tabs={tabs}
+        tabs={isDesignWorkstationRoute ? designTabList : tabs}
         activeTab={activeTab}
         tabCounts={tabCounts as Record<string, number>}
         onTabChange={handleTabChange}

@@ -19,12 +19,10 @@ import { fetchStationById, fetchStationDashboard } from '../../api/workstations'
 import { isTransferAwaitingApproval } from '../../api/transfers';
 import { queryKeys } from '../../queries/queryKeys';
 import {
-  DESIGN_WORKSTATION_TABS,
   mergeStationDashboardProjectRows,
   getDesignStatusAtStation,
-  designWorkstationBucketLabel,
-  tabLabelToDesignStatus,
-  type StationDesignStatus,
+  formatDesignStatusLabel,
+  DESIGN_STATUS_ORDER,
 } from '../../utils/designWorkstationStatus';
 import {
   STANDARD_TABS,
@@ -97,7 +95,7 @@ export function useWorkstationDetail() {
     : isOmoleFinishedStore
       ? [...OMOLE_FINISHED_STORE_TABS]
       : isDesignWorkstationRoute
-        ? [...DESIGN_WORKSTATION_TABS]
+        ? ['All']  // design tabs are dynamic; use designTabList from the hook return
         : [...STANDARD_TABS];
 
   useLayoutEffect(() => {
@@ -108,13 +106,13 @@ export function useWorkstationDetail() {
   }, [workstationId, workstation?.name]);
 
   useEffect(() => {
+    // Design workstations have dynamic tabs — skip validation to avoid resetting
+    if (isDesignWorkstationRoute) return;
     const valid = isFulfillmentWorkstation
       ? (FULFILLMENT_TABS as readonly string[]).includes(activeTab)
       : isOmoleFinishedStore
         ? (OMOLE_FINISHED_STORE_TABS as readonly string[]).includes(activeTab)
-        : isDesignWorkstationRoute
-          ? (DESIGN_WORKSTATION_TABS as readonly string[]).includes(activeTab)
-          : (STANDARD_TABS as readonly string[]).includes(activeTab);
+        : (STANDARD_TABS as readonly string[]).includes(activeTab);
     if (valid) return;
     if (isFulfillmentWorkstation) setActiveTab('Pending Delivery');
     else if (isOmoleFinishedStore) setActiveTab('In Progress');
@@ -128,7 +126,7 @@ export function useWorkstationDetail() {
     }
   }, [workstation?.id, workstation?.name, addRecentWorkstation]);
 
-  const { data: dashboard } = useQuery({
+  const { data: dashboard, isLoading: isLoadingDashboard } = useQuery({
     queryKey: queryKeys.workstations.dashboard(workstationId!, token),
     queryFn: () => fetchStationDashboard(workstationId!, token ?? undefined),
     enabled: !!workstationId && !!token,
@@ -217,10 +215,12 @@ export function useWorkstationDetail() {
     return filterForStaff(sortNewestFirst(merged.map(mapApiProjectToProject)));
   }, [dashboard, isDesignWorkstationRoute, workstationId, filterForStaff]);
 
-  const designStatusMap = useMemo(() => {
-    const map = new Map<string, StationDesignStatus>();
+  // Maps project id → status derived from dashboard bucket, used as fallback
+  // when the project's own designStatus field is absent.
+  const designBucketMap = useMemo(() => {
+    const map = new Map<string, string>();
     if (!isDesignWorkstationRoute || !dashboard) return map;
-    const tag = (arr: unknown[] | undefined, status: StationDesignStatus) => {
+    const tag = (arr: unknown[] | undefined, status: string) => {
       for (const p of arr ?? []) {
         const id = String((p as any)._id ?? (p as any).id ?? '');
         if (id && !map.has(id)) map.set(id, status);
@@ -236,10 +236,23 @@ export function useWorkstationDetail() {
   }, [isDesignWorkstationRoute, dashboard]);
 
   const getProjectDesignStatus = useCallback(
-    (p: Project): StationDesignStatus =>
-      designStatusMap.get(p.id) ?? getDesignStatusAtStation(p, workstationId!),
-    [designStatusMap, workstationId],
+    (p: Project): string =>
+      getDesignStatusAtStation(p, workstationId!) ||
+      designBucketMap.get(p.id) ||
+      'NOT_SUBMITTED',
+    [designBucketMap, workstationId],
   );
+
+  const designTabList = useMemo(() => {
+    if (!isDesignWorkstationRoute) return [];
+    const present = new Set<string>();
+    for (const p of designProjectsPool) present.add(getProjectDesignStatus(p));
+    const ordered = [
+      ...DESIGN_STATUS_ORDER.filter((s) => present.has(s)),
+      ...[...present].filter((s) => !(DESIGN_STATUS_ORDER as readonly string[]).includes(s)),
+    ].map(formatDesignStatusLabel);
+    return ['All', ...ordered];
+  }, [isDesignWorkstationRoute, designProjectsPool, getProjectDesignStatus]);
 
   const incomingTransfers = useMemo(
     () =>
@@ -309,12 +322,20 @@ export function useWorkstationDetail() {
       };
     }
     if (isDesignWorkstationRoute && workstationId) {
-      const counts: Record<string, number> = {};
-      for (const t of DESIGN_WORKSTATION_TABS) counts[t] = 0;
+      const rawCounts = new Map<string, number>();
+      let total = 0;
       for (const p of designProjectsPool) {
-        const st = getProjectDesignStatus(p);
-        counts.All += 1;
-        counts[designWorkstationBucketLabel(st)] += 1;
+        const s = getProjectDesignStatus(p);
+        rawCounts.set(s, (rawCounts.get(s) ?? 0) + 1);
+        total++;
+      }
+      const counts: Record<string, number> = { All: total };
+      for (const s of DESIGN_STATUS_ORDER) {
+        if (rawCounts.has(s)) counts[formatDesignStatusLabel(s)] = rawCounts.get(s)!;
+      }
+      for (const [s, c] of rawCounts) {
+        if (!(DESIGN_STATUS_ORDER as readonly string[]).includes(s))
+          counts[formatDesignStatusLabel(s)] = c;
       }
       return counts;
     }
@@ -358,10 +379,8 @@ export function useWorkstationDetail() {
       if (activeTab === 'All') {
         return [...designProjectsPool];
       }
-      const status = tabLabelToDesignStatus(activeTab);
-      if (!status) return [];
       return designProjectsPool.filter(
-        (p) => getProjectDesignStatus(p) === status,
+        (p) => formatDesignStatusLabel(getProjectDesignStatus(p)) === activeTab,
       );
     }
     if (activeTab === 'All') return allWorkstationProjects;
@@ -394,7 +413,7 @@ export function useWorkstationDetail() {
     const map = new Map<string, string>();
     if (isDesignWorkstationRoute && workstationId) {
       designProjectsPool.forEach((p) => {
-        map.set(p.id, designWorkstationBucketLabel(getProjectDesignStatus(p)));
+        map.set(p.id, formatDesignStatusLabel(getProjectDesignStatus(p)));
       });
       return map;
     }
@@ -515,7 +534,9 @@ export function useWorkstationDetail() {
     workstationProjects,
     fulfillmentPipelineProjects,
     projectBucketMap,
+    isLoadingDashboard,
     designProjectsPool,
+    designTabList,
     submitDesignInProgressOptions,
     filteredProjects,
     getSearchPlaceholder,

@@ -1,4 +1,4 @@
-import { Box, Flex, Text, Portal } from '@chakra-ui/react';
+import { Box, Flex, Text, Portal, Spinner } from '@chakra-ui/react';
 import { ChevronDown } from 'lucide-react';
 import { Meta4ERPInputField } from '../../ui/Meta4ERPInputField';
 import { Meta4ERPButton } from '../../ui/Meta4ERPButton';
@@ -34,6 +34,7 @@ type WorkstationContentProps = Pick<
   | 'setDeliverTarget'
   | 'getSearchPlaceholder'
   | 'handleExport'
+  | 'isLoadingDashboard'
 >;
 
 export function WorkstationContent({
@@ -62,6 +63,7 @@ export function WorkstationContent({
   getSearchPlaceholder,
   handleExport,
   setSelectedIds,
+  isLoadingDashboard,
 }: WorkstationContentProps) {
   return (
     <Box px={{ base: 4, md: 5 }} pb={8}>
@@ -189,6 +191,10 @@ export function WorkstationContent({
           }
           onSelectionChange={setSelectedIds}
         />
+      ) : isLoadingDashboard ? (
+        <Box mt={8} display="flex" justifyContent="center">
+          <Spinner color="#1447E6" />
+        </Box>
       ) : (
         <Box mt={8}>
           <Text color="#4A5565">

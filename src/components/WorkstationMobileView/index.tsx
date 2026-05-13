@@ -5,9 +5,8 @@ import type { Project } from '../../store/projectStore';
 import type { TransferApiResponse } from '../../api/transfers';
 import { Meta4ERPInputField } from '../ui/Meta4ERPInputField';
 import { SearchIcon } from '../ui/icons/SearchIcon';
-import { DESIGN_WORKSTATION_TABS } from '../../utils/designWorkstationStatus';
 import {
-  designWorkstationBucketLabel,
+  formatDesignStatusLabel,
   getDesignStatusAtStation,
 } from '../../utils/designWorkstationStatus';
 
@@ -34,6 +33,7 @@ interface WorkstationMobileViewProps {
   designWorkstation?: boolean;
   designProjectsPool?: Project[];
   onOpenSubmitDesign?: (projectId: string) => void;
+  isLoadingDashboard?: boolean;
 }
 
 function filterBySearch(projects: Project[], term: string) {
@@ -64,13 +64,14 @@ export const WorkstationMobileView = ({
   designWorkstation = false,
   designProjectsPool,
   onOpenSubmitDesign,
+  isLoadingDashboard = false,
 }: WorkstationMobileViewProps) => {
   const tabList = fulfillmentStation
     ? FULFILLMENT_TABS
     : omoleFinishedStore
       ? OMOLE_FINISHED_STORE_TABS
       : designWorkstation
-        ? DESIGN_WORKSTATION_TABS
+        ? (tabCounts ? Object.keys(tabCounts) : ['All'])
         : STANDARD_TABS;
 
   const defaultTab = fulfillmentStation
@@ -112,7 +113,7 @@ export const WorkstationMobileView = ({
       activeTab === 'All'
         ? designProjectsPool
         : designProjectsPool.filter(
-            (p) => designWorkstationBucketLabel(getDesignStatusAtStation(p, workstationId)) === activeTab,
+            (p) => formatDesignStatusLabel(getDesignStatusAtStation(p, workstationId)) === activeTab,
           );
     return filterBySearch(base, term);
   }, [designWorkstation, workstationId, designProjectsPool, activeTab, term]);
@@ -242,6 +243,7 @@ export const WorkstationMobileView = ({
             designProjectsPool={designProjectsPool}
             designListForActiveTab={designListForActiveTab}
             onOpenSubmitDesign={onOpenSubmitDesign}
+            isLoadingDashboard={isLoadingDashboard}
           />
         )}
       </Box>

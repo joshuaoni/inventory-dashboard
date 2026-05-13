@@ -1,9 +1,9 @@
-import { Box, Text } from '@chakra-ui/react';
+import { Box, Spinner, Text } from '@chakra-ui/react';
 import { IncomingBox } from './IncomingBox';
 import { InProgressBox } from './InProgressBox';
 import { TransferredBox } from './TransferredBox';
 import { ProjectCard } from './ProjectCard';
-import { getDesignStatusAtStation } from '../../utils/designWorkstationStatus';
+import { getDesignStatusAtStation, formatDesignStatusLabel } from '../../utils/designWorkstationStatus';
 import type { Project } from '../../store/projectStore';
 import type { TransferApiResponse } from '../../api/transfers';
 
@@ -34,6 +34,7 @@ interface TabContentProps {
   designProjectsPool?: Project[];
   designListForActiveTab: Project[];
   onOpenSubmitDesign?: (projectId: string) => void;
+  isLoadingDashboard?: boolean;
 }
 
 function Empty({ message }: { message: string }) {
@@ -69,6 +70,7 @@ export function TabContent({
   designProjectsPool,
   designListForActiveTab,
   onOpenSubmitDesign,
+  isLoadingDashboard = false,
 }: TabContentProps) {
   if (omoleFinishedStore) {
     return (
@@ -81,111 +83,55 @@ export function TabContent({
   }
 
   if (designWorkstation && workstationId && designProjectsPool !== undefined) {
+    if (isLoadingDashboard) {
+      return (
+        <Box py={8} display="flex" justifyContent="center">
+          <Spinner color="#1447E6" />
+        </Box>
+      );
+    }
     if (designListForActiveTab.length === 0) {
       return <Empty message="No projects for this tab." />;
     }
 
-    if (activeTab === 'All') {
-      return (
-        <>
-          {designListForActiveTab.map((p) => {
-            const s = getDesignStatusAtStation(p, workstationId);
-            const key = `${p.id}-${s}`;
-            if (s === 'INCOMING' || s === 'NOT_SUBMITTED') {
-              return (
-                <IncomingBox
-                  key={key}
-                  project={p}
-                  workstationId={workstationId}
-                  incomingTransfers={incomingTransfers}
-                />
-              );
-            }
-            if (s === 'IN_PROGRESS') {
-              return <InProgressBox key={key} project={p} workstationId={workstationId} />;
-            }
-            if (s === 'IN_REVIEW') return <ProjectCard key={key} project={p} statusLabel="In Review" />;
-            if (s === 'ACCEPTED') return <ProjectCard key={key} project={p} statusLabel="Approved" />;
-            if (s === 'REJECTED') {
-              return (
-                <ProjectCard
-                  key={key}
-                  project={p}
-                  statusLabel="Rejected"
-                  menuItems={
-                    onOpenSubmitDesign
-                      ? [{ label: 'Submit Design', onClick: () => onOpenSubmitDesign(p.id) }]
-                      : []
-                  }
-                />
-              );
-            }
-            return null;
-          })}
-        </>
-      );
-    }
-
-    if (activeTab === 'Incoming' || activeTab === 'Not Submitted') {
-      return (
-        <>
-          {designListForActiveTab.map((p) => (
-            <IncomingBox
-              key={p.id}
-              project={p}
-              workstationId={workstationId}
-              incomingTransfers={incomingTransfers}
-            />
-          ))}
-        </>
-      );
-    }
-    if (activeTab === 'In Progress') {
-      return (
-        <>
-          {designListForActiveTab.map((p) => (
-            <InProgressBox key={p.id} project={p} workstationId={workstationId} />
-          ))}
-        </>
-      );
-    }
-    if (activeTab === 'In Review') {
-      return (
-        <>
-          {designListForActiveTab.map((p) => (
-            <ProjectCard key={p.id} project={p} statusLabel="In Review" />
-          ))}
-        </>
-      );
-    }
-    if (activeTab === 'Approved') {
-      return (
-        <>
-          {designListForActiveTab.map((p) => (
-            <ProjectCard key={p.id} project={p} statusLabel="Approved" />
-          ))}
-        </>
-      );
-    }
-    if (activeTab === 'Rejected') {
-      return (
-        <>
-          {designListForActiveTab.map((p) => (
-            <ProjectCard
-              key={p.id}
-              project={p}
-              statusLabel="Rejected"
-              menuItems={
-                onOpenSubmitDesign
-                  ? [{ label: 'Submit Design', onClick: () => onOpenSubmitDesign(p.id) }]
-                  : []
-              }
-            />
-          ))}
-        </>
-      );
-    }
-    return null;
+    return (
+      <>
+        {designListForActiveTab.map((p) => {
+          const s = getDesignStatusAtStation(p, workstationId);
+          const key = `${p.id}-${s}`;
+          if (s === 'INCOMING' || s === 'NOT_SUBMITTED') {
+            return (
+              <IncomingBox
+                key={key}
+                project={p}
+                workstationId={workstationId}
+                incomingTransfers={incomingTransfers}
+              />
+            );
+          }
+          if (s === 'IN_PROGRESS') {
+            return <InProgressBox key={key} project={p} workstationId={workstationId} />;
+          }
+          if (s === 'REJECTED') {
+            return (
+              <ProjectCard
+                key={key}
+                project={p}
+                statusLabel={formatDesignStatusLabel(s)}
+                menuItems={
+                  onOpenSubmitDesign
+                    ? [{ label: 'Submit Design', onClick: () => onOpenSubmitDesign(p.id) }]
+                    : []
+                }
+              />
+            );
+          }
+          return (
+            <ProjectCard key={key} project={p} statusLabel={formatDesignStatusLabel(s)} />
+          );
+        })}
+      </>
+    );
   }
 
   if (fulfillmentStation) {

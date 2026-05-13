@@ -13,7 +13,6 @@ import { useAuthStore } from "../../../store/authStore";
 import type { TransferApiResponse } from "../../../api/transfers";
 import { requestPauseProject, resumeProject } from "../../../api/projects";
 import { projectKeys } from "../../../queries/projects";
-import { DESIGN_STATUS_TAB_LABEL } from "../../../utils/designWorkstationStatus";
 import { formatDateOnly } from "../../../utils/dateFormat";
 import actionsIcon from "../../../assets/icons/actions-icon.svg";
 
@@ -194,7 +193,7 @@ const getColumns = (
             label:
               activeTab === "Transferred" ||
               (isDesignWorkstation &&
-                activeTab === DESIGN_STATUS_TAB_LABEL.IN_REVIEW)
+                activeTab === "In Review")
                 ? "Transferred"
                 : activeTab === "Incoming"
                   ? "Incoming"
@@ -208,12 +207,12 @@ const getColumns = (
               if (
                 activeTab === "Transferred" ||
                 (isDesignWorkstation &&
-                  activeTab === DESIGN_STATUS_TAB_LABEL.IN_REVIEW)
+                  activeTab === "In Review")
               ) {
                 qty = getTransferredQuantity(item.id, item.name);
               } else if (
                 (bucket === "Transferred" ||
-                  bucket === DESIGN_STATUS_TAB_LABEL.IN_REVIEW) &&
+                  bucket === "In Review") &&
                 typeof item.quantityAtStation === "number"
               ) {
                 qty = item.quantityAtStation;
@@ -254,7 +253,7 @@ const getColumns = (
   // Transferred to column: Transferred tab, or design IN_REVIEW
   if (
     activeTab === "Transferred" ||
-    (isDesignWorkstation && activeTab === DESIGN_STATUS_TAB_LABEL.IN_REVIEW)
+    (isDesignWorkstation && activeTab === "In Review")
   ) {
     columns.push({
       key: "id",
@@ -340,10 +339,10 @@ const getColumns = (
             </Box>
           );
         }
-        if (label === "Approved") {
+        if (label === "Accepted") {
           return (
             <Box as="span" px={2} py={0.5} fontSize="sm" borderRadius="full" bg="#ECFDF5" color="#059669">
-              Approved
+              Accepted
             </Box>
           );
         }
@@ -354,7 +353,14 @@ const getColumns = (
             </Box>
           );
         }
-        return <Text color="#4A5565">{label}</Text>;
+        if (label) {
+          return (
+            <Box as="span" px={2} py={0.5} fontSize="sm" borderRadius="full" bg="#F1F5F9" color="#64748B">
+              {label}
+            </Box>
+          );
+        }
+        return <Text color="#4A5565">—</Text>;
       },
     });
   } else if (activeTab === "Paused") {
@@ -1022,13 +1028,13 @@ export const WorkstationProjectsTable = ({
 
   const shouldShowStartJob =
     activeTab === "Incoming" ||
-    (isDesignWorkstation && activeTab === DESIGN_STATUS_TAB_LABEL.NOT_SUBMITTED);
+    (isDesignWorkstation && activeTab === "Not Submitted");
   const shouldShowTransfer =
     activeTab === "In Progress" ||
     activeTab === "Paused" ||
     (isDesignWorkstation &&
-      (activeTab === DESIGN_STATUS_TAB_LABEL.IN_PROGRESS ||
-        activeTab === DESIGN_STATUS_TAB_LABEL.REJECTED));
+      (activeTab === "In Progress" ||
+        activeTab === "Rejected"));
 
   const actions: TableAction<Project>[] = [];
 
@@ -1036,7 +1042,7 @@ export const WorkstationProjectsTable = ({
     if (!workstationId) {
       if (
         activeTab === "Transferred" ||
-        (isDesignWorkstation && activeTab === DESIGN_STATUS_TAB_LABEL.IN_REVIEW)
+        (isDesignWorkstation && activeTab === "In Review")
       )
         return activeTab;
       return activeTab || "";
@@ -1221,8 +1227,8 @@ export const WorkstationProjectsTable = ({
         const status = getRowStatus(item);
         const isDesignIncomingLike =
           isDesignWorkstation &&
-          (status === DESIGN_STATUS_TAB_LABEL.INCOMING ||
-            status === DESIGN_STATUS_TAB_LABEL.NOT_SUBMITTED);
+          (status === "Incoming" ||
+            status === "Not Submitted");
         if (status === "Incoming" || isDesignIncomingLike) {
           return (
             <IncomingActionMenu
@@ -1236,8 +1242,8 @@ export const WorkstationProjectsTable = ({
         }
         const isInProgressLike =
           status === "In Progress" ||
-          status === DESIGN_STATUS_TAB_LABEL.IN_PROGRESS ||
-          (isDesignWorkstation && status === DESIGN_STATUS_TAB_LABEL.REJECTED);
+          status === "In Progress" ||
+          (isDesignWorkstation && status === "Rejected");
         if (isInProgressLike && (canPause || isDesignWorkstation)) {
           return (
             <InProgressActionMenu
