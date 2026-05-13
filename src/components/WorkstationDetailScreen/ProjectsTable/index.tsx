@@ -1028,13 +1028,18 @@ export const WorkstationProjectsTable = ({
 
   const shouldShowStartJob =
     activeTab === "Incoming" ||
-    (isDesignWorkstation && activeTab === "Not Submitted");
+    (isDesignWorkstation &&
+      (activeTab === "Not Submitted" ||
+        activeTab === "Not Started Designs" ||
+        activeTab === "Incoming Designs"));
   const shouldShowTransfer =
     activeTab === "In Progress" ||
     activeTab === "Paused" ||
     (isDesignWorkstation &&
       (activeTab === "In Progress" ||
-        activeTab === "Rejected"));
+        activeTab === "In Progress Designs" ||
+        activeTab === "Rejected" ||
+        activeTab === "Rejected Designs"));
 
   const actions: TableAction<Project>[] = [];
 
@@ -1228,6 +1233,7 @@ export const WorkstationProjectsTable = ({
         const isDesignIncomingLike =
           isDesignWorkstation &&
           (status === "Incoming" ||
+            status === "Not Started" ||
             status === "Not Submitted");
         if (status === "Incoming" || isDesignIncomingLike) {
           return (

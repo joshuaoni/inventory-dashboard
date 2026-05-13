@@ -92,11 +92,12 @@ export function WorkstationContent({
             </Text>
             <Box ref={bulkBtnRef} position="relative">
               <Meta4ERPButton
-                bg="#111723"
+                bg={selectedIds.length > 0 ? "#111723" : "#8C9BB0"}
                 color="white"
-                cursor="pointer"
-                _hover={{ bg: '#1e2a3a' }}
+                cursor={selectedIds.length > 0 ? "pointer" : "not-allowed"}
+                _hover={{ bg: selectedIds.length > 0 ? "#1e2a3a" : "#8C9BB0" }}
                 onClick={() => {
+                  if (selectedIds.length === 0) return;
                   if (!bulkMenuOpen && bulkBtnRef.current) {
                     const rect = bulkBtnRef.current.getBoundingClientRect();
                     setBulkMenuPos({ top: rect.bottom + 4, left: rect.left });

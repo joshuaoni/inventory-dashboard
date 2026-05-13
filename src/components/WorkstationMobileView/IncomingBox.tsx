@@ -12,12 +12,14 @@ interface IncomingBoxProps {
   project: Project;
   workstationId?: string;
   incomingTransfers?: TransferApiResponse[];
+  statusLabel?: string;
 }
 
 export const IncomingBox = ({
   project,
   workstationId,
   incomingTransfers,
+  statusLabel = 'Incoming',
 }: IncomingBoxProps) => {
   const { openSuccessPopup } = useProjectStore();
   const { currentUserProfile, token } = useAuthStore();
@@ -168,7 +170,7 @@ export const IncomingBox = ({
 
   return (
     <>
-      <ProjectCard project={project} statusLabel="Incoming" menuItems={menuItems} />
+      <ProjectCard project={project} statusLabel={statusLabel} menuItems={menuItems} />
 
       {showPauseModal && (
         <Portal>

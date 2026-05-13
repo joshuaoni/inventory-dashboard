@@ -3,7 +3,7 @@ import { IncomingBox } from './IncomingBox';
 import { InProgressBox } from './InProgressBox';
 import { TransferredBox } from './TransferredBox';
 import { ProjectCard } from './ProjectCard';
-import { getDesignStatusAtStation, formatDesignStatusLabel } from '../../utils/designWorkstationStatus';
+import { formatDesignStatusLabel } from '../../utils/designWorkstationStatus';
 import type { Project } from '../../store/projectStore';
 import type { TransferApiResponse } from '../../api/transfers';
 
@@ -33,6 +33,7 @@ interface TabContentProps {
   designWorkstation: boolean;
   designProjectsPool?: Project[];
   designListForActiveTab: Project[];
+  designRawStatusMap?: Map<string, string>;
   onOpenSubmitDesign?: (projectId: string) => void;
   isLoadingDashboard?: boolean;
 }
@@ -69,6 +70,7 @@ export function TabContent({
   designWorkstation,
   designProjectsPool,
   designListForActiveTab,
+  designRawStatusMap,
   onOpenSubmitDesign,
   isLoadingDashboard = false,
 }: TabContentProps) {
@@ -97,27 +99,26 @@ export function TabContent({
     return (
       <>
         {designListForActiveTab.map((p) => {
-          const s = getDesignStatusAtStation(p, workstationId);
-          const key = `${p.id}-${s}`;
-          if (s === 'INCOMING' || s === 'NOT_SUBMITTED') {
+          const rawStatus = designRawStatusMap?.get(p.id) ?? '';
+          const resolvedLabel = formatDesignStatusLabel(rawStatus);
+          const key = `${p.id}-${resolvedLabel}`;
+          if (resolvedLabel === 'Incoming' || resolvedLabel === 'Not Started') {
             return (
               <IncomingBox
                 key={key}
                 project={p}
                 workstationId={workstationId}
                 incomingTransfers={incomingTransfers}
+                statusLabel={resolvedLabel}
               />
             );
           }
-          if (s === 'IN_PROGRESS') {
-            return <InProgressBox key={key} project={p} workstationId={workstationId} />;
-          }
-          if (s === 'REJECTED') {
+          if (resolvedLabel === 'In Progress' || resolvedLabel === 'Rejected') {
             return (
               <ProjectCard
                 key={key}
                 project={p}
-                statusLabel={formatDesignStatusLabel(s)}
+                statusLabel={resolvedLabel}
                 menuItems={
                   onOpenSubmitDesign
                     ? [{ label: 'Submit Design', onClick: () => onOpenSubmitDesign(p.id) }]
@@ -127,7 +128,7 @@ export function TabContent({
             );
           }
           return (
-            <ProjectCard key={key} project={p} statusLabel={formatDesignStatusLabel(s)} />
+            <ProjectCard key={key} project={p} statusLabel={resolvedLabel} />
           );
         })}
       </>

@@ -22,7 +22,8 @@ import {
   mergeStationDashboardProjectRows,
   getDesignStatusAtStation,
   formatDesignStatusLabel,
-  DESIGN_STATUS_ORDER,
+  DESIGN_WORKSTATION_TABS,
+  DESIGN_STATUS_TAB_LABEL,
 } from '../../utils/designWorkstationStatus';
 import {
   STANDARD_TABS,
@@ -243,16 +244,17 @@ export function useWorkstationDetail() {
     [designBucketMap, workstationId],
   );
 
-  const designTabList = useMemo(() => {
-    if (!isDesignWorkstationRoute) return [];
-    const present = new Set<string>();
-    for (const p of designProjectsPool) present.add(getProjectDesignStatus(p));
-    const ordered = [
-      ...DESIGN_STATUS_ORDER.filter((s) => present.has(s)),
-      ...[...present].filter((s) => !(DESIGN_STATUS_ORDER as readonly string[]).includes(s)),
-    ].map(formatDesignStatusLabel);
-    return ['All', ...ordered];
-  }, [isDesignWorkstationRoute, designProjectsPool, getProjectDesignStatus]);
+  const designTabList = useMemo(
+    () => (isDesignWorkstationRoute ? [...DESIGN_WORKSTATION_TABS] : []),
+    [isDesignWorkstationRoute],
+  );
+
+  const designRawStatusMap = useMemo(() => {
+    const map = new Map<string, string>();
+    if (!isDesignWorkstationRoute || !workstationId) return map;
+    for (const p of designProjectsPool) map.set(p.id, getProjectDesignStatus(p));
+    return map;
+  }, [isDesignWorkstationRoute, workstationId, designProjectsPool, getProjectDesignStatus]);
 
   const incomingTransfers = useMemo(
     () =>
@@ -322,20 +324,15 @@ export function useWorkstationDetail() {
       };
     }
     if (isDesignWorkstationRoute && workstationId) {
-      const rawCounts = new Map<string, number>();
-      let total = 0;
+      const counts: Record<string, number> = { All: 0 };
+      for (const tab of DESIGN_WORKSTATION_TABS) {
+        if (tab !== 'All') counts[tab] = 0;
+      }
       for (const p of designProjectsPool) {
         const s = getProjectDesignStatus(p);
-        rawCounts.set(s, (rawCounts.get(s) ?? 0) + 1);
-        total++;
-      }
-      const counts: Record<string, number> = { All: total };
-      for (const s of DESIGN_STATUS_ORDER) {
-        if (rawCounts.has(s)) counts[formatDesignStatusLabel(s)] = rawCounts.get(s)!;
-      }
-      for (const [s, c] of rawCounts) {
-        if (!(DESIGN_STATUS_ORDER as readonly string[]).includes(s))
-          counts[formatDesignStatusLabel(s)] = c;
+        const tabLabel = DESIGN_STATUS_TAB_LABEL[s] ?? formatDesignStatusLabel(s);
+        counts.All += 1;
+        counts[tabLabel] = (counts[tabLabel] ?? 0) + 1;
       }
       return counts;
     }
@@ -380,7 +377,7 @@ export function useWorkstationDetail() {
         return [...designProjectsPool];
       }
       return designProjectsPool.filter(
-        (p) => formatDesignStatusLabel(getProjectDesignStatus(p)) === activeTab,
+        (p) => (DESIGN_STATUS_TAB_LABEL[getProjectDesignStatus(p)] ?? formatDesignStatusLabel(getProjectDesignStatus(p))) === activeTab,
       );
     }
     if (activeTab === 'All') return allWorkstationProjects;
@@ -537,6 +534,7 @@ export function useWorkstationDetail() {
     isLoadingDashboard,
     designProjectsPool,
     designTabList,
+    designRawStatusMap,
     submitDesignInProgressOptions,
     filteredProjects,
     getSearchPlaceholder,

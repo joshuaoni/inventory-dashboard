@@ -6,8 +6,8 @@ import type { TransferApiResponse } from '../../api/transfers';
 import { Meta4ERPInputField } from '../ui/Meta4ERPInputField';
 import { SearchIcon } from '../ui/icons/SearchIcon';
 import {
-  formatDesignStatusLabel,
-  getDesignStatusAtStation,
+  DESIGN_WORKSTATION_TABS,
+  DESIGN_STATUS_TAB_LABEL,
 } from '../../utils/designWorkstationStatus';
 
 const STANDARD_TABS = ['Incoming', 'In Progress', 'Paused', 'Transferred'] as const;
@@ -32,6 +32,7 @@ interface WorkstationMobileViewProps {
   omoleFinishedStore?: boolean;
   designWorkstation?: boolean;
   designProjectsPool?: Project[];
+  designRawStatusMap?: Map<string, string>;
   onOpenSubmitDesign?: (projectId: string) => void;
   isLoadingDashboard?: boolean;
 }
@@ -63,6 +64,7 @@ export const WorkstationMobileView = ({
   omoleFinishedStore = false,
   designWorkstation = false,
   designProjectsPool,
+  designRawStatusMap,
   onOpenSubmitDesign,
   isLoadingDashboard = false,
 }: WorkstationMobileViewProps) => {
@@ -71,7 +73,7 @@ export const WorkstationMobileView = ({
     : omoleFinishedStore
       ? OMOLE_FINISHED_STORE_TABS
       : designWorkstation
-        ? (tabCounts ? Object.keys(tabCounts) : ['All'])
+        ? DESIGN_WORKSTATION_TABS
         : STANDARD_TABS;
 
   const defaultTab = fulfillmentStation
@@ -112,11 +114,12 @@ export const WorkstationMobileView = ({
     const base =
       activeTab === 'All'
         ? designProjectsPool
-        : designProjectsPool.filter(
-            (p) => formatDesignStatusLabel(getDesignStatusAtStation(p, workstationId)) === activeTab,
-          );
+        : designProjectsPool.filter((p) => {
+            const tabLabel = DESIGN_STATUS_TAB_LABEL[designRawStatusMap?.get(p.id) ?? ''] ?? '';
+            return tabLabel === activeTab;
+          });
     return filterBySearch(base, term);
-  }, [designWorkstation, workstationId, designProjectsPool, activeTab, term]);
+  }, [designWorkstation, workstationId, designProjectsPool, designRawStatusMap, activeTab, term]);
 
   const localCounts: Record<string, number> = {
     Incoming: incomingProjects.length,
@@ -242,6 +245,7 @@ export const WorkstationMobileView = ({
             designWorkstation={designWorkstation}
             designProjectsPool={designProjectsPool}
             designListForActiveTab={designListForActiveTab}
+            designRawStatusMap={designRawStatusMap}
             onOpenSubmitDesign={onOpenSubmitDesign}
             isLoadingDashboard={isLoadingDashboard}
           />

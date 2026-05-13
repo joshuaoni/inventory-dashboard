@@ -29,6 +29,7 @@ export function WorkstationDetailScreen() {
     isFulfillmentWorkstation,
     isOmoleFinishedStore,
     designProjectsPool,
+    designRawStatusMap,
     projectIdsWithOutgoingTransfers,
     getProjectState,
     canDeliverCompleted,
@@ -173,6 +174,9 @@ export function WorkstationDetailScreen() {
           designWorkstation={isDesignWorkstationRoute}
           designProjectsPool={
             isDesignWorkstationRoute ? designProjectsPool : undefined
+          }
+          designRawStatusMap={
+            isDesignWorkstationRoute ? designRawStatusMap : undefined
           }
           onOpenSubmitDesign={
             isDesignWorkstationRoute
