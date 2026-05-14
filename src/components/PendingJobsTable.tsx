@@ -73,7 +73,6 @@ export function PendingJobsTable({
   const [filterStation, setFilterStation] = useState("");
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [pageItemCount, setPageItemCount] = useState(10);
   const [bulkConfirmMove, setBulkConfirmMove] = useState(false);
   const [bulkConfirmApprove, setBulkConfirmApprove] = useState(false);
   const [bulkConfirmReject, setBulkConfirmReject] = useState(false);
@@ -166,7 +165,7 @@ export function PendingJobsTable({
       />
       <Meta4ERPTable<EntryWithId>
         data={data} columns={columns} actions={actions}
-        showRowNumbers idKey="id" onPageChange={setPageItemCount}
+        showRowNumbers idKey="id"
       />
 
       {bulkConfirmMove && onBulkMoveToProduction && (

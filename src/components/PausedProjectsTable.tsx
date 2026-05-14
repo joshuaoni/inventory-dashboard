@@ -52,7 +52,6 @@ export function PausedProjectsTable({
   const [filterStation, setFilterStation] = useState('');
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [pageItemCount, setPageItemCount] = useState(10);
 
   const stationNames = useMemo(() =>
     [...new Set(projects.map(p => getStationName(p, workstations)).filter(n => n !== '—'))],
@@ -145,7 +144,7 @@ export function PausedProjectsTable({
       />
       <Meta4ERPTable<ProjectApiResponse>
         data={filteredProjects} columns={columns} actions={actions}
-        showRowNumbers idKey="_id" onPageChange={setPageItemCount}
+        showRowNumbers idKey="_id"
         emptyState={<Box py={4}><Text fontSize="14px" color="#4A5565" textAlign="center">No pending pause requests.</Text></Box>}
       />
 

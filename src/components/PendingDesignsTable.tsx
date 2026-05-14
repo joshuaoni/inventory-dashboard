@@ -123,7 +123,6 @@ export function PendingDesignsTable({
   const [filterStation, setFilterStation] = useState('');
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [pageItemCount, setPageItemCount] = useState(10);
   const [bulkConfirmReject, setBulkConfirmReject] = useState(false);
   const [expandedComment, setExpandedComment] = useState<string | null>(null);
   const [rejectTarget, setRejectTarget] = useState<DesignReviewApiResponse | null>(null);
@@ -253,7 +252,7 @@ export function PendingDesignsTable({
       />
       <Meta4ERPTable<DesignReviewApiResponse>
         data={filteredReviews} columns={columns} actions={actions}
-        showRowNumbers idKey="_id" onPageChange={setPageItemCount}
+        showRowNumbers idKey="_id"
         emptyState={<Box py={4}><Text fontSize="14px" color="#4A5565" textAlign="center">No pending design reviews.</Text></Box>}
       />
 
