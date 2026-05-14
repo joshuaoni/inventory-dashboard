@@ -55,7 +55,6 @@ export function TabContent({
   filteredOrders,
   onApprove,
   onReject,
-  onStartJobTransfer,
   actingTransferId,
   isApprovePending,
   isRejectPending,
