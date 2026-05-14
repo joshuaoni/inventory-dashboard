@@ -327,21 +327,21 @@ const getColumns = (
         }
         if (label === "In Review") {
           return (
-            <Box as="span" px={2} py={0.5} fontSize="sm" borderRadius="full" bg="#F3F0FF" color="#6D28D9">
+            <Box as="span" px={2} py={0.5} fontSize="sm" borderRadius="full" bg="#FFFAED" color="#E4A614">
               In Review
             </Box>
           );
         }
-        if (label === "Accepted") {
+        if (label === "Accepted" || label === "Approved") {
           return (
-            <Box as="span" px={2} py={0.5} fontSize="sm" borderRadius="full" bg="#ECFDF5" color="#059669">
-              Accepted
+            <Box as="span" px={2} py={0.5} fontSize="sm" borderRadius="full" bg="#ECFAF2" color="#18AD6E">
+              {label}
             </Box>
           );
         }
         if (label === "Rejected") {
           return (
-            <Box as="span" px={2} py={0.5} fontSize="sm" borderRadius="full" bg="#FEF2F2" color="#EF4444">
+            <Box as="span" px={2} py={0.5} fontSize="sm" borderRadius="full" bg="#FEF0F0" color="#A02020">
               Rejected
             </Box>
           );
