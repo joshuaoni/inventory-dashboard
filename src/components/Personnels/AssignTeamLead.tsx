@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Box, Button, Flex, Text } from "@chakra-ui/react";
 import { Meta4ERPSelect } from "../ui/Meta4ERPSelect";
 import { usePersonnelStore } from "../../store/personnelStore";
@@ -18,6 +18,29 @@ export const AssignTeamLead = () => {
   const [selectedStationIds, setSelectedStationIds] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const workstationOptions = useMemo(() => {
+    if (!selectedPersonnelForAssignTeamLead) return [];
+
+    const personnelId = selectedPersonnelForAssignTeamLead.id;
+    const existingLeadStationIds = new Set(
+      selectedPersonnelForAssignTeamLead.teamLeadStations.map((ws) => ws.id),
+    );
+    const existingLeadStationNames = new Set(
+      selectedPersonnelForAssignTeamLead.teamLeadStations.map((ws) => ws.name),
+    );
+
+    return workstations
+      .filter((ws) => {
+        const leadIds = ws.teamLeadIds ?? (ws.teamLeadId ? [ws.teamLeadId] : []);
+        const isAlreadyLead =
+          leadIds.includes(personnelId) ||
+          existingLeadStationIds.has(ws.id) ||
+          existingLeadStationNames.has(ws.name);
+
+        return !isAlreadyLead;
+      })
+      .map((ws) => ({ label: ws.name, value: ws.id }));
+  }, [selectedPersonnelForAssignTeamLead, workstations]);
 
   useEffect(() => {
     if (token) fetchWorkstations(token, true);
@@ -32,15 +55,15 @@ export const AssignTeamLead = () => {
     try {
       await assignTeamLeads(selectedPersonnelForAssignTeamLead.id, selectedStationIds, token);
 
+      await Promise.all([
+        fetchPersonnels(token, true),
+        fetchWorkstations(token, true),
+      ]);
       closeAssignTeamLeadPopup();
       openSuccessPopup(
         "Team lead assigned successfully",
         "Employee will be notified about their new role.",
       );
-      void Promise.all([
-        fetchPersonnels(token, true),
-        fetchWorkstations(token, true),
-      ]);
     } catch (err) {
       setError(
         err instanceof Error
@@ -59,33 +82,6 @@ export const AssignTeamLead = () => {
   };
 
   if (!selectedPersonnelForAssignTeamLead) return null;
-
-  const personnelId = selectedPersonnelForAssignTeamLead.id;
-  const memberWorkstationIds = new Set(
-    selectedPersonnelForAssignTeamLead.workstationIds,
-  );
-  const memberWorkstationNames = new Set(
-    selectedPersonnelForAssignTeamLead.workstations,
-  );
-  const existingLeadStationIds = new Set(
-    selectedPersonnelForAssignTeamLead.teamLeadStations.map((ws) => ws.id),
-  );
-  const existingLeadStationNames = new Set(
-    selectedPersonnelForAssignTeamLead.teamLeadStations.map((ws) => ws.name),
-  );
-  const workstationOptions = workstations
-    .filter((ws) => {
-      const leadIds = ws.teamLeadIds ?? (ws.teamLeadId ? [ws.teamLeadId] : []);
-      const isMember =
-        memberWorkstationIds.has(ws.id) || memberWorkstationNames.has(ws.name);
-      const isAlreadyLead =
-        leadIds.includes(personnelId) ||
-        existingLeadStationIds.has(ws.id) ||
-        existingLeadStationNames.has(ws.name);
-
-      return isMember && !isAlreadyLead;
-    })
-    .map((ws) => ({ label: ws.name, value: ws.id }));
 
   return (
     <Box

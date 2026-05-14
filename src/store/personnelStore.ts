@@ -109,7 +109,7 @@ export const personnelKeys = {
 
 export function personnelsListQueryOptions(token?: string) {
   return {
-    queryKey: [...personnelKeys.all, token] as const,
+    queryKey: token ? [...personnelKeys.all, token] as const : personnelKeys.all,
     queryFn: async (): Promise<Personnel[]> => {
       const response = await fetchAllUsers(token);
       return response.data.map(mapApiUserToPersonnel);
@@ -284,7 +284,7 @@ export const usePersonnelStore = create<PersonnelStore>((set, get) => ({
         personnelsError: null,
       });
       void queryClient
-        .fetchQuery({ ...queryOptions, staleTime: 0 })
+        .fetchQuery({ ...queryOptions, staleTime: 1000 * 60 * 5 })
         .then((fresh) => {
           set({ personnels: fresh, personnelsError: null });
         })

@@ -58,7 +58,7 @@ export const workstationKeys = {
 
 export function workstationsListQueryOptions(token?: string) {
   return {
-    queryKey: [...workstationKeys.all, token] as const,
+    queryKey: token ? [...workstationKeys.all, token] as const : workstationKeys.all,
     queryFn: async (): Promise<WorkstationData[]> => {
       const res = await fetchStationsOverview(token);
       return res.stations.map((s) => {
@@ -116,7 +116,7 @@ export const useWorkstationStore = create<WorkstationStore>((set) => ({
     if (!forceRefresh && cachedWorkstations?.length) {
       set({ workstations: cachedWorkstations, isLoadingWorkstations: false, hasFetchedWorkstations: true });
       // Refetch in background and update Zustand when done so the page shows fresh counts.
-      void queryClient.fetchQuery({ ...queryOptions, staleTime: 0 }).then((fresh) => {
+      void queryClient.fetchQuery({ ...queryOptions, staleTime: 1000 * 60 * 5 }).then((fresh) => {
         set({ workstations: fresh });
       });
       return;
