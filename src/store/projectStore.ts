@@ -177,7 +177,7 @@ export const mapApiProjectToProject = (
               estimatedDays: st.estimatedDays,
             }),
             ...(st.designStatus != null && {
-              designStatus: String(st.designStatus),
+              designStatus: String(st.designStatus).toUpperCase(),
             }),
           };
         })

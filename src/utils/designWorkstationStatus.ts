@@ -63,7 +63,7 @@ export function formatDesignStatusLabel(raw: string): string {
 /** Returns the raw `designStatus` string from the project's workstation record, or an empty string if not set. */
 export function getDesignStatusAtStation(project: Project, workstationId: string): string {
   const ws = project.workstations?.find((w) => String(w.id) === String(workstationId));
-  return ws?.designStatus ?? '';
+  return (ws?.designStatus ?? '').toUpperCase();
 }
 
 /** Merge `/api/projects/station/:id/dashboard` project buckets; dedupe by project id (first occurrence wins). */
