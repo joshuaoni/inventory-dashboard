@@ -30,7 +30,7 @@ export function useTransferOrders() {
   const canSeePendingDesigns =
     currentUserProfile?.role === "MANAGER" || currentUserProfile?.role === "ADMIN";
 
-  const [desktopTab, setDesktopTab] = useState<DesktopTab>("Pending transfers");
+  const [desktopTab, setDesktopTab] = useState<DesktopTab>("Pending design jobs");
   const [readyForProductionTarget, setReadyForProductionTarget] = useState<Project | null>(null);
 
   const { workstations, fetchWorkstations } = useWorkstationStore();

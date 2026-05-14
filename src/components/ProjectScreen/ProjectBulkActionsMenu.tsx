@@ -4,11 +4,15 @@ import { Box, Portal } from "@chakra-ui/react";
 interface ProjectBulkActionsMenuProps {
   selectedIds: string[];
   trigger: React.ReactNode;
+  onDelete?: () => void;
+  onArchive?: () => void;
 }
 
 export const ProjectBulkActionsMenu = ({
   selectedIds,
   trigger,
+  onDelete,
+  onArchive,
 }: ProjectBulkActionsMenuProps) => {
   const [isOpen, setIsOpen] = useState(false);
   const [menuPosition, setMenuPosition] = useState<{
@@ -18,8 +22,10 @@ export const ProjectBulkActionsMenu = ({
   const menuRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLDivElement>(null);
 
+  const hasActions = !!(onDelete || onArchive);
+
   const handleToggle = () => {
-    if (selectedIds.length === 0) return;
+    if (selectedIds.length === 0 || !hasActions) return;
     if (!isOpen && triggerRef.current) {
       const rect = triggerRef.current.getBoundingClientRect();
       const menuHeight = 60;
@@ -72,7 +78,25 @@ export const ProjectBulkActionsMenu = ({
             boxShadow="0px 4px 12px rgba(0, 0, 0, 0.1)"
             minW="180px"
             p="8px"
-          />
+          >
+            {onArchive && (
+              <Box
+                px={3} py={2} cursor="pointer" borderRadius="6px"
+                _hover={{ bg: "#F0F4FF" }}
+                onClick={() => { setIsOpen(false); onArchive(); }}>
+                Archive selected
+              </Box>
+            )}
+            {onDelete && (
+              <Box
+                px={3} py={2} cursor="pointer" borderRadius="6px"
+                color="#E07070"
+                _hover={{ bg: "#FEF2F2" }}
+                onClick={() => { setIsOpen(false); onDelete(); }}>
+                Delete selected
+              </Box>
+            )}
+          </Box>
         </Portal>
       )}
     </Box>

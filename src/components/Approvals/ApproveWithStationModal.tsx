@@ -16,6 +16,7 @@ export interface ApproveWithStationModalProps {
   onClose: () => void;
   onAccept: (toStationId: string, reassignToUserId?: string) => void;
   isSubmitting?: boolean;
+  defaultStationId?: string;
   showMarkDesignComplete?: boolean;
   onMarkDesignComplete?: () => void;
   isMarkingComplete?: boolean;
@@ -29,6 +30,7 @@ export function ApproveWithStationModal({
   workstations,
   personnels = [],
   filterDesignOnly = false,
+  defaultStationId,
   onClose,
   onAccept,
   isSubmitting,
@@ -39,7 +41,7 @@ export function ApproveWithStationModal({
   const availableWorkstations = filterDesignOnly
     ? workstations.filter((ws) => ws.category?.toLowerCase().includes("design"))
     : workstations;
-  const [selectedToStationId, setSelectedToStationId] = useState("");
+  const [selectedToStationId, setSelectedToStationId] = useState(defaultStationId ?? "");
   const [reassignToUserId, setReassignToUserId] = useState("");
 
   const stationOptions = availableWorkstations.map((ws) => ({

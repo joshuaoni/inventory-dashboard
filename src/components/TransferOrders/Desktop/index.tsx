@@ -91,7 +91,6 @@ export function TransferOrdersDesktop({
               orders.forEach((o) => rejectMutation.mutate({ order: o, reason }))
             }
             workstationsList={workstationsMapped}
-            personnelsList={personnelsMapped}
           />
         </>
       )}

@@ -12,7 +12,7 @@ export interface DesignReviewApiResponse {
         id?: string;
         projectName?: string;
         projectCode?: string;
-        stations?: Array<{ station: string | { _id?: string; id?: string } }>;
+        stations?: Array<{ stationId?: string; station?: string | { _id?: string; id?: string }; assignees?: Array<{ userId?: string }> }>;
       };
   station: string | { _id?: string; id?: string; name?: string };
   requestedToStation?: string | { _id?: string; id?: string; name?: string };

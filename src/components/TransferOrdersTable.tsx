@@ -4,11 +4,10 @@ import { useTableSearch } from '../hooks/useTableSearch';
 import { Box, Flex, Spinner, Text } from '@chakra-ui/react';
 import { Meta4ERPTable, type TableColumn, type TableAction } from './ui/Meta4ERPTable';
 import { TableActionMenu } from './ui/TableActionMenu';
-import { ApproveWithStationModal } from './Approvals/ApproveWithStationModal';
+import { ConfirmActionModal } from './ui/ConfirmActionModal';
 import { TableToolbar, BulkConfirmModal, BulkRejectModal } from './ui/TableToolbar';
-import { Meta4ERPSelect } from './ui/Meta4ERPSelect';
+import { StationFilterModal } from './StationFilterModal';
 import { Eye, CheckCircle, PlayCircle, XCircle } from 'lucide-react';
-import { RejectReasonModal } from './Approvals/RejectReasonModal';
 import { formatDate } from '../utils/formatDate';
 import {
   getTransferStationName,
@@ -17,7 +16,6 @@ import {
   type TransferStationRef,
 } from '../api/transfers';
 import { useWorkstationStore } from '../store/workstationStore';
-import { usePersonnelStore } from '../store/personnelStore';
 
 interface TransferOrdersTableProps {
   orders: TransferApiResponse[];
@@ -30,7 +28,6 @@ interface TransferOrdersTableProps {
   onBulkApprove?: (orders: TransferApiResponse[]) => void;
   onBulkReject?: (orders: TransferApiResponse[], reason?: string) => void;
   workstationsList?: { id: string; name: string; category?: string }[];
-  personnelsList?: { id: string; name: string; workstationIds?: string[] }[];
 }
 
 function projectName(t: TransferApiResponse): string {
@@ -75,14 +72,11 @@ function createdByName(t: TransferApiResponse): string {
 export function TransferOrdersTable({
   orders, isLoading, isApproving, isRejecting,
   onApprove, onReject, onStartJob, onBulkApprove, onBulkReject,
-  workstationsList, personnelsList,
 }: TransferOrdersTableProps) {
   const navigate = useNavigate();
   const { workstations: storeWorkstations } = useWorkstationStore();
-  const { personnels: storePersonnels } = usePersonnelStore();
+
   const workstations = storeWorkstations;
-  const modalWorkstations = workstationsList ?? storeWorkstations.map((ws) => ({ id: ws.id, name: ws.name ?? ws.id, category: ws.category }));
-  const modalPersonnels = personnelsList ?? storePersonnels.map((p) => ({ id: p.id, name: p.name, workstationIds: p.workstationIds }));
 
   const { search, setSearch, filtered: searchedOrders } = useTableSearch(orders, (o) => [
     projectName(o),
@@ -90,6 +84,7 @@ export function TransferOrdersTable({
     resolveStationDisplay(o.toStation, workstations),
   ]);
   const [filterToStation, setFilterToStation] = useState('');
+  const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [bulkConfirmApprove, setBulkConfirmApprove] = useState(false);
   const [bulkConfirmReject, setBulkConfirmReject] = useState(false);
@@ -137,11 +132,19 @@ export function TransferOrdersTable({
 
   const columns: TableColumn<TransferApiResponse>[] = [
     {
-      key: 'project', label: 'Project',
+      key: 'project', label: 'Project Name',
       render: (item) => <Text fontSize="14px" fontWeight={500} color="#111723">{projectName(item)}</Text>,
     },
     {
-      key: 'createdBy', label: 'Requested by',
+      key: 'quantity', label: 'Quantity',
+      render: (item) => <Text fontSize="14px" fontWeight={500} color="#111723">{item.quantity}</Text>,
+    },
+    {
+      key: 'createdAt', label: 'Transfer Date',
+      render: (item) => <Text fontSize="14px" color="#4A5565">{item.createdAt ? formatDate(item.createdAt) : '—'}</Text>,
+    },
+    {
+      key: 'createdBy', label: 'Requested By',
       render: (item) => <Text fontSize="14px" color="#4A5565">{createdByName(item)}</Text>,
     },
     {
@@ -156,22 +159,6 @@ export function TransferOrdersTable({
           : `${fromName} → ${toName}`;
         return <Text fontSize="14px" color="#4A5565">{text}</Text>;
       },
-    },
-    {
-      key: 'quantity', label: 'Quantity',
-      render: (item) => <Text fontSize="14px" fontWeight={500} color="#111723">{item.quantity}</Text>,
-    },
-    {
-      key: 'status', label: 'Status',
-      render: (item) => (
-        <Text fontSize="14px" color="#4A5565">
-          {isTransferAwaitingApproval(item) ? 'Pending approval' : item.status.replace('_', ' ')}
-        </Text>
-      ),
-    },
-    {
-      key: 'createdAt', label: 'Created At',
-      render: (item) => <Text fontSize="14px" color="#4A5565">{item.createdAt ? formatDate(item.createdAt) : 'N/A'}</Text>,
     },
   ];
 
@@ -196,28 +183,13 @@ export function TransferOrdersTable({
     });
   }
 
-  const filterContent = (
-    <Box>
-      <Text fontSize="sm" fontWeight={600} color="#111723" mb={3}>Filter transfers</Text>
-      <Meta4ERPSelect
-        label="To station" options={toStationOptions} value={filterToStation}
-        onChange={(v) => setFilterToStation(typeof v === 'string' ? v : '')}
-      />
-      {filterToStation && (
-        <Box mt={3}>
-          <Box as="button" fontSize="13px" color="#1447E6" onClick={() => setFilterToStation('')}>Clear filter</Box>
-        </Box>
-      )}
-    </Box>
-  );
-
   return (
     <>
       <TableToolbar
         search={search} onSearchChange={setSearch}
         searchPlaceholder="Search by project or station…"
-        selectedCount={selectedIds.length} totalCount={filteredOrders.length}
-        filterContent={filterContent} filterActiveCount={filterToStation ? 1 : 0}
+        selectedCount={0} totalCount={0}
+        onOpenFilter={() => setIsFilterOpen(true)} filterActiveCount={filterToStation ? 1 : 0}
         bulkActions={[
           ...(onBulkApprove ? [{ label: 'Approve selected', onClick: () => setBulkConfirmApprove(true) }] : []),
           ...(onBulkReject ? [{ label: 'Reject selected', onClick: () => setBulkConfirmReject(true), danger: true }] : []),
@@ -226,29 +198,27 @@ export function TransferOrdersTable({
       <Meta4ERPTable<TransferApiResponse>
         data={filteredOrders} columns={columns}
         actions={actions.length ? actions : undefined}
-        showCheckboxes idKey="_id" onSelectionChange={setSelectedIds}
+        showRowNumbers idKey="_id"
         emptyState={<Box py={4}><Text fontSize="14px" color="#4A5565" textAlign="center">No transfer orders found.</Text></Box>}
       />
 
       {acceptTarget && onApprove && (
-        <ApproveWithStationModal
-          projectName={projectName(acceptTarget)}
-          workstations={modalWorkstations}
-          personnels={modalPersonnels}
-          isSubmitting={isApproving}
+        <ConfirmActionModal
+          variant="approve"
+          loading={isApproving}
+          description={<>Are you sure you want to approve the request for <Text as="span" fontWeight={700}>{projectName(acceptTarget)}</Text>?</>}
+          onConfirm={() => onApprove(acceptTarget)}
           onClose={() => setAcceptTarget(null)}
-          onAccept={() => onApprove(acceptTarget)}
         />
       )}
 
       {rejectTarget && onReject && (
-        <RejectReasonModal
-          projectName={projectName(rejectTarget)}
-          workstationId={normalizeStationId(rejectTarget.toStation)}
-          personnels={modalPersonnels}
-          isSubmitting={isRejecting}
+        <ConfirmActionModal
+          variant="reject"
+          loading={isRejecting}
+          description={<>Are you sure you want to reject the request for <Text as="span" fontWeight={700}>{projectName(rejectTarget)}</Text>?</>}
+          onConfirm={() => onReject(rejectTarget)}
           onClose={() => setRejectTarget(null)}
-          onConfirm={(reason) => onReject(rejectTarget, reason)}
         />
       )}
 
@@ -267,6 +237,14 @@ export function TransferOrdersTable({
           onClose={() => setBulkConfirmReject(false)}
         />
       )}
+
+      <StationFilterModal
+        isOpen={isFilterOpen}
+        onClose={() => setIsFilterOpen(false)}
+        currentStation={filterToStation}
+        stationOptions={toStationOptions.filter(o => o.value).map(o => o.value)}
+        onApply={(station) => setFilterToStation(station)}
+      />
     </>
   );
 }
