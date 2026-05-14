@@ -4,7 +4,7 @@ import { Meta4ERPInputField } from '../../ui/Meta4ERPInputField';
 import { Meta4ERPButton } from '../../ui/Meta4ERPButton';
 import { Filter } from '../../ui';
 import { SearchIcon } from '../../ui/icons/SearchIcon';
-import { WorkstationProjectsTable } from '../ProjectsTable';
+import { WorkstationProjectsTable } from '../WorkstationProjectsTable';
 import type { WorkstationDetailState } from '../useWorkstationDetail';
 
 type WorkstationContentProps = Pick<
