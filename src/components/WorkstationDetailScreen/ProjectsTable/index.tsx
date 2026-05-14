@@ -322,7 +322,7 @@ const getColumns = (
             </Box>
           );
         }
-        if (label === "In Progress" || item.status === "In Progress") {
+        if (label === "In Progress" || (!isDesignWorkstation && item.status === "In Progress")) {
           return (
             <Box bg="#FFFAED" w="fit-content" borderRadius={4} px={2}>
               <Text color="#E4A614">In Progress</Text>
