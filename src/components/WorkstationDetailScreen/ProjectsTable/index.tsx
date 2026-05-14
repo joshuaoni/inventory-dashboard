@@ -237,16 +237,20 @@ const getColumns = (
     {
       key: "dateStarted" as const,
       label: "Start Date",
-      render: (item: Project) => (
-        <Text color="#4A5565">{item.dateStarted ? formatDateOnly(item.dateStarted) : "—"}</Text>
-      ),
+      render: (item: Project) => {
+        const ws = item.workstations?.find((w) => String(w.id) === String(workstationId));
+        const date = ws?.startDate || item.dateStarted;
+        return <Text color="#4A5565">{date ? formatDateOnly(date) : "—"}</Text>;
+      },
     },
     {
       key: "deadline" as const,
       label: "End Date",
-      render: (item: Project) => (
-        <Text color="#4A5565">{item.deadline || "—"}</Text>
-      ),
+      render: (item: Project) => {
+        const ws = item.workstations?.find((w) => String(w.id) === String(workstationId));
+        const date = ws?.dueDate || item.deadline;
+        return <Text color="#4A5565">{date ? formatDateOnly(date) : "—"}</Text>;
+      },
     },
   ];
 
