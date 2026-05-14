@@ -32,10 +32,4 @@ export const PROJECT_STATUS_BARS: ProjectStatusBar[] = [
   { key: 'DELIVERED',         label: 'Delivered',          color: '#6B7A8A' },
 ];
 
-export interface ApprovalSummaryItem {
-  label: string;
-  count: number;
-  color: string;
-}
-
 export type WorkDistributionSort = 'most-active' | 'least-active' | 'alphabetical';

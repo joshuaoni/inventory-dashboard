@@ -1,15 +1,13 @@
-import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Box, Flex, Text } from '@chakra-ui/react';
-import { Eye, CheckCircle, PlayCircle, XCircle } from 'lucide-react';
+import { Eye, PlayCircle } from 'lucide-react';
 import { TableActionMenu } from '../ui/TableActionMenu';
-import { ApproveWithStationModal } from '../Approvals/ApproveWithStationModal';
-import { RejectReasonModal } from '../Approvals/RejectReasonModal';
 
 export interface PendingJobEntryMobile {
   project: { id: string; name: string; idTag: string };
   station: { id: string; name: string };
   stationId: string;
+  assignedTo?: string[];
   onStartJob: (e: React.MouseEvent) => void;
   onApproveRequest?: (toStationId: string, reassignToUserId?: string) => void;
   onRejectRequest?: (reason?: string) => void;
@@ -29,10 +27,8 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-export function PendingJobCard({ job, workstations, personnels }: PendingJobCardProps) {
+export function PendingJobCard({ job }: PendingJobCardProps) {
   const navigate = useNavigate();
-  const [showApprove, setShowApprove] = useState(false);
-  const [showReject, setShowReject] = useState(false);
 
   return (
     <>
@@ -44,34 +40,16 @@ export function PendingJobCard({ job, workstations, personnels }: PendingJobCard
           </Box>
           <TableActionMenu items={[
             { icon: <Eye size={18} />, label: 'View', iconColor: '#4A5565', onClick: () => navigate(`/projects/${job.project.id}`) },
-            { icon: <CheckCircle size={16} />, label: 'Approve Request', iconColor: '#4A5565', onClick: () => setShowApprove(true) },
             { icon: <PlayCircle size={18} />, label: 'Start job', iconColor: '#4A5565', onClick: (e) => job.onStartJob(e) },
-            { icon: <XCircle size={16} />, label: 'Reject Request', iconColor: '#E07070', onClick: () => setShowReject(true) },
           ]} />
         </Flex>
-        <Field label="Station">{job.station.name}</Field>
+        <Flex direction="column" gap={1.5}>
+          <Field label="Workstation">{job.station.name}</Field>
+          {job.assignedTo && job.assignedTo.length > 0 && (
+            <Field label="Assigned To">{job.assignedTo.join(', ')}</Field>
+          )}
+        </Flex>
       </Box>
-      {showApprove && (
-        <ApproveWithStationModal
-          projectName={job.project.name}
-          workstations={workstations}
-          personnels={personnels}
-          onClose={() => setShowApprove(false)}
-          onAccept={(toStationId, reassignToUserId) => {
-            job.onApproveRequest?.(toStationId, reassignToUserId);
-            setShowApprove(false);
-          }}
-        />
-      )}
-      {showReject && (
-        <RejectReasonModal
-          projectName={job.project.name}
-          workstationId={job.stationId}
-          personnels={personnels}
-          onClose={() => setShowReject(false)}
-          onConfirm={(reason) => { job.onRejectRequest?.(reason); setShowReject(false); }}
-        />
-      )}
     </>
   );
 }

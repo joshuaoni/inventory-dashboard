@@ -54,8 +54,9 @@ export function DesignTab({
 
   return (
     <TabContent
-      projectCount={filteredProjects.length}
+      projectCount={tab.pageItemCount}
       selectedProjectIds={tab.selectedProjectIds}
+      onClearSelection={tab.clearSelection}
       isLoadingProjects={tab.isLoadingProjects}
       projectsError={tab.projectsError}
       search={tab.search}
@@ -69,6 +70,8 @@ export function DesignTab({
           showReadyForProduction
           hideQuantityColumn
           onSelectionChange={tab.setSelectedProjectIds}
+          onPageChange={tab.setPageItemCount}
+          selectionResetKey={tab.tableResetKey}
         />
       )}
     />

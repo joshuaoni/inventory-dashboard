@@ -96,7 +96,9 @@ export function TableToolbar({
       {totalCount > 0 && (
         <Flex align="center" gap={4} flexShrink={0}>
           <Text fontSize="14px" color="#5E7490" fontWeight={500} whiteSpace="nowrap">
-            {selectedCount} of {totalCount} selected
+            {bulkActions.length > 0
+              ? `${selectedCount} of ${totalCount} selected`
+              : `${totalCount} item${totalCount !== 1 ? "s" : ""}`}
           </Text>
 
           {bulkActions.length > 0 && (
@@ -143,7 +145,7 @@ export function TableToolbar({
                   setBulkOpen(false);
                   action.onClick();
                 }}>
-                <Text fontSize="13px" color={action.danger ? "#E07070" : "#1447E6"}>
+                <Text fontSize="13px" color={action.danger ? "#E07070" : "#111723"}>
                   {action.label}
                 </Text>
               </Box>

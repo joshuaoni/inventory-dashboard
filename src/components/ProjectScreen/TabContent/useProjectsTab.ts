@@ -11,6 +11,8 @@ export function useProjectsTab() {
   const { token, currentUserProfile } = useAuthStore();
   const [search, setSearch] = useState("");
   const [selectedProjectIds, setSelectedProjectIds] = useState<string[]>([]);
+  const [tableResetKey, setTableResetKey] = useState(0);
+  const [pageItemCount, setPageItemCount] = useState(15);
   const [isMobile] = useMediaQuery(["(max-width: 768px)"]);
 
   const designStationIds = useMemo(
@@ -59,6 +61,10 @@ export function useProjectsTab() {
     setSearch,
     selectedProjectIds,
     setSelectedProjectIds,
+    tableResetKey,
+    clearSelection: () => { setSelectedProjectIds([]); setTableResetKey((k) => k + 1); },
+    pageItemCount,
+    setPageItemCount,
     isMobile,
   };
 }

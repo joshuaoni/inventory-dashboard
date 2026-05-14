@@ -68,6 +68,8 @@ interface ProjectsTableProps {
   /** When set, replaces the Workstations column with an Assigned Workstation column filtered to this user's stations. */
   assignedToId?: string;
   onSelectionChange?: (ids: string[]) => void;
+  onPageChange?: (pageItemCount: number) => void;
+  selectionResetKey?: number;
 }
 
 const STATUS_COLORS: Record<string, string> = {
@@ -1045,6 +1047,8 @@ export const ProjectsTable = ({
   hideQuantityColumn = false,
   assignedToId,
   onSelectionChange: onSelectionChangeProp,
+  onPageChange,
+  selectionResetKey,
 }: ProjectsTableProps) => {
   const navigate = useNavigate();
   const token = useAuthStore((s) => s.token);
@@ -1445,6 +1449,8 @@ export const ProjectsTable = ({
           actions={tableActions}
           showCheckboxes
           onSelectionChange={handleSelectionChange}
+          onPageChange={onPageChange}
+          selectionResetKey={selectionResetKey}
           onRowClick={(item) => navigate(`/projects/${item.id}`)}
           pageSize={15}
           emptyState={

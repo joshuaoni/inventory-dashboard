@@ -51,8 +51,9 @@ export function ProductionTab({
 
   return (
     <TabContent
-      projectCount={filteredProjects.length}
+      projectCount={tab.pageItemCount}
       selectedProjectIds={tab.selectedProjectIds}
+      onClearSelection={tab.clearSelection}
       isLoadingProjects={tab.isLoadingProjects}
       projectsError={tab.projectsError}
       search={tab.search}
@@ -66,6 +67,8 @@ export function ProductionTab({
           designStationIds={tab.designStationIds}
           showOnlyProductionWorkstations
           onSelectionChange={tab.setSelectedProjectIds}
+          onPageChange={tab.setPageItemCount}
+          selectionResetKey={tab.tableResetKey}
         />
       )}
     />

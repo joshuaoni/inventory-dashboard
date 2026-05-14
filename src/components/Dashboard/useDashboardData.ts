@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAuthStore } from '../../store/authStore';
 import { fetchDashboardStats, fetchAllProjects } from '../../api/projects';
@@ -20,10 +19,7 @@ export interface DashboardData {
   isLoadingProjects: boolean;
 
   workstations: WorkstationData[];
-  isLoadingWorkstations: boolean;
-
   designReviews: DesignReviewApiResponse[];
-  isLoadingReviews: boolean;
 
   transfers: TransferApiResponse[];
   isLoadingTransfers: boolean;
@@ -31,8 +27,6 @@ export interface DashboardData {
   logs: ActivityLog[];
   isLoadingLogs: boolean;
 
-  isSyncing: boolean;
-  handleSync: () => Promise<void>;
 }
 
 export function useDashboardData(): DashboardData {
@@ -40,12 +34,9 @@ export function useDashboardData(): DashboardData {
   const isAdmin = useAuthStore((s) => s.currentUserProfile?.role === 'ADMIN');
   const enabled = !!token && isAdmin;
 
-  const [isSyncing, setIsSyncing] = useState(false);
-
   const {
     data: stats,
     isLoading: isLoadingStats,
-    refetch: refetchStats,
   } = useQuery({
     queryKey: ['dashboardStats', token],
     queryFn: () => fetchDashboardStats(token ?? undefined),
@@ -55,7 +46,6 @@ export function useDashboardData(): DashboardData {
   const {
     data: projectsResponse,
     isLoading: isLoadingProjects,
-    refetch: refetchProjects,
   } = useQuery({
     queryKey: ['dashboardProjects', token],
     queryFn: () => fetchAllProjects(token ?? undefined),
@@ -68,8 +58,6 @@ export function useDashboardData(): DashboardData {
 
   const {
     data: workstations = [] as WorkstationData[],
-    isLoading: isLoadingWorkstations,
-    refetch: refetchWorkstations,
   } = useQuery<WorkstationData[]>({
     ...workstationsListQueryOptions(token ?? undefined),
     enabled,
@@ -77,18 +65,15 @@ export function useDashboardData(): DashboardData {
 
   const {
     data: reviewsResponse,
-    isLoading: isLoadingReviews,
-    refetch: refetchReviews,
   } = useQuery({
     queryKey: ['dashboardDesignReviews', token],
-    queryFn: () => fetchDesignReviews({}, token!),
+    queryFn: () => fetchDesignReviews({}, token ?? ''),
     enabled,
   });
 
   const {
     data: transfersResponse,
     isLoading: isLoadingTransfers,
-    refetch: refetchTransfers,
   } = useQuery({
     queryKey: ['dashboardTransfers', token],
     queryFn: () => fetchTransfers(undefined, token ?? undefined),
@@ -98,7 +83,6 @@ export function useDashboardData(): DashboardData {
   const {
     data: logsResponse,
     isLoading: isLoadingLogs,
-    refetch: refetchLogs,
   } = useQuery({
     queryKey: ['dashboardLogs', token],
     queryFn: () => fetchActivityLogs({ limit: 50 }, token ?? undefined),
@@ -106,37 +90,16 @@ export function useDashboardData(): DashboardData {
     refetchOnWindowFocus: false,
   });
 
-  const handleSync = async () => {
-    if (isSyncing) return;
-    setIsSyncing(true);
-    try {
-      await Promise.all([
-        refetchStats(),
-        refetchProjects(),
-        refetchWorkstations(),
-        refetchReviews(),
-        refetchTransfers(),
-        refetchLogs(),
-      ]);
-    } finally {
-      setIsSyncing(false);
-    }
-  };
-
   return {
     stats,
     isLoadingStats,
     projects: projectsResponse ?? [],
     isLoadingProjects,
     workstations,
-    isLoadingWorkstations,
     designReviews: reviewsResponse?.reviews ?? [],
-    isLoadingReviews,
     transfers: transfersResponse?.transfers ?? [],
     isLoadingTransfers,
     logs: logsResponse?.logs ?? [],
     isLoadingLogs,
-    isSyncing,
-    handleSync,
   };
 }

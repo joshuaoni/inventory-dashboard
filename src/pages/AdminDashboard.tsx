@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Box, Grid, Text } from '@chakra-ui/react';
+import { Box, Text } from '@chakra-ui/react';
 import { useAuthStore } from '../store/authStore';
 import { BreadCrumb } from '../components/ui/Breadcrumb';
 import { LoadingScreen } from '../components/LoadingScreen';
@@ -71,63 +71,72 @@ export const AdminDashboard = () => {
   return (
     <Box p={{ base: 4, md: 5 }} bg="white" minH="100vh">
       <BreadCrumb segments={[{ label: 'Dashboard' }]} />
-
       <DashboardHeader
+        firstName={currentUserProfile?.firstName ?? ''}
         dateRange={dateRange}
         onDateRangeChange={setDateRange}
       />
+      <Box
+        display="grid"
+        gridTemplateColumns={{ base: '1fr', lg: 'repeat(6, 1fr)' }}
+        gap={5}
+      >
+        {/* 1. KPI stats */}
+        <Box gridColumn={{ base: '1', lg: '1 / -1' }} order={{ base: 1, lg: 1 }} minW="0">
+          <KpiStatsGrid
+            stats={stats}
+            projects={projects}
+            transfers={transfers}
+            isLoadingStats={isLoadingStats}
+            isLoadingProjects={isLoadingProjects}
+            isLoadingTransfers={isLoadingTransfers}
+          />
+        </Box>
 
-      <KpiStatsGrid
-        stats={stats}
-        projects={projects}
-        transfers={transfers}
-        isLoadingStats={isLoadingStats}
-        isLoadingProjects={isLoadingProjects}
-        isLoadingTransfers={isLoadingTransfers}
-      />
+        {/* 2. Projects Overview (Pipeline) */}
+        <Box gridColumn={{ base: '1', lg: '1 / -1' }} order={{ base: 2, lg: 2 }} minW="0">
+          <ProjectsOverviewSection
+            projects={projects}
+            dateRange={dateRange}
+            onDateRangeChange={setDateRange}
+          />
+        </Box>
 
-      <Box mt={8}>
-        <ProjectsOverviewSection
-          projects={projects}
-          dateRange={dateRange}
-          onDateRangeChange={setDateRange}
-        />
+        {/* 3 desktop / 4 mobile — Production Work Distribution */}
+        <Box gridColumn={{ base: '1', lg: '1 / 5' }} order={{ base: 4, lg: 3 }} display="flex" flexDirection="column" minW="0">
+          <WorkDistributionChart workstations={workstations} />
+        </Box>
+
+        {/* 4 desktop / 6 mobile — Approval Summary */}
+        <Box gridColumn={{ base: '1', lg: '5 / -1' }} order={{ base: 6, lg: 4 }} display="flex" flexDirection="column" minW="0">
+          <ApprovalSummaryPanel
+            designReviews={designReviews}
+            workstations={workstations}
+          />
+        </Box>
+
+        {/* 5 desktop / 3 mobile — Needs Attention */}
+        <Box gridColumn={{ base: '1', lg: '1 / 3' }} order={{ base: 3, lg: 5 }} display="flex" flexDirection="column" minW="0">
+          <NeedsAttentionPanel
+            projects={projects}
+            designReviews={designReviews}
+            transfers={transfers}
+          />
+        </Box>
+
+        {/* 6 desktop / 5 mobile — Design Work Distribution */}
+        <Box gridColumn={{ base: '1', lg: '3 / -1' }} order={{ base: 5, lg: 6 }} display="flex" flexDirection="column" minW="0">
+          <WorkDistributionChart
+            workstations={designWorkstations}
+            title="Design Work Distribution"
+          />
+        </Box>
+
+        {/* 7. Recent Activities */}
+        <Box gridColumn={{ base: '1', lg: '1 / -1' }} order={{ base: 7, lg: 7 }} minW="0">
+          <RecentActivitiesSection logs={logs} isLoading={isLoadingLogs} />
+        </Box>
       </Box>
-
-      {/* Production chart + Approval summary */}
-      <Grid
-        templateColumns={{ base: '1fr', lg: '4fr 2fr' }}
-        gap={5}
-        mt={5}
-        alignItems="stretch"
-      >
-        <WorkDistributionChart workstations={workstations} />
-        <ApprovalSummaryPanel
-          designReviews={designReviews}
-          workstations={workstations}
-        />
-      </Grid>
-
-      {/* Needs Attention + Design chart */}
-      <Grid
-        templateColumns={{ base: '1fr', lg: '2fr 4fr' }}
-        gap={5}
-        mt={5}
-        alignItems="stretch"
-      >
-        <NeedsAttentionPanel
-          projects={projects}
-          designReviews={designReviews}
-          transfers={transfers}
-        />
-        <WorkDistributionChart
-          workstations={designWorkstations}
-          title="Design Work Distribution"
-        />
-      </Grid>
-
-      {/* Recent Activities */}
-      <RecentActivitiesSection logs={logs} isLoading={isLoadingLogs} />
     </Box>
   );
 };

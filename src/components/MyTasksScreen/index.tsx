@@ -145,6 +145,7 @@ export function MyTasksScreen() {
       <TabContent
         projectCount={filteredProjects.length}
         selectedProjectIds={tab.selectedProjectIds}
+        onClearSelection={tab.clearSelection}
         isLoadingProjects={tab.isLoadingProjects}
         projectsError={tab.projectsError}
         search={tab.search}

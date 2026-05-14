@@ -6,6 +6,7 @@ import { TableActionMenu } from '../ui/TableActionMenu';
 import { ApproveWithStationModal } from '../Approvals/ApproveWithStationModal';
 import { RejectReasonModal } from '../Approvals/RejectReasonModal';
 import { useWorkstationStore } from '../../store/workstationStore';
+import { formatDate } from '../../utils/formatDate';
 import type { ProjectApiResponse } from '../../api/projects';
 
 function getPauseRequesterName(p: ProjectApiResponse): string {
@@ -71,29 +72,42 @@ export function PausedProjectCard({ project, onApprove, onReject, personnels, is
           ]} />
         </Flex>
         <Flex direction="column" gap={1.5}>
-          <Field label="Requested by">{getPauseRequesterName(project)}</Field>
-          <Field label="Station">{getPauseStationName(project, workstations)}</Field>
+          <Field label="Requested By">{getPauseRequesterName(project)}</Field>
+          <Field label="Workstation">{getPauseStationName(project, workstations)}</Field>
           {project.pauseRequest?.reason && <Field label="Reason">{project.pauseRequest.reason}</Field>}
+          {project.pauseRequest?.requestedAt && <Field label="Date Requested">{formatDate(project.pauseRequest.requestedAt)}</Field>}
         </Flex>
       </Box>
-      {showApprove && (
-        <ApproveWithStationModal
-          projectName={project.projectName}
-          workstations={workstations}
-          personnels={personnels}
-          isSubmitting={isApproving}
-          onClose={() => setShowApprove(false)}
-          onAccept={() => onApprove()}
-        />
-      )}
-      {showReject && (
-        <RejectReasonModal
-          projectName={project.projectName}
-          isSubmitting={isRejecting}
-          onClose={() => setShowReject(false)}
-          onConfirm={(reason) => onReject(reason)}
-        />
-      )}
+      {showApprove && (() => {
+        const projectStations = (project.stations ?? []).map((s) => ({
+          id: typeof s.station === 'string' ? s.station : s.station._id,
+          name: typeof s.station === 'string' ? s.station : s.station.name,
+        }));
+        return (
+          <ApproveWithStationModal
+            projectName={project.projectName}
+            workstations={projectStations}
+            personnels={personnels}
+            isSubmitting={isApproving}
+            onClose={() => setShowApprove(false)}
+            onAccept={() => onApprove()}
+          />
+        );
+      })()}
+      {showReject && (() => {
+        const sid = project.pauseRequest?.stationId;
+        const stationId = typeof sid === 'string' ? sid : (sid as { _id?: string; id?: string } | undefined)?._id ?? (sid as { _id?: string; id?: string } | undefined)?.id;
+        return (
+          <RejectReasonModal
+            projectName={project.projectName}
+            personnels={personnels}
+            workstationId={stationId}
+            isSubmitting={isRejecting}
+            onClose={() => setShowReject(false)}
+            onConfirm={(reason) => onReject(reason)}
+          />
+        );
+      })()}
     </>
   );
 }

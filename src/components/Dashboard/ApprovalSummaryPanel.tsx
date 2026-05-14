@@ -10,14 +10,13 @@ import inreviewIcon from "../../assets/dashboard/icons/inreview.svg";
 import type { DesignReviewApiResponse } from "../../api/designReviews";
 import type { WorkstationData } from "../../store/workstationStore";
 import { formatNumber } from "../../utils/numberFormat";
-import type { ApprovalSummaryItem } from "./dashboardTypes";
 
-const APPROVAL_CONFIG: Array<{
+const APPROVAL_CONFIG: {
   key: string;
   label: string;
   color: string;
   icon: string;
-}> = [
+}[] = [
   { key: "incoming", label: "Incoming", color: "#38B2AC", icon: incomingIcon },
   { key: "approved", label: "Approved", color: "#5CB882", icon: approvedIcon },
   { key: "rejected", label: "Rejected", color: "#E07070", icon: rejectedIcon },
@@ -72,25 +71,19 @@ export const ApprovalSummaryPanel = ({
     };
   }, [designReviews, workstations]);
 
-  const summaryItems: ApprovalSummaryItem[] = APPROVAL_CONFIG.map((cfg) => ({
-    label: cfg.label,
-    count: counts[cfg.key as keyof typeof counts] as number,
-    color: cfg.color,
-  }));
-
-  const donutData = summaryItems
-    .filter((item) => item.count > 0)
-    .map((item) => ({
-      name: item.label,
-      value: item.count,
-      color: item.color,
-    }));
+  const donutData = APPROVAL_CONFIG
+    .map((cfg) => ({
+      name: cfg.label,
+      value: counts[cfg.key as keyof typeof counts] as number,
+      color: cfg.color,
+    }))
+    .filter((item) => item.value > 0);
   const donutFallback = [{ name: "No data", value: 1, color: "#E2E8F0" }];
 
   return (
     <Box
       border="1px solid"
-      borderColor="#D2D9E4"
+      borderColor="#D2D9E480"
       borderRadius="12px"
       p={5}
       bg="white"
@@ -107,9 +100,9 @@ export const ApprovalSummaryPanel = ({
           to="/pending-requests"
           style={{
             textDecoration: "none",
-            borderWidth: "2px",
+            borderWidth: "1px",
             borderStyle: "solid",
-            borderColor: "#E7EBFO",
+            borderColor: "#E7EBF0",
             color: "#3C5470",
             display: "block",
             padding: "6px 12px",
@@ -148,7 +141,7 @@ export const ApprovalSummaryPanel = ({
               )}
             </Pie>
             <Tooltip
-              formatter={(value: number, name: string) => [value, name]}
+              formatter={(val, name) => [formatNumber(Number(val ?? 0)), String(name)]}
               contentStyle={{
                 fontSize: 12,
                 borderRadius: 8,
@@ -186,7 +179,7 @@ export const ApprovalSummaryPanel = ({
               key={cfg.key}
               align="center"
               justify="space-between"
-              py="9px"
+              py="15px"
               borderBottom="1px solid"
               borderColor="#E7EBF0"
               _first={{ borderTop: "1px solid #E7EBF0" }}

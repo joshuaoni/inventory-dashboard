@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTableSearch } from '../hooks/useTableSearch';
-import { Box, Flex, Spinner, Text, Link } from '@chakra-ui/react';
+import { Box, Flex, Spinner, Text, Link, Portal } from '@chakra-ui/react';
 import { Meta4ERPTable, type TableColumn, type TableAction } from './ui/Meta4ERPTable';
 import { TableActionMenu } from './ui/TableActionMenu';
 import { TableToolbar, BulkRejectModal } from './ui/TableToolbar';
@@ -10,6 +10,8 @@ import { ApproveWithStationModal } from './Approvals/ApproveWithStationModal';
 import { RejectReasonModal } from './Approvals/RejectReasonModal';
 import { formatDate } from '../utils/formatDate';
 import { Eye, CheckCircle, XCircle } from 'lucide-react';
+import expandIcon from '../assets/icons/expand-icon.svg';
+import arrowExpandIcon from '../assets/icons/arrow-expand-01.svg';
 import {
   getDesignReviewRowId,
   type DesignReviewApiResponse,
@@ -32,6 +34,7 @@ interface PendingDesignsTableProps {
   showMarkDesignComplete?: boolean;
   onMarkDesignComplete?: (review: DesignReviewApiResponse) => void;
   actingMarkCompleteProjectId?: string | null;
+  onBulkApprove?: (reviews: DesignReviewApiResponse[]) => void;
   onBulkReject?: (reviews: DesignReviewApiResponse[], reason?: string) => void;
 }
 
@@ -75,11 +78,44 @@ function getSubmittedByName(r: DesignReviewApiResponse): string {
   return parts.length > 0 ? parts.join(' ') : u.email ?? '—';
 }
 
+function CommentModal({ comment, onClose }: { comment: string; onClose: () => void }) {
+  return (
+    <Portal>
+      <Box
+        position="fixed" top={0} left={0} right={0} bottom={0}
+        bg="rgba(0,0,0,0.35)" zIndex={10000}
+        display="flex" alignItems="center" justifyContent="center" p={4}
+        onClick={onClose}
+      >
+        <Box
+          bg="white" borderRadius="12px" p={6}
+          maxW={{ base: 'calc(100vw - 32px)', sm: '480px' }}
+          w="100%" maxH="min(70vh, 480px)" display="flex" flexDirection="column"
+          boxShadow="0 8px 30px rgba(0,0,0,0.15)"
+          onClick={(e: React.MouseEvent) => e.stopPropagation()}
+        >
+          <Flex align="center" gap={3} flex="1" minH={0} overflowY="auto">
+            <Text fontSize="14px" color="#4A5565" whiteSpace="pre-wrap" flex="1">{comment}</Text>
+            <button
+              type="button"
+              aria-label="Close"
+              style={{ flexShrink: 0, padding: 4, lineHeight: 0, borderRadius: 6, background: 'transparent', border: 'none', cursor: 'pointer' }}
+              onClick={onClose}
+            >
+              <img src={arrowExpandIcon} alt="Close" width={20} height={20} style={{ display: 'block' }} />
+            </button>
+          </Flex>
+        </Box>
+      </Box>
+    </Portal>
+  );
+}
+
 export function PendingDesignsTable({
   reviews, isLoading, onApprove, onReject,
   actingReviewId, workstations, personnels = [],
-  showMarkDesignComplete = false, onMarkDesignComplete,
-  actingMarkCompleteProjectId = null, onBulkReject,
+  showMarkDesignComplete: _showMarkDesignComplete = false, onMarkDesignComplete: _onMarkDesignComplete,
+  actingMarkCompleteProjectId = null, onBulkApprove, onBulkReject,
 }: PendingDesignsTableProps) {
   const navigate = useNavigate();
   const { search, setSearch, filtered: searchedReviews } = useTableSearch(reviews, (r) => [
@@ -88,7 +124,9 @@ export function PendingDesignsTable({
   const [filterStation, setFilterStation] = useState('');
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [pageItemCount, setPageItemCount] = useState(10);
   const [bulkConfirmReject, setBulkConfirmReject] = useState(false);
+  const [expandedComment, setExpandedComment] = useState<string | null>(null);
   const [rejectTarget, setRejectTarget] = useState<DesignReviewApiResponse | null>(null);
   const [acceptTarget, setAcceptTarget] = useState<DesignReviewApiResponse | null>(null);
 
@@ -128,36 +166,56 @@ export function PendingDesignsTable({
 
   const columns: TableColumn<DesignReviewApiResponse>[] = [
     {
-      key: 'project', label: 'Project',
+      key: 'project', label: 'Project Name',
       render: (item) => <Text fontSize="14px" fontWeight={500} color="#111723">{getProjectName(item)}</Text>,
     },
     {
-      key: 'station', label: 'Station',
+      key: 'station', label: 'Workstation',
       render: (item) => <Text fontSize="14px" color="#4A5565">{getStationName(item.station)}</Text>,
     },
     {
-      key: 'submittedBy', label: 'Submitted by',
+      key: 'submittedBy', label: 'Submitted By',
       render: (item) => <Text fontSize="14px" color="#4A5565">{getSubmittedByName(item)}</Text>,
     },
     {
-      key: 'requestedToStation', label: 'Send to',
-      render: (item) => <Text fontSize="14px" color="#4A5565">{getStationName(item.requestedToStation)}</Text>,
+      key: 'submittedAt', label: 'Date Submitted',
+      render: (item) => <Text fontSize="14px" color="#4A5565">{formatDate(item.submittedAt)}</Text>,
     },
     {
-      key: 'link', label: 'Design link',
-      render: (item) => (
+      key: 'link', label: 'Design Link',
+      render: (item) => item.link ? (
         <Link href={item.link} target="_blank" rel="noopener noreferrer"
           fontSize="14px" color="#1447E6" _hover={{ textDecoration: 'underline' }}
-          maxW="180px" title={item.link} overflow="hidden" textOverflow="ellipsis"
-          whiteSpace="nowrap" display="block"
         >
-          {item.link}
+          Click here
         </Link>
-      ),
+      ) : <Text fontSize="14px" color="#4A5565">—</Text>,
     },
     {
-      key: 'submittedAt', label: 'Submitted',
-      render: (item) => <Text fontSize="14px" color="#4A5565">{formatDate(item.submittedAt)}</Text>,
+      key: 'comment', label: 'Comments',
+      cellProps: { overflow: 'visible' },
+      render: (item) => {
+        const text = item.comment || '';
+        if (!text) return <Text fontSize="14px" color="#4A5565">—</Text>;
+        return (
+          <Flex align="center" justify="space-between" w="100%">
+            <Text fontSize="14px" color="#4A5565" overflow="hidden" textOverflow="ellipsis" whiteSpace="nowrap" flex={1} mr={2}>
+              {text}
+            </Text>
+            <button
+              type="button"
+              aria-label="View full comment"
+              title="View full comment"
+              style={{ flexShrink: 0, padding: 4, lineHeight: 0, borderRadius: 6, background: 'transparent', border: 'none', cursor: 'pointer' }}
+              onMouseEnter={(e) => { e.currentTarget.style.background = '#F1F5F9'; }}
+              onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
+              onClick={(e) => { e.stopPropagation(); setExpandedComment(text); }}
+            >
+              <img src={expandIcon} alt="" width={18} height={18} style={{ display: 'block' }} />
+            </button>
+          </Flex>
+        );
+      },
     },
   ];
 
@@ -187,15 +245,16 @@ export function PendingDesignsTable({
       <TableToolbar
         search={search} onSearchChange={setSearch}
         searchPlaceholder="Search by project or submitted by…"
-        selectedCount={selectedIds.length} totalCount={filteredReviews.length}
+        selectedCount={selectedIds.length} totalCount={pageItemCount}
         onOpenFilter={() => setIsFilterOpen(true)} filterActiveCount={filterStation ? 1 : 0}
         bulkActions={[
+          ...(onBulkApprove ? [{ label: 'Approve selected', onClick: () => onBulkApprove(selectedReviews) }] : []),
           ...(onBulkReject ? [{ label: 'Reject selected', onClick: () => setBulkConfirmReject(true), danger: true }] : []),
         ]}
       />
       <Meta4ERPTable<DesignReviewApiResponse>
         data={filteredReviews} columns={columns} actions={actions}
-        showCheckboxes idKey="_id" onSelectionChange={setSelectedIds}
+        showRowNumbers idKey="_id" onPageChange={setPageItemCount}
         emptyState={<Box py={4}><Text fontSize="14px" color="#4A5565" textAlign="center">No pending design reviews.</Text></Box>}
       />
 
@@ -204,8 +263,8 @@ export function PendingDesignsTable({
         return (
           <RejectReasonModal
             projectName={getProjectName(rejectTarget)}
-            workstationId={stationId}
             personnels={personnels}
+            workstationId={stationId}
             isSubmitting={!!actingReviewId}
             onClose={() => setRejectTarget(null)}
             onConfirm={(reason, reassignToUserId) => onReject(rejectTarget, reason, reassignToUserId)}
@@ -213,31 +272,36 @@ export function PendingDesignsTable({
         );
       })()}
 
-      {acceptTarget && (() => (
-        <ApproveWithStationModal
-          key={getDesignReviewRowId(acceptTarget)}
-          title="Accept design review"
-          subtitle="Review the design and choose a design workstation to send to. Click Accept to approve and create the transfer."
-          designLink={acceptTarget.link}
-          projectName={typeof acceptTarget.project === 'object' ? acceptTarget.project.projectName : undefined}
-          workstations={workstations}
-          personnels={personnels}
-          filterDesignOnly
-          isSubmitting={!!actingReviewId}
-          onClose={() => setAcceptTarget(null)}
-          onAccept={(toStationId, reassignToUserId) => onApprove(acceptTarget, toStationId, reassignToUserId)}
-          showMarkDesignComplete={showMarkDesignComplete}
-          onMarkDesignComplete={
-            showMarkDesignComplete && onMarkDesignComplete
-              ? () => onMarkDesignComplete(acceptTarget)
-              : undefined
-          }
-          isMarkingComplete={
-            !!getProjectId(acceptTarget) &&
-            actingMarkCompleteProjectId === getProjectId(acceptTarget)
-          }
-        />
-      ))()}
+      {acceptTarget && (() => {
+        const requestedStationId = getStationId(acceptTarget.requestedToStation);
+        const currentStationId = getStationId(acceptTarget.station);
+        const projectStations = typeof acceptTarget.project === 'object' ? (acceptTarget.project.stations ?? []) : [];
+        const projectStationIds = projectStations
+          .map((s) => s.stationId ?? (typeof s.station === 'string' ? s.station : (s.station?.id ?? s.station?._id)))
+          .filter((id): id is string => !!id && id !== currentStationId);
+        const filteredWorkstations = projectStationIds.length > 0
+          ? workstations.filter((ws) => projectStationIds.includes(ws.id))
+          : workstations.filter((ws) => ws.category?.toLowerCase().includes('design'));
+        return (
+          <ApproveWithStationModal
+            key={getDesignReviewRowId(acceptTarget)}
+            title="Accept design review"
+            subtitle="Review the design and choose a design workstation to send to. Click Accept to approve and create the transfer."
+            designLink={acceptTarget.link}
+            projectName={typeof acceptTarget.project === 'object' ? acceptTarget.project.projectName : undefined}
+            workstations={filteredWorkstations}
+            personnels={personnels}
+            defaultStationId={requestedStationId}
+            isSubmitting={!!actingReviewId}
+            onClose={() => setAcceptTarget(null)}
+            onAccept={(toStationId, reassignToUserId) => onApprove(acceptTarget, toStationId, reassignToUserId)}
+            isMarkingComplete={
+              !!getProjectId(acceptTarget) &&
+              actingMarkCompleteProjectId === getProjectId(acceptTarget)
+            }
+          />
+        );
+      })()}
 
       {bulkConfirmReject && onBulkReject && (
         <BulkRejectModal
@@ -254,6 +318,10 @@ export function PendingDesignsTable({
         stationOptions={stationOptions.filter(o => o.value).map(o => o.value)}
         onApply={(station) => setFilterStation(station)}
       />
+
+      {expandedComment && (
+        <CommentModal comment={expandedComment} onClose={() => setExpandedComment(null)} />
+      )}
     </>
   );
 }

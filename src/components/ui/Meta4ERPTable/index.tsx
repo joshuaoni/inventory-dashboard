@@ -1,5 +1,5 @@
 import type { ReactNode, ComponentProps } from "react";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { Table, Box, Checkbox, Flex, Text } from "@chakra-ui/react";
 import { Meta4ERPSelect } from "../Meta4ERPSelect";
 import actionsIcon from "../../../assets/icons/actions-icon.svg";
@@ -46,7 +46,10 @@ export interface Meta4ERPTableProps<T> {
   columns: TableColumn<T>[];
   actions?: TableAction<T>[];
   showCheckboxes?: boolean;
+  showRowNumbers?: boolean;
+  selectionResetKey?: number;
   onSelectionChange?: (selectedIds: string[]) => void;
+  onPageChange?: (pageItemCount: number) => void;
   idKey?: keyof T;
   onRowClick?: (item: T) => void;
   /** Client-side pagination page size. Defaults to 10. Set 0 to disable. */
@@ -64,7 +67,10 @@ export function Meta4ERPTable<T extends object>({
   columns,
   actions = [],
   showCheckboxes = false,
+  showRowNumbers = false,
+  selectionResetKey,
   onSelectionChange,
+  onPageChange,
   idKey = "id" as keyof T,
   onRowClick,
   pageSize: pageSizeProp,
@@ -87,6 +93,27 @@ export function Meta4ERPTable<T extends object>({
     const start = (safePage - 1) * pageSize;
     return data.slice(start, start + pageSize);
   }, [data, pageSize, safePage]);
+
+  const isFirstRender = useRef(true);
+  useEffect(() => {
+    if (isFirstRender.current) { isFirstRender.current = false; return; }
+    setSelectedIds(new Set());
+    onSelectionChange?.([]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [safePage]);
+
+  const isFirstResetRender = useRef(true);
+  useEffect(() => {
+    if (isFirstResetRender.current) { isFirstResetRender.current = false; return; }
+    setSelectedIds(new Set());
+    onSelectionChange?.([]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectionResetKey]);
+
+  useEffect(() => {
+    onPageChange?.(displayedData.length);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [displayedData.length]);
 
   const getItemId = (item: T, index: number): string => {
     const id = item[idKey];
@@ -170,6 +197,18 @@ export function Meta4ERPTable<T extends object>({
           }}>
           <Table.Header>
             <Table.Row fontWeight={600} bg="#102A3C">
+              {showRowNumbers && !showCheckboxes && (
+                <Table.ColumnHeader
+                  fontWeight={600}
+                  width="50px"
+                  color="white"
+                  fontSize="14px"
+                  py={2.5}
+                  borderRight="1px solid #E7EBF0"
+                  textAlign="center">
+                  #
+                </Table.ColumnHeader>
+              )}
               {showCheckboxes && (
                 <Table.ColumnHeader
                   fontWeight={600}
@@ -237,6 +276,13 @@ export function Meta4ERPTable<T extends object>({
                       onRowClick(item);
                     }
                   }}>
+                  {showRowNumbers && !showCheckboxes && (
+                    <Table.Cell borderRight="1px solid #E7EBF0" textAlign="center">
+                      <Text fontSize="13px" color="#8C9BB0" fontWeight={500}>
+                        {globalIndex + 1}
+                      </Text>
+                    </Table.Cell>
+                  )}
                   {showCheckboxes && (
                     <Table.Cell borderRight="1px solid #E7EBF0">
                       <Box

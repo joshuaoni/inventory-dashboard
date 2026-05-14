@@ -42,8 +42,9 @@ export function AllTab({
 
   return (
     <TabContent
-      projectCount={filteredProjects.length}
+      projectCount={tab.pageItemCount}
       selectedProjectIds={tab.selectedProjectIds}
+      onClearSelection={tab.clearSelection}
       isLoadingProjects={tab.isLoadingProjects}
       projectsError={tab.projectsError}
       search={tab.search}
@@ -57,6 +58,8 @@ export function AllTab({
           designStationIds={tab.designStationIds}
           showReadyForProduction
           onSelectionChange={tab.setSelectedProjectIds}
+          onPageChange={tab.setPageItemCount}
+          selectionResetKey={tab.tableResetKey}
         />
       )}
     />

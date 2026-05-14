@@ -104,9 +104,7 @@ export function TabContent({
             key={getTransferId(order)}
             order={order}
             onApprove={() => onApprove(order)}
-            onReject={(reason) => onReject(order, reason)}
-            onStartJob={onStartJobTransfer ? (e) => onStartJobTransfer(order, e) : undefined}
-            personnels={personnels}
+            onReject={() => onReject(order)}
             isApproving={isApprovePending && actingTransferId === getTransferId(order)}
             isRejecting={isRejectPending && actingTransferId === getTransferId(order)}
           />

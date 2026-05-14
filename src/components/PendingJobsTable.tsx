@@ -44,6 +44,9 @@ interface PendingJobsTableProps {
   personnels?: { id: string; name: string; workstationIds?: string[] }[];
   isApproving?: boolean;
   isLoading?: boolean;
+  hideApproveReject?: boolean;
+  startJobLabel?: string;
+  onBulkStartJob?: (entries: PendingJobEntry[]) => void;
   onBulkApprove?: (entries: PendingJobEntry[]) => void;
   onBulkReject?: (entries: PendingJobEntry[], reason?: string) => void;
 }
@@ -52,7 +55,8 @@ export function PendingJobsTable({
   entries, onApproveRequest, onRejectRequest,
   onMoveToProduction, onBulkMoveToProduction, onStartJob,
   workstations = [], personnels = [], isApproving, isLoading,
-  onBulkApprove, onBulkReject,
+  hideApproveReject = false, startJobLabel,
+  onBulkStartJob, onBulkApprove, onBulkReject,
 }: PendingJobsTableProps) {
   const navigate = useNavigate();
   const [approveTarget, setApproveTarget] = useState<PendingJobEntry | null>(null);
@@ -69,6 +73,7 @@ export function PendingJobsTable({
   const [filterStation, setFilterStation] = useState("");
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [pageItemCount, setPageItemCount] = useState(10);
   const [bulkConfirmMove, setBulkConfirmMove] = useState(false);
   const [bulkConfirmApprove, setBulkConfirmApprove] = useState(false);
   const [bulkConfirmReject, setBulkConfirmReject] = useState(false);
@@ -100,7 +105,7 @@ export function PendingJobsTable({
 
   const columns: TableColumn<EntryWithId>[] = [
     {
-      key: "project", label: "Project",
+      key: "project", label: "Project Name",
       render: (item) => (
         <Box>
           <Text fontSize="14px" color="#111723" fontWeight={500}>{item.project.name}</Text>
@@ -109,11 +114,11 @@ export function PendingJobsTable({
       ),
     },
     {
-      key: "station", label: "Station",
+      key: "station", label: "Workstation",
       render: (item) => <Text fontSize="14px" color="#111723">{item.station.name}</Text>,
     },
     {
-      key: "assignedTo", label: "Assigned to",
+      key: "assignedTo", label: "Assigned To",
       render: (item) => (
         <Text fontSize="14px" color="#4A5565">
           {item.assignedTo?.join(", ") ??
@@ -130,11 +135,11 @@ export function PendingJobsTable({
         <TableActionMenu
           items={[
             { icon: <Eye size={18} />, label: "View", iconColor: "#4A5565", onClick: (e) => { e.stopPropagation(); navigate(`/projects/${item.project.id}`); } },
-            { icon: <CheckCircle size={16} />, label: "Approve Request", iconColor: "#4A5565", onClick: (e) => { e.stopPropagation(); setApproveTarget(item); } },
+            ...(!hideApproveReject ? [{ icon: <CheckCircle size={16} />, label: "Approve Request", iconColor: "#4A5565", onClick: (e: React.MouseEvent) => { e.stopPropagation(); setApproveTarget(item); } }] : []),
             item.canStartJob === false
               ? { icon: <PlayCircle size={18} />, label: "Move to production", iconColor: "#4A5565", onClick: (e) => { e.stopPropagation(); onMoveToProduction(item.project); } }
-              : { icon: <PlayCircle size={18} />, label: item.incomingTransfers.length > 0 ? "Receive" : "Start job", iconColor: "#4A5565", onClick: (e) => { e.stopPropagation(); onStartJob(item.project, e, "Incoming", item.incomingTransfers, item.stationId, item.actionMode); } },
-            { icon: <XCircle size={16} />, label: "Reject Request", iconColor: "#E07070", onClick: (e) => { e.stopPropagation(); setRejectTarget(item); } },
+              : { icon: <PlayCircle size={18} />, label: startJobLabel ?? (item.incomingTransfers.length > 0 ? "Receive" : "Start job"), iconColor: "#4A5565", onClick: (e) => { e.stopPropagation(); onStartJob(item.project, e, "Incoming", item.incomingTransfers, item.stationId, item.actionMode); } },
+            ...(!hideApproveReject ? [{ icon: <XCircle size={16} />, label: "Reject Request", iconColor: "#E07070", onClick: (e: React.MouseEvent) => { e.stopPropagation(); setRejectTarget(item); } }] : []),
           ]}
         />
       ),
@@ -148,11 +153,12 @@ export function PendingJobsTable({
       <TableToolbar
         search={search} onSearchChange={setSearch}
         searchPlaceholder="Search by project or station…"
-        selectedCount={selectedIds.length} totalCount={data.length}
+        selectedCount={selectedIds.length} totalCount={pageItemCount}
         onOpenFilter={() => setIsFilterOpen(true)} filterActiveCount={filterStation ? 1 : 0}
         bulkActions={[
-          ...(onBulkApprove ? [{ label: 'Approve selected', onClick: () => setBulkConfirmApprove(true) }] : []),
-          ...(onBulkReject ? [{ label: 'Reject selected', onClick: () => setBulkConfirmReject(true), danger: true }] : []),
+          ...(onBulkStartJob ? [{ label: 'Start job', onClick: () => onBulkStartJob(selectedEntries) }] : []),
+          ...(!hideApproveReject && onBulkApprove ? [{ label: 'Approve selected', onClick: () => setBulkConfirmApprove(true) }] : []),
+          ...(!hideApproveReject && onBulkReject ? [{ label: 'Reject selected', onClick: () => setBulkConfirmReject(true), danger: true }] : []),
           ...(onBulkMoveToProduction && moveToProductionEntries.length > 0
             ? [{ label: `Move ${moveToProductionEntries.length} to production`, onClick: () => setBulkConfirmMove(true) }]
             : []),
@@ -160,7 +166,7 @@ export function PendingJobsTable({
       />
       <Meta4ERPTable<EntryWithId>
         data={data} columns={columns} actions={actions}
-        showCheckboxes idKey="id" onSelectionChange={setSelectedIds}
+        showRowNumbers idKey="id" onPageChange={setPageItemCount}
       />
 
       {bulkConfirmMove && onBulkMoveToProduction && (

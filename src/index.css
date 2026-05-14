@@ -43,6 +43,13 @@ body {
   background: #64748b;
 }
 
+/* Chart horizontal scrollbar */
+.chart-scroll::-webkit-scrollbar { height: 8px; display: block; }
+.chart-scroll::-webkit-scrollbar-track { background: #E7E8E9; border-radius: 6px; }
+.chart-scroll::-webkit-scrollbar-thumb { background: #444444; border-radius: 6px; }
+.chart-scroll::-webkit-scrollbar-thumb:hover { background: #222222; }
+.chart-scroll { scrollbar-color: #444444 #E7E8E9; scrollbar-width: thin; }
+
 /* Utility: hide horizontal scrollbar for specific containers while keeping scroll */
 .hide-horizontal-scrollbar {
   scrollbar-width: none; /* Firefox */

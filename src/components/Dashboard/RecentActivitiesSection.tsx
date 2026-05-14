@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Box, Flex, Text } from '@chakra-ui/react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { ActivityLog } from '../../api/logs';
@@ -30,13 +30,15 @@ export const RecentActivitiesSection = ({
 }: RecentActivitiesSectionProps) => {
   const [page, setPage] = useState(0);
   const totalPages = Math.max(1, Math.ceil(logs.length / PAGE_SIZE));
+
+  useEffect(() => { setPage(0); }, [logs]);
   const paged = logs.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
 
   return (
-    <Box mt={5} border="1px solid" borderColor="#D2D9E4" borderRadius="12px" overflow="hidden">
+    <Box mt={5} border="1px solid" borderColor="#E7EBF0" borderRadius="12px" overflow="hidden">
       {/* Dark header */}
       <Flex
-        bg="#111723"
+        bg="#102A3C"
         px={5}
         py={4}
         justify="space-between"
@@ -53,13 +55,12 @@ export const RecentActivitiesSection = ({
             align="center"
             justify="center"
             borderRadius="6px"
-            border="1px solid rgba(255,255,255,0.2)"
             cursor="pointer"
             _hover={{ bg: 'rgba(255,255,255,0.08)' }}
             onClick={() => setPage((p) => Math.max(0, p - 1))}
             opacity={page === 0 ? 0.4 : 1}
           >
-            <ChevronLeft size={14} color="white" />
+            <ChevronLeft size={18} color="white" />
           </Flex>
           <Flex
             as="button"
@@ -68,13 +69,12 @@ export const RecentActivitiesSection = ({
             align="center"
             justify="center"
             borderRadius="6px"
-            border="1px solid rgba(255,255,255,0.2)"
             cursor="pointer"
             _hover={{ bg: 'rgba(255,255,255,0.08)' }}
             onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
             opacity={page >= totalPages - 1 ? 0.4 : 1}
           >
-            <ChevronRight size={14} color="white" />
+            <ChevronRight size={18} color="white" />
           </Flex>
         </Flex>
       </Flex>
@@ -106,11 +106,14 @@ export const RecentActivitiesSection = ({
                 <Text fontSize="13px" color="#4A5565" flex={1} mr={4} lineHeight="1.5">
                   {parts.before}
                   {parts.entity && (
-                    <Text as="span" fontWeight={600} color="#111723">
-                      {parts.entity}
-                    </Text>
+                    <>
+                      {' '}
+                      <Text as="span" fontWeight={600} color="#111723">
+                        {parts.entity}
+                      </Text>
+                    </>
                   )}
-                  {parts.after}
+                  {parts.after ? ` ${parts.after}` : ''}
                 </Text>
                 <Text fontSize="12px" color="#8896A5" whiteSpace="nowrap" flexShrink={0}>
                   {timeAgo(log.createdAt)}

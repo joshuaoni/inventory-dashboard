@@ -3,11 +3,13 @@ import { DateRangePicker } from './DateRangePicker';
 import type { DateRange } from './dashboardTypes';
 
 interface DashboardHeaderProps {
+  firstName: string;
   dateRange: DateRange;
   onDateRangeChange: (range: DateRange) => void;
 }
 
 export const DashboardHeader = ({
+  firstName,
   dateRange,
   onDateRangeChange,
 }: DashboardHeaderProps) => (
@@ -21,7 +23,7 @@ export const DashboardHeader = ({
   >
     <Box>
       <Text fontSize={{ base: '22px', md: '26px' }} fontWeight={700} color="#102A3C" lineHeight="1.2">
-        Hello!
+        Hello{firstName ? `, ${firstName}` : ''}!
       </Text>
       <Text fontSize="16px" color="#5E7A90" mt={2}>
         Here&apos;s an overview of what&apos;s going on in the pipeline.
