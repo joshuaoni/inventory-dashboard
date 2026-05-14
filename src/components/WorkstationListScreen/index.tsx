@@ -3,7 +3,6 @@ import { useWorkstationListScreen } from "./useWorkstationListScreen";
 import { WorkstationListHeader } from "./Header";
 import { WorkstationStats } from "./Stats";
 import { WorkstationGrid } from "./Grid";
-import { WorkstationsMobileView } from "./MobileView";
 
 export function WorkstationListScreen() {
   const {
@@ -15,7 +14,6 @@ export function WorkstationListScreen() {
     isLoadingWorkstations,
     hasFetchedWorkstations,
     workstationsError,
-    isMobile,
     gridTemplateColumns,
   } = useWorkstationListScreen();
 
@@ -27,24 +25,12 @@ export function WorkstationListScreen() {
     );
   }
 
-  if (isMobile) {
-    return (
-      <WorkstationsMobileView
-        workstations={allWorkstations}
-        search={search}
-        onSearchChange={setSearch}
-        isLoading={isLoadingWorkstations || !hasFetchedWorkstations}
-      />
-    );
-  }
-
   return (
     <Box maxW={{ base: "100%", xl: "1400px" }} w="100%">
       <WorkstationStats />
       <WorkstationListHeader
         search={search}
         onSearchChange={setSearch}
-        isMobile={isMobile}
         filter={filter}
         onFilterChange={setFilter}
       />

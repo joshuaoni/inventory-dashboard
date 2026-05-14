@@ -31,7 +31,6 @@ export function useWorkstationListScreen() {
   const [filter, setFilter] = useState<'all' | 'production' | 'design'>('all');
   const navigate = useNavigate();
 
-  const [isMobile] = useMediaQuery(['(max-width: 768px)']);
   const [isAtLeastSm] = useMediaQuery(['(min-width: 480px)']);
   const [isAtLeastLg] = useMediaQuery(['(min-width: 992px)']);
   const [isAtLeastXl] = useMediaQuery(['(min-width: 1440px)']);
@@ -107,7 +106,6 @@ export function useWorkstationListScreen() {
     isLoadingWorkstations,
     hasFetchedWorkstations,
     workstationsError,
-    isMobile,
     gridTemplateColumns,
   };
 }
