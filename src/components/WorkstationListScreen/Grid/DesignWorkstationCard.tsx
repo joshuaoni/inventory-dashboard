@@ -84,14 +84,6 @@ export function DesignWorkstationCard({ workstation }: DesignWorkstationCardProp
               </Flex>
             ))}
           </Box>
-          <Box mt={3} p={3} bg="#F7F9FC" borderRadius="6px">
-            <Text fontSize="14px" color="#5E7490" mb={1}>
-              <Box as="span" color="#244455" fontSize="12px">
-                Team Lead:
-              </Box>{' '}
-              {workstation.teamLeadName || '—'}
-            </Text>
-          </Box>
         </Box>
       </Box>
     </Link>

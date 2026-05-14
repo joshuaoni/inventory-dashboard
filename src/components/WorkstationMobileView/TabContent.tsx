@@ -102,7 +102,7 @@ export function TabContent({
           const rawStatus = designRawStatusMap?.get(p.id) ?? '';
           const resolvedLabel = formatDesignStatusLabel(rawStatus);
           const key = `${p.id}-${resolvedLabel}`;
-          if (resolvedLabel === 'Incoming' || resolvedLabel === 'Not Started') {
+          if (resolvedLabel === 'Incoming') {
             return (
               <IncomingBox
                 key={key}

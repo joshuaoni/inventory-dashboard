@@ -17,7 +17,7 @@ const DemoBox = ({ label }: { label: string }) => (
     textAlign="center"
     boxShadow="sm">
     <Text fontWeight={600} color="#111723">
-      {label} "Just a test."
+      {label} 
     </Text>
   </Box>
 );

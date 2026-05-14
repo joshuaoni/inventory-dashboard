@@ -28,6 +28,7 @@ export function useWorkstationListScreen() {
   const token = useAuthStore((s) => s.token);
 
   const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState<'all' | 'production' | 'design'>('all');
   const navigate = useNavigate();
 
   const [isMobile] = useMediaQuery(['(max-width: 768px)']);
@@ -90,15 +91,19 @@ export function useWorkstationListScreen() {
     (ws) => ({ ...ws, isDesign: true as const }),
   );
 
-  const allWorkstations: WorkstationListItem[] = [
-    ...designWorkstations,
-    ...applySearch(productionStations),
-  ];
+  const allWorkstations: WorkstationListItem[] =
+    filter === 'design'
+      ? designWorkstations
+      : filter === 'production'
+        ? applySearch(productionStations)
+        : [...designWorkstations, ...applySearch(productionStations)];
 
   return {
     allWorkstations,
     search,
     setSearch,
+    filter,
+    setFilter,
     isLoadingWorkstations,
     hasFetchedWorkstations,
     workstationsError,

@@ -5,7 +5,6 @@ import type { Project } from '../../store/projectStore';
 
 const STATUS_BADGE_STYLES: Record<string, { bg: string; color: string }> = {
   'Incoming':       { bg: '#E8EEF2', color: '#3E5A6B' },
-  'Not Submitted':  { bg: '#F1F5F9', color: '#64748B' },
   'In Progress':    { bg: '#FFFAED', color: '#E4A614' },
   'In Review':      { bg: '#F3F0FF', color: '#6D28D9' },
   'Approved':       { bg: '#ECFDF5', color: '#059669' },

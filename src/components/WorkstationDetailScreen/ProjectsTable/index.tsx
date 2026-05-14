@@ -325,13 +325,6 @@ const getColumns = (
             </Box>
           );
         }
-        if (label === "Not Submitted") {
-          return (
-            <Box as="span" px={2} py={0.5} fontSize="sm" borderRadius="full" bg="#F1F5F9" color="#64748B">
-              Not Submitted
-            </Box>
-          );
-        }
         if (label === "In Review") {
           return (
             <Box as="span" px={2} py={0.5} fontSize="sm" borderRadius="full" bg="#F3F0FF" color="#6D28D9">
@@ -1028,10 +1021,7 @@ export const WorkstationProjectsTable = ({
 
   const shouldShowStartJob =
     activeTab === "Incoming" ||
-    (isDesignWorkstation &&
-      (activeTab === "Not Submitted" ||
-        activeTab === "Not Started Designs" ||
-        activeTab === "Incoming Designs"));
+    (isDesignWorkstation && activeTab === "Incoming Designs");
   const shouldShowTransfer =
     activeTab === "In Progress" ||
     activeTab === "Paused" ||
@@ -1231,10 +1221,7 @@ export const WorkstationProjectsTable = ({
       render: (item) => {
         const status = getRowStatus(item);
         const isDesignIncomingLike =
-          isDesignWorkstation &&
-          (status === "Incoming" ||
-            status === "Not Started" ||
-            status === "Not Submitted");
+          isDesignWorkstation && status === "Incoming";
         if (status === "Incoming" || isDesignIncomingLike) {
           return (
             <IncomingActionMenu
