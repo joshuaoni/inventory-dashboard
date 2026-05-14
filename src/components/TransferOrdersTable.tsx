@@ -189,7 +189,7 @@ export function TransferOrdersTable({
       <TableToolbar
         search={search} onSearchChange={setSearch}
         searchPlaceholder="Search by project or station…"
-        selectedCount={selectedIds.length} totalCount={pageItemCount}
+        selectedCount={0} totalCount={0}
         onOpenFilter={() => setIsFilterOpen(true)} filterActiveCount={filterToStation ? 1 : 0}
         bulkActions={[
           ...(onBulkApprove ? [{ label: 'Approve selected', onClick: () => setBulkConfirmApprove(true) }] : []),

@@ -136,7 +136,7 @@ export function PausedProjectsTable({
       <TableToolbar
         search={search} onSearchChange={setSearch}
         searchPlaceholder="Search by project name…"
-        selectedCount={selectedIds.length} totalCount={pageItemCount}
+        selectedCount={0} totalCount={0}
         onOpenFilter={() => setIsFilterOpen(true)} filterActiveCount={filterStation ? 1 : 0}
         bulkActions={[
           ...(onBulkApprove ? [{ label: 'Approve selected', onClick: () => setBulkConfirmApprove(true) }] : []),

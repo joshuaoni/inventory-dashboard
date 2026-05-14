@@ -153,7 +153,7 @@ export function PendingJobsTable({
       <TableToolbar
         search={search} onSearchChange={setSearch}
         searchPlaceholder="Search by project or station…"
-        selectedCount={selectedIds.length} totalCount={pageItemCount}
+        selectedCount={0} totalCount={0}
         onOpenFilter={() => setIsFilterOpen(true)} filterActiveCount={filterStation ? 1 : 0}
         bulkActions={[
           ...(onBulkStartJob ? [{ label: 'Start job', onClick: () => onBulkStartJob(selectedEntries) }] : []),

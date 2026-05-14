@@ -244,7 +244,7 @@ export function PendingDesignsTable({
       <TableToolbar
         search={search} onSearchChange={setSearch}
         searchPlaceholder="Search by project or submitted by…"
-        selectedCount={selectedIds.length} totalCount={pageItemCount}
+        selectedCount={0} totalCount={0}
         onOpenFilter={() => setIsFilterOpen(true)} filterActiveCount={filterStation ? 1 : 0}
         bulkActions={[
           ...(onBulkApprove ? [{ label: 'Approve selected', onClick: () => onBulkApprove(selectedReviews) }] : []),
