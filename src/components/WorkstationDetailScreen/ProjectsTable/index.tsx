@@ -314,7 +314,7 @@ const getColumns = (
               borderRadius="full"
               bg="#FEF2F2"
               color="#EF4444">
-              Paused
+              On Hold
             </Box>
           );
         }
@@ -369,7 +369,7 @@ const getColumns = (
           borderRadius="full"
           bg="#FEF2F2"
           color="#EF4444">
-          Paused
+          On Hold
         </Box>
       ),
     });
@@ -418,7 +418,7 @@ const getColumns = (
               borderRadius="full"
               bg="#FEF2F2"
               color="#EF4444">
-              Paused
+              On Hold
             </Box>
           );
         }

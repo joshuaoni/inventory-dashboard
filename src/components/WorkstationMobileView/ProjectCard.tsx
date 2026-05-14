@@ -9,6 +9,7 @@ const STATUS_BADGE_STYLES: Record<string, { bg: string; color: string }> = {
   'In Review':      { bg: '#FFFAED', color: '#E4A614' },
   'Approved':       { bg: '#ECFAF2', color: '#18AD6E' },
   'Paused':         { bg: '#FFF3CD', color: '#D97706' },
+  'On Hold':        { bg: '#FFF3CD', color: '#D97706' },
   'Transferred':    { bg: '#E8EEF2', color: '#3E5A6B' },
   'Completed':      { bg: '#ECFDF5', color: '#059669' },
   'Delivered':      { bg: '#ECFDF5', color: '#059669' },
