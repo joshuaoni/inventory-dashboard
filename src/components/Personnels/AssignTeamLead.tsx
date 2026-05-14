@@ -58,10 +58,29 @@ export const AssignTeamLead = () => {
   if (!selectedPersonnelForAssignTeamLead) return null;
 
   const personnelId = selectedPersonnelForAssignTeamLead.id;
+  const memberWorkstationIds = new Set(
+    selectedPersonnelForAssignTeamLead.workstationIds,
+  );
+  const memberWorkstationNames = new Set(
+    selectedPersonnelForAssignTeamLead.workstations,
+  );
+  const existingLeadStationIds = new Set(
+    selectedPersonnelForAssignTeamLead.teamLeadStations.map((ws) => ws.id),
+  );
+  const existingLeadStationNames = new Set(
+    selectedPersonnelForAssignTeamLead.teamLeadStations.map((ws) => ws.name),
+  );
   const workstationOptions = workstations
     .filter((ws) => {
       const leadIds = ws.teamLeadIds ?? (ws.teamLeadId ? [ws.teamLeadId] : []);
-      return !leadIds.includes(personnelId);
+      const isMember =
+        memberWorkstationIds.has(ws.id) || memberWorkstationNames.has(ws.name);
+      const isAlreadyLead =
+        leadIds.includes(personnelId) ||
+        existingLeadStationIds.has(ws.id) ||
+        existingLeadStationNames.has(ws.name);
+
+      return isMember && !isAlreadyLead;
     })
     .map((ws) => ({ label: ws.name, value: ws.id }));
 
