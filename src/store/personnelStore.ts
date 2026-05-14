@@ -6,6 +6,7 @@ import {
   type UserApiResponse,
 } from '../api/personnel';
 import { deleteUserAccount } from '../api/auth';
+import { queryClient } from '../queryClient';
 
 export interface PersonnelStation {
   id: string;
@@ -102,6 +103,20 @@ const mapApiUserToPersonnel = (apiUser: UserApiResponse): Personnel => {
   };
 };
 
+export const personnelKeys = {
+  all: ['personnels-all'] as const,
+};
+
+export function personnelsListQueryOptions(token?: string) {
+  return {
+    queryKey: [...personnelKeys.all, token] as const,
+    queryFn: async (): Promise<Personnel[]> => {
+      const response = await fetchAllUsers(token);
+      return response.data.map(mapApiUserToPersonnel);
+    },
+  };
+}
+
 interface PersonnelStore {
   // State
   personnels: Personnel[];
@@ -126,7 +141,7 @@ interface PersonnelStore {
   bulkUpdateRolePersonnelIds: string[];
 
   // Actions
-  fetchPersonnels: (token?: string) => Promise<void>;
+  fetchPersonnels: (token?: string, forceRefresh?: boolean) => Promise<void>;
   deletePersonnel: (userId: string, token?: string) => Promise<void>;
   openDeletePopup: (personnel: Personnel) => void;
   closeDeletePopup: () => void;
@@ -148,7 +163,7 @@ interface PersonnelStore {
   bulkUpdateRoles: (ids: string[], role: string, token?: string) => Promise<void>;
 }
 
-export const usePersonnelStore = create<PersonnelStore>((set) => ({
+export const usePersonnelStore = create<PersonnelStore>((set, get) => ({
   // Initial state
   personnels: [], // Start with empty array, show loading instead of hardcoded data
   isLoadingPersonnels: false,
@@ -178,7 +193,13 @@ export const usePersonnelStore = create<PersonnelStore>((set) => ({
   closeBulkUpdateRolePopup: () => set({ isBulkUpdateRolePopupOpen: false, bulkUpdateRolePersonnelIds: [] }),
   bulkDeletePersonnels: async (ids, token) => {
     await Promise.all(ids.map((id) => deleteUserAccount(id, token)));
-    set((state) => ({ personnels: state.personnels.filter((p) => !ids.includes(p.id)) }));
+    queryClient.setQueriesData<Personnel[]>(
+      { queryKey: personnelKeys.all },
+      (existing) => existing?.filter((p) => !ids.includes(p.id)),
+    );
+    set((state) => ({
+      personnels: state.personnels.filter((p) => !ids.includes(p.id)),
+    }));
   },
   bulkUpdateRoles: async (ids, role, token) => {
     await Promise.all(
@@ -250,12 +271,43 @@ export const usePersonnelStore = create<PersonnelStore>((set) => ({
       successPopupDescription: null,
     });
   },
-  fetchPersonnels: async (token?: string) => {
-    set({ isLoadingPersonnels: true, personnelsError: null });
+  fetchPersonnels: async (token?: string, forceRefresh = false) => {
+    const queryOptions = personnelsListQueryOptions(token);
+    const cachedPersonnels = queryClient.getQueryData<Personnel[]>(
+      queryOptions.queryKey,
+    );
+
+    if (!forceRefresh && cachedPersonnels?.length) {
+      set({
+        personnels: cachedPersonnels,
+        isLoadingPersonnels: false,
+        personnelsError: null,
+      });
+      void queryClient
+        .fetchQuery({ ...queryOptions, staleTime: 0 })
+        .then((fresh) => {
+          set({ personnels: fresh, personnelsError: null });
+        })
+        .catch((error) => {
+          set({
+            personnelsError:
+              error instanceof Error ? error.message : 'Failed to fetch personnels',
+          });
+        });
+      return;
+    }
+
+    const hasVisibleData = get().personnels.length > 0 || !!cachedPersonnels?.length;
+    set({ isLoadingPersonnels: !hasVisibleData, personnelsError: null });
     try {
-      const response = await fetchAllUsers(token);
-      // Map API users to Personnel format
-      const mappedPersonnels = response.data.map(mapApiUserToPersonnel);
+      if (forceRefresh) {
+        await queryClient.invalidateQueries({
+          queryKey: queryOptions.queryKey,
+          exact: true,
+        });
+      }
+
+      const mappedPersonnels = await queryClient.fetchQuery(queryOptions);
       set({
         personnels: mappedPersonnels,
         isLoadingPersonnels: false,
@@ -272,6 +324,10 @@ export const usePersonnelStore = create<PersonnelStore>((set) => ({
   deletePersonnel: async (userId: string, token?: string) => {
     try {
       await deleteUserAccount(userId, token);
+      queryClient.setQueriesData<Personnel[]>(
+        { queryKey: personnelKeys.all },
+        (existing) => existing?.filter((p) => p.id !== userId),
+      );
       set((state) => ({
         personnels: state.personnels.filter((p) => p.id !== userId),
       }));

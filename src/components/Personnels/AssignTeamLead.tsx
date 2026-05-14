@@ -33,11 +33,14 @@ export const AssignTeamLead = () => {
       await assignTeamLeads(selectedPersonnelForAssignTeamLead.id, selectedStationIds, token);
 
       closeAssignTeamLeadPopup();
-      await Promise.all([fetchPersonnels(token), fetchWorkstations(token, true)]);
       openSuccessPopup(
         "Team lead assigned successfully",
         "Employee will be notified about their new role.",
       );
+      void Promise.all([
+        fetchPersonnels(token, true),
+        fetchWorkstations(token, true),
+      ]);
     } catch (err) {
       setError(
         err instanceof Error

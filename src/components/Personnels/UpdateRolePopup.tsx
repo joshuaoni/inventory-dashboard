@@ -34,7 +34,7 @@ export const UpdateRolePopup = () => {
         "Role updated successfully",
         "Employee will be notified about their new role.",
       );
-      await fetchPersonnels(token);
+      await fetchPersonnels(token, true);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to update role");
     } finally {
