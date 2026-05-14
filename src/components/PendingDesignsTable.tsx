@@ -114,7 +114,6 @@ function CommentModal({ comment, onClose }: { comment: string; onClose: () => vo
 export function PendingDesignsTable({
   reviews, isLoading, onApprove, onReject,
   actingReviewId, workstations, personnels = [],
-  showMarkDesignComplete: _showMarkDesignComplete = false, onMarkDesignComplete: _onMarkDesignComplete,
   actingMarkCompleteProjectId = null, onBulkApprove, onBulkReject,
 }: PendingDesignsTableProps) {
   const navigate = useNavigate();
