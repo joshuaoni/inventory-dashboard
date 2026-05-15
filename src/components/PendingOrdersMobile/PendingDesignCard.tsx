@@ -56,7 +56,6 @@ interface PendingDesignCardProps {
   review: DesignReviewApiResponse;
   onApprove: (toStationId: string, reassignToUserId?: string) => void;
   onReject: (reason?: string) => void;
-  workstations: { id: string; name: string; category?: string }[];
   personnels: { id: string; name: string; workstationIds?: string[] }[];
   isActing?: boolean;
 }
@@ -119,6 +118,9 @@ export function PendingDesignCard({ review, onApprove, onReject, personnels, isA
         </Flex>
       </Box>
       {showApprove && (() => {
+        if (!review.stationProgress) {
+          console.warn('[PendingDesignCard] stationProgress missing on review', review._id ?? review.id, '— workstation list will be empty');
+        }
         const allPending = review.stationProgress?.pendingStations ?? [];
         const pendingStations = (allPending.length > 1
           ? allPending.filter((s) => s.designStatus !== 'IN_REVIEW')

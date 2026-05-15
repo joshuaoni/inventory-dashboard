@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect } from "react";
 import { Box, Flex, Text } from "@chakra-ui/react";
 
 import type { ProjectApiResponse } from "../../../api/projects";
@@ -37,7 +37,11 @@ export const NeedsAttentionPanel = ({
   designReviews,
   transfers,
 }: NeedsAttentionPanelProps) => {
-  const [now] = useState(() => Date.now());
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const interval = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(interval);
+  }, []);
 
   const items = useMemo<AttentionItem[]>(() => {
     const done = ["COMPLETED", "DELIVERED", "ARCHIVED"];

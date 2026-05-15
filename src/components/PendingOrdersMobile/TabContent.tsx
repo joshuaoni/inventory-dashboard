@@ -211,7 +211,6 @@ export function TabContent({
           <PendingDesignCard
             key={getDesignReviewRowId(review)}
             review={review}
-            workstations={workstations}
             personnels={personnels}
             onApprove={(toStationId, reassignToUserId) =>
               onApproveDesign?.(review, toStationId, reassignToUserId)

@@ -272,6 +272,9 @@ export function PendingDesignsTable({
 
       {acceptTarget && (() => {
         const requestedStationId = getStationId(acceptTarget.requestedToStation);
+        if (!acceptTarget.stationProgress) {
+          console.warn('[PendingDesignsTable] stationProgress missing on review', acceptTarget._id ?? acceptTarget.id, '— API may not be returning /with-progress endpoint data');
+        }
         const allPending = acceptTarget.stationProgress?.pendingStations ?? [];
         const pendingStations = (allPending.length > 1
           ? allPending.filter((s) => s.designStatus !== 'IN_REVIEW')
