@@ -37,7 +37,6 @@ export function TransferOrdersDesktop({
   approveDesignMutation,
   rejectDesignMutation,
   markDesignCompleteMutation,
-  handleStartJobFromTransfer: _handleStartJobFromTransfer,
   handleProductionModalSuccess,
   openStartJobPopup,
 }: DesktopProps) {

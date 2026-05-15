@@ -61,7 +61,7 @@ interface PendingDesignCardProps {
   isActing?: boolean;
 }
 
-export function PendingDesignCard({ review, onApprove, onReject, workstations: _workstations, personnels, isActing }: PendingDesignCardProps) {
+export function PendingDesignCard({ review, onApprove, onReject, personnels, isActing }: PendingDesignCardProps) {
   const navigate = useNavigate();
   const [showApprove, setShowApprove] = useState(false);
   const [showReject, setShowReject] = useState(false);
