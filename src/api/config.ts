@@ -2,11 +2,7 @@
 const envUrl = (
   import.meta.env.VITE_API_BASE_URL as string | undefined
 )?.trim();
-const BASE_URL =
-  envUrl ||
-  (import.meta.env.DEV
-    ? import.meta.env.VITE_DEV_API_URL ?? 'http://localhost:3008'
-    : 'https://erp-api.createyourmeta-iv.com');
+const BASE_URL = envUrl;
 
 if (import.meta.env.DEV) {
   console.log(
