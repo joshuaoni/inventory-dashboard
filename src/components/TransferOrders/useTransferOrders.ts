@@ -12,11 +12,11 @@ import { useTransferOrdersData } from "./useTransferOrdersData";
 import { useTransferOrdersMutations } from "./useTransferOrdersMutations";
 
 export const DESKTOP_TABS = [
-  "Pending design jobs",
-  "Pending production jobs",
-  "Pending transfers",
-  "Paused projects",
-  "Pending designs",
+  "Design Queue",
+  "Design Approval",
+  "Production Queue",
+  "Production Transfers",
+  "Paused Requests",
 ] as const;
 export type DesktopTab = (typeof DESKTOP_TABS)[number];
 
@@ -30,7 +30,7 @@ export function useTransferOrders() {
   const canSeePendingDesigns =
     currentUserProfile?.role === "MANAGER" || currentUserProfile?.role === "ADMIN";
 
-  const [desktopTab, setDesktopTab] = useState<DesktopTab>("Pending design jobs");
+  const [desktopTab, setDesktopTab] = useState<DesktopTab>("Design Queue");
   const [readyForProductionTarget, setReadyForProductionTarget] = useState<Project | null>(null);
 
   const { workstations, fetchWorkstations } = useWorkstationStore();
@@ -60,8 +60,8 @@ export function useTransferOrders() {
   });
 
   const pendingJobsForTab = useMemo(() => {
-    if (desktopTab === "Pending design jobs") return dataHook.pendingDesignJobs;
-    if (desktopTab === "Pending production jobs") return dataHook.pendingProductionStationJobs;
+    if (desktopTab === "Design Queue") return dataHook.pendingDesignJobs;
+    if (desktopTab === "Production Queue") return dataHook.pendingProductionStationJobs;
     return [];
   }, [desktopTab, dataHook.pendingDesignJobs, dataHook.pendingProductionStationJobs]);
 

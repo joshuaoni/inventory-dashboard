@@ -113,7 +113,7 @@ function CommentModal({ comment, onClose }: { comment: string; onClose: () => vo
 
 export function PendingDesignsTable({
   reviews, isLoading, onApprove, onReject,
-  actingReviewId, workstations, personnels = [],
+  actingReviewId, personnels = [],
   actingMarkCompleteProjectId = null, onBulkApprove, onBulkReject,
 }: PendingDesignsTableProps) {
   const navigate = useNavigate();
@@ -242,7 +242,7 @@ export function PendingDesignsTable({
     <>
       <TableToolbar
         search={search} onSearchChange={setSearch}
-        searchPlaceholder="Search by project or submitted by…"
+        searchPlaceholder="Search by project name or workstation"
         selectedCount={0} totalCount={0}
         onOpenFilter={() => setIsFilterOpen(true)} filterActiveCount={filterStation ? 1 : 0}
         bulkActions={[
@@ -272,14 +272,14 @@ export function PendingDesignsTable({
 
       {acceptTarget && (() => {
         const requestedStationId = getStationId(acceptTarget.requestedToStation);
-        const currentStationId = getStationId(acceptTarget.station);
-        const projectStations = typeof acceptTarget.project === 'object' ? (acceptTarget.project.stations ?? []) : [];
-        const projectStationIds = projectStations
-          .map((s) => s.stationId ?? (typeof s.station === 'string' ? s.station : (s.station?.id ?? s.station?._id)))
-          .filter((id): id is string => !!id && id !== currentStationId);
-        const filteredWorkstations = projectStationIds.length > 0
-          ? workstations.filter((ws) => projectStationIds.includes(ws.id))
-          : workstations.filter((ws) => ws.category?.toLowerCase().includes('design'));
+        if (!acceptTarget.stationProgress) {
+          console.warn('[PendingDesignsTable] stationProgress missing on review', acceptTarget._id ?? acceptTarget.id, '— API may not be returning /with-progress endpoint data');
+        }
+        const allPending = acceptTarget.stationProgress?.pendingStations ?? [];
+        const pendingStations = (allPending.length > 1
+          ? allPending.filter((s) => s.designStatus !== 'IN_REVIEW')
+          : allPending
+        ).map((s) => ({ id: s.id, name: s.name }));
         return (
           <ApproveWithStationModal
             key={getDesignReviewRowId(acceptTarget)}
@@ -287,7 +287,7 @@ export function PendingDesignsTable({
             subtitle="Review the design and choose a design workstation to send to. Click Accept to approve and create the transfer."
             designLink={acceptTarget.link}
             projectName={typeof acceptTarget.project === 'object' ? acceptTarget.project.projectName : undefined}
-            workstations={filteredWorkstations}
+            workstations={pendingStations}
             personnels={personnels}
             defaultStationId={requestedStationId}
             isSubmitting={!!actingReviewId}

@@ -56,12 +56,11 @@ interface PendingDesignCardProps {
   review: DesignReviewApiResponse;
   onApprove: (toStationId: string, reassignToUserId?: string) => void;
   onReject: (reason?: string) => void;
-  workstations: { id: string; name: string; category?: string }[];
   personnels: { id: string; name: string; workstationIds?: string[] }[];
   isActing?: boolean;
 }
 
-export function PendingDesignCard({ review, onApprove, onReject, workstations, personnels, isActing }: PendingDesignCardProps) {
+export function PendingDesignCard({ review, onApprove, onReject, personnels, isActing }: PendingDesignCardProps) {
   const navigate = useNavigate();
   const [showApprove, setShowApprove] = useState(false);
   const [showReject, setShowReject] = useState(false);
@@ -119,31 +118,22 @@ export function PendingDesignCard({ review, onApprove, onReject, workstations, p
         </Flex>
       </Box>
       {showApprove && (() => {
-        const currentStationId = getDesignStationId(review.station);
-        const requestedStationId = (() => {
-          const r = review.requestedToStation;
-          if (!r) return undefined;
-          if (typeof r === 'string') return r;
-          return (r as { id?: string; _id?: string }).id ?? (r as { id?: string; _id?: string })._id;
-        })();
-        const projectStations = typeof review.project === 'object' ? (review.project.stations ?? []) : [];
-        const filteredWorkstations = (() => {
-          const ids = projectStations
-            .map((s) => s.stationId ?? (typeof s.station === 'string' ? s.station : (s.station?.id ?? s.station?._id)))
-            .filter((id): id is string => !!id && id !== currentStationId);
-          return ids.length > 0
-            ? workstations.filter((ws) => ids.includes(ws.id))
-            : workstations.filter((ws) => ws.category?.toLowerCase().includes('design'));
-        })();
+        if (!review.stationProgress) {
+          console.warn('[PendingDesignCard] stationProgress missing on review', review._id ?? review.id, '— workstation list will be empty');
+        }
+        const allPending = review.stationProgress?.pendingStations ?? [];
+        const pendingStations = (allPending.length > 1
+          ? allPending.filter((s) => s.designStatus !== 'IN_REVIEW')
+          : allPending
+        ).map((s) => ({ id: s.id, name: s.name }));
         return (
           <ApproveWithStationModal
             title="Accept design review"
             subtitle="Review the design and choose a design workstation to send to. Click Accept to approve and create the transfer."
             designLink={review.link}
             projectName={projName}
-            workstations={filteredWorkstations}
+            workstations={pendingStations}
             personnels={personnels}
-            defaultStationId={requestedStationId}
             isSubmitting={isActing}
             onClose={() => setShowApprove(false)}
             onAccept={(toStationId, reassignToUserId) => onApprove(toStationId, reassignToUserId)}
