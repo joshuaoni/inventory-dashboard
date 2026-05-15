@@ -12,9 +12,9 @@ interface DesignWorkstationCardProps {
 
 export function DesignWorkstationCard({ workstation }: DesignWorkstationCardProps) {
   const statRows = [
-    { icon: chartIcon, label: 'Incoming Job Orders', value: workstation.incoming ?? 0 },
-    { icon: radialIcon, label: 'Active Job Orders', value: workstation.inProgress ?? 0 },
-    { icon: checkIcon, label: 'Completed Job Orders', value: workstation.completed ?? 0 },
+    { icon: chartIcon, label: 'Incoming Designs', value: workstation.incoming ?? 0 },
+    { icon: radialIcon, label: 'In Progress Designs', value: workstation.inProgress ?? 0 },
+    { icon: checkIcon, label: 'In Review Designs', value: workstation.completed ?? 0 },
   ];
 
   return (

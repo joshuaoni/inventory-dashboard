@@ -207,7 +207,6 @@ export function WorkstationDetailScreen() {
         activeTab={activeTab}
         tabCounts={tabCounts as Record<string, number>}
         onTabChange={handleTabChange}
-        isDesignWorkstation={isDesignWorkstationRoute}
       />
       <WorkstationContent {...detail} />
       <WorkstationModals {...detail} />

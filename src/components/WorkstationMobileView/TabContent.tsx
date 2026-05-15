@@ -140,7 +140,7 @@ export function TabContent({
       const pipeline = [
         ...filteredIncoming.map((p) => ({ p, label: 'Incoming' })),
         ...filteredInProgress.map((p) => ({ p, label: 'In Progress' })),
-        ...filteredPaused.map((p) => ({ p, label: 'Paused' })),
+        ...filteredPaused.map((p) => ({ p, label: 'On Hold' })),
         ...filteredTransferred.map((p) => ({ p, label: 'Transferred' })),
         ...filteredFulfillmentCompleted.map((p) => ({ p, label: 'Completed' })),
       ];
