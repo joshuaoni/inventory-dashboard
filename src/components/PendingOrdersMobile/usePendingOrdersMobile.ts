@@ -8,11 +8,11 @@ import type { DesignReviewApiResponse } from "../../api/designReviews";
 import type { PendingJobEntryMobile } from "./PendingJobCard";
 
 export const TABS = [
-  "Pending design jobs",
-  "Pending production jobs",
-  "Pending transfers",
-  "Paused projects",
-  "Pending designs",
+  "Design Queue",
+  "Design Approval",
+  "Production Queue",
+  "Production Transfers",
+  "Paused Requests",
 ] as const;
 export type TabId = (typeof TABS)[number];
 
@@ -42,7 +42,7 @@ export function usePendingOrdersMobile({
   isLoadingDesignReviews,
 }: UsePendingOrdersMobileOptions) {
   const [search, setSearch] = useState("");
-  const [activeTab, setActiveTab] = useState<TabId>("Pending design jobs");
+  const [activeTab, setActiveTab] = useState<TabId>("Design Queue");
   const [filterStation, setFilterStation] = useState("");
   const [filterOpen, setFilterOpen] = useState(false);
   const [filterPos, setFilterPos] = useState<{ top: number; right: number } | null>(null);
@@ -68,7 +68,7 @@ export function usePendingOrdersMobile({
   }, [filterOpen]);
 
   const stationOptions = useMemo(() => {
-    if (activeTab === "Pending transfers")
+    if (activeTab === "Production Transfers")
       return [
         ...new Set(
           orders
@@ -76,11 +76,11 @@ export function usePendingOrdersMobile({
             .filter((n) => n !== "—"),
         ),
       ];
-    if (activeTab === "Pending design jobs")
+    if (activeTab === "Design Queue")
       return [...new Set(pendingDesignJobs.map((j) => j.station.name))];
-    if (activeTab === "Pending production jobs")
+    if (activeTab === "Production Queue")
       return [...new Set(pendingProductionJobs.map((j) => j.station.name))];
-    if (activeTab === "Paused projects")
+    if (activeTab === "Paused Requests")
       return [
         ...new Set(
           pausedProjects
@@ -88,7 +88,7 @@ export function usePendingOrdersMobile({
             .filter((n) => n !== "—"),
         ),
       ];
-    if (activeTab === "Pending designs")
+    if (activeTab === "Design Approval")
       return [
         ...new Set(
           pendingDesignReviews
@@ -161,18 +161,18 @@ export function usePendingOrdersMobile({
   }, [pendingDesignReviews, q, filterStation]);
 
   const isTabLoading =
-    (activeTab === "Pending transfers" && isLoading) ||
-    ((activeTab === "Pending design jobs" || activeTab === "Pending production jobs") &&
+    (activeTab === "Production Transfers" && isLoading) ||
+    ((activeTab === "Design Queue" || activeTab === "Production Queue") &&
       isLoadingPendingJobs) ||
-    (activeTab === "Paused projects" && isLoadingPaused) ||
-    (activeTab === "Pending designs" && isLoadingDesignReviews);
+    (activeTab === "Paused Requests" && isLoadingPaused) ||
+    (activeTab === "Design Approval" && isLoadingDesignReviews);
 
   const counts: Record<TabId, number> = {
-    "Pending design jobs": pendingDesignJobs.length,
-    "Pending production jobs": pendingProductionJobs.length,
-    "Pending transfers": orders.length,
-    "Paused projects": pausedProjects.length,
-    "Pending designs": pendingDesignReviews.length,
+    "Design Queue": pendingDesignJobs.length,
+    "Production Queue": pendingProductionJobs.length,
+    "Production Transfers": orders.length,
+    "Paused Requests": pausedProjects.length,
+    "Design Approval": pendingDesignReviews.length,
   };
 
   const openFilter = () => {

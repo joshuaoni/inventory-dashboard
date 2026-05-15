@@ -29,6 +29,7 @@ export function StationFilterModal({
   const handleReset = () => {
     setLocal('');
     onApply('');
+    onClose();
   };
 
   const handleApply = () => {
@@ -103,7 +104,7 @@ export function StationFilterModal({
                 },
               }}>
               <Text fontSize="16px" fontWeight={500} color="#102A3C" mb={3}>
-                Station
+                Workstation
               </Text>
               <Meta4ERPSelect
                 bg="#F3F5F8"

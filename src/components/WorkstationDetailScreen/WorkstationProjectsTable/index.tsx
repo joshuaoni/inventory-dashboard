@@ -121,7 +121,7 @@ export const WorkstationProjectsTable = ({
           project={item}
           onStartJob={handleIncomingStartJob}
           onPause={(p) => setPauseTarget(p)}
-          canPause={canPause}
+          canPause={false}
           isDirectPause={isAdminOrManager}
         />
       ),
@@ -173,7 +173,7 @@ export const WorkstationProjectsTable = ({
               project={item}
               onStartJob={handleIncomingStartJob}
               onPause={(p) => setPauseTarget(p)}
-              canPause={canPause}
+              canPause={false}
               isDirectPause={isAdminOrManager}
             />
           );
