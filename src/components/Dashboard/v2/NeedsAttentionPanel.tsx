@@ -1,9 +1,9 @@
 import { useMemo, useState } from "react";
 import { Box, Flex, Text } from "@chakra-ui/react";
 
-import type { ProjectApiResponse } from "../../api/projects";
-import type { DesignReviewApiResponse } from "../../api/designReviews";
-import type { TransferApiResponse } from "../../api/transfers";
+import type { ProjectApiResponse } from "../../../api/projects";
+import type { DesignReviewApiResponse } from "../../../api/designReviews";
+import type { TransferApiResponse } from "../../../api/transfers";
 
 const MS_PER_HOUR = 3_600_000;
 

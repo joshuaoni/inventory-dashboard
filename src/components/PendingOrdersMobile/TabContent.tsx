@@ -86,7 +86,7 @@ export function TabContent({
     );
   }
 
-  if (activeTab === "Pending transfers") {
+  if (activeTab === "Production Transfers") {
     if (filteredOrders.length === 0) {
       return (
         <Box py={8}>
@@ -112,7 +112,7 @@ export function TabContent({
     );
   }
 
-  if (activeTab === "Pending design jobs") {
+  if (activeTab === "Design Queue") {
     if (filteredDesignJobs.length === 0) {
       return (
         <Box py={8}>
@@ -138,7 +138,7 @@ export function TabContent({
     );
   }
 
-  if (activeTab === "Pending production jobs") {
+  if (activeTab === "Production Queue") {
     if (filteredProductionJobs.length === 0) {
       return (
         <Box py={8}>
@@ -164,7 +164,7 @@ export function TabContent({
     );
   }
 
-  if (activeTab === "Paused projects") {
+  if (activeTab === "Paused Requests") {
     if (filteredPaused.length === 0) {
       return (
         <Box py={8}>
@@ -193,7 +193,7 @@ export function TabContent({
     );
   }
 
-  if (activeTab === "Pending designs") {
+  if (activeTab === "Design Approval") {
     if (filteredDesigns.length === 0) {
       return (
         <Box py={8}>

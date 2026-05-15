@@ -2,14 +2,14 @@ import { useMemo } from "react";
 import { Box, Flex, Image, Text } from "@chakra-ui/react";
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from "recharts";
 import { Link } from "react-router-dom";
-import incomingIcon from "../../assets/dashboard/icons/incoming.svg";
-import approvedIcon from "../../assets/dashboard/icons/approved.svg";
-import rejectedIcon from "../../assets/dashboard/icons/rejected.svg";
-import progressIcon from "../../assets/dashboard/icons/progress.svg";
-import inreviewIcon from "../../assets/dashboard/icons/inreview.svg";
-import type { DesignReviewApiResponse } from "../../api/designReviews";
-import type { WorkstationData } from "../../store/workstationStore";
-import { formatNumber } from "../../utils/numberFormat";
+import incomingIcon from "../../../assets/dashboard/icons/incoming.svg";
+import approvedIcon from "../../../assets/dashboard/icons/approved.svg";
+import rejectedIcon from "../../../assets/dashboard/icons/rejected.svg";
+import progressIcon from "../../../assets/dashboard/icons/progress.svg";
+import inreviewIcon from "../../../assets/dashboard/icons/inreview.svg";
+import type { DesignReviewApiResponse } from "../../../api/designReviews";
+import type { WorkstationData } from "../../../store/workstationStore";
+import { formatNumber } from "../../../utils/numberFormat";
 
 const APPROVAL_CONFIG: {
   key: string;

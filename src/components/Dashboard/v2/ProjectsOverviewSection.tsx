@@ -12,8 +12,8 @@ import {
 } from "recharts";
 import { DateRangePicker } from "./DateRangePicker";
 import { PROJECT_STATUS_BARS } from "./dashboardTypes";
-import { formatNumber } from "../../utils/numberFormat";
-import type { ProjectApiResponse } from "../../api/projects";
+import { formatNumber } from "../../../utils/numberFormat";
+import type { ProjectApiResponse } from "../../../api/projects";
 import type { DateRange } from "./dashboardTypes";
 
 interface ProjectsOverviewSectionProps {
