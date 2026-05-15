@@ -6,6 +6,7 @@ import { NavItem } from "./NavItem";
 import projectsIcon from "../../assets/icons/projects-icon.svg";
 import workstationIcon from "../../assets/icons/workstations-icon.svg";
 import dashboardIcon from "../../assets/icons/dashboard-icon.svg";
+import cautionIcon from "../../assets/icons/alert-02.png";
 import { useRecentItemsStore } from "../../store/recentItemsStore";
 
 interface AdminMenuSectionProps {
@@ -115,6 +116,7 @@ export function AdminMenuSection({ isAdmin }: AdminMenuSectionProps) {
       )}
 
       <NavItem label="Pending Requests" to="/pending-requests" icon={projectsIcon} />
+      <NavItem label="Support Desk" to="/support-desk" icon={cautionIcon} />
     </>
   );
 }

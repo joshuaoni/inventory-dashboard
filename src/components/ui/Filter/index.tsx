@@ -16,8 +16,6 @@ export const Filter = ({ onClick }: FilterProps) => {
       borderRadius="8px"
       border="1px solid #D2D9E4"
       cursor="pointer"
-      h="40px"
-      w="40px"
       onClick={onClick}
     >
       <Image src={filterIcon} alt="Filter Icon" boxSize="18px" />

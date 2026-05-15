@@ -12,6 +12,7 @@ import dashboardIcon from "../../assets/icons/dashboard-icon.svg";
 import projectsIcon from "../../assets/icons/projects-icon.svg";
 import workstationIcon from "../../assets/icons/workstations-icon.svg";
 import pendingApprovalsIcon from "../../assets/icons/pending-approval.svg";
+import cautionIcon from "../../assets/icons/alert-02.png";
 import eraseIcon from "../../assets/icons/erase-icon.svg";
 import meta4Logo from "../../assets/meta4.png";
 
@@ -326,6 +327,12 @@ const ExpandedPanel = () => {
       to: "/pending-requests",
       label: "Pending Approvals",
       isActive: location.pathname === "/pending-requests",
+    },
+    {
+      src: cautionIcon,
+      to: "/support-desk",
+      label: "Support Desk",
+      isActive: location.pathname === "/support-desk",
     },
   ];
 

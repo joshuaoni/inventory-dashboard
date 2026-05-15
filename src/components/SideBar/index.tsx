@@ -5,6 +5,7 @@ import { AdminMenuSection } from "./AdminMenuSection";
 import { useAuthStore } from "../../store/authStore";
 import personnelIcon from "../../assets/icons/personnel.svg";
 import projectsIcon from "../../assets/icons/projects-icon.svg";
+import cautionIcon from "../../assets/icons/alert-02.png";
 import meta4Logo from "../../assets/meta4.png";
 
 interface SideBarProps {
@@ -58,15 +59,32 @@ export const SideBar = ({ isMobile = false }: SideBarProps) => {
           </Text>
           <Box spaceY={3} pl={3} fontWeight={500} flex={1} overflow="auto">
             {isStaff ? (
-              <StaffMenuSection
-                assignedWorkstations={assignedWorkstations}
-                isTeamLead={isTeamLead}
-              />
+              <NavItem label="Support Desk" to="/support-desk" icon={cautionIcon} />
             ) : (
               <AdminMenuSection isAdmin={isAdmin} />
             )}
           </Box>
         </Box>
+
+        {isStaff && assignedWorkstations.length > 0 && (
+          <Box mt={8}>
+            <Text
+              fontSize="14px"
+              color="#8C9BB0"
+              fontWeight={600}
+              mb="8px"
+              textTransform="uppercase"
+              letterSpacing="0.06em">
+              Workstation
+            </Text>
+            <Box spaceY={3} pl={3} fontWeight={500} flex={1} overflow="auto">
+              <StaffMenuSection
+                assignedWorkstations={assignedWorkstations}
+                isTeamLead={isTeamLead}
+              />
+            </Box>
+          </Box>
+        )}
 
         {isAdmin && (
           <Box mt={8}>

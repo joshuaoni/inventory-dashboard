@@ -62,6 +62,9 @@ const Projects = lazy(() =>
 const MyTasksPage = lazy(() =>
   import("./pages/MyTasksPage").then((m) => ({ default: m.MyTasksPage })),
 );
+const SupportDesk = lazy(() =>
+  import("./pages/SupportDesk").then((m) => ({ default: m.SupportDesk })),
+);
 
 // Layout
 import { Layout } from "./components/Layout";
@@ -203,6 +206,14 @@ const appRoutes: RouteConfig[] = [
     element: (
       <ProtectedRoute allowedRoles={["STAFF"]}>
         <MyTasksPage />
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: "/support-desk",
+    element: (
+      <ProtectedRoute allowedRoles={["ADMIN", "MANAGER", "STAFF"]}>
+        <SupportDesk />
       </ProtectedRoute>
     ),
   },

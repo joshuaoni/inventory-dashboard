@@ -3,6 +3,7 @@ import { Box, Flex, Text, Image } from "@chakra-ui/react";
 import { Link, useLocation } from "react-router-dom";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import meta4Logo from "../../assets/meta4.png";
+import cautionIcon from "../../assets/icons/alert-02.png";
 import { useAuthStore } from "../../store/authStore";
 
 export const STAFF_SIDEBAR_W = "260px";
@@ -42,7 +43,7 @@ export const StaffSideBar = () => {
       <Box mx={6} mt={4} h="1px" bg="#E7EBF0" />
 
       {/* Nav */}
-      <Flex direction="column" gap={5} px="21px" mt={6} flex={1} overflow="hidden">
+      <Flex direction="column" gap={8} px="21px" mt={6} flex={1} overflow="hidden">
 
         {/* Workstation */}
         {stations.length > 0 && (
@@ -105,6 +106,51 @@ export const StaffSideBar = () => {
             </Flex>
           </Box>
         )}
+
+        {/* General */}
+        <Box>
+          <Text
+            fontSize="14px"
+            fontWeight="600"
+            color="#8C9BB0"
+            textTransform="uppercase"
+            letterSpacing="0.5px"
+            mb={4}>
+            General
+          </Text>
+          <Link to="/support-desk" style={{ display: "block" }}>
+            <Flex
+              align="center"
+              gap={3}
+              px={3}
+              py={2}
+              borderRadius="4px"
+              bg={location.pathname === "/support-desk" || location.pathname === "/support-desk/admin-review" ? "#111723" : "transparent"}
+              _hover={{
+                bg: location.pathname === "/support-desk" || location.pathname === "/support-desk/admin-review" ? "#111723" : "#F5F7FA",
+              }}
+              cursor="pointer"
+              transition="background 0.15s">
+              <Image
+                src={cautionIcon}
+                alt=""
+                w="20px"
+                h="20px"
+                filter={
+                  location.pathname === "/support-desk"
+                    ? "brightness(0) invert(1)"
+                    : "none"
+                }
+              />
+              <Text
+                fontSize="16px"
+                fontWeight="400"
+                color={location.pathname === "/support-desk" ? "white" : "#223E58"}>
+                Support Desk
+              </Text>
+            </Flex>
+          </Link>
+        </Box>
       </Flex>
     </Box>
   );
