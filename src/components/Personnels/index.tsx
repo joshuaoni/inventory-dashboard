@@ -253,11 +253,11 @@ export const Personnels = () => {
     },
   ];
 
-  if (isLoadingPersonnels) {
+  if (isLoadingPersonnels && personnels.length === 0) {
     return <LoadingScreen message="Loading personnels..." />;
   }
 
-  if (personnelsError) {
+  if (personnelsError && personnels.length === 0) {
     return (
       <Box>
         <Text color="red.500" mb={4}>
