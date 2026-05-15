@@ -33,11 +33,9 @@ export const AdminDashboard = () => {
     stats,
     isLoadingStats,
     projects,
-    isLoadingProjects,
     workstations,
     designReviews,
     transfers,
-    isLoadingTransfers,
     logs,
     isLoadingLogs,
   } = useDashboardData();
@@ -61,8 +59,7 @@ export const AdminDashboard = () => {
     );
   }
 
-  const isInitialLoading =
-    isLoadingStats && !stats && isLoadingProjects && projects.length === 0;
+  const isInitialLoading = isLoadingStats && !stats;
 
   if (isInitialLoading) {
     return <LoadingScreen message="Loading dashboard..." />;
@@ -85,11 +82,7 @@ export const AdminDashboard = () => {
         <Box gridColumn={{ base: '1', lg: '1 / -1' }} order={{ base: 1, lg: 1 }} minW="0">
           <KpiStatsGrid
             stats={stats}
-            projects={projects}
-            transfers={transfers}
             isLoadingStats={isLoadingStats}
-            isLoadingProjects={isLoadingProjects}
-            isLoadingTransfers={isLoadingTransfers}
           />
         </Box>
 

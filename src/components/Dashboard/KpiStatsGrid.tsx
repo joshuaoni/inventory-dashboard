@@ -1,46 +1,14 @@
 import { Grid } from '@chakra-ui/react';
-import { useMemo } from 'react';
 import { KpiCard } from './KpiCard';
 import type { DashboardStats } from '../../api/projects';
-import type { ProjectApiResponse } from '../../api/projects';
-import type { TransferApiResponse } from '../../api/transfers';
 
 interface KpiStatsGridProps {
   stats: DashboardStats | undefined;
-  projects: ProjectApiResponse[];
-  transfers: TransferApiResponse[];
   isLoadingStats: boolean;
-  isLoadingProjects: boolean;
-  isLoadingTransfers: boolean;
 }
 
-export const KpiStatsGrid = ({
-  stats,
-  projects,
-  transfers,
-  isLoadingStats,
-  isLoadingProjects,
-  isLoadingTransfers,
-}: KpiStatsGridProps) => {
-  const deliveredCount = useMemo(
-    () => projects.filter((p) => (p.status ?? '').toUpperCase() === 'DELIVERED').length,
-    [projects],
-  );
-
-  const approvalCounts = useMemo(() => {
-    let submitted = 0;
-    let rejected = 0;
-    let pending = 0;
-    let approved = 0;
-    transfers.forEach((t) => {
-      submitted++;
-      const s = (t.status ?? '').toUpperCase();
-      if (s === 'REJECTED') rejected++;
-      else if (s === 'PENDING' || s === 'IN_TRANSIT') pending++;
-      else if (s === 'COMPLETED' || s === 'RECEIVED') approved++;
-    });
-    return { submitted, rejected, pending, approved };
-  }, [transfers]);
+export const KpiStatsGrid = ({ stats, isLoadingStats }: KpiStatsGridProps) => {
+  const transfers = stats?.transfers;
 
   return (
     <Grid
@@ -68,35 +36,35 @@ export const KpiStatsGrid = ({
       />
       <KpiCard
         label="Delivered Projects"
-        value={deliveredCount}
+        value={stats?.deliveredProjects ?? 0}
         variant="green"
-        isLoading={isLoadingProjects}
+        isLoading={isLoadingStats}
       />
 
       {/* Row 2 – production approval stats */}
       <KpiCard
         label="Submitted Production Approvals"
-        value={approvalCounts.submitted}
+        value={transfers?.submitted ?? 0}
         variant="blue"
-        isLoading={isLoadingTransfers}
+        isLoading={isLoadingStats}
       />
       <KpiCard
         label="Rejected Production Approvals"
-        value={approvalCounts.rejected}
+        value={transfers?.rejected ?? 0}
         variant="red"
-        isLoading={isLoadingTransfers}
+        isLoading={isLoadingStats}
       />
       <KpiCard
         label="Pending Production Approvals"
-        value={approvalCounts.pending}
+        value={transfers?.pending ?? 0}
         variant="amber"
-        isLoading={isLoadingTransfers}
+        isLoading={isLoadingStats}
       />
       <KpiCard
         label="Approved Production Approvals"
-        value={approvalCounts.approved}
+        value={transfers?.approved ?? 0}
         variant="green"
-        isLoading={isLoadingTransfers}
+        isLoading={isLoadingStats}
       />
     </Grid>
   );
