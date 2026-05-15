@@ -76,6 +76,9 @@ export const StartJobPopup = () => {
           queryClient.invalidateQueries({
             queryKey: queryKeys.workstations.dashboardRoot(),
           });
+          queryClient.invalidateQueries({
+            queryKey: queryKeys.workstations.designStatusesRoot(),
+          });
           if (token) {
             await Promise.all([
               queryClient.refetchQueries({
@@ -94,6 +97,13 @@ export const StartJobPopup = () => {
               }),
               queryClient.refetchQueries({
                 queryKey: queryKeys.workstations.dashboard(
+                  startJobWorkstationId,
+                  token,
+                ),
+                exact: true,
+              }),
+              queryClient.refetchQueries({
+                queryKey: queryKeys.workstations.designStatuses(
                   startJobWorkstationId,
                   token,
                 ),
@@ -147,6 +157,9 @@ export const StartJobPopup = () => {
             queryKey: ["projectsByStation-pendingJobs"],
           });
           queryClient.invalidateQueries({ queryKey: ["stationDashboard"] });
+          queryClient.invalidateQueries({
+            queryKey: queryKeys.workstations.designStatusesRoot(),
+          });
           if (startJobWorkstationId && token) {
             await Promise.all([
               queryClient.refetchQueries({
@@ -159,6 +172,13 @@ export const StartJobPopup = () => {
               }),
               queryClient.refetchQueries({
                 queryKey: ["stationDashboard", startJobWorkstationId, token],
+                exact: true,
+              }),
+              queryClient.refetchQueries({
+                queryKey: queryKeys.workstations.designStatuses(
+                  startJobWorkstationId,
+                  token,
+                ),
                 exact: true,
               }),
             ]);

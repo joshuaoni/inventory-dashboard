@@ -22,6 +22,9 @@ export const queryKeys = {
     dashboard: (stationId: string, token?: string | null) =>
       ['stationDashboard', stationId, token] as const,
     dashboardRoot: () => ['stationDashboard'] as const,
+    designStatuses: (stationId: string, token?: string | null) =>
+      ['stationDesignStatuses', stationId, token] as const,
+    designStatusesRoot: () => ['stationDesignStatuses'] as const,
   },
   transfers: {
     all: () => ['transfers'] as const,
