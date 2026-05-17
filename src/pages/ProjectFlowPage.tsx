@@ -1,12 +1,11 @@
 import { useEffect, useState, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Box, Text, Flex, Grid } from '@chakra-ui/react';
+import { Box, Text, Flex, Grid, Spinner } from '@chakra-ui/react';
 import { BreadCrumb } from '../components/ui/Breadcrumb';
 import { FlowBox, type FlowStep } from '../components/ProjectFlow/FlowBox';
 import { fetchAllProjects, type ProjectApiResponse } from '../api/projects';
 import { fetchTransfersByProject, type TransferApiResponse } from '../api/transfers';
 import { useAuthStore } from '../store/authStore';
-import { Meta4Loader } from '../components/ui/Meta4Loader';
 
 const BOXES_PER_ROW = 4;
 
@@ -269,10 +268,6 @@ export const ProjectFlowPage = () => {
             );
           })}
         </Box>
-      )}
-    </Box>
-  );
-};
       )}
     </Box>
   );

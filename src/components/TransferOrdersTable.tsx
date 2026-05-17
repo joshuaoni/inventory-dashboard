@@ -2,11 +2,10 @@ import { useState, useRef, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTableSearch } from '../hooks/useTableSearch';
 import { Box, Flex, Text } from '@chakra-ui/react';
-import actionsIcon from '../assets/icons/actions-icon.svg';
 import { Meta4ERPTable, type TableColumn, type TableAction } from './ui/Meta4ERPTable';
 import { ConfirmActionModal } from './ui/ConfirmActionModal';
 import { TableToolbar, BulkConfirmModal, BulkRejectModal } from './ui/TableToolbar';
-import { Eye, CheckCircle, PlayCircle, XCircle } from 'lucide-react';
+import { Eye, CheckCircle, XCircle } from 'lucide-react';
 import {
   getTransferStationName,
   isTransferAwaitingApproval,
@@ -24,29 +23,6 @@ function formatDate(dateStr: string): string {
     month: 'short',
     year: 'numeric',
   });
-}
-
-function MenuItem({ icon, label, iconColor = "black", onClick }: { icon: React.ReactNode; label: string; iconColor?: string; onClick: (e: React.MouseEvent) => void }) {
-  const [hovered, setHovered] = useState(false);
-  return (
-    <Box
-      px={4}
-      py="12px"
-      cursor="pointer"
-      display="flex"
-      alignItems="center"
-      gap={3}
-      bg={hovered ? "#111723" : "transparent"}
-      borderRadius={hovered ? "8px" : "0"}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-      onClick={onClick}>
-      <Box display="flex" alignItems="center" color={hovered ? "white" : iconColor}>
-        {icon}
-      </Box>
-      <Text fontSize="13px" fontWeight={500} color={hovered ? "white" : "black"}>{label}</Text>
-    </Box>
-  );
 }
 
 interface TransferOrdersTableProps {

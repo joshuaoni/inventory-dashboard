@@ -9,7 +9,7 @@ import { Meta4ERPTable, type TableColumn, type TableAction } from "./ui/Meta4ERP
 import { TableActionMenu } from "./ui/TableActionMenu";
 import { ApproveWithStationModal } from "./Approvals/ApproveWithStationModal";
 import { RejectReasonModal } from "./Approvals/RejectReasonModal";
-import { Eye, CheckCircle, PlayCircle, XCircle } from "lucide-react";
+import { Eye, PlayCircle } from "lucide-react";
 import type { Project, StartJobActionMode } from "../store/projectStore";
 import type { TransferApiResponse } from "../api/transfers";
 
@@ -44,7 +44,6 @@ interface PendingJobsTableProps {
   personnels?: { id: string; name: string; workstationIds?: string[] }[];
   isApproving?: boolean;
   isLoading?: boolean;
-  hideApproveReject?: boolean;
   startJobLabel?: string;
 }
 
@@ -52,7 +51,7 @@ export function PendingJobsTable({
   entries, onApproveRequest, onRejectRequest,
   onMoveToProduction, onStartJob,
   workstations = [], personnels = [], isApproving, isLoading,
-  hideApproveReject = false, startJobLabel,
+  startJobLabel,
 }: PendingJobsTableProps) {
   const navigate = useNavigate();
   const [approveTarget, setApproveTarget] = useState<PendingJobEntry | null>(null);
