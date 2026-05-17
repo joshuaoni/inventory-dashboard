@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+import { useState } from "react";
 import { createPortal } from "react-dom";
 import { Box, Flex, Text, Image } from "@chakra-ui/react";
 import { ChevronDown } from "lucide-react";
@@ -7,45 +7,19 @@ import { Meta4ERPButton } from "../ui/Meta4ERPButton";
 import emptySupportDeskImage from "../../assets/empty-support-desk.png";
 import { SupportRequestModal, type SupportRequestType } from "./SupportRequestModal";
 import { SupportLogView } from "../SupportLog";
-import { MOCK_DATA } from "../SupportLog/Content";
+import { usePortalMenu } from "./usePortalMenu";
+import { SUPPORT_MOCK_DATA } from "../../api/support";
 
 export const SupportDeskContent = () => {
-  const showWelcome = MOCK_DATA.length === 0;
+  // const { data, isLoading } = useSupportIssues()
+  const showWelcome = SUPPORT_MOCK_DATA.length === 0;
 
-  const [menuOpen, setMenuOpen] = useState(false);
   const [supportModalOpen, setSupportModalOpen] = useState(false);
   const [supportModalType, setSupportModalType] = useState<SupportRequestType>("issue");
-  const [menuPos, setMenuPos] = useState<{ top: number; left: number } | null>(
-    null
-  );
-  const triggerRef = useRef<HTMLDivElement | null>(null);
-  const menuRef = useRef<HTMLDivElement | null>(null);
 
-  useEffect(() => {
-    if (!menuOpen) return;
-    const handleClickOutside = (e: MouseEvent) => {
-      if (
-        menuRef.current?.contains(e.target as Node) ||
-        triggerRef.current?.contains(e.target as Node)
-      ) {
-        return;
-      }
-      setMenuOpen(false);
-    };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [menuOpen]);
-
-  const toggleMenu = () => {
-    if (!menuOpen && triggerRef.current) {
-      const rect = triggerRef.current.getBoundingClientRect();
-      setMenuPos({
-        top: rect.bottom + 8,
-        left: rect.left,
-      });
-    }
-    setMenuOpen((prev) => !prev);
-  };
+  const { menuOpen, menuPos, triggerRef, menuRef, toggleMenu } = usePortalMenu({
+    leftOffset: 0,
+  });
 
   const handleAction = (label: string) => {
     if (label === "Report an issue") {
@@ -55,7 +29,6 @@ export const SupportDeskContent = () => {
       setSupportModalType("feature");
       setSupportModalOpen(true);
     }
-    setMenuOpen(false);
   };
 
   if (!showWelcome) {
@@ -64,12 +37,10 @@ export const SupportDeskContent = () => {
 
   return (
     <Box bg="#FFFFFF" minH="100vh" p={{ base: 4, md: 5 }}>
-      {/* Breadcrumb */}
       <Box mb={8}>
         <BreadCrumb segments={[{ label: "Create Request" }]} />
       </Box>
 
-      {/* Main Content */}
       <Flex direction="column" align="center" justify="center" pt={20}>
         <Box mb={6}>
           <Image
@@ -131,25 +102,24 @@ export const SupportDeskContent = () => {
             py={2}
             px={2}
           >
-            {[
-              { label: "Report an issue" },
-              { label: "Suggest a feature" },
-            ].map((item) => (
-              <Box
-                key={item.label}
-                px={4}
-                py={2.5}
-                borderRadius="8px"
-                cursor="pointer"
-                color="#7890A2"
-                _hover={{ bg: "#D2D9E4", color: "#000000" }}
-                onClick={() => handleAction(item.label)}
-              >
-                <Text fontSize="14px" fontWeight={400}>
-                  {item.label}
-                </Text>
-              </Box>
-            ))}
+            {[{ label: "Report an issue" }, { label: "Suggest a feature" }].map(
+              (item) => (
+                <Box
+                  key={item.label}
+                  px={4}
+                  py={2.5}
+                  borderRadius="8px"
+                  cursor="pointer"
+                  color="#7890A2"
+                  _hover={{ bg: "#D2D9E4", color: "#000000" }}
+                  onClick={() => handleAction(item.label)}
+                >
+                  <Text fontSize="14px" fontWeight={400}>
+                    {item.label}
+                  </Text>
+                </Box>
+              )
+            )}
           </Box>,
           document.body
         )}

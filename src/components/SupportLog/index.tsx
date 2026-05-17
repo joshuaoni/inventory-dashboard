@@ -1,79 +1,40 @@
-import { useState, useRef, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { Box, Text } from "@chakra-ui/react";
 import { SupportLogHeader } from "./Header";
 import { SupportLogTabBar } from "./TabBar";
 import { SupportLogContent } from "./Content";
-import { useAuthStore } from "../../store/authStore";
-import { SupportRequestModal, type SupportRequestType } from "../SupportDesk/SupportRequestModal";
+import { SupportRequestModal } from "../SupportDesk/SupportRequestModal";
+import { useSupportLog } from "./useSupportLog";
 
 export function SupportLogView() {
-  const { currentUserProfile } = useAuthStore();
-  const isStaff = currentUserProfile?.role === "STAFF";
-  
-  const [activeTab, setActiveTab] = useState(isStaff ? "Raised Issues" : "Reported Issues");
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [supportModalOpen, setSupportModalOpen] = useState(false);
-  const [supportModalType, setSupportModalType] = useState<SupportRequestType>("issue");
-  const [menuPos, setMenuPos] = useState<{ top: number; left: number } | null>(null);
-
-  const triggerRef = useRef<HTMLDivElement | null>(null);
-  const menuRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    if (!menuOpen) return;
-    const handleClickOutside = (e: MouseEvent) => {
-      if (
-        menuRef.current?.contains(e.target as Node) ||
-        triggerRef.current?.contains(e.target as Node)
-      ) {
-        return;
-      }
-      setMenuOpen(false);
-    };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [menuOpen]);
-
-  const toggleMenu = () => {
-    if (!menuOpen && triggerRef.current) {
-      const rect = triggerRef.current.getBoundingClientRect();
-      setMenuPos({
-        top: rect.bottom + 8,
-        left: rect.left - 65, 
-      });
-    }
-    setMenuOpen((prev) => !prev);
-  };
-
-  const handleAction = (label: string) => {
-    if (label === "Report an issue") {
-      setSupportModalType("issue");
-      setSupportModalOpen(true);
-    } else if (label === "Suggest a feature") {
-      setSupportModalType("feature");
-      setSupportModalOpen(true);
-    }
-    setMenuOpen(false);
-  };
-
-  const title = isStaff ? "Issue Log" : "Admin Review";
-  const tabs = isStaff 
-    ? ["Raised Issues", "Feature Request", "Assigned Issues"]
-    : ["Reported Issues", "Feature Request", "Assigned Issues", "Closed Issues"];
+  const {
+    title,
+    tabs,
+    activeTab,
+    setActiveTab,
+    supportModalOpen,
+    supportModalType,
+    closeSupportModal,
+    handleAction,
+    menuOpen,
+    menuPos,
+    triggerRef,
+    menuRef,
+    toggleMenu,
+  } = useSupportLog();
 
   return (
     <Box bg="white" minH="100vh">
       <Box position="sticky" top={0} zIndex={100} bg="white" pb={1}>
-        <SupportLogHeader 
-          title={title} 
+        <SupportLogHeader
+          title={title}
           onToggleMenu={toggleMenu}
           triggerRef={triggerRef}
         />
-        <SupportLogTabBar 
+        <SupportLogTabBar
           tabs={tabs}
-          activeTab={activeTab} 
-          onTabChange={setActiveTab} 
+          activeTab={activeTab}
+          onTabChange={setActiveTab}
         />
       </Box>
       <SupportLogContent activeTab={activeTab} />
@@ -94,25 +55,24 @@ export function SupportLogView() {
             py={2}
             px={2}
           >
-            {[
-              { label: "Report an issue" },
-              { label: "Suggest a feature" },
-            ].map((item) => (
-              <Box
-                key={item.label}
-                px={4}
-                py={2.5}
-                borderRadius="8px"
-                cursor="pointer"
-                color="#7890A2"
-                _hover={{ bg: "#D2D9E4", color: "#000000" }}
-                onClick={() => handleAction(item.label)}
-              >
-                <Text fontSize="14px" fontWeight={400}>
-                  {item.label}
-                </Text>
-              </Box>
-            ))}
+            {[{ label: "Report an issue" }, { label: "Suggest a feature" }].map(
+              (item) => (
+                <Box
+                  key={item.label}
+                  px={4}
+                  py={2.5}
+                  borderRadius="8px"
+                  cursor="pointer"
+                  color="#7890A2"
+                  _hover={{ bg: "#D2D9E4", color: "#000000" }}
+                  onClick={() => handleAction(item.label)}
+                >
+                  <Text fontSize="14px" fontWeight={400}>
+                    {item.label}
+                  </Text>
+                </Box>
+              )
+            )}
           </Box>,
           document.body
         )}
@@ -120,7 +80,7 @@ export function SupportLogView() {
       <SupportRequestModal
         isOpen={supportModalOpen}
         type={supportModalType}
-        onClose={() => setSupportModalOpen(false)}
+        onClose={closeSupportModal}
       />
     </Box>
   );

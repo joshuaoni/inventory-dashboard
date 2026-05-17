@@ -169,7 +169,7 @@ export function SupportActionMenu({ activeTab, isStaff, onViewDetails }: Support
       { label: "Take Action", icon: LayoutGrid },
       ...(isTakeActionExpanded ? [
         { label: "Approve", isSubItem: true },
-        { label: "Rejected", isSubItem: true },
+        { label: "Reject", isSubItem: true },
         { label: "Defer", isSubItem: true },
       ] : []),
       { label: "Mark as Implemented", icon: tickDouble, hoverIcon: tickDouble2 },
