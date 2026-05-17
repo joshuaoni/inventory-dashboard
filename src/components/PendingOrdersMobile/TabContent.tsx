@@ -1,4 +1,5 @@
-import { Box, Flex, Spinner, Text } from "@chakra-ui/react";
+import { Box, Flex, Text } from "@chakra-ui/react";
+import { Meta4Loader } from "../ui/Meta4Loader";
 import { TransferCard } from "./TransferCard";
 import { PendingJobCard, type PendingJobEntryMobile } from "./PendingJobCard";
 import { PausedProjectCard } from "./PausedProjectCard";
@@ -79,8 +80,8 @@ export function TabContent({
 }: TabContentProps) {
   if (isTabLoading) {
     return (
-      <Flex py={8} justify="center" align="center" gap={3}>
-        <Spinner size="lg" />
+      <Flex py={8} direction="column" justify="center" align="center" gap={3}>
+        <Meta4Loader size={60} />
         <Text color="#4A5565">Loading...</Text>
       </Flex>
     );

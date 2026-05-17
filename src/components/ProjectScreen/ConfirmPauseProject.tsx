@@ -3,7 +3,6 @@ import { useState } from "react";
 import pause from "../../assets/icons/pause.png";
 
 interface ConfirmPauseProjectProps {
-  projectName?: string;
   onConfirm: () => Promise<void> | void;
   onCancel: () => void;
 }
@@ -71,7 +70,7 @@ export function ConfirmPauseProject({
               Pause Project
             </Text>
             <Text fontSize="16px" color="#5E7490" letterSpacing="-0.04em">
-              Are you sure you want to pause this project?
+              The admin will be notified of this request
             </Text>
             {error && (
               <Text color="red.500" fontSize="sm" mt={2}>

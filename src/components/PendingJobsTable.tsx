@@ -1,8 +1,9 @@
 import { useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTableSearch } from "../hooks/useTableSearch";
-import { Box, Flex, Spinner, Text } from "@chakra-ui/react";
-import { TableToolbar, BulkConfirmModal, BulkRejectModal } from "./ui/TableToolbar";
+import { Box, Flex, Text } from "@chakra-ui/react";
+import { Meta4Loader } from "./ui/Meta4Loader";
+import { TableToolbar } from "./ui/TableToolbar";
 import { StationFilterModal } from "./StationFilterModal";
 import { Meta4ERPTable, type TableColumn, type TableAction } from "./ui/Meta4ERPTable";
 import { TableActionMenu } from "./ui/TableActionMenu";
@@ -31,7 +32,6 @@ interface PendingJobsTableProps {
   onApproveRequest?: (entry: PendingJobEntry, toStationId: string, reassignToUserId?: string) => void;
   onRejectRequest?: (entry: PendingJobEntry, reason?: string, reassignToUserId?: string) => void;
   onMoveToProduction: (project: Project) => void;
-  onBulkMoveToProduction?: (projects: Project[]) => void;
   onStartJob: (
     project: Project,
     e: React.MouseEvent,
@@ -46,17 +46,13 @@ interface PendingJobsTableProps {
   isLoading?: boolean;
   hideApproveReject?: boolean;
   startJobLabel?: string;
-  onBulkStartJob?: (entries: PendingJobEntry[]) => void;
-  onBulkApprove?: (entries: PendingJobEntry[]) => void;
-  onBulkReject?: (entries: PendingJobEntry[], reason?: string) => void;
 }
 
 export function PendingJobsTable({
   entries, onApproveRequest, onRejectRequest,
-  onMoveToProduction, onBulkMoveToProduction, onStartJob,
+  onMoveToProduction, onStartJob,
   workstations = [], personnels = [], isApproving, isLoading,
   hideApproveReject = false, startJobLabel,
-  onBulkStartJob, onBulkApprove, onBulkReject,
 }: PendingJobsTableProps) {
   const navigate = useNavigate();
   const [approveTarget, setApproveTarget] = useState<PendingJobEntry | null>(null);
@@ -72,11 +68,6 @@ export function PendingJobsTable({
   ]);
   const [filterStation, setFilterStation] = useState("");
   const [isFilterOpen, setIsFilterOpen] = useState(false);
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [bulkConfirmMove, setBulkConfirmMove] = useState(false);
-  const [bulkConfirmApprove, setBulkConfirmApprove] = useState(false);
-  const [bulkConfirmReject, setBulkConfirmReject] = useState(false);
-
   const stationOptions = useMemo(() => {
     const names = new Set(entries.map((e) => e.station.name));
     return [{ label: "All stations", value: "" }, ...Array.from(names).map((n) => ({ label: n, value: n }))];
@@ -86,16 +77,11 @@ export function PendingJobsTable({
     filterStation ? searchedData.filter((e) => e.station.name === filterStation) : searchedData,
   [searchedData, filterStation]);
 
-  const selectedEntries = useMemo(
-    () => data.filter((e) => selectedIds.includes(e.id)),
-    [data, selectedIds],
-  );
-
   if (isLoading) {
     return (
       <Box borderWidth="1px" borderRadius="12px" p={10}>
         <Flex alignItems="center" justifyContent="center" gap={3}>
-          <Spinner size="md" color="#1447E6" />
+          <Meta4Loader size={40} />
           <Text fontSize="14px" color="#4A5565">Loading pending jobs...</Text>
         </Flex>
       </Box>
@@ -134,18 +120,14 @@ export function PendingJobsTable({
         <TableActionMenu
           items={[
             { icon: <Eye size={18} />, label: "View", iconColor: "#4A5565", onClick: (e) => { e.stopPropagation(); navigate(`/projects/${item.project.id}`); } },
-            ...(!hideApproveReject ? [{ icon: <CheckCircle size={16} />, label: "Approve Request", iconColor: "#4A5565", onClick: (e: React.MouseEvent) => { e.stopPropagation(); setApproveTarget(item); } }] : []),
             item.canStartJob === false
               ? { icon: <PlayCircle size={18} />, label: "Move to production", iconColor: "#4A5565", onClick: (e) => { e.stopPropagation(); onMoveToProduction(item.project); } }
-              : { icon: <PlayCircle size={18} />, label: startJobLabel ?? (item.incomingTransfers.length > 0 ? "Receive" : "Start job"), iconColor: "#4A5565", onClick: (e) => { e.stopPropagation(); onStartJob(item.project, e, "Incoming", item.incomingTransfers, item.stationId, item.actionMode); } },
-            ...(!hideApproveReject ? [{ icon: <XCircle size={16} />, label: "Reject Request", iconColor: "#E07070", onClick: (e: React.MouseEvent) => { e.stopPropagation(); setRejectTarget(item); } }] : []),
+              : { icon: <PlayCircle size={18} />, label: startJobLabel ?? "Start job", iconColor: "#4A5565", onClick: (e) => { e.stopPropagation(); onStartJob(item.project, e, "Incoming", item.incomingTransfers, item.stationId, item.actionMode); } },
           ]}
         />
       ),
     },
   ];
-
-  const moveToProductionEntries = selectedEntries.filter((e) => e.canStartJob === false);
 
   return (
     <>
@@ -154,27 +136,12 @@ export function PendingJobsTable({
         searchPlaceholder="Search by project name or workstation"
         selectedCount={0} totalCount={0}
         onOpenFilter={() => setIsFilterOpen(true)} filterActiveCount={filterStation ? 1 : 0}
-        bulkActions={[
-          ...(onBulkStartJob ? [{ label: 'Start job', onClick: () => onBulkStartJob(selectedEntries) }] : []),
-          ...(!hideApproveReject && onBulkApprove ? [{ label: 'Approve selected', onClick: () => setBulkConfirmApprove(true) }] : []),
-          ...(!hideApproveReject && onBulkReject ? [{ label: 'Reject selected', onClick: () => setBulkConfirmReject(true), danger: true }] : []),
-          ...(onBulkMoveToProduction && moveToProductionEntries.length > 0
-            ? [{ label: `Move ${moveToProductionEntries.length} to production`, onClick: () => setBulkConfirmMove(true) }]
-            : []),
-        ]}
+        bulkActions={[]}
       />
       <Meta4ERPTable<EntryWithId>
         data={data} columns={columns} actions={actions}
         showRowNumbers idKey="id"
       />
-
-      {bulkConfirmMove && onBulkMoveToProduction && (
-        <BulkConfirmModal
-          count={moveToProductionEntries.length} actionLabel="Move to production"
-          onConfirm={() => { onBulkMoveToProduction(moveToProductionEntries.map((e) => e.project)); setSelectedIds([]); }}
-          onClose={() => setBulkConfirmMove(false)}
-        />
-      )}
 
       {approveTarget && onApproveRequest && (
         <ApproveWithStationModal
@@ -200,23 +167,6 @@ export function PendingJobsTable({
             onRejectRequest(rejectTarget, reason, reassignToUserId);
             setRejectTarget(null);
           }}
-        />
-      )}
-
-      {bulkConfirmApprove && onBulkApprove && (
-        <BulkConfirmModal
-          count={selectedEntries.length}
-          actionLabel="Approve"
-          onConfirm={() => { onBulkApprove(selectedEntries); setSelectedIds([]); }}
-          onClose={() => setBulkConfirmApprove(false)}
-        />
-      )}
-
-      {bulkConfirmReject && onBulkReject && (
-        <BulkRejectModal
-          count={selectedEntries.length}
-          onConfirm={(reason) => { onBulkReject(selectedEntries, reason); setSelectedIds([]); }}
-          onClose={() => setBulkConfirmReject(false)}
         />
       )}
 

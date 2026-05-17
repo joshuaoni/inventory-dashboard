@@ -35,7 +35,7 @@ import {
   Pie,
   Cell,
 } from "recharts";
-import { LoadingScreen } from "../components/LoadingScreen";
+import { usePageLoading } from "../hooks/usePageLoading";
 import { formatDateOnly } from "../utils/dateFormat";
 import { formatNumber } from "../utils/numberFormat";
 import {
@@ -255,9 +255,8 @@ export const AdminDashboard = () => {
     );
   }
 
-  if (isLoading) {
-    return <LoadingScreen message="Loading admin dashboard..." />;
-  }
+  usePageLoading(isLoading);
+  if (isLoading) return null;
 
   if (transfersError || workstationsError) {
     return (

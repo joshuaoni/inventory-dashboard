@@ -1,5 +1,6 @@
-import { Box, Text } from "@chakra-ui/react";
-import { LoadingScreen } from "../LoadingScreen";
+import { Box, Flex, Text } from "@chakra-ui/react";
+import { usePageLoading } from "../../hooks/usePageLoading";
+import { Meta4Loader } from "../ui/Meta4Loader";
 import { WorkstationMobileView } from "../WorkstationMobileView";
 import { useWorkstationDetail } from "./useWorkstationDetail";
 import { WorkstationDetailHeader } from "./Header";
@@ -39,8 +40,13 @@ export function WorkstationDetailScreen() {
     submitDesignInProgressOptions,
   } = detail;
 
+  usePageLoading(isLoadingStation && !workstation);
   if (isLoadingStation && !workstation) {
-    return <LoadingScreen message="Loading workstation..." />;
+    return (
+      <Flex minH="60vh" align="center" justify="center" bg="white">
+        <Meta4Loader size={80} />
+      </Flex>
+    );
   }
 
   if (stationError && !workstation) {
@@ -200,7 +206,6 @@ export function WorkstationDetailScreen() {
       <WorkstationDetailHeader
         workstation={workstation}
         isDesignWorkstation={isDesignWorkstationRoute}
-        isStaffUser={currentUserProfile?.role === "STAFF"}
       />
       <WorkstationTabBar
         tabs={isDesignWorkstationRoute ? designTabList : tabs}

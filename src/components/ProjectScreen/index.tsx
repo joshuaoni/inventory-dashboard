@@ -28,6 +28,7 @@ export const ProjectScreen = () => {
     tableFilters,
     onFilteredProjects: setTabProjects,
     onOpenFilter: () => setFilterOpen(true),
+    onTabChange: setActiveTab,
   };
 
   return (

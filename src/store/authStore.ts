@@ -52,7 +52,7 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
   token: getStoredToken(),
   currentUserProfile: null,
   isLoading: false,
-  isLoadingProfile: false,
+  isLoadingProfile: !!getStoredToken(),
   error: null,
   profileError: null,
   isRegistered: false,
@@ -86,6 +86,7 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
           // ignore
         }
         set({ token, isLoading: false, error: null });
+        get().fetchCurrentUser(token);
       } else {
         set({ isLoading: false, error: null });
       }

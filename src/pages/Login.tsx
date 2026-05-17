@@ -12,7 +12,6 @@ import { useAuthStore } from '../store/authStore';
 export const Login = () => {
   const navigate = useNavigate();
   const login = useAuthStore((s) => s.login);
-  const fetchCurrentUser = useAuthStore((s) => s.fetchCurrentUser);
   const clearError = useAuthStore((s) => s.clearError);
   const isLoading = useAuthStore((s) => s.isLoading);
   const error = useAuthStore((s) => s.error);
@@ -39,7 +38,6 @@ export const Login = () => {
     e.preventDefault();
     setValidationError(null);
 
-    // Validation
     if (!formData.email.trim()) {
       setValidationError('Email is required');
       return;
@@ -50,13 +48,11 @@ export const Login = () => {
     }
 
     try {
-      const result = await login({
+      await login({
         email: formData.email.trim(),
         password: formData.password,
       });
-
-      await fetchCurrentUser(result.token ?? undefined);
-      navigate('/dashboard');
+      navigate('/');
     } catch (err) {
       console.error('Login error:', err);
     }

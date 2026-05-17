@@ -1,4 +1,5 @@
-import { Box, Spinner, Text } from '@chakra-ui/react';
+import { Box, Text } from '@chakra-ui/react';
+import { Meta4Loader } from '../ui/Meta4Loader';
 import { IncomingBox } from './IncomingBox';
 import { InProgressBox } from './InProgressBox';
 import { TransferredBox } from './TransferredBox';
@@ -74,6 +75,14 @@ export function TabContent({
   onOpenSubmitDesign,
   isLoadingDashboard = false,
 }: TabContentProps) {
+  if (isLoadingDashboard) {
+    return (
+      <Box py={10} display="flex" justifyContent="center">
+        <Meta4Loader size={60} />
+      </Box>
+    );
+  }
+
   if (omoleFinishedStore) {
     return (
       <>
@@ -88,7 +97,7 @@ export function TabContent({
     if (isLoadingDashboard) {
       return (
         <Box py={8} display="flex" justifyContent="center">
-          <Spinner color="#1447E6" />
+          <Meta4Loader size={40} />
         </Box>
       );
     }

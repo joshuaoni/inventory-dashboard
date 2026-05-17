@@ -252,6 +252,7 @@ const AUTO_EXPAND_ROUTES = ["/dashboard"];
 
 const ExpandedPanel = () => {
   const location = useLocation();
+  const navigate = useNavigate();
   const { isExpanded, expand, collapse } = useSidebarStore();
 
   useEffect(() => {
@@ -282,18 +283,27 @@ const ExpandedPanel = () => {
   const workstationsOpen = onWorkstationRoute || manualWorkstationsOpen;
   const projectsOpen = onProjectRoute || manualProjectsOpen;
 
+  const activeWorkstationId = location.pathname.match(/^\/workstation\/([^/]+)/)?.[1] ?? null;
+  const activeProjectId = location.pathname.match(/^\/projects\/([^/]+)/)?.[1] ?? null;
+
   const workstationSubItems: SubmenuItem[] = recentWorkstations.map((w) => ({
     id: w.id,
     label: w.name,
     to: `/workstation/${w.id}`,
-    onRemove: removeRecentWorkstation,
+    onRemove: (id: string) => {
+      removeRecentWorkstation(id);
+      if (id === activeWorkstationId) navigate('/workstations');
+    },
   }));
 
   const projectSubItems: SubmenuItem[] = recentProjects.map((p) => ({
     id: p.id,
     label: p.name.length > 24 ? `${p.name.slice(0, 24)}…` : p.name,
     to: `/projects/${p.id}`,
-    onRemove: removeRecentProject,
+    onRemove: (id: string) => {
+      removeRecentProject(id);
+      if (id === activeProjectId) navigate('/projects');
+    },
   }));
 
   const navItems = [

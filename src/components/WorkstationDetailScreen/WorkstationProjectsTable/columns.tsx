@@ -1,9 +1,63 @@
-import { Box, Text } from "@chakra-ui/react";
+import { useState } from "react";
+import { Box, Flex, Text, Portal } from "@chakra-ui/react";
 import { Link } from "react-router-dom";
 import type { TableColumn } from "../../ui/Meta4ERPTable";
 import type { Project, Workstation } from "../../../store/projectStore";
 import type { TransferApiResponse } from "../../../api/transfers";
 import { formatDateOnly } from "../../../utils/dateFormat";
+import expandIcon from "../../../assets/icons/expand-icon.svg";
+import arrowExpandIcon from "../../../assets/icons/arrow-expand-01.svg";
+
+function CommentCell({ comment }: { comment: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Flex align="center" justify="space-between" w="100%">
+        <Text fontSize="14px" color="#4A5565" overflow="hidden" textOverflow="ellipsis" whiteSpace="nowrap" flex={1} mr={2}>
+          {comment}
+        </Text>
+        <button
+          type="button"
+          aria-label="View full comment"
+          style={{ flexShrink: 0, padding: 4, lineHeight: 0, borderRadius: 6, background: 'transparent', border: 'none', cursor: 'pointer' }}
+          onClick={(e) => { e.stopPropagation(); setOpen(true); }}
+        >
+          <img src={expandIcon} alt="" width={18} height={18} style={{ display: 'block' }} />
+        </button>
+      </Flex>
+      {open && (
+        <Portal>
+          <Box
+            position="fixed" top={0} left={0} right={0} bottom={0}
+            bg="rgba(0,0,0,0.35)" zIndex={10000}
+            display="flex" alignItems="center" justifyContent="center" p={4}
+            onClick={() => setOpen(false)}
+          >
+            <Box
+              bg="white" borderRadius="12px" p={6}
+              maxW={{ base: 'calc(100vw - 32px)', sm: '480px' }}
+              w="100%" maxH="min(70vh, 480px)" display="flex" flexDirection="column"
+              boxShadow="0 8px 30px rgba(0,0,0,0.15)"
+              onClick={(e: React.MouseEvent) => e.stopPropagation()}
+            >
+              <Flex align="center" gap={3} flex="1" minH={0} overflowY="auto">
+                <Text fontSize="14px" color="#4A5565" whiteSpace="pre-wrap" flex="1">{comment}</Text>
+                <button
+                  type="button"
+                  aria-label="Close"
+                  style={{ flexShrink: 0, padding: 4, lineHeight: 0, borderRadius: 6, background: 'transparent', border: 'none', cursor: 'pointer' }}
+                  onClick={() => setOpen(false)}
+                >
+                  <img src={arrowExpandIcon} alt="Close" width={20} height={20} style={{ display: 'block' }} />
+                </button>
+              </Flex>
+            </Box>
+          </Box>
+        </Portal>
+      )}
+    </>
+  );
+}
 
 export const getColumns = (
   isStaff: boolean,
@@ -295,6 +349,18 @@ export const getColumns = (
           );
         }
         return <Text color="#4A5565">—</Text>;
+      },
+    });
+  } else if (activeTab === "Rejected Designs" || activeTab === "Rejected") {
+    columns.push({
+      key: "id",
+      label: "Comments",
+      cellProps: { overflow: 'visible' },
+      render: (item) => {
+        const ws = item.workstations?.find((w) => String(w.id) === String(workstationId));
+        const comment = ws?.reviewComment;
+        if (!comment) return <Text fontSize="14px" color="#4A5565">—</Text>;
+        return <CommentCell comment={comment} />;
       },
     });
   } else if (activeTab === "Paused") {

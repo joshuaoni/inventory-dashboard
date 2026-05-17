@@ -6,17 +6,20 @@ import { isFulfillmentStation, searchProjects } from "../utils";
 import { applyProjectTableFilters } from "../../../utils/projectTableFilters";
 import type { ProjectTableFiltersState } from "../../../utils/projectTableFilters";
 import type { Project } from "../../../store/projectStore";
+import type { TabKey } from "../TabBar";
 
 interface DesignTabProps {
   tableFilters: ProjectTableFiltersState;
   onFilteredProjects: (projects: Project[]) => void;
   onOpenFilter: () => void;
+  onTabChange?: (tab: TabKey) => void;
 }
 
 export function DesignTab({
   tableFilters,
   onFilteredProjects,
   onOpenFilter,
+  onTabChange,
 }: DesignTabProps) {
   const tab = useProjectsTab();
   const { assignedProjectIds } = tab;
@@ -72,6 +75,7 @@ export function DesignTab({
           onSelectionChange={tab.setSelectedProjectIds}
           onPageChange={tab.setPageItemCount}
           selectionResetKey={tab.tableResetKey}
+          onTabChange={onTabChange}
         />
       )}
     />
