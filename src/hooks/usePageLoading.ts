@@ -15,5 +15,5 @@ export function usePageLoading(isLoading: boolean) {
       increment();
       return () => decrement();
     }
-  }, [isLoading]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [isLoading, increment, decrement]);
 }
