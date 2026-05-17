@@ -50,7 +50,6 @@ function filterBySearch(projects: Project[], term: string) {
 export const WorkstationMobileView = ({
   workstationName,
   tabCounts,
-  isStaffUser: _isStaffUser = false,
   incomingProjects,
   inProgressProjects,
   pausedProjects,

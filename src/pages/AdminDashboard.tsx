@@ -245,6 +245,7 @@ export const AdminDashboard = () => {
     (!hasDashboardSeedData && isLoadingTransfers) ||
     (isLoadingWorkstations && workstations.length === 0);
 
+  usePageLoading(isLoading);
   if (!isAdmin) {
     return (
       <Box p={{ base: 4, md: 5 }} bg="white" minH="100vh">
@@ -255,7 +256,6 @@ export const AdminDashboard = () => {
     );
   }
 
-  usePageLoading(isLoading);
   if (isLoading) return null;
 
   if (transfersError || workstationsError) {

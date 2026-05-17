@@ -208,7 +208,7 @@ export const Personnels = () => {
     role: "",
     workstation: "",
   });
-  const [_selectedPersonnelIds, setSelectedPersonnelIds] = useState<string[]>(
+  const [, setSelectedPersonnelIds] = useState<string[]>(
     [],
   );
   const [expandedPersonnel, setExpandedPersonnel] = useState<Personnel | null>(

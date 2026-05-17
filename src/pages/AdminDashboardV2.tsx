@@ -52,6 +52,10 @@ export const AdminDashboardV2 = () => {
     return filtered.length > 0 ? filtered : workstations;
   }, [workstations]);
 
+  const isInitialLoading = isLoadingStats || isLoadingProjects;
+
+  usePageLoading(isInitialLoading);
+
   if (!isAdmin) {
     return (
       <Box p={{ base: 4, md: 5 }} bg="white" minH="100vh">
@@ -61,10 +65,6 @@ export const AdminDashboardV2 = () => {
       </Box>
     );
   }
-
-  const isInitialLoading = isLoadingStats || isLoadingProjects;
-
-  usePageLoading(isInitialLoading);
   if (isInitialLoading) {
     return (
       <Flex minH="100vh" align="center" justify="center">
