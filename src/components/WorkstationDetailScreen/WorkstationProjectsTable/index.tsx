@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { ReactNode } from "react";
 import { Box, Text } from "@chakra-ui/react";
 import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
@@ -126,67 +127,74 @@ export const WorkstationProjectsTable = ({
     }
   };
 
+  const renderIncomingAction = (item: Project): ReactNode => (
+    <IncomingActionMenu
+      project={item}
+      onStartJob={handleIncomingStartJob}
+      onPause={(p) => setConfirmPauseTarget(p)}
+      canPause={false}
+      isDirectPause={isAdminOrManager}
+      isDesignWorkstation={isDesignWorkstation}
+    />
+  );
+
+  const renderInProgressAction = (item: Project): ReactNode => (
+    <InProgressActionMenu
+      project={item}
+      canPause={canPause}
+      canResume={isAdminOrManager && item.status === "On Hold"}
+      isDirectPause={isAdminOrManager}
+      onTransfer={() => handleTransferOrBlock(item)}
+      onPause={(p) => setConfirmPauseTarget(p)}
+      onResume={handleResume}
+      onSubmitDesign={isDesignWorkstation ? onOpenSubmitDesign : undefined}
+      showTransfer={!isDesignWorkstation}
+    />
+  );
+
+  const resolveAction = (item: Project, status: string): ReactNode => {
+    const isNotStarted = isDesignWorkstation && status === "Not Started";
+    if (status === "Incoming" || (isNotStarted && isAdminOrManager)) {
+      return renderIncomingAction(item);
+    }
+    const isInProgressLike =
+      status === "In Progress" || (isDesignWorkstation && status === "Rejected");
+    if (isInProgressLike && (canPause || isDesignWorkstation)) {
+      return renderInProgressAction(item);
+    }
+    return (
+      <Box onClick={(e: React.MouseEvent) => { e.stopPropagation(); }}>
+        <img src={actionsIcon} alt="" width={20} height={20} style={{ display: "block", cursor: "pointer" }} />
+      </Box>
+    );
+  };
+
+  const NOT_STARTED_BADGE = (
+    <Box
+      px={3} py={1} borderRadius="6px"
+      bg="#F1F5F9" border="1px solid #CBD5E1"
+      fontSize="12px" color="#64748B" fontWeight={500}
+      whiteSpace="nowrap"
+    >
+      Not Started
+    </Box>
+  );
+
   const actions: TableAction<Project>[] = [];
 
   if (shouldShowNotStartedActions) {
     actions.push({
       tooltip: "Actions",
-      render: (item) =>
-        isAdminOrManager ? (
-          <IncomingActionMenu
-            project={item}
-            onStartJob={handleIncomingStartJob}
-            onPause={(p) => setConfirmPauseTarget(p)}
-            canPause={false}
-            isDirectPause={isAdminOrManager}
-            isDesignWorkstation={isDesignWorkstation}
-          />
-        ) : (
-          <Box
-            px={3} py={1} borderRadius="6px"
-            bg="#F1F5F9" border="1px solid #CBD5E1"
-            fontSize="12px" color="#64748B" fontWeight={500}
-            whiteSpace="nowrap"
-          >
-            Not Started
-          </Box>
-        ),
+      render: (item) => isAdminOrManager ? renderIncomingAction(item) : NOT_STARTED_BADGE,
     });
   }
 
   if (shouldShowStartJob) {
-    actions.push({
-      tooltip: "Actions",
-      render: (item) => (
-        <IncomingActionMenu
-          project={item}
-          onStartJob={handleIncomingStartJob}
-          onPause={(p) => setConfirmPauseTarget(p)}
-          canPause={false}
-          isDirectPause={isAdminOrManager}
-          isDesignWorkstation={isDesignWorkstation}
-        />
-      ),
-    });
+    actions.push({ tooltip: "Actions", render: renderIncomingAction });
   }
 
   if (shouldShowTransfer) {
-    actions.push({
-      render: (item) => (
-        <InProgressActionMenu
-          project={item}
-          canPause={canPause}
-          canResume={isAdminOrManager && item.status === "On Hold"}
-          isDirectPause={isAdminOrManager}
-          onTransfer={() => handleTransferOrBlock(item)}
-          onPause={(p) => setConfirmPauseTarget(p)}
-          onResume={handleResume}
-          onSubmitDesign={isDesignWorkstation ? onOpenSubmitDesign : undefined}
-          showTransfer={!isDesignWorkstation}
-        />
-      ),
-      tooltip: "Actions",
-    });
+    actions.push({ tooltip: "Actions", render: renderInProgressAction });
   }
 
   if (
@@ -207,55 +215,11 @@ export const WorkstationProjectsTable = ({
 
   if (activeTab === "All") {
     actions.push({
+      tooltip: "Actions",
       render: (item) => {
         const status = getRowStatus(item, activeTab, workstationId, projectBucketMap, incomingTransfers, outgoingTransfers, isDesignWorkstation);
-        if (status === "Incoming" || (isDesignWorkstation && status === "Not Started" && isAdminOrManager)) {
-          return (
-            <IncomingActionMenu
-              project={item}
-              onStartJob={handleIncomingStartJob}
-              onPause={(p) => setConfirmPauseTarget(p)}
-              canPause={false}
-              isDirectPause={isAdminOrManager}
-              isDesignWorkstation={isDesignWorkstation}
-            />
-          );
-        }
-        const isInProgressLike =
-          status === "In Progress" ||
-          (isDesignWorkstation && status === "Rejected");
-        if (isInProgressLike && (canPause || isDesignWorkstation)) {
-          return (
-            <InProgressActionMenu
-              project={item}
-              canPause={canPause}
-              canResume={isAdminOrManager && item.status === "On Hold"}
-              isDirectPause={isAdminOrManager}
-              onTransfer={() => handleTransferOrBlock(item)}
-              onPause={(p) => setConfirmPauseTarget(p)}
-              onResume={handleResume}
-              onSubmitDesign={isDesignWorkstation ? onOpenSubmitDesign : undefined}
-              showTransfer={!isDesignWorkstation}
-            />
-          );
-        }
-        return (
-          <Box
-            onClick={(e: React.MouseEvent) => {
-              e.stopPropagation();
-              if (isInProgressLike) handleTransferOrBlock(item);
-            }}>
-            <img
-              src={actionsIcon}
-              alt=""
-              width={20}
-              height={20}
-              style={{ display: "block", cursor: "pointer" }}
-            />
-          </Box>
-        );
+        return resolveAction(item, status);
       },
-      tooltip: "Actions",
     });
   }
 
