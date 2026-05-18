@@ -5,9 +5,10 @@ import { SearchIcon } from '../ui/icons/SearchIcon';
 import { Meta4ERPButton } from '../ui/Meta4ERPButton';
 import plusIcon from '../../assets/icons/plus.svg';
 import { ProjectsTable } from './ProjectsTable';
-import { LoadingScreen } from '../LoadingScreen';
+import { usePageLoading } from '../../hooks/usePageLoading';
 import { useProjectStore } from '../../store';
 import { useAuthStore } from '../../store/authStore';
+import { Meta4Loader } from '../ui/Meta4Loader';
 
 export const AllProjects = () => {
   const {
@@ -25,8 +26,13 @@ export const AllProjects = () => {
     fetchProjects(token || undefined);
   }, [fetchProjects, token]);
 
+  usePageLoading(isLoadingProjects);
   if (isLoadingProjects) {
-    return <LoadingScreen message="Loading projects..." />;
+    return (
+      <Flex minH="60vh" align="center" justify="center">
+        <Meta4Loader size={60} />
+      </Flex>
+    );
   }
 
   if (projectsError) {

@@ -1,4 +1,5 @@
-import { Box, Flex, Spinner, Text } from "@chakra-ui/react";
+import { Box, Flex, Text } from "@chakra-ui/react";
+import { Meta4Loader } from "../ui/Meta4Loader";
 import { TransferCard } from "./TransferCard";
 import { PendingJobCard, type PendingJobEntryMobile } from "./PendingJobCard";
 import { PausedProjectCard } from "./PausedProjectCard";
@@ -55,7 +56,6 @@ export function TabContent({
   filteredOrders,
   onApprove,
   onReject,
-  onStartJobTransfer,
   actingTransferId,
   isApprovePending,
   isRejectPending,
@@ -80,14 +80,14 @@ export function TabContent({
 }: TabContentProps) {
   if (isTabLoading) {
     return (
-      <Flex py={8} justify="center" align="center" gap={3}>
-        <Spinner size="lg" />
+      <Flex py={8} direction="column" justify="center" align="center" gap={3}>
+        <Meta4Loader size={60} />
         <Text color="#4A5565">Loading...</Text>
       </Flex>
     );
   }
 
-  if (activeTab === "Pending transfers") {
+  if (activeTab === "Production Transfers") {
     if (filteredOrders.length === 0) {
       return (
         <Box py={8}>
@@ -104,9 +104,7 @@ export function TabContent({
             key={getTransferId(order)}
             order={order}
             onApprove={() => onApprove(order)}
-            onReject={(reason) => onReject(order, reason)}
-            onStartJob={onStartJobTransfer ? (e) => onStartJobTransfer(order, e) : undefined}
-            personnels={personnels}
+            onReject={() => onReject(order)}
             isApproving={isApprovePending && actingTransferId === getTransferId(order)}
             isRejecting={isRejectPending && actingTransferId === getTransferId(order)}
           />
@@ -115,7 +113,7 @@ export function TabContent({
     );
   }
 
-  if (activeTab === "Pending design jobs") {
+  if (activeTab === "Design Queue") {
     if (filteredDesignJobs.length === 0) {
       return (
         <Box py={8}>
@@ -141,7 +139,7 @@ export function TabContent({
     );
   }
 
-  if (activeTab === "Pending production jobs") {
+  if (activeTab === "Production Queue") {
     if (filteredProductionJobs.length === 0) {
       return (
         <Box py={8}>
@@ -167,7 +165,7 @@ export function TabContent({
     );
   }
 
-  if (activeTab === "Paused projects") {
+  if (activeTab === "Paused Requests") {
     if (filteredPaused.length === 0) {
       return (
         <Box py={8}>
@@ -196,7 +194,7 @@ export function TabContent({
     );
   }
 
-  if (activeTab === "Pending designs") {
+  if (activeTab === "Design Approval") {
     if (filteredDesigns.length === 0) {
       return (
         <Box py={8}>
@@ -214,7 +212,6 @@ export function TabContent({
           <PendingDesignCard
             key={getDesignReviewRowId(review)}
             review={review}
-            workstations={workstations}
             personnels={personnels}
             onApprove={(toStationId, reassignToUserId) =>
               onApproveDesign?.(review, toStationId, reassignToUserId)

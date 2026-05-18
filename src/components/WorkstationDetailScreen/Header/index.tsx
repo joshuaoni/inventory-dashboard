@@ -5,13 +5,11 @@ import type { WorkstationData } from '../../../store/workstationStore';
 interface WorkstationDetailHeaderProps {
   workstation: WorkstationData;
   isDesignWorkstation: boolean;
-  isStaffUser: boolean;
 }
 
 export function WorkstationDetailHeader({
   workstation,
   isDesignWorkstation,
-  isStaffUser,
 }: WorkstationDetailHeaderProps) {
   return (
     <>
@@ -48,11 +46,6 @@ export function WorkstationDetailHeader({
               </Box>
             )}
           </Flex>
-          {isDesignWorkstation && isStaffUser && (
-            <Text fontSize="13px" color="#4A5565" mt={1}>
-              Projects assigned to you at this station (or unassigned)
-            </Text>
-          )}
         </Box>
       </Flex>
     </>

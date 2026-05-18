@@ -1,7 +1,7 @@
-import { createPortal } from "react-dom";
 import { Box, Flex, Text } from "@chakra-ui/react";
 import { Meta4ERPInputField } from "../ui/Meta4ERPInputField";
 import { Filter } from "../ui";
+import { StationFilterModal } from "../StationFilterModal";
 import { TabContent } from "./TabContent";
 import { type PendingJobEntryMobile } from "./PendingJobCard";
 import { type TransferApiResponse } from "../../api/transfers";
@@ -81,9 +81,8 @@ export const PendingOrdersMobile = ({
     filterStation,
     setFilterStation,
     filterOpen,
-    filterPos,
+    setFilterOpen,
     filterBtnRef,
-    filterPanelRef,
     stationOptions,
     filteredOrders,
     filteredDesignJobs,
@@ -110,17 +109,17 @@ export const PendingOrdersMobile = ({
     <Box bg="white" minH="100vh">
       <Box pt={7} pb={3}>
         <Text fontSize="24px" fontWeight={600} color="#111723" mb={4}>
-          Pending approvals
+          Pending Approvals
         </Text>
         <Flex gap={2} align="center" mb={4}>
           <Meta4ERPInputField
             flex={1}
-            placeholder="Search by project name"
+            placeholder="Search by project name or workstation"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
-          <Box ref={filterBtnRef} position="relative" flexShrink={0}>
-            <Box position="relative" display="inline-block">
+          <Box position="relative" flexShrink={0}>
+            <Box ref={filterBtnRef} position="relative" display="inline-block">
               <Filter onClick={openFilter} />
               {filterStation && (
                 <Box
@@ -135,71 +134,6 @@ export const PendingOrdersMobile = ({
                 />
               )}
             </Box>
-            {filterOpen &&
-              filterPos &&
-              stationOptions.length > 0 &&
-              createPortal(
-                <Box
-                  ref={filterPanelRef}
-                  position="fixed"
-                  style={{ top: `${filterPos.top}px`, right: `${filterPos.right}px` }}
-                  bg="white"
-                  border="1px solid #E2E8F0"
-                  borderRadius="12px"
-                  boxShadow="0 8px 24px rgba(0,0,0,0.12)"
-                  zIndex={9999}
-                  minW="200px"
-                  p={3}>
-                  <Text
-                    fontSize="12px"
-                    fontWeight={600}
-                    color="#4A5565"
-                    mb={2}
-                    textTransform="uppercase"
-                    letterSpacing="0.05em">
-                    Station
-                  </Text>
-                  <Flex direction="column" gap={1}>
-                    {filterStation && (
-                      <Box
-                        px={3}
-                        py={1.5}
-                        borderRadius="full"
-                        cursor="pointer"
-                        bg="#F1F5F9"
-                        onClick={() => {
-                          setFilterStation("");
-                          openFilter();
-                        }}>
-                        <Text fontSize="13px" color="#4A5565">
-                          Clear filter
-                        </Text>
-                      </Box>
-                    )}
-                    {stationOptions.map((s) => (
-                      <Box
-                        key={s}
-                        px={3}
-                        py={1.5}
-                        borderRadius="full"
-                        cursor="pointer"
-                        bg={filterStation === s ? "#102A3C" : "#F1F5F9"}
-                        onClick={() => {
-                          setFilterStation(filterStation === s ? "" : s);
-                          openFilter();
-                        }}>
-                        <Text
-                          fontSize="13px"
-                          color={filterStation === s ? "white" : "#111723"}
-                          fontWeight={filterStation === s ? 600 : 400}>
-                          {s}
-                        </Text>
-                      </Box>
-                    ))}
-                  </Flex>
-                </Box>,
-                document.body,
-              )}
           </Box>
         </Flex>
       </Box>
@@ -267,6 +201,14 @@ export const PendingOrdersMobile = ({
           actingDesignReviewId={actingDesignReviewId}
         />
       </Box>
+
+      <StationFilterModal
+        isOpen={filterOpen}
+        onClose={() => setFilterOpen(false)}
+        currentStation={filterStation}
+        stationOptions={stationOptions}
+        onApply={(station) => setFilterStation(station)}
+      />
     </Box>
   );
 };

@@ -39,6 +39,8 @@ export interface Workstation {
   estimatedDays?: number;
   /** StationDesignStatus from API when present (design workflow). */
   designStatus?: string;
+  /** Reviewer's comment when design was rejected. */
+  reviewComment?: string;
 }
 
 export interface Project {
@@ -82,7 +84,7 @@ export interface Project {
   designWorkflowMode?: DesignWorkflowMode;
 }
 
-export type StartJobActionMode = "station" | "design-project";
+export type StartJobActionMode = "station" | "design-project" | "design-receive";
 
 /** Pass `{ force: true }` after mutations so the list refetches from the server instead of reusing cached React Query data. */
 export type FetchProjectsOptions = { force?: boolean };
@@ -105,55 +107,40 @@ export const mapApiProjectToProject = (
             "name" in station.station
               ? String((station.station as { name?: string }).name ?? "")
               : "";
-          const quantity =
-            (station as any).quantity !== undefined
-              ? (station as any).quantity
-              : 0;
-          const assignedToRaw = (station as any).assignedTo;
-          const assignedToItems = Array.isArray(assignedToRaw)
-            ? assignedToRaw
-            : assignedToRaw != null
-              ? [assignedToRaw]
-              : [];
+          const quantity = station.quantity ?? 0;
+          // Support both legacy `assignedTo` (user objects directly on station) and
+          // Prisma `assignees` (join rows: [{ user: {...} }]).
+          type UserShape = { id?: string; _id?: string; firstName?: string; lastName?: string; email?: string };
+          const assignedToRaw = station.assignedTo;
+          const assigneesRaw = station.assignees;
+          let assignedToItems: UserShape[];
+          if (Array.isArray(assignedToRaw) && assignedToRaw.length > 0) {
+            assignedToItems = assignedToRaw;
+          } else if (Array.isArray(assigneesRaw)) {
+            assignedToItems = assigneesRaw.map((a) => a.user).filter(Boolean);
+          } else {
+            assignedToItems = [];
+          }
           const assignedTo: string[] = assignedToItems
-            .map((u: any) => {
-              if (typeof u === "string") return u;
-              const first = u?.firstName ?? "";
-              const last = u?.lastName ?? "";
-              const name = `${first} ${last}`.trim();
-              return name || (u?.email ?? "");
+            .map((u: UserShape) => {
+              const name = `${u.firstName ?? ""} ${u.lastName ?? ""}`.trim();
+              return name || (u.email ?? "");
             })
             .filter(Boolean);
           const assignedToIds: string[] = assignedToItems
-            .map((u: any) => {
-              if (typeof u === "string") return u; // already an ID string
-              return u?._id?.toString() ?? u?.id?.toString() ?? null;
-            })
-            .filter((id: string | null): id is string => id !== null);
-          const dueDate =
-            (station as any).dueDate != null
-              ? typeof (station as any).dueDate === "string"
-                ? (station as any).dueDate
-                : ((station as any).dueDate?.toISOString?.() ?? "")
-              : undefined;
-          const startDate =
-            (station as any).startDate != null
-              ? typeof (station as any).startDate === "string"
-                ? (station as any).startDate
-                : ((station as any).startDate?.toISOString?.() ?? "")
-              : undefined;
-          const st = station as any;
+            .map((u: UserShape) => u._id?.toString() ?? u.id?.toString() ?? null)
+            .filter((id): id is string => id !== null);
+          const dueDate = station.dueDate ?? undefined;
+          const startDate = station.startDate ?? undefined;
+          const st = station as { inProgressQuantity?: number; incomingQuantity?: number; estimatedDays?: number; reviewComment?: string; station: typeof station.station };
           const stationObj =
-            typeof st.station === "object" && st.station != null
-              ? st.station
+            typeof station.station === "object" && station.station != null
+              ? station.station as { teamLead?: unknown; stationType?: string; teamLeads?: unknown[] }
               : null;
           const teamLead = stationObj?.teamLead;
           const teamLeadName =
-            teamLead != null
-              ? typeof teamLead === "object" && "firstName" in teamLead
-                ? `${(teamLead as any).firstName ?? ""} ${(teamLead as any).lastName ?? ""}`.trim() ||
-                  undefined
-                : undefined
+            teamLead != null && typeof teamLead === "object" && "firstName" in teamLead
+              ? `${(teamLead as { firstName?: string; lastName?: string }).firstName ?? ""} ${(teamLead as { firstName?: string; lastName?: string }).lastName ?? ""}`.trim() || undefined
               : undefined;
           return {
             id: stationId,
@@ -176,8 +163,11 @@ export const mapApiProjectToProject = (
             ...(st.estimatedDays != null && {
               estimatedDays: st.estimatedDays,
             }),
-            ...(st.designStatus != null && {
-              designStatus: String(st.designStatus),
+            ...(station.designStatus != null && {
+              designStatus: String(station.designStatus).toUpperCase(),
+            }),
+            ...(st.reviewComment != null && {
+              reviewComment: String(st.reviewComment),
             }),
           };
         })
@@ -384,106 +374,6 @@ interface ProjectStore {
   openErrorPopup: (title: string, description?: string) => void;
   closeErrorPopup: () => void;
 }
-
-// // Hardcoded project data - will be replaced with API endpoints later
-// const initialProjects: Project[] = [
-//   {
-//     id: '1',
-//     name: 'Wema Bank Job',
-//     idTag: 'PRJ-001',
-//     quantity: 150,
-//     dateStarted: '2025-01-10',
-//     workstations: [
-//       { id: 'ws-1', name: 'Assembly', quantity: 12 },
-//       { id: 'ws-2', name: 'Welding', quantity: 8 },
-//     ],
-//     status: 'Active',
-//     lineOperator: 'Marvellous Adesanya',
-//     createdDate: '12th January 2026',
-//     confirmationDate: '12th January 2026',
-//     currentStage: '1st stage of production',
-//   },
-//   {
-//     id: '2',
-//     name: 'Offshore Drilling Rig',
-//     idTag: 'PRJ-002',
-//     quantity: 75,
-//     dateStarted: '2025-01-05',
-//     workstations: [
-//       { id: 'ws-3', name: 'Fabrication', quantity: 15 },
-//       { id: 'ws-4', name: 'QC', quantity: 3 },
-//     ],
-//     status: 'In Progress',
-//     lineOperator: 'John Doe',
-//     createdDate: '5th January 2026',
-//     confirmationDate: '5th January 2026',
-//     currentStage: '2nd stage of production',
-//   },
-//   {
-//     id: '3',
-//     name: 'Solar Farm Installation',
-//     idTag: 'PRJ-003',
-//     quantity: 500,
-//     dateStarted: '2024-12-15',
-//     workstations: [
-//       { id: 'ws-5', name: 'Electrical', quantity: 25 },
-//       { id: 'ws-1', name: 'Assembly', quantity: 40 },
-//     ],
-//     status: 'Completed',
-//     lineOperator: 'Jane Smith',
-//     createdDate: '15th December 2025',
-//     confirmationDate: '15th December 2025',
-//     currentStage: 'Completed',
-//   },
-//   {
-//     id: '4',
-//     name: 'Highway Expansion',
-//     idTag: 'PRJ-004',
-//     quantity: 200,
-//     dateStarted: '2025-01-18',
-//     workstations: [
-//       { id: 'ws-6', name: 'Concrete', quantity: 18 },
-//       { id: 'ws-7', name: 'Paving', quantity: 22 },
-//     ],
-//     status: 'Active',
-//     lineOperator: 'Mike Johnson',
-//     createdDate: '18th January 2026',
-//     confirmationDate: '18th January 2026',
-//     currentStage: '1st stage of production',
-//   },
-//   {
-//     id: '5',
-//     name: 'Warehouse Automation',
-//     idTag: 'PRJ-005',
-//     quantity: 30,
-//     dateStarted: '2025-01-12',
-//     workstations: [
-//       { id: 'ws-8', name: 'Robotics', quantity: 5 },
-//       { id: 'ws-9', name: 'Software', quantity: 2 },
-//     ],
-//     status: 'On Hold',
-//     lineOperator: 'Sarah Williams',
-//     createdDate: '12th January 2026',
-//     confirmationDate: '12th January 2026',
-//     currentStage: 'On Hold',
-//   },
-//   {
-//     id: '6',
-//     name: 'Port Terminal Upgrade',
-//     idTag: 'PRJ-006',
-//     quantity: 120,
-//     dateStarted: '2024-11-20',
-//     workstations: [
-//       { id: 'ws-10', name: 'Crane', quantity: 10 },
-//       { id: 'ws-11', name: 'Logistics', quantity: 14 },
-//     ],
-//     status: 'Completed',
-//     lineOperator: 'David Brown',
-//     createdDate: '20th November 2025',
-//     confirmationDate: '20th November 2025',
-//     currentStage: 'Completed',
-//   },
-// ];
 
 export const useProjectStore = create<ProjectStore>((set, get) => ({
   // Initial state

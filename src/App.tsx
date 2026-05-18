@@ -38,11 +38,6 @@ const TransferOrdersPage = lazy(() =>
     default: m.TransferOrdersPage,
   })),
 );
-const WorkstationsZigzagDemoPage = lazy(() =>
-  import("./pages/WorkstationsZigzagDemoPage").then((m) => ({
-    default: m.WorkstationsZigzagDemoPage,
-  })),
-);
 const WorkstationsStatsPage = lazy(() =>
   import("./pages/WorkstationsStatsPage").then((m) => ({
     default: m.WorkstationsStatsPage,
@@ -73,7 +68,13 @@ import { ProtectedRoute } from "./components/ProtectedRoute";
 import { StaffRedirect } from "./components/StaffRedirect";
 import { queryClient } from "./queryClient";
 import { AuthInitializer } from "./components/AuthInitializer";
-import { LoadingScreen } from "./components/LoadingScreen";
+import { usePageLoading } from "./hooks/usePageLoading";
+
+// Holds the global loader on while a lazy chunk is downloading
+function SuspenseFallback() {
+  usePageLoading(true);
+  return null;
+}
 
 interface RouteConfig {
   path: string;
@@ -84,7 +85,7 @@ interface RouteConfig {
 
 // Auth routes - no sidebar
 const authRoutes: RouteConfig[] = [
-  { path: "/login", element: <Login /> },
+{ path: "/login", element: <Login /> },
   { path: "/register", element: <Register /> },
   { path: "/forgot-password", element: <ForgotPassword /> },
   { path: "/set-password", element: <SetPassword /> },
@@ -140,14 +141,6 @@ const appRoutes: RouteConfig[] = [
     element: (
       <ProtectedRoute allowedRoles={["ADMIN", "MANAGER"]}>
         <WorkstationsPage />
-      </ProtectedRoute>
-    ),
-  },
-  {
-    path: "/workstations-zigzag-demo",
-    element: (
-      <ProtectedRoute allowedRoles={["ADMIN", "MANAGER"]}>
-        <WorkstationsZigzagDemoPage />
       </ProtectedRoute>
     ),
   },
@@ -225,7 +218,7 @@ function App() {
       <QueryClientProvider client={queryClient}>
         <BrowserRouter>
           <AuthInitializer>
-            <Suspense fallback={<LoadingScreen message="Loading..." />}>
+            <Suspense fallback={<SuspenseFallback />}>
               <Routes>
                 {/* Auth routes - no layout/sidebar */}
                 {authRoutes.map(({ path, element }) => (

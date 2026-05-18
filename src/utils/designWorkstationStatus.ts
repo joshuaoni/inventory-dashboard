@@ -29,17 +29,17 @@ export const DESIGN_STATUS_ORDER = [
 /** Fixed tab list for design workstation views — always shown in this order. */
 export const DESIGN_WORKSTATION_TABS = [
   'All',
-  'Not Started Designs',
   'Incoming Designs',
   'In Progress Designs',
   'In Review Designs',
   'Approved Designs',
   'Rejected Designs',
+  'Paused Designs',
 ] as const;
 
 /** Maps raw designStatus values to their design workstation tab label. */
 export const DESIGN_STATUS_TAB_LABEL: Record<string, string> = {
-  NOT_SUBMITTED: 'Not Started Designs',
+  NOT_SUBMITTED: 'Incoming Designs',
   INCOMING:      'Incoming Designs',
   IN_PROGRESS:   'In Progress Designs',
   IN_REVIEW:     'In Review Designs',
@@ -48,7 +48,7 @@ export const DESIGN_STATUS_TAB_LABEL: Record<string, string> = {
 };
 
 const DESIGN_STATUS_DISPLAY: Record<string, string> = {
-  NOT_SUBMITTED: 'Not Started',
+  NOT_SUBMITTED: 'Incoming',
   ACCEPTED: 'Approved',
 };
 
@@ -64,7 +64,7 @@ export function formatDesignStatusLabel(raw: string): string {
 /** Returns the raw `designStatus` string from the project's workstation record, or an empty string if not set. */
 export function getDesignStatusAtStation(project: Project, workstationId: string): string {
   const ws = project.workstations?.find((w) => String(w.id) === String(workstationId));
-  return ws?.designStatus ?? '';
+  return (ws?.designStatus ?? '').toUpperCase();
 }
 
 /** Merge `/api/projects/station/:id/dashboard` project buckets; dedupe by project id (first occurrence wins). */

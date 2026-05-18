@@ -1,11 +1,14 @@
 import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Box, Flex, Text, Link } from '@chakra-ui/react';
+import { Box, Flex, Text, Link, Portal } from '@chakra-ui/react';
 import { Eye, CheckCircle, XCircle } from 'lucide-react';
 import { TableActionMenu } from '../ui/TableActionMenu';
 import { ApproveWithStationModal } from '../Approvals/ApproveWithStationModal';
 import { RejectReasonModal } from '../Approvals/RejectReasonModal';
+import { formatDate } from '../../utils/dateFormat';
 import { getDesignReviewRowId, type DesignReviewApiResponse } from '../../api/designReviews';
+import expandIcon from '../../assets/icons/expand-icon.svg';
+import arrowExpandIcon from '../../assets/icons/arrow-expand-01.svg';
 
 function getDesignProjectName(r: DesignReviewApiResponse): string {
   const p = r.project;
@@ -53,15 +56,15 @@ interface PendingDesignCardProps {
   review: DesignReviewApiResponse;
   onApprove: (toStationId: string, reassignToUserId?: string) => void;
   onReject: (reason?: string) => void;
-  workstations: { id: string; name: string; category?: string }[];
   personnels: { id: string; name: string; workstationIds?: string[] }[];
   isActing?: boolean;
 }
 
-export function PendingDesignCard({ review, onApprove, onReject, workstations, personnels, isActing }: PendingDesignCardProps) {
+export function PendingDesignCard({ review, onApprove, onReject, personnels, isActing }: PendingDesignCardProps) {
   const navigate = useNavigate();
   const [showApprove, setShowApprove] = useState(false);
   const [showReject, setShowReject] = useState(false);
+  const [expandedComment, setExpandedComment] = useState(false);
   const projName = getDesignProjectName(review);
   const projectId = getDesignProjectId(review);
 
@@ -86,32 +89,57 @@ export function PendingDesignCard({ review, onApprove, onReject, workstations, p
           ]} />
         </Flex>
         <Flex direction="column" gap={1.5}>
-          <Field label="Station">{getDesignStationName(review.station)}</Field>
-          <Field label="Submitted by">{getDesignSubmittedByName(review)}</Field>
+          <Field label="Workstation">{getDesignStationName(review.station)}</Field>
+          <Field label="Submitted By">{getDesignSubmittedByName(review)}</Field>
+          {review.submittedAt && <Field label="Date Submitted">{formatDate(review.submittedAt)}</Field>}
           {review.link && (
             <Text fontSize="14px" color="#4A5565">
-              <Box as="span" fontWeight={500} color="#111723">Design link:</Box>{' '}
+              <Box as="span" fontWeight={500} color="#111723">Design Link:</Box>{' '}
               <Link href={review.link} target="_blank" rel="noopener noreferrer" color="#1447E6" _hover={{ textDecoration: 'underline' }}>
-                Open design
+                Click here
               </Link>
             </Text>
           )}
+          {review.comment && (
+            <Flex align="center" gap={1}>
+              <Text fontSize="14px" color="#4A5565" lineClamp={1} flex={1}>
+                <Box as="span" fontWeight={500} color="#111723">Comments:</Box>{' '}{review.comment}
+              </Text>
+              <button
+                type="button"
+                aria-label="View full comment"
+                style={{ flexShrink: 0, padding: 4, lineHeight: 0, borderRadius: 6, background: 'transparent', border: 'none', cursor: 'pointer' }}
+                onClick={(e) => { e.stopPropagation(); setExpandedComment(true); }}
+              >
+                <img src={expandIcon} alt="" width={16} height={16} style={{ display: 'block' }} />
+              </button>
+            </Flex>
+          )}
         </Flex>
       </Box>
-      {showApprove && (
-        <ApproveWithStationModal
-          title="Accept design review"
-          subtitle="Review the design and choose a design workstation to send to. Click Accept to approve and create the transfer."
-          designLink={review.link}
-          projectName={projName}
-          workstations={workstations}
-          personnels={personnels}
-          filterDesignOnly
-          isSubmitting={isActing}
-          onClose={() => setShowApprove(false)}
-          onAccept={(toStationId, reassignToUserId) => onApprove(toStationId, reassignToUserId)}
-        />
-      )}
+      {showApprove && (() => {
+        if (!review.stationProgress) {
+          console.warn('[PendingDesignCard] stationProgress missing on review', review._id ?? review.id, '— workstation list will be empty');
+        }
+        const allPending = review.stationProgress?.pendingStations ?? [];
+        const pendingStations = (allPending.length > 1
+          ? allPending.filter((s) => s.designStatus !== 'IN_REVIEW')
+          : allPending
+        ).map((s) => ({ id: s.id, name: s.name }));
+        return (
+          <ApproveWithStationModal
+            title="Accept design review"
+            subtitle="Review the design and choose a design workstation to send to. Click Accept to approve and create the transfer."
+            designLink={review.link}
+            projectName={projName}
+            workstations={pendingStations}
+            personnels={personnels}
+            isSubmitting={isActing}
+            onClose={() => setShowApprove(false)}
+            onAccept={(toStationId, reassignToUserId) => onApprove(toStationId, reassignToUserId)}
+          />
+        );
+      })()}
       {showReject && (
         <RejectReasonModal
           projectName={projName}
@@ -121,6 +149,36 @@ export function PendingDesignCard({ review, onApprove, onReject, workstations, p
           onClose={() => setShowReject(false)}
           onConfirm={(reason) => onReject(reason)}
         />
+      )}
+      {expandedComment && review.comment && (
+        <Portal>
+          <Box
+            position="fixed" top={0} left={0} right={0} bottom={0}
+            bg="rgba(0,0,0,0.35)" zIndex={10000}
+            display="flex" alignItems="center" justifyContent="center" p={4}
+            onClick={() => setExpandedComment(false)}
+          >
+            <Box
+              bg="white" borderRadius="12px" p={6}
+              maxW="calc(100vw - 32px)" w="100%"
+              maxH="min(70vh, 480px)" display="flex" flexDirection="column"
+              boxShadow="0 8px 30px rgba(0,0,0,0.15)"
+              onClick={(e: React.MouseEvent) => e.stopPropagation()}
+            >
+              <Flex align="center" gap={3} mb={4}>
+                <Text fontSize="14px" color="#4A5565" whiteSpace="pre-wrap" flex={1}>{review.comment}</Text>
+                <button
+                  type="button"
+                  aria-label="Close"
+                  style={{ flexShrink: 0, padding: 4, lineHeight: 0, borderRadius: 6, background: 'transparent', border: 'none', cursor: 'pointer' }}
+                  onClick={() => setExpandedComment(false)}
+                >
+                  <img src={arrowExpandIcon} alt="Close" width={20} height={20} style={{ display: 'block' }} />
+                </button>
+              </Flex>
+            </Box>
+          </Box>
+        </Portal>
       )}
     </>
   );

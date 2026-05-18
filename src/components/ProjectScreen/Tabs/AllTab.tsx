@@ -6,17 +6,20 @@ import { searchProjects } from "../utils";
 import { applyProjectTableFilters } from "../../../utils/projectTableFilters";
 import type { ProjectTableFiltersState } from "../../../utils/projectTableFilters";
 import type { Project } from "../../../store/projectStore";
+import type { TabKey } from "../TabBar";
 
 interface AllTabProps {
   tableFilters: ProjectTableFiltersState;
   onFilteredProjects: (projects: Project[]) => void;
   onOpenFilter: () => void;
+  onTabChange?: (tab: TabKey) => void;
 }
 
 export function AllTab({
   tableFilters,
   onFilteredProjects,
   onOpenFilter,
+  onTabChange,
 }: AllTabProps) {
   const tab = useProjectsTab();
   const { assignedProjectIds } = tab;
@@ -42,8 +45,9 @@ export function AllTab({
 
   return (
     <TabContent
-      projectCount={filteredProjects.length}
+      projectCount={tab.pageItemCount}
       selectedProjectIds={tab.selectedProjectIds}
+      onClearSelection={tab.clearSelection}
       isLoadingProjects={tab.isLoadingProjects}
       projectsError={tab.projectsError}
       search={tab.search}
@@ -57,6 +61,9 @@ export function AllTab({
           designStationIds={tab.designStationIds}
           showReadyForProduction
           onSelectionChange={tab.setSelectedProjectIds}
+          onPageChange={tab.setPageItemCount}
+          selectionResetKey={tab.tableResetKey}
+          onTabChange={onTabChange}
         />
       )}
     />

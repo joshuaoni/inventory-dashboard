@@ -1,11 +1,11 @@
 import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Box, Flex, Text } from '@chakra-ui/react';
-import { Eye, CheckCircle, PlayCircle, XCircle } from 'lucide-react';
+import { Eye, CheckCircle, XCircle } from 'lucide-react';
 import { TableActionMenu } from '../ui/TableActionMenu';
-import { ApproveWithStationModal } from '../Approvals/ApproveWithStationModal';
-import { RejectReasonModal } from '../Approvals/RejectReasonModal';
+import { ConfirmActionModal } from '../ui/ConfirmActionModal';
 import { useWorkstationStore } from '../../store/workstationStore';
+import { formatDate } from '../../utils/dateFormat';
 import {
   getTransferProjectName,
   getTransferCreatedByName,
@@ -44,14 +44,12 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 interface TransferCardProps {
   order: TransferApiResponse;
   onApprove: () => void;
-  onReject: (reason?: string) => void;
-  onStartJob?: (e: React.MouseEvent) => void;
-  personnels: { id: string; name: string; workstationIds?: string[] }[];
+  onReject: () => void;
   isApproving?: boolean;
   isRejecting?: boolean;
 }
 
-export function TransferCard({ order, onApprove, onReject, onStartJob, personnels, isApproving, isRejecting }: TransferCardProps) {
+export function TransferCard({ order, onApprove, onReject, isApproving, isRejecting }: TransferCardProps) {
   const { workstations } = useWorkstationStore();
   const navigate = useNavigate();
   const [showApprove, setShowApprove] = useState(false);
@@ -87,34 +85,32 @@ export function TransferCard({ order, onApprove, onReject, onStartJob, personnel
           <TableActionMenu items={[
             { icon: <Eye size={18} />, label: 'View', iconColor: '#4A5565', onClick: () => { if (projectId) navigate(`/projects/${projectId}`); } },
             { icon: <CheckCircle size={16} />, label: 'Approve Request', iconColor: '#4A5565', onClick: () => setShowApprove(true) },
-            ...(onStartJob ? [{ icon: <PlayCircle size={18} />, label: 'Start job', iconColor: '#4A5565', onClick: (e: React.MouseEvent) => onStartJob(e) }] : []),
             { icon: <XCircle size={16} />, label: 'Reject Request', iconColor: '#E07070', onClick: () => setShowReject(true) },
           ]} />
         </Flex>
         <Flex direction="column" gap={1.5}>
+          <Field label="Requested By">{getTransferCreatedByName(order)}</Field>
           <Field label="From → To">{route}</Field>
-          <Field label="Requested by">{getTransferCreatedByName(order)}</Field>
           <Field label="Quantity">{order.quantity}</Field>
+          {order.createdAt && <Field label="Transfer Date">{formatDate(order.createdAt)}</Field>}
         </Flex>
       </Box>
       {showApprove && (
-        <ApproveWithStationModal
-          projectName={projName}
-          workstations={workstations}
-          personnels={personnels}
-          isSubmitting={isApproving}
+        <ConfirmActionModal
+          variant="approve"
+          loading={isApproving}
+          description={<>Are you sure you want to approve the request for <Text as="span" fontWeight={700}>{projName}</Text>?</>}
+          onConfirm={() => onApprove()}
           onClose={() => setShowApprove(false)}
-          onAccept={() => onApprove()}
         />
       )}
       {showReject && (
-        <RejectReasonModal
-          projectName={projName}
-          workstationId={toId}
-          personnels={personnels}
-          isSubmitting={isRejecting}
+        <ConfirmActionModal
+          variant="reject"
+          loading={isRejecting}
+          description={<>Are you sure you want to reject the request for <Text as="span" fontWeight={700}>{projName}</Text>?</>}
+          onConfirm={() => onReject()}
           onClose={() => setShowReject(false)}
-          onConfirm={(reason) => onReject(reason)}
         />
       )}
     </>

@@ -3,7 +3,7 @@ import { Meta4ERPButton } from "../Meta4ERPButton";
 import checkmarkCircle from "../../../assets/checkmark-circle.png";
 import tickDouble from "../../../assets/tick-double.png";
 
-export type ConfirmActionVariant = "approve" | "reject" | "complete" | "start";
+export type ConfirmActionVariant = "approve" | "reject" | "complete" | "start" | "delete" | "archive";
 
 interface VariantConfig {
   title: string;
@@ -59,11 +59,34 @@ const VARIANTS: Record<ConfirmActionVariant, VariantConfig> = {
     confirmHoverBg: "#0f3cc9",
     image: checkmarkCircle,
   },
+  delete: {
+    title: "Delete Projects",
+    description: (item) =>
+      item
+        ? `Are you sure you want to delete ${item}? This action cannot be undone.`
+        : "Are you sure you want to delete the selected projects? This action cannot be undone.",
+    confirmLabel: "Delete",
+    confirmBg: "#E07070",
+    confirmHoverBg: "#C55",
+    image: tickDouble,
+  },
+  archive: {
+    title: "Archive Projects",
+    description: (item) =>
+      item
+        ? `Are you sure you want to archive ${item}?`
+        : "Are you sure you want to archive the selected projects?",
+    confirmLabel: "Archive",
+    confirmBg: "#111723",
+    confirmHoverBg: "#1e2a3a",
+    image: checkmarkCircle,
+  },
 };
 
 interface ConfirmActionModalProps {
   variant: ConfirmActionVariant;
   itemName?: string;
+  description?: React.ReactNode;
   onConfirm: () => void;
   onClose: () => void;
   loading?: boolean;
@@ -72,6 +95,7 @@ interface ConfirmActionModalProps {
 export function ConfirmActionModal({
   variant,
   itemName,
+  description,
   onConfirm,
   onClose,
   loading = false,
@@ -105,7 +129,7 @@ export function ConfirmActionModal({
             {config.title}
           </Text>
           <Text fontSize="15px" color="#4A5565" mb={6} textAlign="center">
-            {config.description(itemName)}
+            {description ?? config.description(itemName)}
           </Text>
           <Flex gap={3}>
             <Meta4ERPButton

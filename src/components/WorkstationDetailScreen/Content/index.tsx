@@ -1,23 +1,24 @@
-import { Box, Flex, Text, Portal, Spinner } from '@chakra-ui/react';
-import { ChevronDown } from 'lucide-react';
+import { useState, useMemo, useEffect } from 'react';
+import { Box, Flex, Text } from '@chakra-ui/react';
+import { Meta4Loader } from '../../ui/Meta4Loader';
 import { Meta4ERPInputField } from '../../ui/Meta4ERPInputField';
-import { Meta4ERPButton } from '../../ui/Meta4ERPButton';
 import { Filter } from '../../ui';
 import { SearchIcon } from '../../ui/icons/SearchIcon';
-import { WorkstationProjectsTable } from '../ProjectsTable';
+import { WorkstationProjectsTable } from '../WorkstationProjectsTable';
+import {
+  WorkstationFilterModal,
+  defaultWorkstationFilter,
+  workstationFilterIsActive,
+  type WorkstationFilterState,
+} from '../Filter';
+import { DESIGN_STATUS_TAB_LABEL, formatDesignStatusLabel } from '../../../utils/designWorkstationStatus';
 import type { WorkstationDetailState } from '../useWorkstationDetail';
+import type { Project } from '../../../store/projectStore';
 
 type WorkstationContentProps = Pick<
   WorkstationDetailState,
   | 'search'
   | 'setSearch'
-  | 'selectedIds'
-  | 'setSelectedIds'
-  | 'bulkMenuOpen'
-  | 'setBulkMenuOpen'
-  | 'bulkMenuPos'
-  | 'setBulkMenuPos'
-  | 'bulkBtnRef'
   | 'filteredProjects'
   | 'incomingTransfers'
   | 'outgoingTransfers'
@@ -33,19 +34,60 @@ type WorkstationContentProps = Pick<
   | 'setSubmitDesignOpen'
   | 'setDeliverTarget'
   | 'getSearchPlaceholder'
-  | 'handleExport'
   | 'isLoadingDashboard'
+  | 'projectStateMap'
+  | 'designRawStatusMap'
+  | 'tabs'
+  | 'designTabList'
 >;
+
+function applyWorkstationFilter(
+  projects: Project[],
+  filters: WorkstationFilterState,
+  workstationId: string | undefined,
+  projectStateMap: Map<string, string>,
+  designRawStatusMap: Map<string, string>,
+  isDesignWorkstationRoute: boolean,
+): Project[] {
+  return projects.filter((p) => {
+    if (filters.assignee) {
+      const ws = p.workstations?.find((w) => String(w.id) === String(workstationId));
+      const names = (ws?.assignedTo ?? []).join(' ').toLowerCase();
+      if (!names.includes(filters.assignee.toLowerCase())) return false;
+    }
+
+    if (filters.startDate) {
+      const raw = p.rawStartDate ?? p.dateStarted;
+      if (!raw || raw < filters.startDate) return false;
+    }
+
+    if (filters.endDate) {
+      const raw = p.rawDeadline ?? p.deadline;
+      if (!raw || raw > filters.endDate) return false;
+    }
+
+    if (filters.statuses.length > 0) {
+      let stateLabel: string;
+      if (isDesignWorkstationRoute) {
+        if (p.status === 'On Hold') {
+          stateLabel = 'Paused Designs';
+        } else {
+          const designStatus = designRawStatusMap.get(p.id) ?? '';
+          stateLabel = DESIGN_STATUS_TAB_LABEL[designStatus] ?? formatDesignStatusLabel(designStatus);
+        }
+      } else {
+        stateLabel = projectStateMap.get(p.id) ?? p.status ?? '';
+      }
+      if (!filters.statuses.some((s) => s.toLowerCase() === stateLabel.toLowerCase())) return false;
+    }
+
+    return true;
+  });
+}
 
 export function WorkstationContent({
   search,
   setSearch,
-  selectedIds,
-  bulkMenuOpen,
-  setBulkMenuOpen,
-  bulkMenuPos,
-  setBulkMenuPos,
-  bulkBtnRef,
   filteredProjects,
   incomingTransfers,
   outgoingTransfers,
@@ -61,10 +103,40 @@ export function WorkstationContent({
   setSubmitDesignOpen,
   setDeliverTarget,
   getSearchPlaceholder,
-  handleExport,
-  setSelectedIds,
   isLoadingDashboard,
+  projectStateMap,
+  designRawStatusMap,
+  tabs,
+  designTabList,
 }: WorkstationContentProps) {
+  const [isFilterOpen, setIsFilterOpen] = useState(false);
+  const [filters, setFilters] = useState<WorkstationFilterState>(defaultWorkstationFilter);
+
+  useEffect(() => {
+    setFilters((prev) => ({ ...prev, statuses: [] }));
+  }, [activeTab]);
+
+  const statusOptions = useMemo(() => {
+    const list = isDesignWorkstationRoute ? designTabList : tabs;
+    return (list as readonly string[]).filter((t) => t !== 'All');
+  }, [isDesignWorkstationRoute, designTabList, tabs]);
+
+  const displayProjects = useMemo(
+    () => workstationFilterIsActive(filters)
+      ? applyWorkstationFilter(filteredProjects, filters, workstationId, projectStateMap, designRawStatusMap, isDesignWorkstationRoute)
+      : filteredProjects,
+    [filteredProjects, filters, workstationId, projectStateMap, designRawStatusMap, isDesignWorkstationRoute],
+  );
+
+  const activeFilterCount = useMemo(() => {
+    let n = 0;
+    if (filters.assignee) n++;
+    if (filters.startDate) n++;
+    if (filters.endDate) n++;
+    if (filters.statuses.length > 0) n++;
+    return n;
+  }, [filters]);
+
   return (
     <Box px={{ base: 4, md: 5 }} pb={8}>
       <Box pt={5} mb={6}>
@@ -84,61 +156,26 @@ export function WorkstationContent({
                 width="100%"
               />
             </Box>
-            <Filter onClick={() => {}} />
-          </Flex>
-          <Flex alignItems="center" gap={4}>
-            <Text fontSize="14px" color="#5E7490" fontWeight={500}>
-              {selectedIds.length} out of {filteredProjects.length}
-            </Text>
-            <Box ref={bulkBtnRef} position="relative">
-              <Meta4ERPButton
-                bg={selectedIds.length > 0 ? "#111723" : "#8C9BB0"}
-                color="white"
-                cursor={selectedIds.length > 0 ? "pointer" : "not-allowed"}
-                _hover={{ bg: selectedIds.length > 0 ? "#1e2a3a" : "#8C9BB0" }}
-                onClick={() => {
-                  if (selectedIds.length === 0) return;
-                  if (!bulkMenuOpen && bulkBtnRef.current) {
-                    const rect = bulkBtnRef.current.getBoundingClientRect();
-                    setBulkMenuPos({ top: rect.bottom + 4, left: rect.left });
-                  }
-                  setBulkMenuOpen((v) => !v);
-                }}>
-                Bulk Action
-                <ChevronDown size={16} style={{ marginLeft: 4 }} />
-              </Meta4ERPButton>
-              {bulkMenuOpen && (
-                <Portal>
-                  <Box
-                    position="fixed"
-                    top={0}
-                    left={0}
-                    right={0}
-                    bottom={0}
-                    zIndex={9998}
-                    onClick={() => setBulkMenuOpen(false)}
-                  />
-                  <Box
-                    position="fixed"
-                    top={`${bulkMenuPos?.top ?? 0}px`}
-                    left={`${bulkMenuPos?.left ?? 0}px`}
-                    bg="white"
-                    border="1px solid #E2E8F0"
-                    borderRadius="8px"
-                    boxShadow="0 4px 12px rgba(0,0,0,0.1)"
-                    zIndex={9999}
-                    minW="160px"
-                    py={1}>
-                    <Box
-                      px={3}
-                      py={2}
-                      cursor="pointer"
-                      _hover={{ bg: '#F7F8FA' }}
-                      onClick={handleExport}>
-                      <Text fontSize="13px" color="#111723">Export</Text>
-                    </Box>
-                  </Box>
-                </Portal>
+            <Box position="relative">
+              <Filter onClick={() => setIsFilterOpen(true)} />
+              {activeFilterCount > 0 && (
+                <Box
+                  position="absolute"
+                  top="-6px"
+                  right="-6px"
+                  minW="18px"
+                  h="18px"
+                  px="4px"
+                  borderRadius="full"
+                  bg="#1447E6"
+                  color="white"
+                  fontSize="10px"
+                  fontWeight={700}
+                  lineHeight="18px"
+                  textAlign="center"
+                  pointerEvents="none">
+                  {activeFilterCount}
+                </Box>
               )}
             </Box>
           </Flex>
@@ -171,9 +208,9 @@ export function WorkstationContent({
         </Box>
       )}
 
-      {filteredProjects.length > 0 ? (
+      {displayProjects.length > 0 ? (
         <WorkstationProjectsTable
-          data={filteredProjects}
+          data={displayProjects}
           incomingTransfers={incomingTransfers}
           outgoingTransfers={outgoingTransfers}
           activeTab={activeTab}
@@ -190,11 +227,10 @@ export function WorkstationContent({
               ? (p) => setDeliverTarget(p)
               : undefined
           }
-          onSelectionChange={setSelectedIds}
         />
       ) : isLoadingDashboard ? (
         <Box mt={8} display="flex" justifyContent="center">
-          <Spinner color="#1447E6" />
+          <Meta4Loader size={40} />
         </Box>
       ) : (
         <Box mt={8}>
@@ -204,6 +240,15 @@ export function WorkstationContent({
           </Text>
         </Box>
       )}
+
+      <WorkstationFilterModal
+        isOpen={isFilterOpen}
+        filters={filters}
+        statusOptions={statusOptions}
+        showStatusFilter={activeTab === 'All'}
+        onChange={setFilters}
+        onClose={() => setIsFilterOpen(false)}
+      />
     </Box>
   );
 }

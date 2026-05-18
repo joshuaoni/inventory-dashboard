@@ -32,7 +32,7 @@ export const BulkUpdateRolePopup = () => {
       await bulkUpdateRoles(bulkUpdateRolePersonnelIds, selectedRole, token);
       closeBulkUpdateRolePopup();
       openSuccessPopup("Roles updated successfully");
-      await fetchPersonnels(token);
+      await fetchPersonnels(token, true);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to update roles");
     } finally {

@@ -1,22 +1,16 @@
-import { useState } from "react";
 import { Box, Flex, Text, Image } from "@chakra-ui/react";
 import { Link, useLocation } from "react-router-dom";
-import { ChevronDown, ChevronUp } from "lucide-react";
 import meta4Logo from "../../assets/meta4.png";
 import cautionIcon from "../../assets/icons/alert-02.png";
 import { useAuthStore } from "../../store/authStore";
 
 export const STAFF_SIDEBAR_W = "260px";
 
-const VISIBLE_COUNT = 2;
-
 export const StaffSideBar = () => {
   const location = useLocation();
   const { currentUserProfile } = useAuthStore();
-  const [expanded, setExpanded] = useState(false);
 
   const stations = currentUserProfile?.stations ?? [];
-  const visible = expanded ? stations : stations.slice(0, VISIBLE_COUNT);
 
   const activeWorkstationId = location.pathname.startsWith("/workstation/")
     ? location.pathname.split("/")[2]
@@ -45,7 +39,6 @@ export const StaffSideBar = () => {
       {/* Nav */}
       <Flex direction="column" gap={8} px="21px" mt={6} flex={1} overflow="hidden">
 
-        {/* Workstation */}
         {stations.length > 0 && (
           <Box>
             <Text
@@ -58,7 +51,7 @@ export const StaffSideBar = () => {
               Workstation
             </Text>
             <Flex direction="column" gap={2}>
-              {visible.map((station) => {
+              {stations.map((station) => {
                 const active = station.id === activeWorkstationId;
                 return (
                   <Link
@@ -86,23 +79,6 @@ export const StaffSideBar = () => {
                   </Link>
                 );
               })}
-
-              {stations.length > VISIBLE_COUNT && (
-                <Flex
-                  align="center"
-                  justify="space-between"
-                  px={3}
-                  h="34px"
-                  cursor="pointer"
-                  onClick={() => setExpanded((v) => !v)}>
-                  <Text fontSize="12px" fontWeight="600" color="#8C9BB0" textTransform="capitalize">
-                    {expanded ? "See Less" : "See More"}
-                  </Text>
-                  <Box color="#8C9BB0">
-                    {expanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-                  </Box>
-                </Flex>
-              )}
             </Flex>
           </Box>
         )}

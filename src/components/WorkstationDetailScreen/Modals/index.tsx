@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { SubmitDesign } from '../../SubmitDesign';
 import { DeliverProjectModal } from './DeliverProjectModal';
 import { queryKeys } from '../../../queries/queryKeys';
+import type { StationDashboardResponse } from '../../../api/workstations';
 import type { WorkstationDetailState } from '../useWorkstationDetail';
 
 type WorkstationModalsProps = Pick<
@@ -32,6 +33,58 @@ export function WorkstationModals({
 }: WorkstationModalsProps) {
   const queryClient = useQueryClient();
 
+  const handleDesignSubmitSuccess = () => {
+    // Optimistic update: move the project from inProgress → transferred immediately
+    // so the UI reflects IN_REVIEW status without waiting for the refetch.
+    if (submitDesignProjectId && workstationId) {
+      const projectId = submitDesignProjectId;
+      const dashboardKey = queryKeys.workstations.dashboard(workstationId, token);
+
+      queryClient.setQueryData<StationDashboardResponse>(dashboardKey, (old) => {
+        if (!old) return old;
+        const matchesProject = (p: any) =>
+          String(p._id ?? p.id ?? '') === String(projectId);
+
+        const project = old.projects.inProgress.find(matchesProject);
+        if (!project) return old;
+
+        // Also update the project's station designStatus so getDesignStatusAtStation
+        // returns IN_REVIEW immediately (it takes priority over designBucketMap).
+        const updatedProject = Array.isArray((project as any).stations)
+          ? {
+              ...project,
+              stations: (project as any).stations.map((st: any) => {
+                const stId =
+                  typeof st.station === 'string'
+                    ? st.station
+                    : (st.station?._id ?? st.station?.id ?? '');
+                return String(stId) === String(workstationId)
+                  ? { ...st, designStatus: 'IN_REVIEW' }
+                  : st;
+              }),
+            }
+          : project;
+
+        return {
+          ...old,
+          projects: {
+            ...old.projects,
+            inProgress: old.projects.inProgress.filter((p) => !matchesProject(p)),
+            transferred: [updatedProject, ...(old.projects.transferred ?? [])],
+          },
+        };
+      });
+    }
+
+    // Background refetch to sync accurate server state for both workstation types
+    void queryClient.refetchQueries({
+      queryKey: queryKeys.workstations.dashboardRoot(),
+    });
+    void queryClient.refetchQueries({
+      queryKey: queryKeys.workstations.designStatusesRoot(),
+    });
+  };
+
   return (
     <>
       {submitDesignOpen && (
@@ -43,11 +96,7 @@ export function WorkstationModals({
             setSubmitDesignOpen(false);
             setSubmitDesignProjectId(undefined);
           }}
-          onSuccess={() => {
-            void queryClient.invalidateQueries({
-              queryKey: queryKeys.projects.byStation(workstationId!, token),
-            });
-          }}
+          onSuccess={handleDesignSubmitSuccess}
         />
       )}
       {deliverTarget != null && (

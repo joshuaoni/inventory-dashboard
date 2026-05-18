@@ -5,15 +5,15 @@ import type { Project } from '../../store/projectStore';
 
 const STATUS_BADGE_STYLES: Record<string, { bg: string; color: string }> = {
   'Incoming':       { bg: '#E8EEF2', color: '#3E5A6B' },
-  'Not Submitted':  { bg: '#F1F5F9', color: '#64748B' },
   'In Progress':    { bg: '#FFFAED', color: '#E4A614' },
-  'In Review':      { bg: '#F3F0FF', color: '#6D28D9' },
-  'Approved':       { bg: '#ECFDF5', color: '#059669' },
+  'In Review':      { bg: '#FFFAED', color: '#E4A614' },
+  'Approved':       { bg: '#ECFAF2', color: '#18AD6E' },
   'Paused':         { bg: '#FFF3CD', color: '#D97706' },
+  'On Hold':        { bg: '#FFF3CD', color: '#D97706' },
   'Transferred':    { bg: '#E8EEF2', color: '#3E5A6B' },
   'Completed':      { bg: '#ECFDF5', color: '#059669' },
   'Delivered':      { bg: '#ECFDF5', color: '#059669' },
-  'Rejected':       { bg: '#FEF2F2', color: '#EF4444' },
+  'Rejected':       { bg: '#FEF0F0', color: '#A02020' },
 };
 
 export function getStatusBadgeStyle(status: string): { bg: string; color: string } {

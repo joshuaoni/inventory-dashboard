@@ -74,7 +74,7 @@ export const AssignWorkstation = () => {
       await Promise.all([...assignPromises, ...unassignPromises]);
 
       // Refresh personnel list to show updated workstations
-      if (token) await fetchPersonnels(token);
+      if (token) await fetchPersonnels(token, true);
 
       closeAssignWorkstationPopup();
 

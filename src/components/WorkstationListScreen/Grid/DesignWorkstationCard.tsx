@@ -12,9 +12,9 @@ interface DesignWorkstationCardProps {
 
 export function DesignWorkstationCard({ workstation }: DesignWorkstationCardProps) {
   const statRows = [
-    { icon: chartIcon, label: 'Incoming Job Orders', value: workstation.incoming ?? 0 },
-    { icon: radialIcon, label: 'Active Job Orders', value: workstation.inProgress ?? 0 },
-    { icon: checkIcon, label: 'Completed Job Orders', value: workstation.completed ?? 0 },
+    { icon: chartIcon, label: 'Incoming Designs', value: workstation.incoming ?? 0 },
+    { icon: radialIcon, label: 'In Progress Designs', value: workstation.inProgress ?? 0 },
+    { icon: checkIcon, label: 'In Review Designs', value: workstation.completed ?? 0 },
   ];
 
   return (
@@ -83,14 +83,6 @@ export function DesignWorkstationCard({ workstation }: DesignWorkstationCardProp
                 </Text>
               </Flex>
             ))}
-          </Box>
-          <Box mt={3} p={3} bg="#F7F9FC" borderRadius="6px">
-            <Text fontSize="14px" color="#5E7490" mb={1}>
-              <Box as="span" color="#244455" fontSize="12px">
-                Team Lead:
-              </Box>{' '}
-              {workstation.teamLeadName || '—'}
-            </Text>
           </Box>
         </Box>
       </Box>

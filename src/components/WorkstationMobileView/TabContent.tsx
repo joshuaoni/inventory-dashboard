@@ -1,4 +1,5 @@
-import { Box, Spinner, Text } from '@chakra-ui/react';
+import { Box, Text } from '@chakra-ui/react';
+import { Meta4Loader } from '../ui/Meta4Loader';
 import { IncomingBox } from './IncomingBox';
 import { InProgressBox } from './InProgressBox';
 import { TransferredBox } from './TransferredBox';
@@ -74,6 +75,14 @@ export function TabContent({
   onOpenSubmitDesign,
   isLoadingDashboard = false,
 }: TabContentProps) {
+  if (isLoadingDashboard) {
+    return (
+      <Box py={10} display="flex" justifyContent="center">
+        <Meta4Loader size={60} />
+      </Box>
+    );
+  }
+
   if (omoleFinishedStore) {
     return (
       <>
@@ -88,7 +97,7 @@ export function TabContent({
     if (isLoadingDashboard) {
       return (
         <Box py={8} display="flex" justifyContent="center">
-          <Spinner color="#1447E6" />
+          <Meta4Loader size={40} />
         </Box>
       );
     }
@@ -102,7 +111,7 @@ export function TabContent({
           const rawStatus = designRawStatusMap?.get(p.id) ?? '';
           const resolvedLabel = formatDesignStatusLabel(rawStatus);
           const key = `${p.id}-${resolvedLabel}`;
-          if (resolvedLabel === 'Incoming' || resolvedLabel === 'Not Started') {
+          if (resolvedLabel === 'Incoming') {
             return (
               <IncomingBox
                 key={key}
@@ -140,7 +149,7 @@ export function TabContent({
       const pipeline = [
         ...filteredIncoming.map((p) => ({ p, label: 'Incoming' })),
         ...filteredInProgress.map((p) => ({ p, label: 'In Progress' })),
-        ...filteredPaused.map((p) => ({ p, label: 'Paused' })),
+        ...filteredPaused.map((p) => ({ p, label: 'On Hold' })),
         ...filteredTransferred.map((p) => ({ p, label: 'Transferred' })),
         ...filteredFulfillmentCompleted.map((p) => ({ p, label: 'Completed' })),
       ];

@@ -31,14 +31,14 @@ export function ProjectScreenTabBar({
             px={4}
             cursor="pointer"
             borderBottom={
-              isActive ? "2px solid #1447E6" : "2px solid transparent"
+              isActive ? "2px solid #102A3C" : "2px solid transparent"
             }
             onClick={() => onTabChange(tab)}
             mr={2}>
             <Text
               fontSize="14px"
               fontWeight={isActive ? 600 : 400}
-              color={isActive ? "#111723" : "#4A5565"}>
+              color={isActive ? "#102A3C" : "#4A5565"}>
               {tab}
             </Text>
           </Box>

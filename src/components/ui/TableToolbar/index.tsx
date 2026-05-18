@@ -1,4 +1,4 @@
-import { useRef, useState, useEffect, type ReactNode } from "react";
+import { useRef, useState, useEffect } from "react";
 import { Box, Flex, Text, Portal, Textarea } from "@chakra-ui/react";
 import { ChevronDown } from "lucide-react";
 import { Meta4ERPInputField } from "../Meta4ERPInputField";
@@ -19,8 +19,7 @@ interface TableToolbarProps {
   selectedCount: number;
   totalCount: number;
   bulkActions?: BulkAction[];
-  /** Content rendered inside the filter panel Portal. */
-  filterContent?: ReactNode;
+  onOpenFilter?: () => void;
   filterActiveCount?: number;
 }
 
@@ -31,18 +30,13 @@ export function TableToolbar({
   selectedCount,
   totalCount,
   bulkActions = [],
-  filterContent,
+  onOpenFilter,
   filterActiveCount = 0,
 }: TableToolbarProps) {
   const [bulkOpen, setBulkOpen] = useState(false);
   const [bulkPos, setBulkPos] = useState<{ top: number; right: number } | null>(null);
   const bulkTriggerRef = useRef<HTMLDivElement>(null);
   const bulkMenuRef = useRef<HTMLDivElement>(null);
-
-  const [filterOpen, setFilterOpen] = useState(false);
-  const [filterPos, setFilterPos] = useState<{ top: number; left: number } | null>(null);
-  const filterTriggerRef = useRef<HTMLDivElement>(null);
-  const filterPanelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!bulkOpen) return;
@@ -57,19 +51,6 @@ export function TableToolbar({
     return () => document.removeEventListener("mousedown", handler);
   }, [bulkOpen]);
 
-  useEffect(() => {
-    if (!filterOpen) return;
-    const handler = (e: MouseEvent) => {
-      if (
-        filterPanelRef.current?.contains(e.target as Node) ||
-        filterTriggerRef.current?.contains(e.target as Node)
-      ) return;
-      setFilterOpen(false);
-    };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, [filterOpen]);
-
   const handleBulkClick = () => {
     if (selectedCount === 0) return;
     if (!bulkOpen && bulkTriggerRef.current) {
@@ -79,18 +60,8 @@ export function TableToolbar({
     setBulkOpen((p) => !p);
   };
 
-  const handleFilterClick = () => {
-    if (!filterOpen && filterTriggerRef.current) {
-      const rect = filterTriggerRef.current.getBoundingClientRect();
-      const menuW = 300;
-      const left = Math.min(rect.left, window.innerWidth - menuW - 12);
-      setFilterPos({ top: rect.bottom + 6, left: Math.max(8, left) });
-    }
-    setFilterOpen((p) => !p);
-  };
-
   return (
-    <Flex justify="space-between" align="center" gap={3} mb={4} flexWrap="wrap">
+    <Flex justify="space-between" align="center" gap={3} mb={7} flexWrap="wrap">
       <Flex gap={2} align="center" flex={1} maxW="460px" minW="200px">
         <Box flex={1}>
           <Meta4ERPInputField
@@ -103,9 +74,9 @@ export function TableToolbar({
           />
         </Box>
 
-        {filterContent && (
-          <Box ref={filterTriggerRef} flexShrink={0} position="relative">
-            <Filter onClick={handleFilterClick} />
+        {onOpenFilter && (
+          <Box position="relative" flexShrink={0}>
+            <Filter onClick={onOpenFilter} />
             {filterActiveCount > 0 && (
               <Box
                 position="absolute"
@@ -125,7 +96,9 @@ export function TableToolbar({
       {totalCount > 0 && (
         <Flex align="center" gap={4} flexShrink={0}>
           <Text fontSize="14px" color="#5E7490" fontWeight={500} whiteSpace="nowrap">
-            {selectedCount} of {totalCount} selected
+            {bulkActions.length > 0
+              ? `${selectedCount} of ${totalCount} selected`
+              : `${totalCount} item${totalCount !== 1 ? "s" : ""}`}
           </Text>
 
           {bulkActions.length > 0 && (
@@ -145,27 +118,6 @@ export function TableToolbar({
             </Box>
           )}
         </Flex>
-      )}
-
-      {filterContent && filterOpen && filterPos && (
-        <Portal>
-          <Box
-            ref={filterPanelRef}
-            position="fixed"
-            top={`${filterPos.top}px`}
-            left={`${filterPos.left}px`}
-            bg="white"
-            border="1px solid #E2E8F0"
-            borderRadius="12px"
-            boxShadow="0 8px 24px rgba(0,0,0,0.12)"
-            zIndex={10000}
-            w="min(300px, calc(100vw - 24px))"
-            maxH="min(85vh, 480px)"
-            overflowY="auto"
-            p={4}>
-            {filterContent}
-          </Box>
-        </Portal>
       )}
 
       {bulkOpen && bulkPos && (
@@ -193,7 +145,7 @@ export function TableToolbar({
                   setBulkOpen(false);
                   action.onClick();
                 }}>
-                <Text fontSize="13px" color={action.danger ? "#E07070" : "#1447E6"}>
+                <Text fontSize="13px" color={action.danger ? "#E07070" : "#111723"}>
                   {action.label}
                 </Text>
               </Box>

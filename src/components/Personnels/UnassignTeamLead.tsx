@@ -47,7 +47,7 @@ export const UnassignTeamLead = () => {
       );
 
       closeUnassignTeamLeadPopup();
-      await Promise.all([fetchPersonnels(token), fetchWorkstations(token, true)]);
+      await Promise.all([fetchPersonnels(token, true), fetchWorkstations(token, true)]);
       openSuccessPopup(
         "Team lead unassigned successfully",
         "The selected workstations no longer have this team lead.",

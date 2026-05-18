@@ -52,7 +52,7 @@ export function TransferOrders() {
     <Box bg="white" minH="100vh" p={5}>
       <BreadCrumb segments={[{ label: "Pending Approvals" }]} />
       <Text fontSize="25px" fontWeight={600} color="#111723" mb={5} mt={7}>
-        Pending approvals
+        Pending Approvals
       </Text>
       <TransferOrdersDesktop {...data} />
     </Box>

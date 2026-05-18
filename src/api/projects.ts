@@ -39,18 +39,29 @@ export interface ProjectApiResponse {
   /** Design projects: sequential transfers vs parallel independent design stations. */
   designWorkflowMode?: DesignWorkflowMode;
   stations?: Array<{
-    station: string | { _id: string; name: string };
+    station: string | { _id: string; name: string; stationType?: string };
     index: number;
-    quantity?: number; // Quantity at this station (calculated from transfers)
+    quantity?: number;
+    /** Legacy format: array of user objects directly on the station. */
     assignedTo?: Array<{
       _id: string;
       firstName?: string;
       lastName?: string;
       email?: string;
     }>;
-    dueDate?: string; // ISO date (workstation end date)
+    /** Prisma format: join table rows returned by PROJECT_LIST_API_INCLUDE. */
+    assignees?: Array<{
+      user: {
+        id: string;
+        firstName?: string;
+        lastName?: string;
+        email?: string;
+      };
+    }>;
+    dueDate?: string;
     startDate?: string;
     estimatedDays?: number;
+    designStatus?: string;
   }>;
   processes?: string[];
   startDate?: string;
@@ -134,11 +145,18 @@ export interface DashboardStats {
   completedProjects: number;
   pausedProjects: number;
   overdueProjects: number;
+  deliveredProjects: number;
   unitsInPipeline: number;
   pendingTransfers: number;
   totalWorkstations: number;
   totalPersonnel: number;
   transferApprovalRate: number | null;
+  transfers: {
+    submitted: number;
+    rejected: number;
+    pending: number;
+    approved: number;
+  };
 }
 
 /** GET /api/projects/dashboard-stats — lightweight KPI aggregation for the admin dashboard. */
@@ -221,9 +239,6 @@ export async function createProject(
     headers['Authorization'] = `Bearer ${authToken}`;
   }
 
-  if (import.meta.env.DEV) {
-    console.log('[createProject] POST /api/projects payload:', JSON.stringify(data, null, 2));
-  }
 
   const response = await fetch(`${API_BASE_URL}/api/projects`, {
     method: 'POST',

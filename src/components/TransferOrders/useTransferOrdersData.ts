@@ -104,9 +104,17 @@ export function useTransferOrdersData({
 
   const pendingDesignJobs = useMemo(() => {
     const all = pendingStationJobs.filter((e) => e.stationType === "design");
-    if (canSeePendingDesigns) return all;
-    if (!currentUserId) return all;
-    return all.filter((e) => !e.assignedToIds?.length || e.assignedToIds.includes(currentUserId));
+
+    const firstNotStarted = all.filter((e) => {
+      const firstWs = e.project.workstations[0];
+      if (!firstWs) return true;
+      const status = firstWs.designStatus?.toUpperCase();
+      return !status || status === 'NOT_SUBMITTED' || status === 'INCOMING';
+    });
+
+    if (canSeePendingDesigns) return firstNotStarted;
+    if (!currentUserId) return firstNotStarted;
+    return firstNotStarted.filter((e) => !e.assignedToIds?.length || e.assignedToIds.includes(currentUserId));
   }, [pendingStationJobs, canSeePendingDesigns, currentUserId]);
 
   const pendingProductionStationJobs = useMemo(
