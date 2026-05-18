@@ -69,6 +69,8 @@ export const WorkstationProjectsTable = ({
   const shouldShowStartJob =
     activeTab === "Incoming" ||
     (isDesignWorkstation && activeTab === "Incoming Designs");
+  const shouldShowNotStartedActions =
+    isDesignWorkstation && activeTab === "Not Started Designs";
   const shouldShowTransfer =
     activeTab === "In Progress" ||
     activeTab === "Paused" ||
@@ -126,6 +128,32 @@ export const WorkstationProjectsTable = ({
 
   const actions: TableAction<Project>[] = [];
 
+  if (shouldShowNotStartedActions) {
+    actions.push({
+      tooltip: "Actions",
+      render: (item) =>
+        isAdminOrManager ? (
+          <IncomingActionMenu
+            project={item}
+            onStartJob={handleIncomingStartJob}
+            onPause={(p) => setConfirmPauseTarget(p)}
+            canPause={false}
+            isDirectPause={isAdminOrManager}
+            isDesignWorkstation={isDesignWorkstation}
+          />
+        ) : (
+          <Box
+            px={3} py={1} borderRadius="6px"
+            bg="#F1F5F9" border="1px solid #CBD5E1"
+            fontSize="12px" color="#64748B" fontWeight={500}
+            whiteSpace="nowrap"
+          >
+            Not Started
+          </Box>
+        ),
+    });
+  }
+
   if (shouldShowStartJob) {
     actions.push({
       tooltip: "Actions",
@@ -181,7 +209,7 @@ export const WorkstationProjectsTable = ({
     actions.push({
       render: (item) => {
         const status = getRowStatus(item, activeTab, workstationId, projectBucketMap, incomingTransfers, outgoingTransfers, isDesignWorkstation);
-        if (status === "Incoming") {
+        if (status === "Incoming" || (isDesignWorkstation && status === "Not Started" && isAdminOrManager)) {
           return (
             <IncomingActionMenu
               project={item}
@@ -189,6 +217,7 @@ export const WorkstationProjectsTable = ({
               onPause={(p) => setConfirmPauseTarget(p)}
               canPause={false}
               isDirectPause={isAdminOrManager}
+              isDesignWorkstation={isDesignWorkstation}
             />
           );
         }
