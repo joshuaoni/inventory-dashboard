@@ -69,8 +69,6 @@ export const WorkstationProjectsTable = ({
   const shouldShowStartJob =
     activeTab === "Incoming" ||
     (isDesignWorkstation && activeTab === "Incoming Designs");
-  const shouldShowNotStartedBadge =
-    isDesignWorkstation && activeTab === "Not Started Designs";
   const shouldShowTransfer =
     activeTab === "In Progress" ||
     activeTab === "Paused" ||
@@ -127,26 +125,6 @@ export const WorkstationProjectsTable = ({
   };
 
   const actions: TableAction<Project>[] = [];
-
-  if (shouldShowNotStartedBadge) {
-    actions.push({
-      render: () => (
-        <Box
-          px={3}
-          py={1}
-          borderRadius="6px"
-          bg="#F1F5F9"
-          border="1px solid #CBD5E1"
-          fontSize="12px"
-          color="#64748B"
-          fontWeight={500}
-          whiteSpace="nowrap"
-        >
-          Not Started
-        </Box>
-      ),
-    });
-  }
 
   if (shouldShowStartJob) {
     actions.push({
