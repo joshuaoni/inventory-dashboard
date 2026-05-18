@@ -76,9 +76,12 @@ export function WorkstationModals({
       });
     }
 
-    // Background refetch to sync accurate server state
+    // Background refetch to sync accurate server state for both workstation types
     void queryClient.refetchQueries({
       queryKey: queryKeys.workstations.dashboardRoot(),
+    });
+    void queryClient.refetchQueries({
+      queryKey: queryKeys.workstations.designStatusesRoot(),
     });
   };
 

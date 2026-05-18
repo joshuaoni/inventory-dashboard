@@ -114,7 +114,7 @@ export const PendingOrdersMobile = ({
         <Flex gap={2} align="center" mb={4}>
           <Meta4ERPInputField
             flex={1}
-            placeholder="Search by project name"
+            placeholder="Search by project name or workstation"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />

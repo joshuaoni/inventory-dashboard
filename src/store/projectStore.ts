@@ -82,7 +82,7 @@ export interface Project {
   designWorkflowMode?: DesignWorkflowMode;
 }
 
-export type StartJobActionMode = "station" | "design-project";
+export type StartJobActionMode = "station" | "design-project" | "design-receive";
 
 /** Pass `{ force: true }` after mutations so the list refetches from the server instead of reusing cached React Query data. */
 export type FetchProjectsOptions = { force?: boolean };
@@ -105,55 +105,40 @@ export const mapApiProjectToProject = (
             "name" in station.station
               ? String((station.station as { name?: string }).name ?? "")
               : "";
-          const quantity =
-            (station as any).quantity !== undefined
-              ? (station as any).quantity
-              : 0;
-          const assignedToRaw = (station as any).assignedTo;
-          const assignedToItems = Array.isArray(assignedToRaw)
-            ? assignedToRaw
-            : assignedToRaw != null
-              ? [assignedToRaw]
-              : [];
+          const quantity = station.quantity ?? 0;
+          // Support both legacy `assignedTo` (user objects directly on station) and
+          // Prisma `assignees` (join rows: [{ user: {...} }]).
+          type UserShape = { id?: string; _id?: string; firstName?: string; lastName?: string; email?: string };
+          const assignedToRaw = station.assignedTo;
+          const assigneesRaw = station.assignees;
+          let assignedToItems: UserShape[];
+          if (Array.isArray(assignedToRaw) && assignedToRaw.length > 0) {
+            assignedToItems = assignedToRaw;
+          } else if (Array.isArray(assigneesRaw)) {
+            assignedToItems = assigneesRaw.map((a) => a.user).filter(Boolean);
+          } else {
+            assignedToItems = [];
+          }
           const assignedTo: string[] = assignedToItems
-            .map((u: any) => {
-              if (typeof u === "string") return u;
-              const first = u?.firstName ?? "";
-              const last = u?.lastName ?? "";
-              const name = `${first} ${last}`.trim();
-              return name || (u?.email ?? "");
+            .map((u: UserShape) => {
+              const name = `${u.firstName ?? ""} ${u.lastName ?? ""}`.trim();
+              return name || (u.email ?? "");
             })
             .filter(Boolean);
           const assignedToIds: string[] = assignedToItems
-            .map((u: any) => {
-              if (typeof u === "string") return u; // already an ID string
-              return u?._id?.toString() ?? u?.id?.toString() ?? null;
-            })
-            .filter((id: string | null): id is string => id !== null);
-          const dueDate =
-            (station as any).dueDate != null
-              ? typeof (station as any).dueDate === "string"
-                ? (station as any).dueDate
-                : ((station as any).dueDate?.toISOString?.() ?? "")
-              : undefined;
-          const startDate =
-            (station as any).startDate != null
-              ? typeof (station as any).startDate === "string"
-                ? (station as any).startDate
-                : ((station as any).startDate?.toISOString?.() ?? "")
-              : undefined;
-          const st = station as any;
+            .map((u: UserShape) => u._id?.toString() ?? u.id?.toString() ?? null)
+            .filter((id): id is string => id !== null);
+          const dueDate = station.dueDate ?? undefined;
+          const startDate = station.startDate ?? undefined;
+          const st = station as { inProgressQuantity?: number; incomingQuantity?: number; estimatedDays?: number; station: typeof station.station };
           const stationObj =
-            typeof st.station === "object" && st.station != null
-              ? st.station
+            typeof station.station === "object" && station.station != null
+              ? station.station as { teamLead?: unknown; stationType?: string; teamLeads?: unknown[] }
               : null;
           const teamLead = stationObj?.teamLead;
           const teamLeadName =
-            teamLead != null
-              ? typeof teamLead === "object" && "firstName" in teamLead
-                ? `${(teamLead as any).firstName ?? ""} ${(teamLead as any).lastName ?? ""}`.trim() ||
-                  undefined
-                : undefined
+            teamLead != null && typeof teamLead === "object" && "firstName" in teamLead
+              ? `${(teamLead as { firstName?: string; lastName?: string }).firstName ?? ""} ${(teamLead as { firstName?: string; lastName?: string }).lastName ?? ""}`.trim() || undefined
               : undefined;
           return {
             id: stationId,
@@ -176,8 +161,8 @@ export const mapApiProjectToProject = (
             ...(st.estimatedDays != null && {
               estimatedDays: st.estimatedDays,
             }),
-            ...(st.designStatus != null && {
-              designStatus: String(st.designStatus).toUpperCase(),
+            ...(station.designStatus != null && {
+              designStatus: String(station.designStatus).toUpperCase(),
             }),
           };
         })

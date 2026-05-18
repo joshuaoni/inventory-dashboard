@@ -187,7 +187,7 @@ export function TransferOrdersTable({
     <>
       <TableToolbar
         search={search} onSearchChange={setSearch}
-        searchPlaceholder="Search by project or station…"
+        searchPlaceholder="Search by project name or workstation"
         selectedCount={0} totalCount={0}
         onOpenFilter={() => setIsFilterOpen(true)} filterActiveCount={filterToStation ? 1 : 0}
         bulkActions={[

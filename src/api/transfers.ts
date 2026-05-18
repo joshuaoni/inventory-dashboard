@@ -10,7 +10,8 @@ export type TransferStatus =
   | 'REJECTED';
 
 export interface TransferProjectRef {
-  _id: string;
+  _id?: string;
+  id?: string;
   projectName?: string;
   projectCode?: string;
 }
@@ -141,7 +142,8 @@ export interface ReceiveTransferResponse {
 
 export async function receiveTransfer(
   transferId: string,
-  token?: string
+  token?: string,
+  quantity?: number,
 ): Promise<ReceiveTransferResponse> {
   const headers: HeadersInit = {
     'Content-Type': 'application/json',
@@ -151,10 +153,13 @@ export async function receiveTransfer(
     headers['Authorization'] = `Bearer ${authToken}`;
   }
 
+  const body: Record<string, unknown> = {};
+  if (quantity != null && quantity >= 0) body.quantityReceived = quantity;
+
   const response = await fetch(`${API_BASE_URL}/api/transfers/${transferId}/receive`, {
     method: 'POST',
     headers,
-    body: JSON.stringify({}),
+    body: JSON.stringify(body),
   });
 
   if (!response.ok) {
@@ -220,6 +225,29 @@ export async function fetchTransfersByProject(
     const errorData = await response.json().catch(() => ({}));
     throw new Error(
       errorData.error || errorData.message || `Failed to fetch transfers for project: ${response.statusText}`
+    );
+  }
+  return response.json();
+}
+
+export async function fetchTransfersByStation(
+  stationId: string,
+  type: 'to' | 'from' | 'both' = 'to',
+  token?: string
+): Promise<TransfersListResponse> {
+  const headers: HeadersInit = { 'Content-Type': 'application/json' };
+  const authToken = token || API_TOKEN;
+  if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+
+  const response = await fetch(
+    `${API_BASE_URL}/api/transfers/station/${stationId}?type=${type}`,
+    { method: 'GET', headers }
+  );
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(
+      errorData.error || errorData.message || `Failed to fetch transfers for station: ${response.statusText}`
     );
   }
   return response.json();

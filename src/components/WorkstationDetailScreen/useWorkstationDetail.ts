@@ -15,11 +15,12 @@ import { mapApiProjectToProject, type Project } from '../../store/projectStore';
 import { useAuthStore } from '../../store/authStore';
 import { useProjectStore } from '../../store';
 import { searchProjects } from '../ProjectScreen/utils';
-import { fetchStationById, fetchStationDashboard } from '../../api/workstations';
+import { fetchStationById, fetchStationDashboard, fetchStationDesignStatuses, type StationDesignStatusProject } from '../../api/workstations';
+import { fetchTransfersByStation } from '../../api/transfers';
+import type { ProjectApiResponse } from '../../api/projects';
 import { isTransferAwaitingApproval } from '../../api/transfers';
 import { queryKeys } from '../../queries/queryKeys';
 import {
-  mergeStationDashboardProjectRows,
   getDesignStatusAtStation,
   formatDesignStatusLabel,
   DESIGN_WORKSTATION_TABS,
@@ -36,6 +37,36 @@ import {
   dashboardTransferToApiTransfer,
   mapStationToWorkstationData,
 } from './helpers';
+
+/**
+ * Converts the flat shape from GET /api/projects/station/:id/design-status
+ * into a ProjectApiResponse-compatible object so mapApiProjectToProject works correctly.
+ * The station entry carries designStatus, startDate, endDate, and assignedTo for this station.
+ */
+function normalizeDesignStatusProject(raw: StationDesignStatusProject, stationId: string): ProjectApiResponse {
+  return {
+    _id: raw.id,
+    projectName: raw.projectName ?? '',
+    projectCode: raw.projectCode ?? undefined,
+    status: raw.projectStatus as ProjectApiResponse['status'],
+    startDate: raw.startDate ?? undefined,
+    deadline: raw.endDate ?? undefined,
+    stations: [
+      {
+        station: stationId,
+        index: 0,
+        assignedTo: raw.assignedTo.map((u) => ({
+          _id: u.id,
+          firstName: u.firstName ?? undefined,
+          lastName: u.lastName ?? undefined,
+        })),
+        dueDate: raw.endDate ?? undefined,
+        startDate: raw.startDate ?? undefined,
+        designStatus: raw.designStatus ?? 'NOT_SUBMITTED',
+      },
+    ],
+  } as ProjectApiResponse;
+}
 
 export function useWorkstationDetail() {
   const { workstationId } = useParams<{ workstationId: string }>();
@@ -127,10 +158,30 @@ export function useWorkstationDetail() {
     }
   }, [workstation?.id, workstation?.name, addRecentWorkstation]);
 
+  // Wait until the workstation type is resolved before firing either query —
+  // isDesignWorkstationRoute is false while workstation is null, which would
+  // cause the dashboard query to fire for design workstations before we know the type.
+  const workstationTypeKnown = !!workstation;
+
   const { data: dashboard, isLoading: isLoadingDashboard } = useQuery({
     queryKey: queryKeys.workstations.dashboard(workstationId!, token),
     queryFn: () => fetchStationDashboard(workstationId!, token ?? undefined),
-    enabled: !!workstationId && !!token,
+    enabled: workstationTypeKnown && !isDesignWorkstationRoute && !!workstationId && !!token,
+  });
+
+  const { data: designStatusesResponse, isLoading: isLoadingDesignStatuses } = useQuery({
+    queryKey: queryKeys.workstations.designStatuses(workstationId!, token),
+    queryFn: () => fetchStationDesignStatuses(workstationId!, token ?? undefined),
+    enabled: workstationTypeKnown && isDesignWorkstationRoute && !!workstationId && !!token,
+    retry: false,
+  });
+
+  // Incoming transfers for design workstations — needed so staff can receive transfers
+  // via receiveTransfer (any user is allowed at design stations).
+  const { data: designStationTransfersResponse } = useQuery({
+    queryKey: queryKeys.transfers.byStation(workstationId!, token),
+    queryFn: () => fetchTransfersByStation(workstationId!, 'to', token ?? undefined),
+    enabled: workstationTypeKnown && isDesignWorkstationRoute && !!workstationId && !!token,
   });
 
   useEffect(() => {
@@ -211,10 +262,12 @@ export function useWorkstationDetail() {
   );
 
   const designProjectsPool = useMemo(() => {
-    if (!isDesignWorkstationRoute || !dashboard || !workstationId) return [];
-    const merged = mergeStationDashboardProjectRows(dashboard.projects);
-    return filterForStaff(sortNewestFirst(merged.map(mapApiProjectToProject)));
-  }, [dashboard, isDesignWorkstationRoute, workstationId, filterForStaff]);
+    if (!isDesignWorkstationRoute || !workstationId) return [];
+    const projects = (designStatusesResponse?.projects ?? [])
+      .map((raw) => normalizeDesignStatusProject(raw, workstationId))
+      .map(mapApiProjectToProject);
+    return filterForStaff(sortNewestFirst(projects));
+  }, [designStatusesResponse, isDesignWorkstationRoute, workstationId, filterForStaff]);
 
   // Maps project id → status derived from dashboard bucket, used as fallback
   // when the project's own designStatus field is absent.
@@ -256,13 +309,16 @@ export function useWorkstationDetail() {
     return map;
   }, [isDesignWorkstationRoute, workstationId, designProjectsPool, getProjectDesignStatus]);
 
-  const incomingTransfers = useMemo(
-    () =>
-      (dashboard?.transfers.incoming ?? [])
-        .filter((t) => !isTransferAwaitingApproval(dashboardTransferToApiTransfer(t)))
-        .map(dashboardTransferToApiTransfer),
-    [dashboard],
-  );
+  const incomingTransfers = useMemo(() => {
+    if (isDesignWorkstationRoute) {
+      return (designStationTransfersResponse?.transfers ?? []).filter(
+        (t) => !isTransferAwaitingApproval(t),
+      );
+    }
+    return (dashboard?.transfers.incoming ?? [])
+      .filter((t) => !isTransferAwaitingApproval(dashboardTransferToApiTransfer(t)))
+      .map(dashboardTransferToApiTransfer);
+  }, [isDesignWorkstationRoute, designStationTransfersResponse, dashboard]);
   const outgoingTransfers = useMemo(
     () => (dashboard?.transfers.outgoing ?? []).map(dashboardTransferToApiTransfer),
     [dashboard],
@@ -531,7 +587,7 @@ export function useWorkstationDetail() {
     workstationProjects,
     fulfillmentPipelineProjects,
     projectBucketMap,
-    isLoadingDashboard,
+    isLoadingDashboard: isDesignWorkstationRoute ? isLoadingDesignStatuses : isLoadingDashboard,
     designProjectsPool,
     designTabList,
     designRawStatusMap,

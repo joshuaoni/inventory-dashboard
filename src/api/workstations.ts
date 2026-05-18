@@ -612,6 +612,44 @@ export async function fetchStationDashboard(
   return response.json();
 }
 
+export interface StationDesignStatusProject {
+  id: string;
+  projectName: string;
+  projectCode: string | null;
+  assignedTo: Array<{ id: string; firstName: string | null; lastName: string | null }>;
+  startDate: string | null;
+  endDate: string | null;
+  designStatus: string | null;
+  projectStatus: string;
+}
+
+export interface StationDesignStatusesResponse {
+  success: boolean;
+  stationId: string;
+  count: number;
+  projects: StationDesignStatusProject[];
+}
+
+export async function fetchStationDesignStatuses(
+  stationId: string,
+  token?: string
+): Promise<StationDesignStatusesResponse> {
+  const headers: HeadersInit = { 'Content-Type': 'application/json' };
+  const authToken = token || API_TOKEN;
+  if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+
+  const response = await fetch(
+    `${API_BASE_URL}/api/projects/station/${stationId}/design-status`,
+    { method: 'GET', headers }
+  );
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(errorData.message || `Failed to fetch station design statuses: ${response.statusText}`);
+  }
+  return response.json();
+}
+
 export async function fetchStationsActivityRaw(
   token?: string
 ): Promise<StationsActivityRawResponse> {

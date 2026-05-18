@@ -26,6 +26,11 @@ export interface DesignReviewApiResponse {
   reviewComment?: string;
   createdAt?: string;
   updatedAt?: string;
+  stationProgress?: {
+    allComplete: boolean;
+    completedStations: { id: string; name: string; designStatus: string }[];
+    pendingStations: { id: string; name: string; designStatus: string }[];
+  };
 }
 
 export interface FetchDesignReviewsResponse {
@@ -56,7 +61,7 @@ export async function fetchDesignReviews(
 ): Promise<FetchDesignReviewsResponse> {
   const search = new URLSearchParams();
   if (params.status) search.set('status', params.status);
-  const url = `${API_BASE_URL}/api/design-reviews${search.toString() ? `?${search}` : ''}`;
+  const url = `${API_BASE_URL}/api/design-reviews/with-progress${search.toString() ? `?${search}` : ''}`;
   const response = await fetch(url, {
     method: 'GET',
     headers: {
