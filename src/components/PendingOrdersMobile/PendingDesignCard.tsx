@@ -5,7 +5,7 @@ import { Eye, CheckCircle, XCircle } from 'lucide-react';
 import { TableActionMenu } from '../ui/TableActionMenu';
 import { ApproveWithStationModal } from '../Approvals/ApproveWithStationModal';
 import { RejectReasonModal } from '../Approvals/RejectReasonModal';
-import { formatDate } from '../../utils/formatDate';
+import { formatDate } from '../../utils/dateFormat';
 import { getDesignReviewRowId, type DesignReviewApiResponse } from '../../api/designReviews';
 import expandIcon from '../../assets/icons/expand-icon.svg';
 import arrowExpandIcon from '../../assets/icons/arrow-expand-01.svg';

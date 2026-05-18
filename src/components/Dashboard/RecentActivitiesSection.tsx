@@ -22,11 +22,13 @@ function timeAgo(dateStr: string): string {
 interface RecentActivitiesSectionProps {
   logs: ActivityLog[];
   isLoading?: boolean;
+  entityNames?: Record<string, string>;
 }
 
 export const RecentActivitiesSection = ({
   logs,
   isLoading,
+  entityNames = {},
 }: RecentActivitiesSectionProps) => {
   const [page, setPage] = useState(0);
   const totalPages = Math.max(1, Math.ceil(logs.length / PAGE_SIZE));
@@ -36,50 +38,26 @@ export const RecentActivitiesSection = ({
 
   return (
     <Box mt={5} border="1px solid" borderColor="#E7EBF0" borderRadius="12px" overflow="hidden">
-      {/* Dark header */}
-      <Flex
-        bg="#102A3C"
-        px={5}
-        py={4}
-        justify="space-between"
-        align="center"
-      >
-        <Text fontSize="15px" fontWeight={600} color="white">
-          Recent Activities
-        </Text>
+      <Flex bg="#102A3C" px={5} py={4} justify="space-between" align="center">
+        <Text fontSize="15px" fontWeight={600} color="white">Recent Activities</Text>
         <Flex align="center" gap={1}>
           <Flex
-            as="button"
-            w="26px"
-            h="26px"
-            align="center"
-            justify="center"
-            borderRadius="6px"
-            cursor="pointer"
-            _hover={{ bg: 'rgba(255,255,255,0.08)' }}
+            as="button" w="26px" h="26px" align="center" justify="center"
+            borderRadius="6px" cursor="pointer" _hover={{ bg: 'rgba(255,255,255,0.08)' }}
             onClick={() => setPage((p) => Math.max(0, p - 1))}
-            opacity={page === 0 ? 0.4 : 1}
-          >
+            opacity={page === 0 ? 0.4 : 1}>
             <ChevronLeft size={18} color="white" />
           </Flex>
           <Flex
-            as="button"
-            w="26px"
-            h="26px"
-            align="center"
-            justify="center"
-            borderRadius="6px"
-            cursor="pointer"
-            _hover={{ bg: 'rgba(255,255,255,0.08)' }}
+            as="button" w="26px" h="26px" align="center" justify="center"
+            borderRadius="6px" cursor="pointer" _hover={{ bg: 'rgba(255,255,255,0.08)' }}
             onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
-            opacity={page >= totalPages - 1 ? 0.4 : 1}
-          >
+            opacity={page >= totalPages - 1 ? 0.4 : 1}>
             <ChevronRight size={18} color="white" />
           </Flex>
         </Flex>
       </Flex>
 
-      {/* Rows */}
       <Box bg="white">
         {isLoading ? (
           <Flex px={5} py={4}>
@@ -91,10 +69,10 @@ export const RecentActivitiesSection = ({
           </Flex>
         ) : (
           paged.map((log) => {
-            const parts = friendlyLogParts(log);
+            const parts = friendlyLogParts(log, entityNames);
             return (
               <Flex
-                key={log._id}
+                key={log._id ?? log.id}
                 px={5}
                 py="14px"
                 justify="space-between"

@@ -1,6 +1,6 @@
-import { Box, Text, Skeleton } from '@chakra-ui/react';
-import { formatNumber } from '../../utils/numberFormat';
-import { KPI_VARIANT_STYLES, type KpiVariant } from './dashboardTypes';
+import { Box, Text, Skeleton } from "@chakra-ui/react";
+import { formatNumber } from "../../utils/numberFormat";
+import { KPI_VARIANT_STYLES, type KpiVariant } from "./dashboardTypes";
 
 interface KpiCardProps {
   label: string;
@@ -21,8 +21,7 @@ export const KpiCard = ({ label, value, variant, isLoading }: KpiCardProps) => {
       display="flex"
       flexDirection="column"
       gap={2}
-      minH="80px"
-    >
+      minH="80px">
       <Text fontSize="13px" color="#5E7490" fontWeight={500} lineHeight="1.4">
         {label}
       </Text>
@@ -30,12 +29,11 @@ export const KpiCard = ({ label, value, variant, isLoading }: KpiCardProps) => {
         <Skeleton height="28px" width="50%" borderRadius="6px" />
       ) : (
         <Text
-          fontSize={{ base: '22px', md: '26px' }}
+          fontSize={{ base: "22px", md: "26px" }}
           fontWeight={700}
           color={styles.value}
-          lineHeight="1"
-        >
-          {typeof value === 'number' ? formatNumber(value) : value}
+          lineHeight="1">
+          {typeof value === "number" ? formatNumber(value) : value}
         </Text>
       )}
     </Box>

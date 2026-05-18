@@ -8,7 +8,7 @@ import { ApproveWithStationModal } from './Approvals/ApproveWithStationModal';
 import { TableToolbar, BulkConfirmModal, BulkRejectModal } from './ui/TableToolbar';
 import { StationFilterModal } from './StationFilterModal';
 import { RejectReasonModal } from './Approvals/RejectReasonModal';
-import { formatDate } from '../utils/formatDate';
+import { formatDate } from '../utils/dateFormat';
 import type { ProjectApiResponse } from '../api/projects';
 import { Eye, CheckCircle, XCircle } from 'lucide-react';
 

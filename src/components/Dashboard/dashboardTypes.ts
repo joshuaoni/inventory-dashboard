@@ -13,7 +13,7 @@ export const KPI_VARIANT_STYLES: Record<
   blue:  { bg: '#EDF4FF', border: '#8DBEFF', value: '#1652C0' },
   red:   { bg: '#FEF0F0', border: '#F59494', value: '#A02020' },
   amber: { bg: '#FFF9EC', border: '#F7D572', value: '#A6720E' },
-  green: { bg: '#ECFAF2', border: '#FFFFFF', value: '#0C784A' },
+  green: { bg: '#ECFAF2', border: '#76D9A8', value: '#0C784A' },
 };
 
 export interface ProjectStatusBar {

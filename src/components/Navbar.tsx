@@ -1,6 +1,5 @@
 import { Box, Flex, Text, Image } from '@chakra-ui/react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-// import { useAuthStore } from '../store/authStore';
 import { useProjectStore } from '../store/projectStore';
 import { useWorkstationStore } from '../store/workstationStore';
 import { useSidebarStore } from '../store/sidebarStore';
@@ -65,7 +64,6 @@ interface NavbarProps {
 }
 
 export const Navbar = ({ onOpenSidebar }: NavbarProps) => {
-  // const { currentUserProfile } = useAuthStore();
   const location = useLocation();
   const navigate = useNavigate();
   const { getProjectById } = useProjectStore();
@@ -201,7 +199,6 @@ export const Navbar = ({ onOpenSidebar }: NavbarProps) => {
           src={bellIcon}
           alt="Notifications"
           cursor="pointer"
-          // boxSize="20px"
         />
       </Flex>
     </Box>

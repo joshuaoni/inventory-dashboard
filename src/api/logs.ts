@@ -232,7 +232,9 @@ export function friendlyLogParts(
       resolve(log.resourceId);
 
     if (path.includes('/receive') || action === 'receive') {
-      if (transferName) return { before: `${name} received transfer`, entity: transferName };
+      const msgStation = log.message?.match(/→\s+(.+)$/)?.[1]?.trim();
+      const entity = msgStation ?? transferName;
+      if (entity) return { before: `${name} received a transfer at`, entity };
       return { before: `${name} received a transfer` };
     }
     if (log.message === 'Transfer order rejected' || log.message === 'Transfer order declined') {
@@ -360,6 +362,27 @@ export function activityTableActivityText(
   return activityTableActivityParts(log, entityNames).text;
 }
 
+function resolveEntityName(
+  log: ActivityLog,
+  entityNames?: Record<string, string>,
+): string | undefined {
+  const meta = log.metadata ?? {};
+  const m = (key: string) => (typeof meta[key] === 'string' ? (meta[key] as string) : undefined);
+  const fromId = log.resourceId ? entityNames?.[log.resourceId] : undefined;
+  const resource = (log.resource ?? '').toLowerCase();
+
+  if (resource === 'project' || resource === 'projects') {
+    return m('projectName') ?? m('name') ?? m('title') ?? fromId;
+  }
+  if (resource === 'station' || resource === 'stations') {
+    return m('stationName') ?? m('name') ?? fromId;
+  }
+  if (resource === 'transfer' || resource === 'transfers') {
+    return m('transferName') ?? m('orderNumber') ?? m('name') ?? fromId;
+  }
+  return fromId;
+}
+
 export function activityTableActivityParts(
   log: ActivityLog,
   entityNames?: Record<string, string>,
@@ -374,8 +397,19 @@ export function activityTableActivityParts(
     const text = startsWithActor
       ? cleaned.slice(actorPrefix.length).trimStart()
       : cleaned;
+
+    const showActor = startsWithActor || !actorInMessage ? actor : undefined;
+    const entityName = resolveEntityName(log, entityNames);
+    if (entityName && !cleaned.toLowerCase().includes(entityName.toLowerCase())) {
+      const segments: ActivityTextSegment[] = [
+        { id: 'msg', text: `${text} ` },
+        { id: 'entity', text: entityName, bold: true },
+      ];
+      return { actor: showActor, text: `${text} ${entityName}`, segments };
+    }
+
     return {
-      actor: startsWithActor || !actorInMessage ? actor : undefined,
+      actor: showActor,
       text,
       segments: highlightActivitySegments(
         text,

@@ -38,11 +38,6 @@ const TransferOrdersPage = lazy(() =>
     default: m.TransferOrdersPage,
   })),
 );
-const WorkstationsZigzagDemoPage = lazy(() =>
-  import("./pages/WorkstationsZigzagDemoPage").then((m) => ({
-    default: m.WorkstationsZigzagDemoPage,
-  })),
-);
 const WorkstationsStatsPage = lazy(() =>
   import("./pages/WorkstationsStatsPage").then((m) => ({
     default: m.WorkstationsStatsPage,
@@ -137,14 +132,6 @@ const appRoutes: RouteConfig[] = [
     element: (
       <ProtectedRoute allowedRoles={["ADMIN", "MANAGER"]}>
         <WorkstationsPage />
-      </ProtectedRoute>
-    ),
-  },
-  {
-    path: "/workstations-zigzag-demo",
-    element: (
-      <ProtectedRoute allowedRoles={["ADMIN", "MANAGER"]}>
-        <WorkstationsZigzagDemoPage />
       </ProtectedRoute>
     ),
   },

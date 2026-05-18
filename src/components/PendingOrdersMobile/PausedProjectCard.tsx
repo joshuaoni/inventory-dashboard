@@ -6,7 +6,7 @@ import { TableActionMenu } from '../ui/TableActionMenu';
 import { ApproveWithStationModal } from '../Approvals/ApproveWithStationModal';
 import { RejectReasonModal } from '../Approvals/RejectReasonModal';
 import { useWorkstationStore } from '../../store/workstationStore';
-import { formatDate } from '../../utils/formatDate';
+import { formatDate } from '../../utils/dateFormat';
 import type { ProjectApiResponse } from '../../api/projects';
 
 function getPauseRequesterName(p: ProjectApiResponse): string {
