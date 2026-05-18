@@ -140,7 +140,7 @@ export const ProjectsOverviewSection = ({
     const counts: Record<string, number> = {};
     PROJECT_STATUS_BARS.forEach((bar) => (counts[bar.key] = 0));
     filtered.forEach((p) => {
-      const key = mapStatus(p.status ?? "");
+      const key = p.productionRequired ? "PRODUCTION_READY" : mapStatus(p.status ?? "");
       if (key in counts) counts[key]++;
     });
 
