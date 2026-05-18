@@ -38,6 +38,7 @@ export function SupportLogContent({ activeTab }: SupportLogContentProps) {
     page,
     totalPages,
     setPage,
+    refetch,
   } = useSupportLog();
 
   if (isLoading) {
@@ -135,6 +136,7 @@ export function SupportLogContent({ activeTab }: SupportLogContentProps) {
         isRaised={isRaisedTab}
         isAssigned={isAssignedTab}
         initialAction={initialAction}
+        onSuccess={refetch}
       />
       <SupportFilterModal
         isOpen={isFilterModalOpen}

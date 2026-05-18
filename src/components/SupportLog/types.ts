@@ -34,6 +34,8 @@ export interface IssueRecord {
   useCaseImpact?: string;
   raisedBy: string;
   adminName?: string;
+  resolverName?: string;
+  assignedByName?: string;
   status: IssueStatus;
   priority: IssuePriority;
   workstations?: string;

@@ -44,6 +44,9 @@ export interface IssueDetailsViewProps {
   isStaff?: boolean;
   isRaised?: boolean;
   isAssigned?: boolean;
+  resolverOptions?: { value: string; label: string }[];
+  comment?: string;
+  onCommentChange?: (comment: string) => void;
 }
 
 export const IssueDetailsView = ({
@@ -60,10 +63,24 @@ export const IssueDetailsView = ({
   isStaff,
   isRaised,
   isAssigned,
+  resolverOptions = [],
+  comment = "",
+  onCommentChange,
 }: IssueDetailsViewProps) => {
   const isReadOnlyView = isStaff && (isRaised || isFeature);
+  const cannotUploadAttachments = isReadOnlyView || isAssigned;
   const priorityStyle = getPriorityStyle(item.priority);
   const actionSectionRef = useRef<HTMLDivElement>(null);
+
+  const getCommentPlaceholder = () => {
+    if (selectedAction === "accept") {
+      return "Enter the steps needed to resolve the issue";
+    }
+    if (selectedAction === "reject") {
+      return "Enter reasons for rejecting this issue";
+    }
+    return "Enter closing remarks";
+  };
 
   const actionOptions = isAssigned
     ? [
@@ -88,12 +105,6 @@ export const IssueDetailsView = ({
         { value: "reject", label: "Reject Request" },
         { value: "resolve", label: "Resolve Issue" },
       ];
-
-  const resolverOptions = [
-    { value: "resolver_1", label: "Ahmed Marve" },
-    { value: "resolver_2", label: "Larry Page" },
-    { value: "resolver_3", label: "Elon Musk" },
-  ];
 
   useEffect(() => {
     if (selectedAction && actionSectionRef.current) {
@@ -211,11 +222,11 @@ export const IssueDetailsView = ({
 
       {/* Attachments */}
       <Box>
-        <Text fontWeight={600} color="#102A3C" mb={3} fontSize="16px">
-          {isReadOnlyView ? "View Attachments" : "Add Attachments"}
-        </Text>
-        {isReadOnlyView ? (
-          item.attachments && item.attachments.length > 0 ? (
+        {item.attachments && item.attachments.length > 0 && (
+          <Box mb={isReadOnlyView ? 0 : 6}>
+            <Text fontWeight={600} color="#102A3C" mb={3} fontSize="16px">
+              Attachments
+            </Text>
             <VStack align="stretch" gap={3}>
               {item.attachments.map((file) => {
                 const isImage = file.fileType?.startsWith("image/") || /\.(jpg|jpeg|png|webp|gif)$/i.test(file.fileName);
@@ -275,20 +286,34 @@ export const IssueDetailsView = ({
                 );
               })}
             </VStack>
-          ) : (
-            <Box bg="#F3F5F8" border="1px dashed #B5C0CF" borderRadius="12px" p={6}>
-              <Text fontSize="14px" color="#7890A2" textAlign="center">
-                No attachments available.
+          </Box>
+        )}
+
+        {cannotUploadAttachments ? (
+          (!item.attachments || item.attachments.length === 0) && (
+            <Box>
+              <Text fontWeight={600} color="#102A3C" mb={3} fontSize="16px">
+                View Attachments
               </Text>
+              <Box bg="#F3F5F8" border="1px dashed #B5C0CF" borderRadius="12px" p={6}>
+                <Text fontSize="14px" color="#7890A2" textAlign="center">
+                  No attachments available.
+                </Text>
+              </Box>
             </Box>
           )
         ) : (
-          <SupportFileSelector
-            files={files}
-            onFilesChange={onFilesChange}
-            onClear={onClear}
-            readOnly={isReadOnlyView}
-          />
+          <Box>
+            <Text fontWeight={600} color="#102A3C" mb={3} fontSize="16px">
+              Add Attachments
+            </Text>
+            <SupportFileSelector
+              files={files}
+              onFilesChange={onFilesChange}
+              onClear={onClear}
+              readOnly={isReadOnlyView}
+            />
+          </Box>
         )}
       </Box>
 
@@ -309,9 +334,9 @@ export const IssueDetailsView = ({
               zIndex={10001}
             />
 
-            {selectedAction && !isFeature && !isAssigned && (
+            {selectedAction && (
               <VStack align="stretch" gap={6} ref={actionSectionRef}>
-                {selectedAction === "approve" && (
+                {selectedAction === "approve" && !isFeature && !isAssigned && (
                   <Box>
                     <Text fontWeight={600} color="#102A3C" mb={3} fontSize="16px">
                       Assign a Resolver
@@ -334,7 +359,7 @@ export const IssueDetailsView = ({
                   </Text>
                   <Box position="relative">
                     <Textarea
-                      placeholder="Leave a comment for the resolver..."
+                      placeholder={getCommentPlaceholder()}
                       bg="#F3F5F8"
                       border="1px solid #E4E7EC"
                       borderRadius="12px"
@@ -343,6 +368,8 @@ export const IssueDetailsView = ({
                       pl={10}
                       color="#111723"
                       fontSize="14px"
+                      value={comment}
+                      onChange={(e) => onCommentChange && onCommentChange(e.target.value)}
                       _placeholder={{ color: "#7890A2", fontSize: "14px" }}
                       _focus={{
                         borderColor: "#102A3C",

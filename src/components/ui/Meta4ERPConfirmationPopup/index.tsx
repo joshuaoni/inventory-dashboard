@@ -8,6 +8,8 @@ interface Meta4ERPConfirmationPopupProps {
   confirmLabel: string;
   onCancel: () => void;
   onConfirm: () => void;
+  loading?: boolean;
+  loadingLabel?: string;
 }
 
 export function Meta4ERPConfirmationPopup({ 
@@ -15,7 +17,9 @@ export function Meta4ERPConfirmationPopup({
   description, 
   confirmLabel, 
   onCancel, 
-  onConfirm 
+  onConfirm,
+  loading = false,
+  loadingLabel
 }: Meta4ERPConfirmationPopupProps) {
   return (
     <VStack py={4} gap={4} textAlign="center">
@@ -50,22 +54,25 @@ export function Meta4ERPConfirmationPopup({
           fontSize="16px"
           letterSpacing="-1px"
           fontWeight={500}
+          disabled={loading}
         >
           Cancel
         </Meta4ERPButton>
         <Meta4ERPButton
           flex={1}
           h="56px"
-          bg="#102A3C"
-          color="white"
+          bg={!loading ? '#102A3C' : '#EEF2F7'}
+          color={!loading ? 'white' : '#8C9BB0'}
           borderRadius="8px"
-          _hover={{ bg: "#1A3A52" }}
+          _hover={!loading ? { bg: "#1A3A52" } : undefined}
+          cursor={!loading ? "pointer" : "not-allowed"}
           onClick={onConfirm}
           fontSize="16px"
           letterSpacing="-1px"
           fontWeight={500}
+          disabled={loading}
         >
-          {confirmLabel}
+          {loading && loadingLabel ? loadingLabel : confirmLabel}
         </Meta4ERPButton>
       </HStack>
     </VStack>

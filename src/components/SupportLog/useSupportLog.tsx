@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect, createContext, useContext } from "react";
 import { Box } from "@chakra-ui/react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuthStore } from "../../store/authStore";
 import { usePortalMenu } from "../SupportDesk/usePortalMenu";
 import type { SupportRequestType } from "../SupportDesk/SupportRequestModal";
@@ -25,6 +25,11 @@ export const getPriorityStyle = (priority: IssuePriority) => {
 
 function useSupportLogInternal() {
   const { currentUserProfile, token } = useAuthStore();
+  const queryClient = useQueryClient();
+  const refetch = () => {
+    queryClient.invalidateQueries({ queryKey: ["supportRequests"] });
+    queryClient.invalidateQueries({ queryKey: ["supportRequestsCount"] });
+  };
   const isStaff = currentUserProfile?.role === "STAFF";
 
   const title = isStaff ? "Issue Log" : "Admin Review";
@@ -81,7 +86,7 @@ function useSupportLogInternal() {
     if (isAssignedTab) {
       cols.push({ key: "category", label: "Category" });
       cols.push({ key: "status", label: "Status" });
-      cols.push({ key: "adminName", label: "Assigned By" });
+      cols.push({ key: "assignedByName", label: "Assigned By" });
       cols.push({ key: "type", label: "Issue Type" });
     } else if (isFeatureTab) {
       if (isStaff) {
@@ -96,7 +101,7 @@ function useSupportLogInternal() {
       cols.push({ key: "title", label: "Issue Title" });
       cols.push({ key: "type", label: "Issue Type" });
       cols.push({ key: "category", label: "Category" });
-      cols.push({ key: "adminName", label: "Assigned To" });
+      cols.push({ key: "resolverName", label: "Assigned To" });
       cols.push({ key: "status", label: "Status" });
     } else if (isClosedTab) {
       cols.push({ key: "title", label: "Issue Title" });
@@ -167,17 +172,18 @@ function useSupportLogInternal() {
       params.type = "FEATURE";
     } else {
       params.type = "ISSUE";
-      if (isStaff) {
+      if (isAssignedTab) {
+        params.issueStatus = "ASSIGNED";
+        if (currentUserProfile?.id) {
+          params.resolverId = currentUserProfile.id;
+        }
+      } else if (isStaff) {
         if (isRaisedTab && currentUserProfile?.id) {
           params.reporterId = currentUserProfile.id;
-        } else if (isAssignedTab && currentUserProfile?.id) {
-          params.resolverId = currentUserProfile.id;
         }
       } else {
         if (isClosedTab) {
           params.issueStatus = "CLOSED";
-        } else if (isAssignedTab) {
-          params.issueStatus = "ASSIGNED";
         } else if (isReportedTab) {
           params.issueStatus = "SUBMITTED";
         }
@@ -342,6 +348,7 @@ function useSupportLogInternal() {
     page,
     totalPages,
     setPage,
+    refetch,
   };
 }
 

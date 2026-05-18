@@ -1,5 +1,9 @@
 import { useState, useMemo, useEffect } from "react";
 import { Box, Flex, Image, Portal } from "@chakra-ui/react";
+import { useQuery } from "@tanstack/react-query";
+import { useAuthStore } from "../../store/authStore";
+import { fetchAllUsers } from "../../api/personnel";
+import { assignResolverToIssue, filesToAttachments } from "../../api/support";
 import { Meta4ERPButton } from "../ui/Meta4ERPButton";
 import { SupportSelect } from "./SupportSelect";
 import { IssueDetailsView } from "./IssueDetailsView";
@@ -20,6 +24,7 @@ interface SupportDetailsModalProps {
   isRaised?: boolean;
   isAssigned?: boolean;
   initialAction?: string;
+  onSuccess?: () => void;
 }
 
 type ViewType = "details" | "activity";
@@ -35,6 +40,7 @@ export const SupportDetailsModal = ({
   isRaised = false,
   isAssigned = false,
   initialAction,
+  onSuccess,
 }: SupportDetailsModalProps) => {
   const [view, setView] = useState<ViewType>("details");
   const [files, setFiles] = useState<File[]>([]);
@@ -42,14 +48,65 @@ export const SupportDetailsModal = ({
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [selectedAction, setSelectedAction] = useState<string>("");
   const [selectedResolver, setSelectedResolver] = useState<string>("");
+  const [comment, setComment] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const token = useAuthStore((s) => s.token);
+
+  const { data: usersData } = useQuery({
+    queryKey: ["personnel-list", token],
+    queryFn: () => fetchAllUsers(token ?? undefined),
+    enabled: !!token && isOpen,
+  });
+
+  const resolverOptions = useMemo(() => {
+    if (!usersData?.data) return [];
+    return usersData.data
+      .filter(
+        (u) => (u.role === "STAFF" || u.role === "MANAGER" || u.role === "ADMIN") && u.isActive !== false
+      )
+      .map((u) => ({
+        value: u.id || u._id,
+        label: `${u.firstName} ${u.lastName}`,
+      }));
+  }, [usersData]);
+
+  const handleConfirm = async () => {
+    if (isSubmitting) return;
+    setIsSubmitting(true);
+    try {
+      if (selectedAction === "approve" && !isClosedCtx && !isFeature && item) {
+        // This is ASSIGN resolver action for non-closed reported issues!
+        const attachments = files.length > 0 ? await filesToAttachments(files) : [];
+        await assignResolverToIssue(
+          item.id,
+          {
+            resolverId: selectedResolver,
+            comment,
+            attachments,
+          },
+          token ?? undefined
+        );
+      }
+      setIsSubmitted(true);
+    } catch (err: any) {
+      console.error(err);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
   const handleClose = () => {
     setIsConfirming(false);
     setIsSubmitted(false);
     setSelectedAction("");
     setSelectedResolver("");
+    setComment("");
     setView("details");
     setFiles([]);
+    if (isSubmitted && onSuccess) {
+      onSuccess();
+    }
     onClose();
   };
 
@@ -293,13 +350,16 @@ export const SupportDetailsModal = ({
                 description={confirmDescription}
                 confirmLabel={confirmLabel}
                 onCancel={() => {
+                  if (isSubmitting) return;
                   if (initialAction) {
                     handleClose();
                   } else {
                     setIsConfirming(false);
                   }
                 }}
-                onConfirm={() => setIsSubmitted(true)}
+                onConfirm={handleConfirm}
+                loading={isSubmitting}
+                loadingLabel="Assigning..."
               />
             ) : view === "details" ? (
               <IssueDetailsView
@@ -316,6 +376,9 @@ export const SupportDetailsModal = ({
                 isStaff={isStaff}
                 isRaised={isRaised}
                 isAssigned={isAssigned}
+                resolverOptions={resolverOptions}
+                comment={comment}
+                onCommentChange={setComment}
               />
             ) : (
               <ActivityLogView />

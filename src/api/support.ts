@@ -325,10 +325,45 @@ export function mapBackendRequestToIssueRecord(req: any): IssueRecord {
     useCaseImpact,
     raisedBy: req.reporter ? `${req.reporter.firstName} ${req.reporter.lastName}` : 'Unknown',
     adminName: req.resolver ? `${req.resolver.firstName} ${req.resolver.lastName}` : 'N/A',
+    resolverName: req.resolver ? `${req.resolver.firstName} ${req.resolver.lastName}` : 'N/A',
+    assignedByName: req.assignedBy ? `${req.assignedBy.firstName} ${req.assignedBy.lastName}` : 'N/A',
     status,
     priority,
     workstations,
     attachments,
     createdAt: req.createdAt,
   };
+}
+
+// PATCH /api/requests/{id}/assign
+export interface AssignResolverRequest {
+  resolverId: string;
+  comment?: string;
+  attachments?: SubmitIssueAttachment[];
+}
+
+export async function assignResolverToIssue(
+  id: string,
+  body: AssignResolverRequest,
+  token?: string
+): Promise<{ success: boolean; request: any }> {
+  const headers: HeadersInit = { 'Content-Type': 'application/json' };
+  const authToken = token || API_TOKEN;
+  if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+
+  const response = await fetch(`${API_BASE_URL}/api/requests/${id}/assign`, {
+    method: 'PATCH',
+    headers,
+    body: JSON.stringify(body),
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(
+      (errorData as { message?: string }).message ||
+      `Failed to assign resolver: ${response.statusText}`
+    );
+  }
+
+  return response.json() as Promise<{ success: boolean; request: any }>;
 }
