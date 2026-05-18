@@ -104,7 +104,7 @@ export function ProjectRowActionsMenu({
     designStationIds.size > 0 &&
     designOnly &&
     !project.productionRequired &&
-    projectsTab === "all" &&
+    (projectsTab === "all" || projectsTab === "design") &&
     !terminal &&
     project.status === "Design Completed";
 
