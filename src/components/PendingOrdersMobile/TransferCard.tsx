@@ -5,7 +5,7 @@ import { Eye, CheckCircle, XCircle } from 'lucide-react';
 import { TableActionMenu } from '../ui/TableActionMenu';
 import { ConfirmActionModal } from '../ui/ConfirmActionModal';
 import { useWorkstationStore } from '../../store/workstationStore';
-import { formatDate } from '../../utils/formatDate';
+import { formatDate } from '../../utils/dateFormat';
 import {
   getTransferProjectName,
   getTransferCreatedByName,

@@ -16,6 +16,7 @@ import { useAuthStore } from '../../store/authStore';
 import { useProjectStore } from '../../store';
 import { searchProjects } from '../ProjectScreen/utils';
 import { fetchStationById, fetchStationDashboard, fetchStationDesignStatuses, type StationDesignStatusProject } from '../../api/workstations';
+import { fetchTransfersByStation } from '../../api/transfers';
 import type { ProjectApiResponse } from '../../api/projects';
 import { isTransferAwaitingApproval } from '../../api/transfers';
 import { queryKeys } from '../../queries/queryKeys';
@@ -175,6 +176,14 @@ export function useWorkstationDetail() {
     retry: false,
   });
 
+  // Incoming transfers for design workstations — needed so staff can receive transfers
+  // via receiveTransfer (any user is allowed at design stations).
+  const { data: designStationTransfersResponse } = useQuery({
+    queryKey: queryKeys.transfers.byStation(workstationId!, token),
+    queryFn: () => fetchTransfersByStation(workstationId!, 'to', token ?? undefined),
+    enabled: workstationTypeKnown && isDesignWorkstationRoute && !!workstationId && !!token,
+  });
+
   useEffect(() => {
     if (currentUserProfile?.role === 'STAFF' && workstationId) {
       const assignedStationIds = currentUserProfile.stations?.map((s) => s.id || s._id) || [];
@@ -300,13 +309,16 @@ export function useWorkstationDetail() {
     return map;
   }, [isDesignWorkstationRoute, workstationId, designProjectsPool, getProjectDesignStatus]);
 
-  const incomingTransfers = useMemo(
-    () =>
-      (dashboard?.transfers.incoming ?? [])
-        .filter((t) => !isTransferAwaitingApproval(dashboardTransferToApiTransfer(t)))
-        .map(dashboardTransferToApiTransfer),
-    [dashboard],
-  );
+  const incomingTransfers = useMemo(() => {
+    if (isDesignWorkstationRoute) {
+      return (designStationTransfersResponse?.transfers ?? []).filter(
+        (t) => !isTransferAwaitingApproval(t),
+      );
+    }
+    return (dashboard?.transfers.incoming ?? [])
+      .filter((t) => !isTransferAwaitingApproval(dashboardTransferToApiTransfer(t)))
+      .map(dashboardTransferToApiTransfer);
+  }, [isDesignWorkstationRoute, designStationTransfersResponse, dashboard]);
   const outgoingTransfers = useMemo(
     () => (dashboard?.transfers.outgoing ?? []).map(dashboardTransferToApiTransfer),
     [dashboard],
@@ -406,6 +418,7 @@ export function useWorkstationDetail() {
     pausedProjects,
     transferredProjects,
     completedProjects,
+    getProjectDesignStatus,
   ]);
 
   const workstationProjects = useMemo(() => {
@@ -446,6 +459,7 @@ export function useWorkstationDetail() {
     rejectedProjects,
     completedProjects,
     allWorkstationProjects,
+    getProjectDesignStatus,
   ]);
 
   const fulfillmentPipelineProjects = useMemo(() => {
@@ -476,6 +490,7 @@ export function useWorkstationDetail() {
     pausedProjects,
     transferredProjects,
     completedProjects,
+    getProjectDesignStatus,
   ]);
 
   const submitDesignInProgressOptions = useMemo(() => {
@@ -488,7 +503,7 @@ export function useWorkstationDetail() {
         .map((p) => ({ id: p.id, name: p.name }));
     }
     return inProgressProjects.map((p) => ({ id: p.id, name: p.name }));
-  }, [isDesignWorkstationRoute, workstationId, designProjectsPool, inProgressProjects]);
+  }, [isDesignWorkstationRoute, workstationId, designProjectsPool, inProgressProjects, getProjectDesignStatus]);
 
   const normalizedSearch = search.trim().toLowerCase();
   const filteredProjects = useMemo(

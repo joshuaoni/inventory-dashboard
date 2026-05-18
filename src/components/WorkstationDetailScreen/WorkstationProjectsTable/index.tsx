@@ -86,7 +86,18 @@ export const WorkstationProjectsTable = ({
       ? ({ currentTarget: triggerEl } as unknown as React.MouseEvent)
       : undefined;
     if (syntheticEvent) {
-      openStartJobPopup(item, syntheticEvent, "Incoming", incomingTransfers, workstationId);
+      openStartJobPopup(
+        item,
+        syntheticEvent,
+        "Incoming",
+        incomingTransfers,
+        workstationId,
+        isDesignWorkstation && item.status === "Not Started"
+            ? "design-project"
+            : isDesignWorkstation
+            ? "design-receive"
+            : "station",
+      );
     }
   };
 

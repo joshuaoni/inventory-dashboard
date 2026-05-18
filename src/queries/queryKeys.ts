@@ -37,5 +37,7 @@ export const queryKeys = {
       stationId
         ? (['transfersFromStation', stationId, token] as const)
         : (['transfersFromStation'] as const),
+    byStation: (stationId: string, token?: string | null) =>
+      ['transfersByStation', stationId, token] as const,
   },
 } as const;

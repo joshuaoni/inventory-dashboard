@@ -79,7 +79,7 @@ export function useTransferOrders() {
   const handleStartJobFromTransfer = useCallback(
     (order: TransferApiResponse, e: MouseEvent) => {
       const projectId =
-        typeof order.project === "string" ? order.project : order.project._id;
+        typeof order.project === "string" ? order.project : (order.project._id ?? order.project.id ?? "");
       const projectDisplayName =
         typeof order.project === "object"
           ? order.project.projectName || order.project.projectCode || ""
@@ -87,7 +87,7 @@ export function useTransferOrders() {
       const projectCode =
         typeof order.project === "object" ? order.project.projectCode || "" : "";
       const stationId =
-        typeof order.toStation === "string" ? order.toStation : order.toStation?._id;
+        typeof order.toStation === "string" ? order.toStation : (order.toStation?._id ?? "");
       const minimalProject: Project = {
         id: projectId,
         name: projectDisplayName,
@@ -128,12 +128,8 @@ export function useTransferOrders() {
             entry.actionMode,
           );
         },
-        onApproveRequest: (toStationId: string, reassignToUserId?: string) => {
-          console.log("Approve request:", entry, toStationId, reassignToUserId);
-        },
-        onRejectRequest: (reason?: string) => {
-          console.log("Reject request:", entry, reason);
-        },
+        onApproveRequest: () => {},
+        onRejectRequest: () => {},
       })),
     // openStartJobPopup is stable from zustand
     // eslint-disable-next-line react-hooks/exhaustive-deps

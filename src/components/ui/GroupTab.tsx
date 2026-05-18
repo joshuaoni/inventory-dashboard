@@ -50,7 +50,6 @@ function buildOverviewTimeline(
   const projectCreatedAt =
     project.rawCreatedAt ?? project.dateStarted ?? project.createdDate ?? "";
   if (projectCreatedAt) {
-    // const createdBy = project.createdBy ?? "";
     const title = "Project created";
     items.push({
       title,
