@@ -1,35 +1,34 @@
-import { useState } from "react";
 import { createPortal } from "react-dom";
 import { Box, Flex, Text, Image } from "@chakra-ui/react";
 import { ChevronDown } from "lucide-react";
 import { BreadCrumb } from "../ui/Breadcrumb";
 import { Meta4ERPButton } from "../ui/Meta4ERPButton";
 import emptySupportDeskImage from "../../assets/empty-support-desk.png";
-import { SupportRequestModal, type SupportRequestType } from "./SupportRequestModal";
+import { SupportRequestModal } from "./SupportRequestModal";
 import { SupportLogView } from "../SupportLog";
-import { usePortalMenu } from "./usePortalMenu";
-import { SUPPORT_MOCK_DATA } from "../../api/support";
+import { useSupportLog, SupportLogProvider } from "../SupportLog/useSupportLog";
 
 export const SupportDeskContent = () => {
-  // const { data, isLoading } = useSupportIssues()
-  const showWelcome = SUPPORT_MOCK_DATA.length === 0;
+  return (
+    <SupportLogProvider>
+      <SupportDeskContentInner />
+    </SupportLogProvider>
+  );
+};
 
-  const [supportModalOpen, setSupportModalOpen] = useState(false);
-  const [supportModalType, setSupportModalType] = useState<SupportRequestType>("issue");
-
-  const { menuOpen, menuPos, triggerRef, menuRef, toggleMenu } = usePortalMenu({
-    leftOffset: 0,
-  });
-
-  const handleAction = (label: string) => {
-    if (label === "Report an issue") {
-      setSupportModalType("issue");
-      setSupportModalOpen(true);
-    } else if (label === "Suggest a feature") {
-      setSupportModalType("feature");
-      setSupportModalOpen(true);
-    }
-  };
+const SupportDeskContentInner = () => {
+  const {
+    showWelcome,
+    supportModalOpen,
+    setSupportModalOpen,
+    supportModalType,
+    menuOpen,
+    menuPos,
+    triggerRef,
+    menuRef,
+    toggleMenu,
+    handleAction,
+  } = useSupportLog();
 
   if (!showWelcome) {
     return <SupportLogView />;

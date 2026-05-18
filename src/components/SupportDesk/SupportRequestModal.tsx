@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Box, Flex, Text, Textarea, Image, Portal } from "@chakra-ui/react";
 import { Meta4ERPButton } from "../ui/Meta4ERPButton";
 import { Meta4ERPInputField } from "../ui/Meta4ERPInputField";
@@ -7,6 +7,14 @@ import { SupportFileSelector } from "./SupportFileSelector";
 import { Meta4ERPStatusPopup } from "../ui/Meta4ERPStatusPopup";
 import { useWorkstationStore } from "../../store/workstationStore";
 import { useAuthStore } from "../../store/authStore";
+import {
+  fetchIssueTypes,
+  submitIssue,
+  filesToAttachments,
+  type IssuePriority,
+  type IssueGroupType,
+  type IssueTypeItem,
+} from "../../api/support";
 import xCloseIcon from "../../assets/icons/x-close.svg";
 
 export type SupportRequestType = "issue" | "feature";
@@ -17,22 +25,9 @@ interface SupportRequestModalProps {
   type: SupportRequestType;
 }
 
-const ISSUE_TYPE_OPTIONS = [
-  { value: "erp_issue", label: "ERP Issue" },
-  { value: "operational_issue", label: "Operational Issue" },
-];
-
-const CATEGORY_OPTIONS = [
-  { value: "design_slicing", label: "Design and Slicing Issue" },
-  { value: "machine_failure", label: "Machine Failure" },
-  { value: "faulty_equipment", label: "Faulty Equipment" },
-  { value: "print_defects", label: "Print Defects" },
-  { value: "print_collapse", label: "Print Collapse" },
-  { value: "power_interruption", label: "Power Interruption" },
-  { value: "production_downtime", label: "Production Downtime" },
-  { value: "manpower_shortage", label: "Manpower Shortage" },
-  { value: "batch_shortage", label: "Batch Shortage" },
-  { value: "material_stockouts", label: "Material Stockouts" },
+const ISSUE_GROUP_OPTIONS: { value: IssueGroupType; label: string }[] = [
+  { value: "OPERATIONAL", label: "Operational Issue" },
+  { value: "ERP", label: "ERP Issue" },
 ];
 
 const IMPACT_OPTIONS = [
@@ -47,10 +42,10 @@ const IMPACT_OPTIONS = [
 ];
 
 const PRIORITY_OPTIONS = [
-  { value: "critical", label: "Critical" },
-  { value: "high", label: "High" },
-  { value: "medium", label: "Medium" },
-  { value: "low", label: "Low" },
+  { value: "CRITICAL", label: "Critical" },
+  { value: "HIGH", label: "High" },
+  { value: "MEDIUM", label: "Medium" },
+  { value: "LOW", label: "Low" },
 ];
 
 export const SupportRequestModal = ({
@@ -58,38 +53,76 @@ export const SupportRequestModal = ({
   onClose,
   type,
 }: SupportRequestModalProps) => {
-  const [title, setTitle] = useState("");
-  const [issueType, setIssueType] = useState("");
-  const [category, setCategory] = useState("");
-  const [description, setDescription] = useState("");
-  const [priority, setPriority] = useState("");
-  const [affectedWorkstation, setAffectedWorkstation] = useState<string[]>([]);
-  const [impact, setImpact] = useState("");
-  const [isSubmitted, setIsSubmitted] = useState(false);
+  const [title, setTitle] = useState<string>('');
+  const [issueGroup, setIssueGroup] = useState<IssueGroupType | "">("");
+  const [operationalIssueTypeId, setOperationalIssueTypeId] = useState<string>("");
+  const [description, setDescription] = useState<string>("");
+  const [priority, setPriority] = useState<string>("");
+  const [affectedWorkstations, setAffectedWorkstations] = useState<string[]>([]);
+  const [impact, setImpact] = useState<string>("");
+  const [isSubmitted, setIsSubmitted] = useState<boolean>(false);
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [files, setFiles] = useState<File[]>([]);
-  
+
+  const [operationalIssueTypes, setOperationalIssueTypes] = useState<IssueTypeItem[]>([]);
+  const [erpIssueTypes, setErpIssueTypes] = useState<IssueTypeItem[]>([]);
+  const [isLoadingIssueTypes, setIsLoadingIssueTypes] = useState<boolean>(false);
+
   const { workstations, fetchWorkstations, isLoadingWorkstations } = useWorkstationStore();
   const token = useAuthStore((s) => s.token);
 
   useEffect(() => {
-    if (isOpen && token && workstations.length === 0) {
+    if (!isOpen || !token) return;
+
+    if (workstations.length === 0) {
       void fetchWorkstations(token);
     }
-  }, [isOpen, token, workstations.length, fetchWorkstations]);
+
+    if (operationalIssueTypes.length === 0 && erpIssueTypes.length === 0) {
+      setIsLoadingIssueTypes(true);
+      fetchIssueTypes(token)
+        .then((res) => {
+          setOperationalIssueTypes(res.operationalIssueTypes);
+          setErpIssueTypes(res.erpIssueTypes);
+        })
+        .catch(() => {
+          // Non-fatal: category dropdown will be empty
+        })
+        .finally(() => setIsLoadingIssueTypes(false));
+    }
+  }, [isOpen, token]);
 
   useEffect(() => {
     if (isOpen) {
       setTitle("");
-      setIssueType("");
-      setCategory("");
+      setIssueGroup("");
+      setOperationalIssueTypeId("");
       setDescription("");
       setPriority("");
-      setAffectedWorkstation([]);
+      setAffectedWorkstations([]);
       setImpact("");
       setIsSubmitted(false);
+      setIsSubmitting(false);
+      setSubmitError(null);
       setFiles([]);
     }
   }, [isOpen, type]);
+
+  const handleIssueGroupChange = (value: string) => {
+    setIssueGroup(value as IssueGroupType);
+    setOperationalIssueTypeId("");
+  };
+
+  const categoryOptions = useMemo(() => {
+    const source: IssueTypeItem[] =
+      issueGroup === 'OPERATIONAL'
+        ? operationalIssueTypes
+        : issueGroup === 'ERP'
+        ? erpIssueTypes
+        : [];
+    return source.map((item) => ({ value: item.id, label: item.name }));
+  }, [issueGroup, operationalIssueTypes, erpIssueTypes]);
 
   const workstationOptions = workstations.map((ws) => ({
     value: ws.id,
@@ -99,7 +132,7 @@ export const SupportRequestModal = ({
   const isFormValid = (() => {
     if (!title || !description || !priority) return false;
     if (type === "issue") {
-      return !!issueType && !!category && affectedWorkstation.length > 0;
+      return !!issueGroup && !!operationalIssueTypeId && affectedWorkstations.length > 0;
     }
     if (type === "feature") {
       return !!impact;
@@ -107,20 +140,51 @@ export const SupportRequestModal = ({
     return true;
   })();
 
-  const handleSubmit = () => {
-    if (!isFormValid) return;
-    console.log({
-      type,
-      title,
-      issueType,
-      category,
-      description,
-      priority,
-      affectedWorkstation,
-      impact,
-      filesCount: files.length
-    });
-    setIsSubmitted(true);
+  const handleSubmit = async () => {
+    if (!isFormValid || isSubmitting) return;
+
+    setIsSubmitting(true);
+    setSubmitError(null);
+
+    try {
+      const attachments = files.length > 0 ? await filesToAttachments(files) : [];
+
+      if (type === 'issue') {
+        await submitIssue(
+          {
+            type: 'ISSUE',
+            title,
+            description,
+            priority: priority as IssuePriority,
+            issueType: issueGroup as IssueGroupType,
+            operationalIssueTypeId,
+            affectedWorkstationIds: affectedWorkstations,
+            ...(attachments.length > 0 && { attachments }),
+          },
+          token ?? undefined
+        );
+      } else {
+        await submitIssue(
+          {
+            type: 'FEATURE',
+            title,
+            description,
+            priority: priority as IssuePriority,
+            useCaseImpact: impact,
+            ...(attachments.length > 0 && { attachments }),
+          },
+          token ?? undefined
+        );
+      }
+
+      setIsSubmitted(true);
+    } catch (err) {
+      setSubmitError(
+        err instanceof Error ? err.message : `Failed to submit ${type}. Please try again.`
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   if (!isOpen) return null;
@@ -136,7 +200,7 @@ export const SupportRequestModal = ({
       title: "Report an Issue",
       subtitle: "Log a blocker affecting your work or an issue using the ERP.",
       titleLabel: "Issue Title",
-      button: "Submit Report",
+      button: isSubmitting ? "Submitting…" : "Submit Report",
       successTitle: "Report Submitted",
       successDesc: "Admin has been notified about this issue.",
     },
@@ -144,7 +208,7 @@ export const SupportRequestModal = ({
       title: "Request a Feature",
       subtitle: "Tell us how we can improve the ERP for your team.",
       titleLabel: "Feature Name",
-      button: "Submit",
+      button: isSubmitting ? "Submitting…" : "Submit",
       successTitle: "Request Submitted",
       successDesc: "We will review your request as soon as possible.",
     },
@@ -199,7 +263,7 @@ export const SupportRequestModal = ({
                     {content.subtitle}
                   </Text>
                 </Box>
-                
+
                 {/* Close Button in Header */}
                 <Box
                   position="absolute"
@@ -216,9 +280,9 @@ export const SupportRequestModal = ({
               </Box>
 
               {/* Scrollable Content Area */}
-              <Box 
-                flex="1" 
-                overflowY="auto" 
+              <Box
+                flex="1"
+                overflowY="auto"
                 p={{ base: 6, md: 8 }}
                 pt={0}
                 css={{
@@ -250,9 +314,9 @@ export const SupportRequestModal = ({
                         <SupportSelect
                           label="Issue Type"
                           placeholder="Select Issue Type"
-                          options={ISSUE_TYPE_OPTIONS}
-                          value={issueType}
-                          onChange={(v) => setIssueType(v as string)}
+                          options={ISSUE_GROUP_OPTIONS}
+                          value={issueGroup}
+                          onChange={(v) => handleIssueGroupChange(v as string)}
                           zIndex={10005}
                         />
                       </Box>
@@ -260,10 +324,17 @@ export const SupportRequestModal = ({
                       <Box>
                         <SupportSelect
                           label="Select Category"
-                          placeholder="Select Category"
-                          options={CATEGORY_OPTIONS}
-                          value={category}
-                          onChange={(v) => setCategory(v as string)}
+                          placeholder={
+                            !issueGroup
+                              ? 'Select an Issue Type first'
+                              : isLoadingIssueTypes
+                              ? 'Loading categories…'
+                              : 'Select Category'
+                          }
+                          options={categoryOptions}
+                          value={operationalIssueTypeId}
+                          onChange={(v) => setOperationalIssueTypeId(v as string)}
+                          loading={isLoadingIssueTypes}
                           zIndex={10005}
                         />
                       </Box>
@@ -332,10 +403,10 @@ export const SupportRequestModal = ({
                         label="Affected Workstation"
                         placeholder="Select Workstations"
                         options={workstationOptions}
-                        value={affectedWorkstation}
+                        value={affectedWorkstations}
                         loading={isLoadingWorkstations}
                         multiple={true}
-                        onChange={(v) => setAffectedWorkstation(v as string[])}
+                        onChange={(v) => setAffectedWorkstations(v as string[])}
                         zIndex={10005}
                       />
                     </Box>
@@ -344,12 +415,19 @@ export const SupportRequestModal = ({
                   {/* Attachments Section */}
                   <Box>
                     <Label>Add Attachments</Label>
-                    <SupportFileSelector 
-                      files={files} 
-                      onFilesChange={setFiles} 
-                      onClear={() => setFiles([])} 
+                    <SupportFileSelector
+                      files={files}
+                      onFilesChange={setFiles}
+                      onClear={() => setFiles([])}
                     />
                   </Box>
+
+                  {/* Inline error */}
+                  {submitError && (
+                    <Text fontSize="14px" color="#E53E3E">
+                      {submitError}
+                    </Text>
+                  )}
                 </Flex>
               </Box>
 
@@ -357,13 +435,13 @@ export const SupportRequestModal = ({
                 <Meta4ERPButton
                   width="100%"
                   height="52px"
-                  bg={isFormValid ? "#102A3C" : "#EEF2F7"}
-                  color={isFormValid ? "white" : "#8C9BB0"}
+                  bg={isFormValid && !isSubmitting ? '#102A3C' : '#EEF2F7'}
+                  color={isFormValid && !isSubmitting ? 'white' : '#8C9BB0'}
                   borderRadius="12px"
                   fontSize="16px"
                   fontWeight={600}
-                  cursor={isFormValid ? "pointer" : "not-allowed"}
-                  disabled={!isFormValid}
+                  cursor={isFormValid && !isSubmitting ? 'pointer' : 'not-allowed'}
+                  disabled={!isFormValid || isSubmitting}
                   onClick={handleSubmit}
                 >
                   {content.button}

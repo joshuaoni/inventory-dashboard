@@ -9,7 +9,7 @@ import {
   VStack,
   Textarea,
 } from "@chakra-ui/react";
-import { PenLine } from "lucide-react";
+import { PenLine, FileText, ExternalLink } from "lucide-react";
 import { SupportSelect } from "./SupportSelect";
 import { SupportFileSelector } from "./SupportFileSelector";
 import type { IssueRecord, IssuePriority } from "../SupportLog/types";
@@ -142,17 +142,30 @@ export const IssueDetailsView = ({
             {item.status}
           </Text>
         </Text>
-        {item.adminName && (
+        {isFeatureRequest ? (
           <>
             <Box w="1px" h="20px" bg="#D1D5DC" />
             <Flex align="center" gap={2}>
-              <Text>{isFeatureRequest ? "Requested By" : "Assigned To"}:</Text>
+              <Text>Requested By:</Text>
               <Flex align="center" gap={1.5} color="#1A56C4">
                 <Image src={userCircleIcon} w={5} h={5} />
-                <Text fontWeight={500}>{item.adminName || item.raisedBy}</Text>
+                <Text fontWeight={500}>{item.raisedBy || "Unknown"}</Text>
               </Flex>
             </Flex>
           </>
+        ) : (
+          item.adminName && item.adminName !== "N/A" && (
+            <>
+              <Box w="1px" h="20px" bg="#D1D5DC" />
+              <Flex align="center" gap={2}>
+                <Text>Assigned To:</Text>
+                <Flex align="center" gap={1.5} color="#1A56C4">
+                  <Image src={userCircleIcon} w={5} h={5} />
+                  <Text fontWeight={500}>{item.adminName}</Text>
+                </Flex>
+              </Flex>
+            </>
+          )
         )}
       </Flex>
 
@@ -165,19 +178,18 @@ export const IssueDetailsView = ({
           </Text>
         </Text>
         <Text color="#5E7490" fontSize="16px" lineHeight="23.2px">
-          Lorem ipsum dolor sit amet consectetur. Convallis eu proin lacus imperdiet eu posuere nunc.
-          Molestie metus a leo quam.
+          {item.description || "No description provided."}
         </Text>
       </Box>
 
       {/* Workstation */}
-      {!isFeatureRequest && (
+      {!isFeatureRequest && item.workstations && (
         <Box my={4}>
           <Text fontWeight={600} color="#102A3C" mb={3} fontSize="16px">
             Workstation
           </Text>
-          <HStack gap={3}>
-            {["Printing", "Sanding", "Finishing"].map((tag) => (
+          <HStack gap={3} flexWrap="wrap">
+            {item.workstations.split(',').map((w) => w.trim()).filter(Boolean).map((tag) => (
               <Badge
                 key={tag}
                 px={2}
@@ -202,12 +214,82 @@ export const IssueDetailsView = ({
         <Text fontWeight={600} color="#102A3C" mb={3} fontSize="16px">
           {isReadOnlyView ? "View Attachments" : "Add Attachments"}
         </Text>
-        <SupportFileSelector
-          files={files}
-          onFilesChange={onFilesChange}
-          onClear={onClear}
-          readOnly={isReadOnlyView}
-        />
+        {isReadOnlyView ? (
+          item.attachments && item.attachments.length > 0 ? (
+            <VStack align="stretch" gap={3}>
+              {item.attachments.map((file) => {
+                const isImage = file.fileType?.startsWith("image/") || /\.(jpg|jpeg|png|webp|gif)$/i.test(file.fileName);
+                const readableSize = file.fileSize ? `${(file.fileSize / 1024).toFixed(1)} KB` : "";
+                
+                return (
+                  <a
+                    key={file.id}
+                    href={file.fileUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{ textDecoration: "none" }}
+                  >
+                    <Flex
+                      p={4}
+                      bg="#F8FAFC"
+                      border="1px solid #E2E8F0"
+                      borderRadius="12px"
+                      align="center"
+                      justify="space-between"
+                      cursor="pointer"
+                      _hover={{ bg: "#F1F5F9", borderColor: "#CBD5E1" }}
+                      transition="all 0.2s"
+                    >
+                      <Flex align="center" gap={3} overflow="hidden">
+                        {isImage ? (
+                          <Image
+                            src={file.fileUrl}
+                            alt={file.fileName}
+                            w="44px"
+                            h="44px"
+                            borderRadius="8px"
+                            objectFit="cover"
+                            border="1px solid #E2E8F0"
+                          />
+                        ) : (
+                          <Flex w="44px" h="44px" bg="#EEF2FF" borderRadius="8px" align="center" justify="center" shrink={0}>
+                            <FileText size={20} color="#4F46E5" />
+                          </Flex>
+                        )}
+                        <VStack align="stretch" gap={0.5} overflow="hidden">
+                          <Text fontSize="14px" fontWeight={500} color="#1E293B" truncate maxW="300px">
+                            {file.fileName}
+                          </Text>
+                          {readableSize && (
+                            <Text fontSize="12px" color="#64748B">
+                              {readableSize}
+                            </Text>
+                          )}
+                        </VStack>
+                      </Flex>
+                      <Box color="#64748B" pr={2}>
+                        <ExternalLink size={16} />
+                      </Box>
+                    </Flex>
+                  </a>
+                );
+              })}
+            </VStack>
+          ) : (
+            <Box bg="#F3F5F8" border="1px dashed #B5C0CF" borderRadius="12px" p={6}>
+              <Text fontSize="14px" color="#7890A2" textAlign="center">
+                No attachments available.
+              </Text>
+            </Box>
+          )
+        ) : (
+          <SupportFileSelector
+            files={files}
+            onFilesChange={onFilesChange}
+            onClear={onClear}
+            readOnly={isReadOnlyView}
+          />
+        )}
       </Box>
 
       {/* Action */}

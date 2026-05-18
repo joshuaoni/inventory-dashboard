@@ -17,9 +17,18 @@ export type IssueStatus =
   | "Implemented"
   | "Planned";
 
+export interface IssueRecordAttachment {
+  id: string;
+  fileName: string;
+  fileUrl: string;
+  fileType: string;
+  fileSize: number;
+}
+
 export interface IssueRecord {
   id: string;
   title: string;
+  description?: string;
   type?: string;
   category?: string;
   useCaseImpact?: string;
@@ -28,4 +37,6 @@ export interface IssueRecord {
   status: IssueStatus;
   priority: IssuePriority;
   workstations?: string;
+  attachments?: IssueRecordAttachment[];
+  createdAt?: string;
 }
