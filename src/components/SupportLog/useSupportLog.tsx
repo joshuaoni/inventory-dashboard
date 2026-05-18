@@ -170,10 +170,13 @@ function useSupportLogInternal() {
     const params: FetchRequestsParams = {};
     if (isFeatureTab) {
       params.type = "FEATURE";
+      if (isStaff && currentUserProfile?.id) {
+        params.reporterId = currentUserProfile.id;
+      }
     } else {
       params.type = "ISSUE";
       if (isAssignedTab) {
-        params.issueStatus = "ASSIGNED";
+        params.issueStatus = "ASSIGNED,IN_PROGRESS";
         if (currentUserProfile?.id) {
           params.resolverId = currentUserProfile.id;
         }
@@ -183,7 +186,7 @@ function useSupportLogInternal() {
         }
       } else {
         if (isClosedTab) {
-          params.issueStatus = "CLOSED";
+          params.issueStatus = "CLOSED,PENDING_CLOSURE";
         } else if (isReportedTab) {
           params.issueStatus = "SUBMITTED";
         }

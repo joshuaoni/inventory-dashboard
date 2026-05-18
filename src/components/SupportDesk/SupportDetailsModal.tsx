@@ -3,7 +3,7 @@ import { Box, Flex, Image, Portal } from "@chakra-ui/react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuthStore } from "../../store/authStore";
 import { fetchAllUsers } from "../../api/personnel";
-import { assignResolverToIssue, filesToAttachments } from "../../api/support";
+import { assignResolverToIssue, filesToAttachments, rejectIssue, resolveIssue, acknowledgeIssue, declineAssignment, markFeatureUnderReview, decideFeature, reopenIssue, decideClosure } from "../../api/support";
 import { Meta4ERPButton } from "../ui/Meta4ERPButton";
 import { SupportSelect } from "./SupportSelect";
 import { IssueDetailsView } from "./IssueDetailsView";
@@ -75,8 +75,7 @@ export const SupportDetailsModal = ({
     if (isSubmitting) return;
     setIsSubmitting(true);
     try {
-      if (selectedAction === "approve" && !isClosedCtx && !isFeature && item) {
-        // This is ASSIGN resolver action for non-closed reported issues!
+      if (selectedAction === "approve" && !isClosedCtx && !isFeature && !isAssigned && item) {
         const attachments = files.length > 0 ? await filesToAttachments(files) : [];
         await assignResolverToIssue(
           item.id,
@@ -84,6 +83,82 @@ export const SupportDetailsModal = ({
             resolverId: selectedResolver,
             comment,
             attachments,
+          },
+          token ?? undefined
+        );
+      } else if (selectedAction === "reject" && !isClosedCtx && !isFeature && !isAssigned && item) {
+        const attachments = files.length > 0 ? await filesToAttachments(files) : [];
+        await rejectIssue(
+          item.id,
+          {
+            comment,
+            attachments,
+          },
+          token ?? undefined
+        );
+      } else if (selectedAction === "resolve" && !isClosedCtx && !isFeature && item) {
+        const attachments = files.length > 0 ? await filesToAttachments(files) : [];
+        await resolveIssue(
+          item.id,
+          {
+            summary: comment,
+            attachments,
+          },
+          token ?? undefined
+        );
+      } else if (selectedAction === "accept" && isAssigned && item) {
+        await acknowledgeIssue(
+          item.id,
+          {
+            actionSteps: comment,
+          },
+          token ?? undefined
+        );
+      } else if (selectedAction === "reject" && isAssigned && item) {
+        await declineAssignment(
+          item.id,
+          {
+            reason: comment,
+          },
+          token ?? undefined
+        );
+      } else if (selectedAction === "under_review" && isFeature && item) {
+        const attachments = files.length > 0 ? await filesToAttachments(files) : [];
+        await markFeatureUnderReview(
+          item.id,
+          {
+            attachments,
+          },
+          token ?? undefined
+        );
+      } else if (["approve", "reject", "defer", "implemented"].includes(selectedAction) && isFeature && item) {
+        const attachments = files.length > 0 ? await filesToAttachments(files) : [];
+        let decision = "APPROVED";
+        if (selectedAction === "reject") decision = "REJECTED";
+        if (selectedAction === "defer") decision = "PLANNED";
+        if (selectedAction === "implemented") decision = "IMPLEMENTED";
+
+        await decideFeature(
+          item.id,
+          {
+            decision,
+            comment,
+            attachments,
+          },
+          token ?? undefined
+        );
+      } else if (selectedAction === "reopen" && !isFeature && item) {
+        await reopenIssue(
+          item.id,
+          token ?? undefined
+        );
+      } else if ((selectedAction === "approve_closure" || selectedAction === "reject_closure") && !isFeature && item) {
+        const decision = selectedAction === "approve_closure" ? "APPROVE" : "REJECT";
+        await decideClosure(
+          item.id,
+          {
+            decision,
+            comment,
           },
           token ?? undefined
         );
@@ -130,6 +205,8 @@ export const SupportDetailsModal = ({
         "defer",
         "reopen",
         "accept",
+        "approve_closure",
+        "reject_closure",
       ];
       if (directConfirmActions.includes(initialAction)) {
         setIsConfirming(true);
@@ -166,6 +243,8 @@ export const SupportDetailsModal = ({
     if (isImplemented) return "Marked as Implemented";
     if (isApprove) return "Issue Assigned";
     if (isReject) return "Issue Rejected";
+    if (selectedAction === "approve_closure") return "Closure Approved";
+    if (selectedAction === "reject_closure") return "Closure Rejected";
     return "Issue Resolved";
   })();
 
@@ -184,6 +263,8 @@ export const SupportDetailsModal = ({
     if (isImplemented) return "The issue is now assigned to your workflow";
     if (isApprove) return "The issue has been successfully assigned.";
     if (isReject) return "The issue has been rejected and closed.";
+    if (selectedAction === "approve_closure") return "The issue has been permanently closed.";
+    if (selectedAction === "reject_closure") return "The issue has been moved back to In Progress.";
     return "The issue has been marked as resolved.";
   })();
 
@@ -204,6 +285,8 @@ export const SupportDetailsModal = ({
     if (isImplemented) return "Mark as Implemented?";
     if (isApprove) return "Assign Issue";
     if (isReject) return "Reject Issue?";
+    if (selectedAction === "approve_closure") return "Approve Closure?";
+    if (selectedAction === "reject_closure") return "Reject Closure?";
     return "Resolve Issue?";
   })();
 
@@ -222,6 +305,8 @@ export const SupportDetailsModal = ({
     if (isImplemented) return "The issue will be closed permanently";
     if (isApprove) return "It will be reassigned to another resolver.";
     if (isReject) return "It will be closed permanently";
+    if (selectedAction === "approve_closure") return "This will permanently close the issue.";
+    if (selectedAction === "reject_closure") return "This will move the issue back to active status.";
     return "Issue status will be updated. It can be reopened later";
   })();
 
@@ -241,6 +326,8 @@ export const SupportDetailsModal = ({
     if (isImplemented) return "Close";
     if (isApprove) return "Assign";
     if (isReject) return "Reject";
+    if (selectedAction === "approve_closure") return "Approve";
+    if (selectedAction === "reject_closure") return "Reject";
     return "Resolve";
   })();
 
@@ -359,7 +446,7 @@ export const SupportDetailsModal = ({
                 }}
                 onConfirm={handleConfirm}
                 loading={isSubmitting}
-                loadingLabel="Assigning..."
+                loadingLabel="Please wait..."
               />
             ) : view === "details" ? (
               <IssueDetailsView
@@ -381,7 +468,7 @@ export const SupportDetailsModal = ({
                 onCommentChange={setComment}
               />
             ) : (
-              <ActivityLogView />
+              <ActivityLogView requestId={item.id} />
             )}
           </Box>
 

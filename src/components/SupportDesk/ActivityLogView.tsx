@@ -1,24 +1,40 @@
-import { Box, Flex, Text, Image, Badge, VStack } from "@chakra-ui/react";
+import { Box, Flex, Text, Image, Badge, VStack, Spinner } from "@chakra-ui/react";
 import { ActivityIcon } from "./ActivityIcon";
 import calendarIcon from "../../assets/icons/calendar-03.svg";
+import { useQuery } from "@tanstack/react-query";
+import { fetchRequestActivity } from "../../api/support";
+import { useAuthStore } from "../../store/authStore";
 
-export const ActivityLogView = () => {
-  const activities = [
-    { type: "raised", user: "Larry", action: "raised an issue.", time: "10:40am", date: "Today" },
-    { type: "status", action: "Status updated to", value: "Submitted.", time: "10:40am" },
-    { type: "assigned", user: "Ahmed", by: "Marve", action: "Issue assigned to", time: "10:40am" },
-    { type: "status", action: "Status updated to", value: "Assigned", time: "10:40am" },
-    { type: "comment", user: "Ahmed", action: "added a comment", time: "10:40am", comment: "Investigating root cause" },
-    { type: "status", action: "Status updated to", value: "In Progress", time: "10:40am" },
-    {
-      type: "comment",
-      user: "Ahmed",
-      action: "added a comment",
-      time: "10:40am",
-      date: "Yesterday",
-      comment: "I need your help to fix this issue, it's urgent",
-    },
-  ];
+export interface ActivityLogViewProps {
+  requestId: string;
+}
+
+export const ActivityLogView = ({ requestId }: ActivityLogViewProps) => {
+  const token = useAuthStore((s) => s.token);
+
+  const { data, isLoading, error } = useQuery({
+    queryKey: ["request-activity", requestId, token],
+    queryFn: () => fetchRequestActivity(requestId, token ?? undefined),
+    enabled: !!requestId && !!token,
+  });
+
+  if (isLoading) {
+    return (
+      <Flex justify="center" align="center" minH="200px">
+        <Spinner color="#1A56C4" />
+      </Flex>
+    );
+  }
+
+  if (error) {
+    return (
+      <Flex justify="center" align="center" minH="200px">
+        <Text color="red.500">Failed to load activity log.</Text>
+      </Flex>
+    );
+  }
+
+  const activities = data?.activities || [];
 
   return (
     <Box>

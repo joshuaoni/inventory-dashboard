@@ -79,6 +79,9 @@ export const IssueDetailsView = ({
     if (selectedAction === "reject") {
       return "Enter reasons for rejecting this issue";
     }
+    if (selectedAction === "approve") {
+      return "Leave a comment for the resolver";
+    }
     return "Enter closing remarks";
   };
 
@@ -93,6 +96,11 @@ export const IssueDetailsView = ({
         { value: "approve", label: "Accept Request" },
         { value: "reject", label: "Reject Request" },
         { value: "defer", label: "Defer Request" },
+      ]
+    : item.status === "Pending Closure" && !isStaff
+    ? [
+        { value: "approve_closure", label: "Approve Closure" },
+        { value: "reject_closure", label: "Reject Closure" },
       ]
     : item.status === "Closed"
     ? [

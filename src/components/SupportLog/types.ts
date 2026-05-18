@@ -15,7 +15,8 @@ export type IssueStatus =
   | "Under Review"
   | "Approved"
   | "Implemented"
-  | "Planned";
+  | "Planned"
+  | "Pending Closure";
 
 export interface IssueRecordAttachment {
   id: string;

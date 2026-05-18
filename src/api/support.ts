@@ -276,7 +276,8 @@ export function mapBackendRequestToIssueRecord(req: any): IssueRecord {
       status = req.featureStatus.charAt(0) + req.featureStatus.slice(1).toLowerCase();
     }
   } else {
-    if (req.issueStatus === 'IN_PROGRESS') status = 'Assigned';
+    if (req.issueStatus === 'IN_PROGRESS') status = 'In Progress';
+    else if (req.issueStatus === 'PENDING_CLOSURE') status = 'Pending Closure';
     else if (req.issueStatus) {
       status = req.issueStatus.charAt(0) + req.issueStatus.slice(1).toLowerCase();
     }
@@ -366,4 +367,412 @@ export async function assignResolverToIssue(
   }
 
   return response.json() as Promise<{ success: boolean; request: any }>;
+}
+
+// PATCH /api/requests/{id}/reject
+export interface RejectIssueRequest {
+  comment: string;
+  attachments?: SubmitIssueAttachment[];
+}
+
+export async function rejectIssue(
+  id: string,
+  body: RejectIssueRequest,
+  token?: string
+): Promise<{ success: boolean; request: any }> {
+  const headers: HeadersInit = { 'Content-Type': 'application/json' };
+  const authToken = token || API_TOKEN;
+  if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+
+  const response = await fetch(`${API_BASE_URL}/api/requests/${id}/reject`, {
+    method: 'PATCH',
+    headers,
+    body: JSON.stringify(body),
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(
+      (errorData as { message?: string }).message ||
+      `Failed to reject issue: ${response.statusText}`
+    );
+  }
+
+  return response.json() as Promise<{ success: boolean; request: any }>;
+}
+
+// PATCH /api/requests/{id}/resolve
+export interface ResolveIssueRequest {
+  summary: string;
+  notes?: string;
+  attachments?: SubmitIssueAttachment[];
+}
+
+export async function resolveIssue(
+  id: string,
+  body: ResolveIssueRequest,
+  token?: string
+): Promise<{ success: boolean; request: any }> {
+  const headers: HeadersInit = { 'Content-Type': 'application/json' };
+  const authToken = token || API_TOKEN;
+  if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+
+  const response = await fetch(`${API_BASE_URL}/api/requests/${id}/resolve`, {
+    method: 'PATCH',
+    headers,
+    body: JSON.stringify(body),
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(
+      (errorData as { message?: string }).message ||
+      `Failed to resolve issue: ${response.statusText}`
+    );
+  }
+
+  return response.json() as Promise<{ success: boolean; request: any }>;
+}
+
+// PATCH /api/requests/{id}/acknowledge
+export interface AcknowledgeIssueRequest {
+  actionSteps: string;
+}
+
+export async function acknowledgeIssue(
+  id: string,
+  body: AcknowledgeIssueRequest,
+  token?: string
+): Promise<{ success: boolean; request: any }> {
+  const headers: HeadersInit = { 'Content-Type': 'application/json' };
+  const authToken = token || API_TOKEN;
+  if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+
+  const response = await fetch(`${API_BASE_URL}/api/requests/${id}/acknowledge`, {
+    method: 'PATCH',
+    headers,
+    body: JSON.stringify(body),
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(
+      (errorData as { message?: string }).message ||
+      `Failed to acknowledge issue: ${response.statusText}`
+    );
+  }
+
+  return response.json() as Promise<{ success: boolean; request: any }>;
+}
+
+// PATCH /api/requests/{id}/decline-assignment
+export interface DeclineAssignmentRequest {
+  reason: string;
+}
+
+export async function declineAssignment(
+  id: string,
+  body: DeclineAssignmentRequest,
+  token?: string
+): Promise<{ success: boolean; request: any }> {
+  const headers: HeadersInit = { 'Content-Type': 'application/json' };
+  const authToken = token || API_TOKEN;
+  if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+
+  const response = await fetch(`${API_BASE_URL}/api/requests/${id}/decline-assignment`, {
+    method: 'PATCH',
+    headers,
+    body: JSON.stringify(body),
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(
+      (errorData as { message?: string }).message ||
+      `Failed to decline assignment: ${response.statusText}`
+    );
+  }
+
+  return response.json() as Promise<{ success: boolean; request: any }>;
+}
+
+// PATCH /api/requests/{id}/review
+export interface ReviewFeatureRequest {
+  attachments?: SubmitIssueAttachment[];
+}
+
+export async function markFeatureUnderReview(
+  id: string,
+  body: ReviewFeatureRequest,
+  token?: string
+): Promise<{ success: boolean; request: any }> {
+  const headers: HeadersInit = { 'Content-Type': 'application/json' };
+  const authToken = token || API_TOKEN;
+  if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+
+  const response = await fetch(`${API_BASE_URL}/api/requests/${id}/review`, {
+    method: 'PATCH',
+    headers,
+    body: JSON.stringify(body),
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(
+      (errorData as { message?: string }).message ||
+      `Failed to mark feature under review: ${response.statusText}`
+    );
+  }
+
+  return response.json() as Promise<{ success: boolean; request: any }>;
+}
+
+// PATCH /api/requests/{id}/decide
+export interface DecideFeatureRequest {
+  decision: string;
+  comment: string;
+  timeline?: string;
+  attachments?: SubmitIssueAttachment[];
+}
+
+export async function decideFeature(
+  id: string,
+  body: DecideFeatureRequest,
+  token?: string
+): Promise<{ success: boolean; request: any }> {
+  const headers: HeadersInit = { 'Content-Type': 'application/json' };
+  const authToken = token || API_TOKEN;
+  if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+
+  const response = await fetch(`${API_BASE_URL}/api/requests/${id}/decide`, {
+    method: 'PATCH',
+    headers,
+    body: JSON.stringify(body),
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(
+      (errorData as { message?: string }).message ||
+      `Failed to record feature decision: ${response.statusText}`
+    );
+  }
+
+  return response.json() as Promise<{ success: boolean; request: any }>;
+}
+
+// PATCH /api/requests/{id}/reopen
+export async function reopenIssue(
+  id: string,
+  token?: string
+): Promise<{ success: boolean; request: any }> {
+  const headers: HeadersInit = { 'Content-Type': 'application/json' };
+  const authToken = token || API_TOKEN;
+  if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+
+  const response = await fetch(`${API_BASE_URL}/api/requests/${id}/reopen`, {
+    method: 'PATCH',
+    headers,
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(
+      (errorData as { message?: string }).message ||
+      `Failed to reopen issue: ${response.statusText}`
+    );
+  }
+
+  return response.json() as Promise<{ success: boolean; request: any }>;
+}
+
+// PATCH /api/requests/{id}/closure
+export interface DecideClosureRequest {
+  decision: 'APPROVE' | 'REJECT';
+  comment?: string;
+}
+
+export async function decideClosure(
+  id: string,
+  body: DecideClosureRequest,
+  token?: string
+): Promise<{ success: boolean; request: any }> {
+  const headers: HeadersInit = { 'Content-Type': 'application/json' };
+  const authToken = token || API_TOKEN;
+  if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+
+  const response = await fetch(`${API_BASE_URL}/api/requests/${id}/closure`, {
+    method: 'PATCH',
+    headers,
+    body: JSON.stringify(body),
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(
+      (errorData as { message?: string }).message ||
+      `Failed to record closure decision: ${response.statusText}`
+    );
+  }
+
+  return response.json() as Promise<{ success: boolean; request: any }>;
+}
+
+// GET /api/requests/{id}/activity
+export interface ActivityActor {
+  id: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+}
+
+export interface RequestActivityItem {
+  id: string;
+  requestId: string;
+  actorId: string;
+  type: string;
+  message: string;
+  metadata: any;
+  createdAt: string;
+  actor: ActivityActor;
+}
+
+export interface MappedActivityItem {
+  type: string;
+  user: string;
+  by: string;
+  action: string;
+  value: string;
+  comment: string;
+  time: string;
+  date?: string;
+}
+
+export function mapBackendActivitiesToView(activities: RequestActivityItem[]): MappedActivityItem[] {
+  const formatTime = (dateStr: string) => {
+    const date = new Date(dateStr);
+    return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true }).toLowerCase();
+  };
+
+  const formatDateLabel = (dateStr: string) => {
+    const date = new Date(dateStr);
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const itemDate = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+    const diffTime = today.getTime() - itemDate.getTime();
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    
+    if (diffDays === 0) return "Today";
+    if (diffDays === 1) return "Yesterday";
+    return date.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
+  };
+
+  return activities.map((act, index, arr) => {
+    const type = act.type;
+    const actorName = `${act.actor?.firstName || ''} ${act.actor?.lastName || ''}`.trim() || "Unknown";
+    
+    let viewType = "status";
+    let action = act.message;
+    let value = "";
+    let user = actorName;
+    let by = "";
+    let comment = "";
+    
+    if (type === "CREATED") {
+      viewType = "raised";
+      action = "raised an issue.";
+    } else if (type === "ASSIGNED" || type === "REASSIGNED") {
+      viewType = "assigned";
+      by = actorName;
+      const match = act.message.match(/to (.*?) —/);
+      user = match ? match[1] : (act.metadata?.resolverId || "someone");
+      action = "Issue assigned to";
+    } else if (type === "STATUS_CHANGED") {
+      viewType = "status";
+      action = "Status updated to";
+      value = act.metadata?.newStatus || "Unknown";
+    } else if (type === "ACKNOWLEDGED") {
+      viewType = "status";
+      action = "Status updated to";
+      value = "In Progress";
+    } else if (type === "RESOLVED") {
+      viewType = "comment";
+      action = "resolved the issue";
+      comment = act.metadata?.summary || "";
+    } else if (type === "CLOSURE_DECISION") {
+      if (act.metadata?.comment) {
+        viewType = "comment";
+        action = `decided closure: ${act.metadata.decision}`;
+        comment = act.metadata.comment;
+      } else {
+        viewType = "status";
+        action = "Closure decision:";
+        value = act.metadata?.decision || "";
+      }
+    } else if (type === "REJECTED") {
+      viewType = "comment";
+      action = "rejected the issue";
+      comment = act.metadata?.comment || "";
+    } else if (type === "DECISION_MADE") {
+      if (act.metadata?.comment) {
+        viewType = "comment";
+        action = `decided feature: ${act.metadata.decision}`;
+        comment = act.metadata.comment;
+      } else {
+        viewType = "status";
+        action = "Decision made:";
+        value = act.metadata?.decision || "";
+      }
+    }
+
+    const currentDateLabel = formatDateLabel(act.createdAt);
+    let showDate = false;
+    if (index === 0) {
+      showDate = true;
+    } else {
+      const prevDateLabel = formatDateLabel(arr[index - 1].createdAt);
+      if (currentDateLabel !== prevDateLabel) {
+        showDate = true;
+      }
+    }
+
+    return {
+      type: viewType,
+      user,
+      by,
+      action,
+      value,
+      comment,
+      time: formatTime(act.createdAt),
+      date: showDate ? currentDateLabel : undefined,
+    };
+  });
+}
+
+export async function fetchRequestActivity(
+  requestId: string,
+  token?: string
+): Promise<{ activities: MappedActivityItem[]; count: number }> {
+  const headers: HeadersInit = { 'Content-Type': 'application/json' };
+  const authToken = token || API_TOKEN;
+  if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+
+  const response = await fetch(`${API_BASE_URL}/api/requests/${requestId}/activity`, {
+    method: 'GET',
+    headers,
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(
+      (errorData as { message?: string }).message ||
+      `Failed to fetch request activity: ${response.statusText}`
+    );
+  }
+
+  const data = await response.json();
+  return {
+    activities: mapBackendActivitiesToView(data.activities || []),
+    count: data.count || 0,
+  };
 }

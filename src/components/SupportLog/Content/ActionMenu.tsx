@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { useRef, useState, useEffect } from "react";
 import tickDouble from '../../../assets/icons/tick-double.svg';
+import type { IssueRecord } from "../../SupportLog/types";
 import tickDouble2 from '../../../assets/icons/tick-double-02.svg';
 
 interface MenuItem {
@@ -22,6 +23,7 @@ interface MenuItem {
 interface SupportActionMenuProps {
   activeTab: string;
   isStaff: boolean;
+  item: IssueRecord;
   onViewDetails: (action?: string) => void;
 }
 
@@ -86,7 +88,7 @@ function SupportActionMenuItem({
   );
 }
 
-export function SupportActionMenu({ activeTab, isStaff, onViewDetails }: SupportActionMenuProps) {
+export function SupportActionMenu({ activeTab, isStaff, item, onViewDetails }: SupportActionMenuProps) {
   const { open, onToggle, onClose } = useDisclosure();
   const [menuPos, setMenuPos] = useState({ top: 0, left: 0 });
   const [placement, setPlacement] = useState<"top" | "bottom">("bottom");
@@ -133,6 +135,11 @@ export function SupportActionMenu({ activeTab, isStaff, onViewDetails }: Support
       "View Request Details": "",
       "View Issue Details": ""
     };
+    
+    if (item.status === "Pending Closure") {
+      actionMap["Approve"] = "approve_closure";
+      actionMap["Reject"] = "reject_closure";
+    }
     
     if (label in actionMap) {
       onViewDetails(actionMap[label]);

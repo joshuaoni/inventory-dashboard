@@ -89,6 +89,7 @@ export function SupportLogContent({ activeTab }: SupportLogContentProps) {
               <SupportActionMenu
                 activeTab={activeTab}
                 isStaff={isStaff}
+                item={item}
                 onViewDetails={(action) => handleViewDetails(item, action)}
               />
             ),
