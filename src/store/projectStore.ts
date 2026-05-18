@@ -323,6 +323,7 @@ interface ProjectStore {
   startJobIncomingTransfers: any[];
   startJobWorkstationId: string | undefined;
   startJobActionMode: StartJobActionMode;
+  startJobOnSuccess: (() => void) | undefined;
   projects: Project[];
   isLoadingProjects: boolean;
   projectsError: string | null;
@@ -351,6 +352,7 @@ interface ProjectStore {
     incomingTransfers?: any[],
     workstationId?: string,
     actionMode?: StartJobActionMode,
+    onSuccess?: () => void,
   ) => void;
   closeStartJobPopup: (preserveProjectForTransfer?: boolean) => void;
   setProjectForTransfer: (project: Project) => void;
@@ -389,6 +391,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
   startJobIncomingTransfers: [],
   startJobWorkstationId: undefined,
   startJobActionMode: "station",
+  startJobOnSuccess: undefined,
   projects: [], // Start with empty array, show loading instead of hardcoded data
   isLoadingProjects: false,
   projectsError: null,
@@ -421,6 +424,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
     incomingTransfers = [],
     workstationId?: string,
     actionMode: StartJobActionMode = "station",
+    onSuccess?: () => void,
   ) => {
     const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
     set({
@@ -434,12 +438,15 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
       startJobIncomingTransfers: incomingTransfers,
       startJobWorkstationId: workstationId,
       startJobActionMode: actionMode,
+      startJobOnSuccess: onSuccess,
     });
   },
-  closeStartJobPopup: (preserveProjectForTransfer?: boolean) =>
+  closeStartJobPopup: (preserveProjectForTransfer?: boolean) => {
+    const { startJobOnSuccess } = get();
     set({
       isStartJobPopupOpen: false,
       startJobPopupPosition: null,
+      startJobOnSuccess: undefined,
       ...(preserveProjectForTransfer
         ? {}
         : {
@@ -449,7 +456,9 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
             startJobWorkstationId: undefined,
             startJobActionMode: "station",
           }),
-    }),
+    });
+    startJobOnSuccess?.();
+  },
   setProjectForTransfer: (project: Project) =>
     set({ selectedProjectForStartJob: project }),
   openSuccessPopup: (title: string, description?: string) => {

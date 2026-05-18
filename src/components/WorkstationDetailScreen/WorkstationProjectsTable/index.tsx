@@ -32,6 +32,7 @@ interface WorkstationProjectsTableProps {
   onRequestDeliver?: (project: Project) => void;
   onSelectionChange?: (ids: string[]) => void;
   isFulfillmentWorkstation?: boolean;
+  onTabChange?: (tab: string) => void;
 }
 
 export const WorkstationProjectsTable = ({
@@ -46,6 +47,7 @@ export const WorkstationProjectsTable = ({
   onOpenSubmitDesign,
   onRequestDeliver,
   onSelectionChange,
+  onTabChange,
 }: WorkstationProjectsTableProps) => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -60,9 +62,11 @@ export const WorkstationProjectsTable = ({
   const isStaff = currentUserProfile?.role === "STAFF";
   const role = currentUserProfile?.role;
   const isAdminOrManager = role === "ADMIN" || role === "MANAGER";
-  const isTeamLead =
-    isStaff && (currentUserProfile?.leadingStations?.length ?? 0) > 0;
-  const canPause = isAdminOrManager || isTeamLead;
+  const canPauseByRole = isAdminOrManager || isStaff;
+  const canPauseProject = (project: Project) => {
+    const blocked = ["Design Completed", "Production Ready", "Archived"];
+    return canPauseByRole && !blocked.includes(project.status);
+  };
 
   const [confirmPauseTarget, setConfirmPauseTarget] = useState<Project | null>(null);
   const [pauseTarget, setPauseTarget] = useState<Project | null>(null);
@@ -89,6 +93,10 @@ export const WorkstationProjectsTable = ({
       ? ({ currentTarget: triggerEl } as unknown as React.MouseEvent)
       : undefined;
     if (syntheticEvent) {
+      const targetTab =
+        isDesignWorkstation
+          ? "In Progress Designs"
+          : "In Progress";
       openStartJobPopup(
         item,
         syntheticEvent,
@@ -100,6 +108,9 @@ export const WorkstationProjectsTable = ({
             : isDesignWorkstation
             ? "design-receive"
             : "station",
+        () => {
+          if (activeTab !== "All") onTabChange?.(targetTab);
+        },
       );
     }
   };
@@ -141,7 +152,7 @@ export const WorkstationProjectsTable = ({
   const renderInProgressAction = (item: Project): ReactNode => (
     <InProgressActionMenu
       project={item}
-      canPause={canPause}
+      canPause={canPauseProject(item)}
       canResume={isAdminOrManager && item.status === "On Hold"}
       isDirectPause={isAdminOrManager}
       onTransfer={() => handleTransferOrBlock(item)}
@@ -159,7 +170,7 @@ export const WorkstationProjectsTable = ({
     }
     const isInProgressLike =
       status === "In Progress" || (isDesignWorkstation && status === "Rejected");
-    if (isInProgressLike && (canPause || isDesignWorkstation)) {
+    if (isInProgressLike && (canPauseProject(item) || isDesignWorkstation)) {
       return renderInProgressAction(item);
     }
     return (

@@ -22,7 +22,6 @@ interface UseMutationsOptions {
   refetch: () => void;
   refetchProjects: () => void;
   refetchDesignReviews: () => void;
-  onTabChange?: (tab: import("./useTransferOrders").DesktopTab) => void;
 }
 
 export function useTransferOrdersMutations({
@@ -32,7 +31,6 @@ export function useTransferOrdersMutations({
   refetch,
   refetchProjects,
   refetchDesignReviews,
-  onTabChange,
 }: UseMutationsOptions) {
   const queryClient = useQueryClient();
   const [actingTransferId, setActingTransferId] = useState<string | null>(null);
@@ -54,7 +52,6 @@ export function useTransferOrdersMutations({
       void refetch();
       invalidatePendingJobs();
       openSuccessPopup("Transfer approved", "The transfer order has been approved successfully.");
-      onTabChange?.("Production Queue");
     },
     onError: (err: unknown) => {
       openErrorPopup(
@@ -156,7 +153,6 @@ export function useTransferOrdersMutations({
         "Design approved",
         "The design has been approved and a transfer has been created.",
       );
-      onTabChange?.("Production Transfers");
     },
     onError: (err: unknown) => {
       openErrorPopup(
@@ -225,7 +221,6 @@ export function useTransferOrdersMutations({
         "Design process complete",
         "The design phase has been marked complete for this project.",
       );
-      onTabChange?.("Production Queue");
     },
     onError: (err: unknown) => {
       openErrorPopup(
