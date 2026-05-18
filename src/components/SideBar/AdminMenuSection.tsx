@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate, useParams, useLocation } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { LinkBox } from "../RouterLinkChakra";
 import { Box, Flex, Text } from "@chakra-ui/react";
 import { NavItem } from "./NavItem";
@@ -15,11 +15,13 @@ interface AdminMenuSectionProps {
 export function AdminMenuSection({ isAdmin }: AdminMenuSectionProps) {
   const navigate = useNavigate();
   const location = useLocation();
-  const params = useParams<{ projectId?: string; workstationId?: string }>();
   const { recentWorkstations, recentProjects } = useRecentItemsStore();
 
-  const activeProjectId = params.projectId ?? null;
-  const activeWorkstationId = params.workstationId ?? null;
+  const workstationMatch = location.pathname.match(/^\/workstation\/([^/]+)/);
+  const activeWorkstationId = workstationMatch ? workstationMatch[1] : null;
+
+  const projectMatch = location.pathname.match(/^\/projects\/([^/]+)/);
+  const activeProjectId = projectMatch ? projectMatch[1] : null;
 
   const [isWorkstationsOpen, setIsWorkstationsOpen] = useState(true);
   const [isProjectsOpen, setIsProjectsOpen] = useState(true);

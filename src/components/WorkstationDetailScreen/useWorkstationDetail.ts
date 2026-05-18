@@ -385,10 +385,14 @@ export function useWorkstationDetail() {
         if (tab !== 'All') counts[tab] = 0;
       }
       for (const p of designProjectsPool) {
-        const s = getProjectDesignStatus(p);
-        const tabLabel = DESIGN_STATUS_TAB_LABEL[s] ?? formatDesignStatusLabel(s);
         counts.All += 1;
-        counts[tabLabel] = (counts[tabLabel] ?? 0) + 1;
+        if (p.status === 'On Hold') {
+          counts['Paused Designs'] = (counts['Paused Designs'] ?? 0) + 1;
+        } else {
+          const s = getProjectDesignStatus(p);
+          const tabLabel = DESIGN_STATUS_TAB_LABEL[s] ?? formatDesignStatusLabel(s);
+          counts[tabLabel] = (counts[tabLabel] ?? 0) + 1;
+        }
       }
       return counts;
     }
@@ -413,7 +417,6 @@ export function useWorkstationDetail() {
     inProgressProjects,
     pausedProjects,
     transferredProjects,
-    rejectedProjects,
     completedProjects,
     getProjectDesignStatus,
   ]);
@@ -430,11 +433,11 @@ export function useWorkstationDetail() {
       return [];
     }
     if (isDesignWorkstationRoute && workstationId) {
-      if (activeTab === 'All') {
-        return [...designProjectsPool];
-      }
+      if (activeTab === 'All') return [...designProjectsPool];
+      if (activeTab === 'Paused Designs') return designProjectsPool.filter((p) => p.status === 'On Hold');
       return designProjectsPool.filter(
-        (p) => (DESIGN_STATUS_TAB_LABEL[getProjectDesignStatus(p)] ?? formatDesignStatusLabel(getProjectDesignStatus(p))) === activeTab,
+        (p) => p.status !== 'On Hold' &&
+          (DESIGN_STATUS_TAB_LABEL[getProjectDesignStatus(p)] ?? formatDesignStatusLabel(getProjectDesignStatus(p))) === activeTab,
       );
     }
     if (activeTab === 'All') return allWorkstationProjects;
@@ -486,7 +489,6 @@ export function useWorkstationDetail() {
     inProgressProjects,
     pausedProjects,
     transferredProjects,
-    rejectedProjects,
     completedProjects,
     getProjectDesignStatus,
   ]);
@@ -537,10 +539,7 @@ export function useWorkstationDetail() {
     setBulkMenuOpen(false);
   };
 
-  const getSearchPlaceholder = () => {
-    const tabText = activeTab === 'All' ? 'all' : activeTab.toLowerCase();
-    return `Search ${tabText} projects`;
-  };
+  const getSearchPlaceholder = () => 'Search using project name or workstations';
 
   return {
     workstationId,

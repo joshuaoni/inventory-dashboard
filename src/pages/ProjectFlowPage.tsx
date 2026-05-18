@@ -1,6 +1,6 @@
 import { useEffect, useState, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Box, Text, Flex, Spinner, Grid } from '@chakra-ui/react';
+import { Box, Text, Flex, Grid, Spinner } from '@chakra-ui/react';
 import { BreadCrumb } from '../components/ui/Breadcrumb';
 import { FlowBox, type FlowStep } from '../components/ProjectFlow/FlowBox';
 import { fetchAllProjects, type ProjectApiResponse } from '../api/projects';

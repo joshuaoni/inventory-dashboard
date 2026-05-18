@@ -1,6 +1,5 @@
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
-import { Box, Text } from '@chakra-ui/react';
 import type { CurrentUserData } from '../api/auth';
 
 interface ProtectedRouteProps {
@@ -24,18 +23,9 @@ export const ProtectedRoute = ({
   const { currentUserProfile, isLoadingProfile } = useAuthStore();
   const location = useLocation();
 
-  // Show loading state while fetching user profile
+  // Loader overlay (AuthInitializer) covers this while profile loads
   if (isLoadingProfile) {
-    return (
-      <Box
-        display="flex"
-        justifyContent="center"
-        alignItems="center"
-        minH="100vh"
-      >
-        <Text color="#4A5565">Loading...</Text>
-      </Box>
-    );
+    return null;
   }
 
   // If no user profile, redirect to login

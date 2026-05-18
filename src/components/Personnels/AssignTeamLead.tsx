@@ -29,8 +29,12 @@ export const AssignTeamLead = () => {
       selectedPersonnelForAssignTeamLead.teamLeadStations.map((ws) => ws.name),
     );
 
+    const assignedStationIds = new Set(selectedPersonnelForAssignTeamLead.workstationIds);
+
     return workstations
       .filter((ws) => {
+        if (!assignedStationIds.has(ws.id)) return false;
+
         const leadIds = ws.teamLeadIds ?? (ws.teamLeadId ? [ws.teamLeadId] : []);
         const isAlreadyLead =
           leadIds.includes(personnelId) ||

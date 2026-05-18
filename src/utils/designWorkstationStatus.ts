@@ -35,6 +35,7 @@ export const DESIGN_WORKSTATION_TABS = [
   'In Review Designs',
   'Approved Designs',
   'Rejected Designs',
+  'Paused Designs',
 ] as const;
 
 /** Maps raw designStatus values to their design workstation tab label. */

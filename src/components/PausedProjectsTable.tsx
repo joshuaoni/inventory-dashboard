@@ -1,11 +1,12 @@
 import { useState, useRef, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTableSearch } from '../hooks/useTableSearch';
-import { Box, Flex, Spinner, Text } from '@chakra-ui/react';
+import { Box, Flex, Text } from '@chakra-ui/react';
+import { Meta4Loader } from './ui/Meta4Loader';
 import { Meta4ERPTable, type TableColumn, type TableAction } from './ui/Meta4ERPTable';
 import { TableActionMenu } from './ui/TableActionMenu';
 import { ApproveWithStationModal } from './Approvals/ApproveWithStationModal';
-import { TableToolbar, BulkConfirmModal, BulkRejectModal } from './ui/TableToolbar';
+import { TableToolbar } from './ui/TableToolbar';
 import { StationFilterModal } from './StationFilterModal';
 import { RejectReasonModal } from './Approvals/RejectReasonModal';
 import { formatDate } from '../utils/dateFormat';
@@ -20,8 +21,6 @@ interface PausedProjectsTableProps {
   actingProjectId: string | null;
   workstations: { id: string; name?: string }[];
   personnels?: { id: string; name: string; workstationIds?: string[] }[];
-  onBulkApprove?: (projects: ProjectApiResponse[]) => void;
-  onBulkReject?: (projects: ProjectApiResponse[], reason?: string) => void;
 }
 
 function getRequesterName(p: ProjectApiResponse): string {
@@ -43,7 +42,7 @@ function getStationName(p: ProjectApiResponse, workstations: { id: string; name?
 
 export function PausedProjectsTable({
   projects, isLoading, onApprove, onReject,
-  actingProjectId, workstations, personnels = [], onBulkApprove, onBulkReject,
+  actingProjectId, workstations, personnels = [],
 }: PausedProjectsTableProps) {
   const navigate = useNavigate();
   const { search, setSearch, filtered: searchedProjects } = useTableSearch(projects, (p) => [
@@ -51,7 +50,6 @@ export function PausedProjectsTable({
   ]);
   const [filterStation, setFilterStation] = useState('');
   const [isFilterOpen, setIsFilterOpen] = useState(false);
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
   const stationNames = useMemo(() =>
     [...new Set(projects.map(p => getStationName(p, workstations)).filter(n => n !== '—'))],
@@ -61,15 +59,8 @@ export function PausedProjectsTable({
     filterStation ? searchedProjects.filter(p => getStationName(p, workstations) === filterStation) : searchedProjects,
   [searchedProjects, filterStation, workstations]);
 
-  const [bulkConfirmApprove, setBulkConfirmApprove] = useState(false);
-  const [bulkConfirmReject, setBulkConfirmReject] = useState(false);
   const [rejectTarget, setRejectTarget] = useState<ProjectApiResponse | null>(null);
   const [confirmApproveTarget, setConfirmApproveTarget] = useState<ProjectApiResponse | null>(null);
-
-  const selectedProjects = useMemo(
-    () => filteredProjects.filter(p => selectedIds.includes(p._id)),
-    [filteredProjects, selectedIds],
-  );
 
   const prevActingProjectId = useRef<string | null>(null);
   useEffect(() => {
@@ -84,7 +75,7 @@ export function PausedProjectsTable({
     return (
       <Box borderWidth="1px" borderRadius="12px" p={10}>
         <Flex alignItems="center" justifyContent="center" gap={3}>
-          <Spinner size="md" color="#1447E6" />
+          <Meta4Loader size={40} />
           <Text fontSize="14px" color="#4A5565">Loading pause requests...</Text>
         </Flex>
       </Box>
@@ -137,10 +128,7 @@ export function PausedProjectsTable({
         searchPlaceholder="Search by project name or workstation"
         selectedCount={0} totalCount={0}
         onOpenFilter={() => setIsFilterOpen(true)} filterActiveCount={filterStation ? 1 : 0}
-        bulkActions={[
-          ...(onBulkApprove ? [{ label: 'Approve selected', onClick: () => setBulkConfirmApprove(true) }] : []),
-          ...(onBulkReject ? [{ label: 'Reject selected', onClick: () => setBulkConfirmReject(true), danger: true }] : []),
-        ]}
+        bulkActions={[]}
       />
       <Meta4ERPTable<ProjectApiResponse>
         data={filteredProjects} columns={columns} actions={actions}
@@ -179,22 +167,6 @@ export function PausedProjectsTable({
           />
         );
       })()}
-
-      {bulkConfirmApprove && onBulkApprove && (
-        <BulkConfirmModal
-          count={selectedProjects.length} actionLabel="Approve"
-          onConfirm={() => { onBulkApprove(selectedProjects); setSelectedIds([]); }}
-          onClose={() => setBulkConfirmApprove(false)}
-        />
-      )}
-
-      {bulkConfirmReject && onBulkReject && (
-        <BulkRejectModal
-          count={selectedProjects.length}
-          onConfirm={(reason) => { onBulkReject(selectedProjects, reason); setSelectedIds([]); }}
-          onClose={() => setBulkConfirmReject(false)}
-        />
-      )}
 
       <StationFilterModal
         isOpen={isFilterOpen}

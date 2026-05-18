@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { Box, Flex, Text, useMediaQuery, Portal } from "@chakra-ui/react";
-import { ChevronDown } from "lucide-react";
 import { BreadCrumb } from "../ui/Breadcrumb";
 import { Meta4ERPInputField } from "../ui/Meta4ERPInputField";
 import { SearchIcon } from "../ui/icons/SearchIcon";
@@ -9,15 +8,13 @@ import {
   type TableColumn,
   type TableAction,
 } from "../ui/Meta4ERPTable";
-import { LoadingScreen } from "../LoadingScreen";
+import { usePageLoading } from "../../hooks/usePageLoading";
 import { usePersonnelStore, type Personnel } from "../../store/personnelStore";
 import { useAuthStore } from "../../store/authStore";
 import { useWorkstationStore } from "../../store/workstationStore";
 import { PersonnelActionsMenu } from "./PersonnelActionsMenu";
 import { Filter } from "../ui";
 import { PersonnelFilter, type PersonnelFilters } from "./Filter";
-import { Meta4ERPButton } from "../ui/Meta4ERPButton";
-import { BulkActionsMenu } from "./BulkActionsMenu";
 import expandIcon from "../../assets/icons/expand-icon.svg";
 import actionsIcon from "../../assets/icons/actions-icon.svg";
 
@@ -211,7 +208,7 @@ export const Personnels = () => {
     role: "",
     workstation: "",
   });
-  const [selectedPersonnelIds, setSelectedPersonnelIds] = useState<string[]>(
+  const [, setSelectedPersonnelIds] = useState<string[]>(
     [],
   );
   const [expandedPersonnel, setExpandedPersonnel] = useState<Personnel | null>(
@@ -253,9 +250,8 @@ export const Personnels = () => {
     },
   ];
 
-  if (isLoadingPersonnels && personnels.length === 0) {
-    return <LoadingScreen message="Loading personnels..." />;
-  }
+  usePageLoading(isLoadingPersonnels && personnels.length === 0);
+  if (isLoadingPersonnels && personnels.length === 0) return null;
 
   if (personnelsError && personnels.length === 0) {
     return (
@@ -324,28 +320,6 @@ export const Personnels = () => {
             width={isMobile ? "100%" : "320px"}
           />
           <Filter onClick={() => setIsFilterOpen(true)} />
-        </Flex>
-        <Flex alignItems={"center"} gap={4}>
-          <Text fontSize="14px" color="#5E7490" fontWeight={500}>
-            {selectedPersonnelIds.length} out of {displayPersonnels.length}
-          </Text>
-          <BulkActionsMenu
-            selectedIds={selectedPersonnelIds}
-            trigger={
-              <Meta4ERPButton
-                bg={selectedPersonnelIds.length > 0 ? "#111723" : "#8C9BB0"}
-                color={"white"}
-                cursor={
-                  selectedPersonnelIds.length > 0 ? "pointer" : "not-allowed"
-                }
-                _hover={{
-                  bg: selectedPersonnelIds.length > 0 ? "#1e2a3a" : "#E2E8F0",
-                }}>
-                Bulk Action
-                <ChevronDown size={16} style={{ marginLeft: 4 }} />
-              </Meta4ERPButton>
-            }
-          />
         </Flex>
       </Flex>
 

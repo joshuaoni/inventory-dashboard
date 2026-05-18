@@ -39,6 +39,7 @@ export function TransferOrdersDesktop({
   markDesignCompleteMutation,
   handleProductionModalSuccess,
   openStartJobPopup,
+  handleStartJobFromTransfer,
 }: DesktopProps) {
   const tabCount = (tab: (typeof DESKTOP_TABS)[number]) => {
     if (tab === "Production Transfers") return pendingApprovalOrders.length;
@@ -83,42 +84,23 @@ export function TransferOrdersDesktop({
             isApproving={approveMutation.isPending}
             isRejecting={rejectMutation.isPending}
             onApprove={(order) => approveMutation.mutate(order)}
-            onReject={(order, reason) => rejectMutation.mutate({ order, reason })}
-            onBulkApprove={(orders) => orders.forEach((o) => approveMutation.mutate(o))}
-            onBulkReject={(orders, reason) =>
-              orders.forEach((o) => rejectMutation.mutate({ order: o, reason }))
-            }
-            workstationsList={workstationsMapped}
+            onReject={(order) => rejectMutation.mutate({ order })}
+            onStartJob={handleStartJobFromTransfer}
           />
         </>
       )}
 
       {(desktopTab === "Design Queue" || desktopTab === "Production Queue") && (
-        <>
-          {!isLoadingPendingJobs && pendingJobsForTab.length === 0 ? (
-            <Text fontSize="14px" color="#4A5565">
-              {desktopTab === "Design Queue"
-                ? "No pending design jobs."
-                : "No pending production jobs."}
-            </Text>
-          ) : (
-            <PendingJobsTable
-              isLoading={isLoadingPendingJobs}
-              entries={pendingJobsForTab}
-              hideApproveReject
-              startJobLabel="Start job"
-              onMoveToProduction={(project) => setReadyForProductionTarget(project)}
-              onBulkMoveToProduction={(projects) =>
-                projects.forEach((p) => setReadyForProductionTarget(p))
-              }
-              onStartJob={(project, e, mode, transfers, stationId, actionMode) =>
-                openStartJobPopup(project, e, mode, transfers, stationId, actionMode)
-              }
-              workstations={workstationsMapped}
-              personnels={personnelsMapped}
-            />
-          )}
-        </>
+        <PendingJobsTable
+          entries={pendingJobsForTab}
+          isLoading={isLoadingPendingJobs}
+          onMoveToProduction={(project) => setReadyForProductionTarget(project)}
+          onStartJob={(project, e, mode, transfers, stationId, actionMode) =>
+            openStartJobPopup(project, e, mode, transfers, stationId, actionMode)
+          }
+          workstations={workstationsMapped}
+          personnels={personnelsMapped}
+        />
       )}
 
       {desktopTab === "Paused Requests" && (
@@ -127,12 +109,6 @@ export function TransferOrdersDesktop({
           isLoading={isLoadingProjects}
           onApprove={(id) => approvePauseMutation.mutate(id)}
           onReject={(id, reason) => rejectPauseMutation.mutate({ projectId: id, reason })}
-          onBulkApprove={(projects) =>
-            projects.forEach((p) => approvePauseMutation.mutate(p._id))
-          }
-          onBulkReject={(projects, reason) =>
-            projects.forEach((p) => rejectPauseMutation.mutate({ projectId: p._id, reason }))
-          }
           actingProjectId={actingPauseProjectId}
           workstations={workstations}
         />
@@ -154,9 +130,6 @@ export function TransferOrdersDesktop({
           showMarkDesignComplete={isAdmin}
           onMarkDesignComplete={(review) => markDesignCompleteMutation.mutate({ review })}
           actingMarkCompleteProjectId={actingMarkDesignCompleteProjectId}
-          onBulkReject={(reviews, reason) =>
-            reviews.forEach((review) => rejectDesignMutation.mutate({ review, reason }))
-          }
         />
       )}
 

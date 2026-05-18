@@ -9,10 +9,11 @@ import { ConfirmActionModal } from "../../ui/ConfirmActionModal";
 import { SearchIcon } from "../../ui/icons/SearchIcon";
 import { Filter } from "../../ui";
 import { ProjectBulkActionsMenu } from "../ProjectBulkActionsMenu";
-import { LoadingScreen } from "../../LoadingScreen";
+import { usePageLoading } from "../../../hooks/usePageLoading";
 import { useProjectStore } from "../../../store";
 import { useAuthStore } from "../../../store/authStore";
 import { archiveProject } from "../../../api/projects";
+import { Meta4Loader } from "../../ui/Meta4Loader";
 
 interface TabContentProps {
   projectCount: number;
@@ -85,8 +86,13 @@ export function TabContent({
     }
   };
 
+  usePageLoading(isLoadingProjects);
   if (isLoadingProjects) {
-    return <LoadingScreen message="Loading projects..." />;
+    return (
+      <Flex minH="60vh" align="center" justify="center">
+        <Meta4Loader size={60} />
+      </Flex>
+    );
   }
 
   if (projectsError) {

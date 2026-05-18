@@ -16,6 +16,7 @@ import actionsIcon from "../../../assets/icons/actions-icon.svg";
 import { getColumns } from "./columns";
 import { DeliverActionMenu, IncomingActionMenu, InProgressActionMenu } from "./ActionMenus";
 import { PauseReasonModal } from "./PauseReasonModal";
+import { ConfirmPauseProject } from "../../ProjectScreen/ConfirmPauseProject";
 import { getRowStatus } from "./utils";
 
 interface WorkstationProjectsTableProps {
@@ -62,6 +63,7 @@ export const WorkstationProjectsTable = ({
     isStaff && (currentUserProfile?.leadingStations?.length ?? 0) > 0;
   const canPause = isAdminOrManager || isTeamLead;
 
+  const [confirmPauseTarget, setConfirmPauseTarget] = useState<Project | null>(null);
   const [pauseTarget, setPauseTarget] = useState<Project | null>(null);
 
   const shouldShowStartJob =
@@ -153,9 +155,10 @@ export const WorkstationProjectsTable = ({
         <IncomingActionMenu
           project={item}
           onStartJob={handleIncomingStartJob}
-          onPause={(p) => setPauseTarget(p)}
+          onPause={(p) => setConfirmPauseTarget(p)}
           canPause={false}
           isDirectPause={isAdminOrManager}
+          isDesignWorkstation={isDesignWorkstation}
         />
       ),
     });
@@ -170,7 +173,7 @@ export const WorkstationProjectsTable = ({
           canResume={isAdminOrManager && item.status === "On Hold"}
           isDirectPause={isAdminOrManager}
           onTransfer={() => handleTransferOrBlock(item)}
-          onPause={(p) => setPauseTarget(p)}
+          onPause={(p) => setConfirmPauseTarget(p)}
           onResume={handleResume}
           onSubmitDesign={isDesignWorkstation ? onOpenSubmitDesign : undefined}
           showTransfer={!isDesignWorkstation}
@@ -205,7 +208,7 @@ export const WorkstationProjectsTable = ({
             <IncomingActionMenu
               project={item}
               onStartJob={handleIncomingStartJob}
-              onPause={(p) => setPauseTarget(p)}
+              onPause={(p) => setConfirmPauseTarget(p)}
               canPause={false}
               isDirectPause={isAdminOrManager}
             />
@@ -222,7 +225,7 @@ export const WorkstationProjectsTable = ({
               canResume={isAdminOrManager && item.status === "On Hold"}
               isDirectPause={isAdminOrManager}
               onTransfer={() => handleTransferOrBlock(item)}
-              onPause={(p) => setPauseTarget(p)}
+              onPause={(p) => setConfirmPauseTarget(p)}
               onResume={handleResume}
               onSubmitDesign={isDesignWorkstation ? onOpenSubmitDesign : undefined}
               showTransfer={!isDesignWorkstation}
@@ -271,6 +274,16 @@ export const WorkstationProjectsTable = ({
         onRowClick={(item) => navigate(`/projects/${item.id}`)}
       />
 
+      {confirmPauseTarget && (
+        <ConfirmPauseProject
+          onCancel={() => setConfirmPauseTarget(null)}
+          onConfirm={() => {
+            setPauseTarget(confirmPauseTarget);
+            setConfirmPauseTarget(null);
+          }}
+        />
+      )}
+
       {pauseTarget && workstationId && (
         <PauseReasonModal
           project={pauseTarget}
@@ -279,9 +292,8 @@ export const WorkstationProjectsTable = ({
           onClose={() => setPauseTarget(null)}
           onSuccess={() => {
             openSuccessPopup(
-              isAdminOrManager
-                ? "Project paused successfully."
-                : "Request sent successfully.",
+              "Paused successfully",
+              "Your request is pending admin review",
             );
             queryClient.invalidateQueries({ queryKey: projectKeys.byStationRoot() });
             queryClient.invalidateQueries({ queryKey: projectKeys.lists() });
