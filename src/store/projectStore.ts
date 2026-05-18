@@ -82,7 +82,7 @@ export interface Project {
   designWorkflowMode?: DesignWorkflowMode;
 }
 
-export type StartJobActionMode = "station" | "design-project";
+export type StartJobActionMode = "station" | "design-project" | "design-receive";
 
 /** Pass `{ force: true }` after mutations so the list refetches from the server instead of reusing cached React Query data. */
 export type FetchProjectsOptions = { force?: boolean };
