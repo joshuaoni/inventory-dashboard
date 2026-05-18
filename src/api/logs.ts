@@ -367,7 +367,10 @@ function resolveEntityName(
   entityNames?: Record<string, string>,
 ): string | undefined {
   const meta = log.metadata ?? {};
-  const m = (key: string) => (typeof meta[key] === 'string' ? (meta[key] as string) : undefined);
+  const m = (key: string): string | undefined => {
+    const val = meta[key];
+    return typeof val === 'string' ? val : undefined;
+  };
   const fromId = log.resourceId ? entityNames?.[log.resourceId] : undefined;
   const resource = (log.resource ?? '').toLowerCase();
 

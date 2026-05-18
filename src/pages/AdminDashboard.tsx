@@ -44,8 +44,8 @@ export const AdminDashboard = () => {
     const map: Record<string, string> = {};
     workstations.forEach((ws) => { map[ws.id] = ws.name; });
     projects.forEach((p) => {
-      const id = (p as { _id?: string; id?: string })._id ?? (p as { _id?: string; id?: string }).id ?? '';
-      if (id) map[id] = (p as { projectName?: string; projectCode?: string }).projectName ?? (p as { projectName?: string; projectCode?: string }).projectCode ?? '';
+      const id = p._id ?? '';
+      if (id) map[id] = p.projectName ?? p.projectCode ?? '';
     });
     transfers.forEach((t) => {
       const tid = t._id ?? t.id;
