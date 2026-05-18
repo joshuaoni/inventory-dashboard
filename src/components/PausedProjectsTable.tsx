@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTableSearch } from '../hooks/useTableSearch';
-import { Box, Flex, Text } from '@chakra-ui/react';
+import { Box, Flex, Text, Portal } from '@chakra-ui/react';
 import { Meta4Loader } from './ui/Meta4Loader';
 import { Meta4ERPTable, type TableColumn, type TableAction } from './ui/Meta4ERPTable';
 import { TableActionMenu } from './ui/TableActionMenu';
@@ -12,6 +12,8 @@ import { RejectReasonModal } from './Approvals/RejectReasonModal';
 import { formatDate } from '../utils/dateFormat';
 import type { ProjectApiResponse } from '../api/projects';
 import { Eye, CheckCircle, XCircle } from 'lucide-react';
+import expandIcon from '../assets/icons/expand-icon.svg';
+import arrowExpandIcon from '../assets/icons/arrow-expand-01.svg';
 
 interface PausedProjectsTableProps {
   projects: ProjectApiResponse[];
@@ -61,6 +63,7 @@ export function PausedProjectsTable({
 
   const [rejectTarget, setRejectTarget] = useState<ProjectApiResponse | null>(null);
   const [confirmApproveTarget, setConfirmApproveTarget] = useState<ProjectApiResponse | null>(null);
+  const [expandedComment, setExpandedComment] = useState<string | null>(null);
 
   const prevActingProjectId = useRef<string | null>(null);
   useEffect(() => {
@@ -97,7 +100,43 @@ export function PausedProjectsTable({
     },
     {
       key: 'status', label: 'Reason',
-      render: (item) => <Text fontSize="14px" color="#4A5565" maxW="200px" lineClamp={2}>{item.pauseRequest?.reason || '—'}</Text>,
+      cellProps: { overflow: 'visible' },
+      render: (item) => {
+        const text = item.pauseRequest?.reason || '';
+        if (!text) return <Text fontSize="14px" color="#4A5565">—</Text>;
+        return (
+          <Flex align="center" justify="space-between" w="100%">
+            <Text
+              fontSize="14px"
+              color="#4A5565"
+              overflow="hidden"
+              textOverflow="ellipsis"
+              whiteSpace="nowrap"
+              flex={1}
+              mr={2}>
+              {text}
+            </Text>
+            <button
+              type="button"
+              aria-label="View full reason"
+              title="View full reason"
+              style={{
+                flexShrink: 0,
+                padding: 4,
+                lineHeight: 0,
+                borderRadius: 6,
+                background: 'transparent',
+                border: 'none',
+                cursor: 'pointer',
+              }}
+              onMouseEnter={(e) => { e.currentTarget.style.background = '#F1F5F9'; }}
+              onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
+              onClick={(e) => { e.stopPropagation(); setExpandedComment(text); }}>
+              <img src={expandIcon} alt="" width={18} height={18} style={{ display: 'block' }} />
+            </button>
+          </Flex>
+        );
+      },
     },
     {
       key: 'createdAt', label: 'Date Requested',
@@ -175,6 +214,61 @@ export function PausedProjectsTable({
         stationOptions={stationNames}
         onApply={(station) => setFilterStation(station)}
       />
+
+      {expandedComment && (
+        <Portal>
+          <Box
+            position="fixed"
+            top={0}
+            left={0}
+            right={0}
+            bottom={0}
+            bg="rgba(0,0,0,0.35)"
+            zIndex={10000}
+            display="flex"
+            alignItems="center"
+            justifyContent="center"
+            p={4}
+            onClick={() => setExpandedComment(null)}>
+            <Box
+              bg="white"
+              borderRadius="12px"
+              p={6}
+              maxW={{ base: 'calc(100vw - 32px)', sm: '480px' }}
+              w="100%"
+              maxH="min(70vh, 480px)"
+              display="flex"
+              flexDirection="column"
+              boxShadow="0 8px 30px rgba(0,0,0,0.15)"
+              onClick={(e: React.MouseEvent) => e.stopPropagation()}>
+              <Flex align="center" gap={3} flex="1" minH={0} overflowY="auto">
+                <Text
+                  fontSize="14px"
+                  color="#4A5565"
+                  whiteSpace="pre-wrap"
+                  flex="1">
+                  {expandedComment}
+                </Text>
+                <button
+                  type="button"
+                  aria-label="Close"
+                  style={{
+                    flexShrink: 0,
+                    padding: 4,
+                    lineHeight: 0,
+                    borderRadius: 6,
+                    background: 'transparent',
+                    border: 'none',
+                    cursor: 'pointer',
+                  }}
+                  onClick={() => setExpandedComment(null)}>
+                  <img src={arrowExpandIcon} alt="Close" width={20} height={20} style={{ display: 'block' }} />
+                </button>
+              </Flex>
+            </Box>
+          </Box>
+        </Portal>
+      )}
     </>
   );
 }

@@ -17,6 +17,8 @@ type WorkstationModalsProps = Pick<
   | 'workstationId'
   | 'token'
   | 'openSuccessPopup'
+  | 'activeTab'
+  | 'handleTabChange'
 >;
 
 export function WorkstationModals({
@@ -30,6 +32,8 @@ export function WorkstationModals({
   workstationId,
   token,
   openSuccessPopup,
+  activeTab,
+  handleTabChange,
 }: WorkstationModalsProps) {
   const queryClient = useQueryClient();
 
@@ -83,6 +87,10 @@ export function WorkstationModals({
     void queryClient.refetchQueries({
       queryKey: queryKeys.workstations.designStatusesRoot(),
     });
+
+    if (activeTab !== 'All') {
+      handleTabChange?.('In Review Designs');
+    }
   };
 
   return (

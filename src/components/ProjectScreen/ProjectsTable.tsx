@@ -242,9 +242,6 @@ const getColumns = (
                 </Box>
               )}
             </Flex>
-            {/* <Text fontSize="xs" color="#4A5565" mt={0.5}>
-              {item.idTag}
-            </Text> */}
           </Box>
         </Link>
       ),
@@ -1171,7 +1168,7 @@ export const ProjectsTable = ({
     try {
       await archiveProject(p.id, token);
       openSuccessPopup("Project archived.");
-      onTabChange?.("Archives");
+      if (projectsTab !== "all") onTabChange?.("Archives");
       queryClient.invalidateQueries({ queryKey: ["projectsByStation"] });
       queryClient.invalidateQueries({ queryKey: ["projects-all"] });
       await fetchProjects(token);
@@ -1209,7 +1206,7 @@ export const ProjectsTable = ({
           ? "Project marked as design completed."
           : "Project marked as production ready.",
       );
-      if (!designTab) onTabChange?.("Production Ready");
+      if (!designTab && projectsTab !== "all") onTabChange?.("Production Ready");
       queryClient.invalidateQueries({ queryKey: ["projectsByStation"] });
       queryClient.invalidateQueries({ queryKey: ["projects-all"] });
       await fetchProjects(token);
@@ -1567,7 +1564,7 @@ export const ProjectsTable = ({
                 ? "Project paused successfully."
                 : "Request sent successfully.",
             );
-            onTabChange?.("Paused");
+            if (projectsTab !== "all") onTabChange?.("Paused");
             queryClient.invalidateQueries({ queryKey: ["projectsByStation"] });
             queryClient.invalidateQueries({ queryKey: ["projects-all"] });
             await fetchProjects(token ?? undefined);
@@ -1581,7 +1578,7 @@ export const ProjectsTable = ({
           project={readyForProductionTarget}
           onClose={() => setReadyForProductionTarget(null)}
           onSuccess={() => {
-            onTabChange?.("Production");
+            if (projectsTab !== "all") onTabChange?.("Production");
             queryClient.invalidateQueries({ queryKey: ["projectsByStation"] });
             setReadyForProductionTarget(null);
           }}

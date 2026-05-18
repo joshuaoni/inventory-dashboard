@@ -57,7 +57,6 @@ export function useTransferOrders() {
     refetch: dataHook.refetch,
     refetchProjects: dataHook.refetchProjects,
     refetchDesignReviews: dataHook.refetchDesignReviews,
-    onTabChange: setDesktopTab,
   });
 
   const pendingJobsForTab = useMemo(() => {

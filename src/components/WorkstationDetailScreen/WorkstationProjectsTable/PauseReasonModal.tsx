@@ -44,8 +44,8 @@ export const PauseReasonModal = ({
 
   const title = isDirectPause ? "Pause Project" : "Request Pause";
   const description = isDirectPause
-    ? `This will immediately pause <strong>${project.name}</strong>.`
-    : `Request to pause <strong>${project.name}</strong>. An admin or manager must approve before the project is paused.`;
+    ? `This will immediately pause <strong>${project.name}</strong>. You can resume this project later.`
+    : `Request to pause <strong>${project.name}</strong>. An admin will be notified.`;
   const buttonLabel = isDirectPause ? "Pause Project" : "Request Pause";
 
   return (

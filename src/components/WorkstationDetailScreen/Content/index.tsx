@@ -39,6 +39,7 @@ type WorkstationContentProps = Pick<
   | 'designRawStatusMap'
   | 'tabs'
   | 'designTabList'
+  | 'handleTabChange'
 >;
 
 function applyWorkstationFilter(
@@ -108,6 +109,7 @@ export function WorkstationContent({
   designRawStatusMap,
   tabs,
   designTabList,
+  handleTabChange,
 }: WorkstationContentProps) {
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [filters, setFilters] = useState<WorkstationFilterState>(defaultWorkstationFilter);
@@ -201,6 +203,7 @@ export function WorkstationContent({
                 setSubmitDesignProjectId(projectId);
                 setSubmitDesignOpen(true);
               }}
+              onTabChange={handleTabChange}
             />
           ) : (
             <Text color="#4A5565" fontSize="14px">No active projects at this station.</Text>
@@ -227,6 +230,7 @@ export function WorkstationContent({
               ? (p) => setDeliverTarget(p)
               : undefined
           }
+          onTabChange={handleTabChange}
         />
       ) : isLoadingDashboard ? (
         <Box mt={8} display="flex" justifyContent="center">
