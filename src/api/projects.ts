@@ -145,11 +145,18 @@ export interface DashboardStats {
   completedProjects: number;
   pausedProjects: number;
   overdueProjects: number;
+  deliveredProjects: number;
   unitsInPipeline: number;
   pendingTransfers: number;
   totalWorkstations: number;
   totalPersonnel: number;
   transferApprovalRate: number | null;
+  transfers: {
+    submitted: number;
+    rejected: number;
+    pending: number;
+    approved: number;
+  };
 }
 
 /** GET /api/projects/dashboard-stats — lightweight KPI aggregation for the admin dashboard. */
@@ -232,9 +239,6 @@ export async function createProject(
     headers['Authorization'] = `Bearer ${authToken}`;
   }
 
-  if (import.meta.env.DEV) {
-    console.log('[createProject] POST /api/projects payload:', JSON.stringify(data, null, 2));
-  }
 
   const response = await fetch(`${API_BASE_URL}/api/projects`, {
     method: 'POST',

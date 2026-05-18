@@ -8,7 +8,7 @@ import { ConfirmActionModal } from './ui/ConfirmActionModal';
 import { TableToolbar, BulkConfirmModal, BulkRejectModal } from './ui/TableToolbar';
 import { StationFilterModal } from './StationFilterModal';
 import { Eye, CheckCircle, PlayCircle, XCircle } from 'lucide-react';
-import { formatDate } from '../utils/formatDate';
+import { formatDate } from '../utils/dateFormat';
 import {
   getTransferStationName,
   isTransferAwaitingApproval,

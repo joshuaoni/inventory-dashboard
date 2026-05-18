@@ -8,7 +8,7 @@ import { TableToolbar, BulkRejectModal } from './ui/TableToolbar';
 import { StationFilterModal } from './StationFilterModal';
 import { ApproveWithStationModal } from './Approvals/ApproveWithStationModal';
 import { RejectReasonModal } from './Approvals/RejectReasonModal';
-import { formatDate } from '../utils/formatDate';
+import { formatDate } from '../utils/dateFormat';
 import { Eye, CheckCircle, XCircle } from 'lucide-react';
 import expandIcon from '../assets/icons/expand-icon.svg';
 import arrowExpandIcon from '../assets/icons/arrow-expand-01.svg';

@@ -42,6 +42,29 @@ export const AdminDashboardV2 = () => {
     isLoadingLogs,
   } = useDashboardData();
 
+  const entityNames = useMemo(() => {
+    const map: Record<string, string> = {};
+    workstations.forEach((ws) => { map[ws.id] = ws.name; });
+    projects.forEach((p) => {
+      const id = (p as { _id?: string; id?: string })._id ?? (p as { _id?: string; id?: string }).id ?? '';
+      if (id) map[id] = (p as { projectName?: string; projectCode?: string }).projectName ?? (p as { projectName?: string; projectCode?: string }).projectCode ?? '';
+    });
+    transfers.forEach((t) => {
+      const tid = t._id ?? t.id;
+      if (!tid) return;
+      const proj = t.project;
+      let name: string | undefined;
+      if (typeof proj === 'object' && proj !== null) {
+        name = (proj as { projectName?: string; projectCode?: string }).projectName
+          ?? (proj as { projectName?: string; projectCode?: string }).projectCode;
+      } else if (typeof proj === 'string') {
+        name = map[proj]; // project ID — already in map from projects.forEach above
+      }
+      if (name) map[tid] = name;
+    });
+    return map;
+  }, [workstations, projects, transfers]);
+
   const designWorkstations = useMemo(() => {
     const filtered = workstations.filter(
       (ws) =>
@@ -134,7 +157,7 @@ export const AdminDashboardV2 = () => {
 
         {/* 7. Recent Activities */}
         <Box gridColumn={{ base: '1', lg: '1 / -1' }} order={{ base: 7, lg: 7 }} minW="0">
-          <RecentActivitiesSection logs={logs} isLoading={isLoadingLogs} />
+          <RecentActivitiesSection logs={logs} isLoading={isLoadingLogs} entityNames={entityNames} />
         </Box>
       </Box>
     </Box>
