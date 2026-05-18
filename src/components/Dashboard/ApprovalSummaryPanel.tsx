@@ -55,14 +55,8 @@ export const ApprovalSummaryPanel = ({
       0,
     );
 
-    const uniqueProjects = new Set(
-      designReviews.map((r) =>
-        typeof r.project === "string" ? r.project : (r.project?._id ?? ""),
-      ),
-    ).size;
-
     return {
-      total: uniqueProjects || designReviews.length,
+      total: incomingSum + approved + rejected + inProgressSum + inReview,
       incoming: incomingSum,
       approved,
       rejected,
