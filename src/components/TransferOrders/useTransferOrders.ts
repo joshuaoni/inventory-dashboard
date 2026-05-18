@@ -127,8 +127,8 @@ export function useTransferOrders() {
             entry.actionMode,
           );
         },
-        onApproveRequest: (_toStationId: string, _reassignToUserId?: string) => {},
-        onRejectRequest: (_reason?: string) => {},
+        onApproveRequest: () => {},
+        onRejectRequest: () => {},
       })),
     // openStartJobPopup is stable from zustand
     // eslint-disable-next-line react-hooks/exhaustive-deps

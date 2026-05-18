@@ -415,6 +415,7 @@ export function useWorkstationDetail() {
     transferredProjects,
     rejectedProjects,
     completedProjects,
+    getProjectDesignStatus,
   ]);
 
   const workstationProjects = useMemo(() => {
@@ -455,6 +456,7 @@ export function useWorkstationDetail() {
     rejectedProjects,
     completedProjects,
     allWorkstationProjects,
+    getProjectDesignStatus,
   ]);
 
   const fulfillmentPipelineProjects = useMemo(() => {
@@ -486,6 +488,7 @@ export function useWorkstationDetail() {
     transferredProjects,
     rejectedProjects,
     completedProjects,
+    getProjectDesignStatus,
   ]);
 
   const submitDesignInProgressOptions = useMemo(() => {
@@ -498,7 +501,7 @@ export function useWorkstationDetail() {
         .map((p) => ({ id: p.id, name: p.name }));
     }
     return inProgressProjects.map((p) => ({ id: p.id, name: p.name }));
-  }, [isDesignWorkstationRoute, workstationId, designProjectsPool, inProgressProjects]);
+  }, [isDesignWorkstationRoute, workstationId, designProjectsPool, inProgressProjects, getProjectDesignStatus]);
 
   const normalizedSearch = search.trim().toLowerCase();
   const filteredProjects = useMemo(

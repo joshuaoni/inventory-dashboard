@@ -54,7 +54,7 @@ function resolveDisplayText(
   // Fallback: derive from path/metadata
   const parts = friendlyLogParts(log, entityNames);
   const prefix = `${actor} `;
-  let before = parts.before.startsWith(prefix)
+  const before = parts.before.startsWith(prefix)
     ? parts.before.slice(prefix.length)
     : parts.before;
   const chunks = [before.trim(), parts.entity?.trim(), parts.after?.trim()].filter(Boolean);
