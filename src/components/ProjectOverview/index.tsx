@@ -1,4 +1,5 @@
-import { Box, Spinner, Text } from "@chakra-ui/react";
+import { Box, Text } from "@chakra-ui/react";
+import { Meta4Loader } from "../ui/Meta4Loader";
 import { BreadCrumb } from "../ui/Breadcrumb";
 import { TabShell } from "../ui/TabShell";
 import { TransferTimelineTabs } from "../ui/GroupTab";
@@ -37,7 +38,7 @@ export const ProjectOverview = ({ projectId }: ProjectOverviewProps) => {
         display="flex"
         alignItems="center"
         justifyContent="center">
-        <Spinner size="xl" color="#1447E6" />
+        <Meta4Loader size={60} />
       </Box>
     );
   }

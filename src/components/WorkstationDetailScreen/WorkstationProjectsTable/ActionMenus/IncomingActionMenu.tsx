@@ -8,17 +8,19 @@ export const IncomingActionMenu = ({
   onPause,
   canPause,
   isDirectPause,
+  isDesignWorkstation = false,
 }: {
   project: Project;
   onStartJob: (project: Project, triggerEl: HTMLElement | null) => void;
   onPause: (project: Project) => void;
   canPause: boolean;
   isDirectPause: boolean;
+  isDesignWorkstation?: boolean;
 }) => {
   const items = [
     {
       icon: <PlayCircle size={16} />,
-      label: "Start Job",
+      label: isDesignWorkstation ? "Start Design" : "Start Job",
       iconColor: "#4A5565",
       onClick: (e: React.MouseEvent) => {
         e.stopPropagation();

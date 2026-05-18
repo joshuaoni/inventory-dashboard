@@ -6,17 +6,20 @@ import { isFulfillmentStation, searchProjects } from "../utils";
 import { applyProjectTableFilters } from "../../../utils/projectTableFilters";
 import type { ProjectTableFiltersState } from "../../../utils/projectTableFilters";
 import type { Project } from "../../../store/projectStore";
+import type { TabKey } from "../TabBar";
 
 interface ProductionReadyTabProps {
   tableFilters: ProjectTableFiltersState;
   onFilteredProjects: (projects: Project[]) => void;
   onOpenFilter: () => void;
+  onTabChange?: (tab: TabKey) => void;
 }
 
 export function ProductionReadyTab({
   tableFilters,
   onFilteredProjects,
   onOpenFilter,
+  onTabChange,
 }: ProductionReadyTabProps) {
   const tab = useProjectsTab();
 
@@ -67,6 +70,7 @@ export function ProductionReadyTab({
           onSelectionChange={tab.setSelectedProjectIds}
           onPageChange={tab.setPageItemCount}
           selectionResetKey={tab.tableResetKey}
+          onTabChange={onTabChange}
         />
       )}
     />

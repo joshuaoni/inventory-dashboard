@@ -45,6 +45,7 @@ import {
   ProjectRowActionsMenu,
   type ProjectsScreenTab,
 } from "./ProjectRowActionsMenu";
+import type { TabKey } from "./TabBar";
 import { ConfirmPauseProject } from "./ConfirmPauseProject";
 import { ConfirmMarkProductionReady } from "./ConfirmMarkProductionReady";
 import { ConfirmMarkDesignComplete } from "./ConfirmMarkDesignComplete";
@@ -70,6 +71,7 @@ interface ProjectsTableProps {
   onSelectionChange?: (ids: string[]) => void;
   onPageChange?: (pageItemCount: number) => void;
   selectionResetKey?: number;
+  onTabChange?: (tab: TabKey) => void;
 }
 
 const STATUS_COLORS: Record<string, string> = {
@@ -395,7 +397,8 @@ const getColumns = (
     {
       key: "status",
       label: "Status",
-      cellProps: { textAlign: "center" },
+      align: "left",
+      cellProps: { textAlign: "left" },
       render: (item) => (
         <Box
           as="span"
@@ -1049,6 +1052,7 @@ export const ProjectsTable = ({
   onSelectionChange: onSelectionChangeProp,
   onPageChange,
   selectionResetKey,
+  onTabChange,
 }: ProjectsTableProps) => {
   const navigate = useNavigate();
   const token = useAuthStore((s) => s.token);
@@ -1129,6 +1133,7 @@ export const ProjectsTable = ({
     try {
       await resumeProject(p.id, token);
       openSuccessPopup("Project resumed.");
+      onTabChange?.("All");
       queryClient.invalidateQueries({ queryKey: ["projectsByStation"] });
       queryClient.invalidateQueries({ queryKey: ["projects-all"] });
       await fetchProjects(token);
@@ -1166,6 +1171,7 @@ export const ProjectsTable = ({
     try {
       await archiveProject(p.id, token);
       openSuccessPopup("Project archived.");
+      onTabChange?.("Archives");
       queryClient.invalidateQueries({ queryKey: ["projectsByStation"] });
       queryClient.invalidateQueries({ queryKey: ["projects-all"] });
       await fetchProjects(token);
@@ -1203,6 +1209,7 @@ export const ProjectsTable = ({
           ? "Project marked as design completed."
           : "Project marked as production ready.",
       );
+      if (!designTab) onTabChange?.("Production Ready");
       queryClient.invalidateQueries({ queryKey: ["projectsByStation"] });
       queryClient.invalidateQueries({ queryKey: ["projects-all"] });
       await fetchProjects(token);
@@ -1542,7 +1549,6 @@ export const ProjectsTable = ({
 
       {confirmPauseTarget && (
         <ConfirmPauseProject
-          projectName={confirmPauseTarget.name}
           onCancel={() => setConfirmPauseTarget(null)}
           onConfirm={() => {
             setPauseTarget(confirmPauseTarget);
@@ -1561,6 +1567,7 @@ export const ProjectsTable = ({
                 ? "Project paused successfully."
                 : "Request sent successfully.",
             );
+            onTabChange?.("Paused");
             queryClient.invalidateQueries({ queryKey: ["projectsByStation"] });
             queryClient.invalidateQueries({ queryKey: ["projects-all"] });
             await fetchProjects(token ?? undefined);
@@ -1574,6 +1581,7 @@ export const ProjectsTable = ({
           project={readyForProductionTarget}
           onClose={() => setReadyForProductionTarget(null)}
           onSuccess={() => {
+            onTabChange?.("Production");
             queryClient.invalidateQueries({ queryKey: ["projectsByStation"] });
             setReadyForProductionTarget(null);
           }}

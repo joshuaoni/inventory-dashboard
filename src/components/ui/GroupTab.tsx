@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, type ReactNode } from "react";
-import { Box, Flex, Image, Text, Spinner } from "@chakra-ui/react";
+import { Box, Flex, Image, Text } from "@chakra-ui/react";
 import { Meta4ERPTabs, type Meta4ERPTabItem } from "./Meta4ERPTabs";
+import { Meta4Loader } from "./Meta4Loader";
 import {
   fetchTransfersByProject,
   type TransferApiResponse,
@@ -287,7 +288,7 @@ export function TransferTimelineTabs({
     if (isLoadingTransfers) {
       return (
         <Flex py={8} justify="center">
-          <Spinner size="lg" color="#1447E6" />
+          <Meta4Loader size={40} />
         </Flex>
       );
     }

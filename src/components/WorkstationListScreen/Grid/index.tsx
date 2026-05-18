@@ -1,7 +1,7 @@
-import { Box, Grid, Text } from '@chakra-ui/react';
+import { Box, Flex, Grid, Text } from '@chakra-ui/react';
 import { WorkstationCard } from './WorkstationCard';
 import { DesignWorkstationCard } from './DesignWorkstationCard';
-import { WorkstationCardSkeleton } from './WorkstationCardSkeleton';
+import { Meta4Loader } from '../../ui/Meta4Loader';
 import type { WorkstationListItem, DesignWorkstationListItem } from '../useWorkstationListScreen';
 import type { WorkstationData } from '../../../store/workstationStore';
 
@@ -14,13 +14,9 @@ interface WorkstationGridProps {
 export function WorkstationGrid({ workstations, isLoading, gridTemplateColumns }: WorkstationGridProps) {
   if (isLoading) {
     return (
-      <Grid mt={6} w="100%" templateColumns={gridTemplateColumns} gap={{ base: 4, md: 5 }} alignItems="stretch">
-        {Array.from({ length: 6 }).map((_, i) => (
-          <Box key={i} minW={0} h="100%">
-            <WorkstationCardSkeleton />
-          </Box>
-        ))}
-      </Grid>
+      <Flex minH="40vh" w="100%" align="center" justify="center">
+        <Meta4Loader size={60} />
+      </Flex>
     );
   }
 

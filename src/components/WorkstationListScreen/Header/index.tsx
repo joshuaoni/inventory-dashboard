@@ -1,5 +1,4 @@
 import { Button, Flex } from "@chakra-ui/react";
-import { X } from "lucide-react";
 import { Meta4ERPInputField } from "../../ui/Meta4ERPInputField";
 import { SearchIcon } from "../../ui/icons/SearchIcon";
 
@@ -59,7 +58,6 @@ export function WorkstationListHeader({
           {...(filter === "all" ? activeStyle : inactiveStyle)}
           onClick={() => onFilterChange("all")}>
           All
-          {filter === "all" && <X size={14} color="#DC2626" />}
         </Button>
         <Button
           borderRadius="8px"

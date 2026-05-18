@@ -13,7 +13,7 @@ import {
 } from 'recharts';
 import { useWorkstationStore } from '../store/workstationStore';
 import { useAuthStore } from '../store/authStore';
-import { LoadingScreen } from '../components/LoadingScreen';
+import { usePageLoading } from '../hooks/usePageLoading';
 
 export const WorkstationsStatsPage = () => {
   const { workstations, fetchWorkstations, isLoadingWorkstations, workstationsError } =
@@ -29,9 +29,8 @@ export const WorkstationsStatsPage = () => {
     }
   }, [currentUserProfile, token, workstations.length, fetchWorkstations]);
 
-  if (isLoadingWorkstations && workstations.length === 0) {
-    return <LoadingScreen message="Loading workstation statistics..." />;
-  }
+  usePageLoading(isLoadingWorkstations && workstations.length === 0);
+  if (isLoadingWorkstations && workstations.length === 0) return null;
 
   if (workstationsError) {
     return (

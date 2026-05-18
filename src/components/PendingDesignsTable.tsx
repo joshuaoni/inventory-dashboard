@@ -1,10 +1,11 @@
 import { useState, useRef, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTableSearch } from '../hooks/useTableSearch';
-import { Box, Flex, Spinner, Text, Link, Portal } from '@chakra-ui/react';
+import { Box, Flex, Text, Link, Portal } from '@chakra-ui/react';
+import { Meta4Loader } from './ui/Meta4Loader';
 import { Meta4ERPTable, type TableColumn, type TableAction } from './ui/Meta4ERPTable';
 import { TableActionMenu } from './ui/TableActionMenu';
-import { TableToolbar, BulkRejectModal } from './ui/TableToolbar';
+import { TableToolbar } from './ui/TableToolbar';
 import { StationFilterModal } from './StationFilterModal';
 import { ApproveWithStationModal } from './Approvals/ApproveWithStationModal';
 import { RejectReasonModal } from './Approvals/RejectReasonModal';
@@ -34,8 +35,6 @@ interface PendingDesignsTableProps {
   showMarkDesignComplete?: boolean;
   onMarkDesignComplete?: (review: DesignReviewApiResponse) => void;
   actingMarkCompleteProjectId?: string | null;
-  onBulkApprove?: (reviews: DesignReviewApiResponse[]) => void;
-  onBulkReject?: (reviews: DesignReviewApiResponse[], reason?: string) => void;
 }
 
 function getProjectName(r: DesignReviewApiResponse): string {
@@ -114,7 +113,7 @@ function CommentModal({ comment, onClose }: { comment: string; onClose: () => vo
 export function PendingDesignsTable({
   reviews, isLoading, onApprove, onReject,
   actingReviewId, personnels = [],
-  actingMarkCompleteProjectId = null, onBulkApprove, onBulkReject,
+  actingMarkCompleteProjectId = null,
 }: PendingDesignsTableProps) {
   const navigate = useNavigate();
   const { search, setSearch, filtered: searchedReviews } = useTableSearch(reviews, (r) => [
@@ -122,8 +121,6 @@ export function PendingDesignsTable({
   ]);
   const [filterStation, setFilterStation] = useState('');
   const [isFilterOpen, setIsFilterOpen] = useState(false);
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [bulkConfirmReject, setBulkConfirmReject] = useState(false);
   const [expandedComment, setExpandedComment] = useState<string | null>(null);
   const [rejectTarget, setRejectTarget] = useState<DesignReviewApiResponse | null>(null);
   const [acceptTarget, setAcceptTarget] = useState<DesignReviewApiResponse | null>(null);
@@ -136,11 +133,6 @@ export function PendingDesignsTable({
   const filteredReviews = useMemo(() =>
     filterStation ? searchedReviews.filter(r => getStationName(r.station) === filterStation) : searchedReviews,
   [searchedReviews, filterStation]);
-
-  const selectedReviews = useMemo(
-    () => filteredReviews.filter(r => selectedIds.includes(getDesignReviewRowId(r))),
-    [filteredReviews, selectedIds],
-  );
 
   const prevActingReviewId = useRef<string | null>(null);
   useEffect(() => {
@@ -155,7 +147,7 @@ export function PendingDesignsTable({
     return (
       <Box borderWidth="1px" borderRadius="12px" p={10}>
         <Flex alignItems="center" justifyContent="center" gap={3}>
-          <Spinner size="md" color="#1447E6" />
+          <Meta4Loader size={40} />
           <Text fontSize="14px" color="#4A5565">Loading pending designs...</Text>
         </Flex>
       </Box>
@@ -245,10 +237,7 @@ export function PendingDesignsTable({
         searchPlaceholder="Search by project name or workstation"
         selectedCount={0} totalCount={0}
         onOpenFilter={() => setIsFilterOpen(true)} filterActiveCount={filterStation ? 1 : 0}
-        bulkActions={[
-          ...(onBulkApprove ? [{ label: 'Approve selected', onClick: () => onBulkApprove(selectedReviews) }] : []),
-          ...(onBulkReject ? [{ label: 'Reject selected', onClick: () => setBulkConfirmReject(true), danger: true }] : []),
-        ]}
+        bulkActions={[]}
       />
       <Meta4ERPTable<DesignReviewApiResponse>
         data={filteredReviews} columns={columns} actions={actions}
@@ -300,14 +289,6 @@ export function PendingDesignsTable({
           />
         );
       })()}
-
-      {bulkConfirmReject && onBulkReject && (
-        <BulkRejectModal
-          count={selectedReviews.length}
-          onConfirm={(reason) => { onBulkReject(selectedReviews, reason); setSelectedIds([]); }}
-          onClose={() => setBulkConfirmReject(false)}
-        />
-      )}
 
       <StationFilterModal
         isOpen={isFilterOpen}

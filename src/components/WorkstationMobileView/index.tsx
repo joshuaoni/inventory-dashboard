@@ -1,4 +1,5 @@
-import { Box, Flex, Spinner, Text } from '@chakra-ui/react';
+import { Box, Flex, Text } from '@chakra-ui/react';
+import { Meta4Loader } from '../ui/Meta4Loader';
 import { useEffect, useMemo, useState } from 'react';
 import { TabContent } from './TabContent';
 import type { Project } from '../../store/projectStore';
@@ -49,7 +50,6 @@ function filterBySearch(projects: Project[], term: string) {
 export const WorkstationMobileView = ({
   workstationName,
   tabCounts,
-  isStaffUser = false,
   incomingProjects,
   inProgressProjects,
   pausedProjects,
@@ -161,11 +161,6 @@ export const WorkstationMobileView = ({
             </Box>
           )}
         </Flex>
-        {designWorkstation && isStaffUser && (
-          <Text fontSize="13px" color="#4A5565" mb={2}>
-            Projects assigned to you at this station (or unassigned)
-          </Text>
-        )}
         <Box mt={3}>
           <Meta4ERPInputField
             icon={SearchIcon}
@@ -217,7 +212,7 @@ export const WorkstationMobileView = ({
       <Box px={4} pb={8}>
         {isTabLoading ? (
           <Flex py={8} justify="center" align="center" gap={3}>
-            <Spinner size="sm" color="#111723" />
+            <Meta4Loader size={40} />
             <Text fontSize="14px" color="#4A5565">
               Loading…
             </Text>

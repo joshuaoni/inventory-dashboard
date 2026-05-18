@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Box, Text } from '@chakra-ui/react';
 import { useAuthStore } from '../store/authStore';
 import { BreadCrumb } from '../components/ui/Breadcrumb';
-import { LoadingScreen } from '../components/LoadingScreen';
+import { usePageLoading } from '../hooks/usePageLoading';
 import {
   DashboardHeader,
   KpiStatsGrid,
@@ -72,6 +72,7 @@ export const AdminDashboard = () => {
     return filtered.length > 0 ? filtered : workstations;
   }, [workstations]);
 
+  usePageLoading(isLoadingStats);
   if (!isAdmin) {
     return (
       <Box p={{ base: 4, md: 5 }} bg="white" minH="100vh">
@@ -80,12 +81,6 @@ export const AdminDashboard = () => {
         </Text>
       </Box>
     );
-  }
-
-  const isInitialLoading = isLoadingStats && !stats;
-
-  if (isInitialLoading) {
-    return <LoadingScreen message="Loading dashboard..." />;
   }
 
   return (

@@ -39,6 +39,8 @@ export interface Workstation {
   estimatedDays?: number;
   /** StationDesignStatus from API when present (design workflow). */
   designStatus?: string;
+  /** Reviewer's comment when design was rejected. */
+  reviewComment?: string;
 }
 
 export interface Project {
@@ -130,7 +132,7 @@ export const mapApiProjectToProject = (
             .filter((id): id is string => id !== null);
           const dueDate = station.dueDate ?? undefined;
           const startDate = station.startDate ?? undefined;
-          const st = station as { inProgressQuantity?: number; incomingQuantity?: number; estimatedDays?: number; station: typeof station.station };
+          const st = station as { inProgressQuantity?: number; incomingQuantity?: number; estimatedDays?: number; reviewComment?: string; station: typeof station.station };
           const stationObj =
             typeof station.station === "object" && station.station != null
               ? station.station as { teamLead?: unknown; stationType?: string; teamLeads?: unknown[] }
@@ -163,6 +165,9 @@ export const mapApiProjectToProject = (
             }),
             ...(station.designStatus != null && {
               designStatus: String(station.designStatus).toUpperCase(),
+            }),
+            ...(st.reviewComment != null && {
+              reviewComment: String(st.reviewComment),
             }),
           };
         })

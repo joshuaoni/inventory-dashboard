@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
-import { Box, Flex, Spinner, Text } from '@chakra-ui/react';
+import { Box, Flex, Text } from '@chakra-ui/react';
+import { Meta4Loader } from '../../ui/Meta4Loader';
 import {
   activityTableActivityParts,
   type ActivityLog,
@@ -62,7 +63,7 @@ export function StationActivityFeed({ logs, isLoading }: ActivityFeedProps) {
   if (isLoading) {
     return (
       <Flex justifyContent="center" py="48px">
-        <Spinner color="#1447E6" />
+        <Meta4Loader size={40} />
       </Flex>
     );
   }

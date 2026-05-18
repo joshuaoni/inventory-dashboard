@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
-import { Box, Text } from '@chakra-ui/react';
+import { Box, Text, Flex } from '@chakra-ui/react';
 import { useAuthStore } from '../store/authStore';
 import { BreadCrumb } from '../components/ui/Breadcrumb';
-import { LoadingScreen } from '../components/LoadingScreen';
+import { usePageLoading } from '../hooks/usePageLoading';
+import { Meta4Loader } from '../components/ui/Meta4Loader';
 import {
   DashboardHeader,
   KpiStatsGrid,
@@ -74,6 +75,10 @@ export const AdminDashboardV2 = () => {
     return filtered.length > 0 ? filtered : workstations;
   }, [workstations]);
 
+  const isInitialLoading = isLoadingStats || isLoadingProjects;
+
+  usePageLoading(isInitialLoading);
+
   if (!isAdmin) {
     return (
       <Box p={{ base: 4, md: 5 }} bg="white" minH="100vh">
@@ -83,12 +88,12 @@ export const AdminDashboardV2 = () => {
       </Box>
     );
   }
-
-  const isInitialLoading =
-    isLoadingStats && !stats && isLoadingProjects && projects.length === 0;
-
   if (isInitialLoading) {
-    return <LoadingScreen message="Loading dashboard..." />;
+    return (
+      <Flex minH="100vh" align="center" justify="center">
+        <Meta4Loader size={80} />
+      </Flex>
+    );
   }
 
   return (

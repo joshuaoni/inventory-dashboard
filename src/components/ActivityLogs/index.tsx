@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect } from 'react';
-import { Box, Flex, Text, Input, Spinner } from '@chakra-ui/react';
+import { Box, Flex, Text, Input } from '@chakra-ui/react';
+import { Meta4Loader } from '../ui/Meta4Loader';
 import { useQuery } from '@tanstack/react-query';
 import { useAuthStore } from '../../store/authStore';
 import { useWorkstationStore } from '../../store/workstationStore';
@@ -191,7 +192,7 @@ export const ActivityLogs = () => {
 
       {isLoading && (
         <Flex alignItems="center" gap={2} mb={3}>
-          <Spinner size="sm" />
+          <Meta4Loader size={40} />
           <Text fontSize="14px" color="#4A5565">
             Loading activity...
           </Text>
