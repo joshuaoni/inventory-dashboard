@@ -10,6 +10,7 @@ export type IssuePriority = "Critical" | "High" | "Medium" | "Low";
 export type IssueStatus =
   | "Submitted"
   | "Assigned"
+  | "In Progress"
   | "Rejected"
   | "Closed"
   | "Under Review"

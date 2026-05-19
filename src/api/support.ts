@@ -105,7 +105,8 @@ export interface SubmitIssueResponseRequest {
   workstationId: string | null;
   workstation: Record<string, unknown> | null;
   issueTypeId: string | null;
-  issueType: SubmitIssueType | null;
+  issueType: 'OPERATIONAL' | 'ERP' | 'OTHERS' | null;
+  operationalIssueType?: { id: string; name: string } | null;
   issueStatus: string;
   title: string;
   resolverId: string | null;
@@ -117,9 +118,12 @@ export interface SubmitIssueResponseRequest {
   useCaseImpact: string | null;
   adminTimeline: string | null;
   adminComment: string | null;
+  affectedStations?: { workstation?: { name: string }; station?: { name: string } }[];
+  assignedBy?: SubmitIssueReporter | null;
   attachments: SubmitIssueResponseAttachment[];
   createdAt: string;
   updatedAt: string;
+  issueTypeGroup?: string;
 }
 
 export interface SubmitIssueResponse {
@@ -217,7 +221,7 @@ export interface FetchRequestsResponse {
   page: number;
   limit: number;
   count: number;
-  requests: any[];
+  requests: SubmitIssueResponseRequest[];
 }
 
 export async function fetchSupportRequests(
@@ -259,8 +263,8 @@ export async function fetchSupportRequests(
   };
 }
 
-export function mapBackendRequestToIssueRecord(req: any): IssueRecord {
-  let priority: any = 'Low';
+export function mapBackendRequestToIssueRecord(req: SubmitIssueResponseRequest): IssueRecord {
+  let priority: IssueRecord['priority'] = 'Low';
   if (req.priority) {
     const p = req.priority.toUpperCase();
     if (p === 'CRITICAL') priority = 'Critical';
@@ -269,17 +273,17 @@ export function mapBackendRequestToIssueRecord(req: any): IssueRecord {
     else if (p === 'LOW') priority = 'Low';
   }
 
-  let status: any = 'Submitted';
+  let status: IssueRecord['status'] = 'Submitted';
   if (req.type === 'FEATURE') {
     if (req.featureStatus === 'UNDER_REVIEW') status = 'Under Review';
     else if (req.featureStatus) {
-      status = req.featureStatus.charAt(0) + req.featureStatus.slice(1).toLowerCase();
+      status = (req.featureStatus.charAt(0) + req.featureStatus.slice(1).toLowerCase()) as IssueRecord['status'];
     }
   } else {
     if (req.issueStatus === 'IN_PROGRESS') status = 'In Progress';
     else if (req.issueStatus === 'PENDING_CLOSURE') status = 'Pending Closure';
     else if (req.issueStatus) {
-      status = req.issueStatus.charAt(0) + req.issueStatus.slice(1).toLowerCase();
+      status = (req.issueStatus.charAt(0) + req.issueStatus.slice(1).toLowerCase()) as IssueRecord['status'];
     }
   }
 
@@ -295,7 +299,7 @@ export function mapBackendRequestToIssueRecord(req: any): IssueRecord {
     workstations = `${req.workstation.name} (${req.workstation.location || ''})`;
   } else if (req.affectedStations && req.affectedStations.length > 0) {
     workstations = req.affectedStations
-      .map((as: any) => as.workstation?.name || as.station?.name)
+      .map(as => as.workstation?.name || as.station?.name)
       .filter(Boolean)
       .join(', ');
   }
@@ -308,7 +312,7 @@ export function mapBackendRequestToIssueRecord(req: any): IssueRecord {
     : '';
 
   const attachments = req.attachments
-    ? req.attachments.map((att: any) => ({
+    ? req.attachments.map(att => ({
         id: att.id,
         fileName: att.fileName,
         fileUrl: att.fileUrl,
@@ -347,7 +351,7 @@ export async function assignResolverToIssue(
   id: string,
   body: AssignResolverRequest,
   token?: string
-): Promise<{ success: boolean; request: any }> {
+): Promise<{ success: boolean; request: SubmitIssueResponseRequest }> {
   const headers: HeadersInit = { 'Content-Type': 'application/json' };
   const authToken = token || API_TOKEN;
   if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
@@ -366,7 +370,7 @@ export async function assignResolverToIssue(
     );
   }
 
-  return response.json() as Promise<{ success: boolean; request: any }>;
+  return response.json() as Promise<{ success: boolean; request: SubmitIssueResponseRequest }>;
 }
 
 // PATCH /api/requests/{id}/reject
@@ -379,7 +383,7 @@ export async function rejectIssue(
   id: string,
   body: RejectIssueRequest,
   token?: string
-): Promise<{ success: boolean; request: any }> {
+): Promise<{ success: boolean; request: SubmitIssueResponseRequest }> {
   const headers: HeadersInit = { 'Content-Type': 'application/json' };
   const authToken = token || API_TOKEN;
   if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
@@ -398,7 +402,7 @@ export async function rejectIssue(
     );
   }
 
-  return response.json() as Promise<{ success: boolean; request: any }>;
+  return response.json() as Promise<{ success: boolean; request: SubmitIssueResponseRequest }>;
 }
 
 // PATCH /api/requests/{id}/resolve
@@ -412,7 +416,7 @@ export async function resolveIssue(
   id: string,
   body: ResolveIssueRequest,
   token?: string
-): Promise<{ success: boolean; request: any }> {
+): Promise<{ success: boolean; request: SubmitIssueResponseRequest }> {
   const headers: HeadersInit = { 'Content-Type': 'application/json' };
   const authToken = token || API_TOKEN;
   if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
@@ -431,7 +435,7 @@ export async function resolveIssue(
     );
   }
 
-  return response.json() as Promise<{ success: boolean; request: any }>;
+  return response.json() as Promise<{ success: boolean; request: SubmitIssueResponseRequest }>;
 }
 
 // PATCH /api/requests/{id}/acknowledge
@@ -443,7 +447,7 @@ export async function acknowledgeIssue(
   id: string,
   body: AcknowledgeIssueRequest,
   token?: string
-): Promise<{ success: boolean; request: any }> {
+): Promise<{ success: boolean; request: SubmitIssueResponseRequest }> {
   const headers: HeadersInit = { 'Content-Type': 'application/json' };
   const authToken = token || API_TOKEN;
   if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
@@ -462,7 +466,7 @@ export async function acknowledgeIssue(
     );
   }
 
-  return response.json() as Promise<{ success: boolean; request: any }>;
+  return response.json() as Promise<{ success: boolean; request: SubmitIssueResponseRequest }>;
 }
 
 // PATCH /api/requests/{id}/decline-assignment
@@ -474,7 +478,7 @@ export async function declineAssignment(
   id: string,
   body: DeclineAssignmentRequest,
   token?: string
-): Promise<{ success: boolean; request: any }> {
+): Promise<{ success: boolean; request: SubmitIssueResponseRequest }> {
   const headers: HeadersInit = { 'Content-Type': 'application/json' };
   const authToken = token || API_TOKEN;
   if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
@@ -493,7 +497,7 @@ export async function declineAssignment(
     );
   }
 
-  return response.json() as Promise<{ success: boolean; request: any }>;
+  return response.json() as Promise<{ success: boolean; request: SubmitIssueResponseRequest }>;
 }
 
 // PATCH /api/requests/{id}/review
@@ -505,7 +509,7 @@ export async function markFeatureUnderReview(
   id: string,
   body: ReviewFeatureRequest,
   token?: string
-): Promise<{ success: boolean; request: any }> {
+): Promise<{ success: boolean; request: SubmitIssueResponseRequest }> {
   const headers: HeadersInit = { 'Content-Type': 'application/json' };
   const authToken = token || API_TOKEN;
   if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
@@ -524,7 +528,7 @@ export async function markFeatureUnderReview(
     );
   }
 
-  return response.json() as Promise<{ success: boolean; request: any }>;
+  return response.json() as Promise<{ success: boolean; request: SubmitIssueResponseRequest }>;
 }
 
 // PATCH /api/requests/{id}/decide
@@ -539,7 +543,7 @@ export async function decideFeature(
   id: string,
   body: DecideFeatureRequest,
   token?: string
-): Promise<{ success: boolean; request: any }> {
+): Promise<{ success: boolean; request: SubmitIssueResponseRequest }> {
   const headers: HeadersInit = { 'Content-Type': 'application/json' };
   const authToken = token || API_TOKEN;
   if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
@@ -558,14 +562,14 @@ export async function decideFeature(
     );
   }
 
-  return response.json() as Promise<{ success: boolean; request: any }>;
+  return response.json() as Promise<{ success: boolean; request: SubmitIssueResponseRequest }>;
 }
 
 // PATCH /api/requests/{id}/reopen
 export async function reopenIssue(
   id: string,
   token?: string
-): Promise<{ success: boolean; request: any }> {
+): Promise<{ success: boolean; request: SubmitIssueResponseRequest }> {
   const headers: HeadersInit = { 'Content-Type': 'application/json' };
   const authToken = token || API_TOKEN;
   if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
@@ -583,7 +587,7 @@ export async function reopenIssue(
     );
   }
 
-  return response.json() as Promise<{ success: boolean; request: any }>;
+  return response.json() as Promise<{ success: boolean; request: SubmitIssueResponseRequest }>;
 }
 
 // PATCH /api/requests/{id}/closure
@@ -596,7 +600,7 @@ export async function decideClosure(
   id: string,
   body: DecideClosureRequest,
   token?: string
-): Promise<{ success: boolean; request: any }> {
+): Promise<{ success: boolean; request: SubmitIssueResponseRequest }> {
   const headers: HeadersInit = { 'Content-Type': 'application/json' };
   const authToken = token || API_TOKEN;
   if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
@@ -615,7 +619,7 @@ export async function decideClosure(
     );
   }
 
-  return response.json() as Promise<{ success: boolean; request: any }>;
+  return response.json() as Promise<{ success: boolean; request: SubmitIssueResponseRequest }>;
 }
 
 // GET /api/requests/{id}/activity
@@ -632,7 +636,13 @@ export interface RequestActivityItem {
   actorId: string;
   type: string;
   message: string;
-  metadata: any;
+  metadata: {
+    resolverId?: string;
+    newStatus?: string;
+    summary?: string;
+    comment?: string;
+    decision?: string;
+  } | null;
   createdAt: string;
   actor: ActivityActor;
 }
