@@ -101,9 +101,9 @@ export const StaffSideBar = () => {
               px={3}
               py={2}
               borderRadius="4px"
-              bg={location.pathname === "/support-desk" || location.pathname === "/support-desk/admin-review" ? "#111723" : "transparent"}
+              bg={location.pathname === "/support-desk" ? "#111723" : "transparent"}
               _hover={{
-                bg: location.pathname === "/support-desk" || location.pathname === "/support-desk/admin-review" ? "#111723" : "#F5F7FA",
+                bg: location.pathname === "/support-desk" ? "#111723" : "#F5F7FA",
               }}
               cursor="pointer"
               transition="background 0.15s">
