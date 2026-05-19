@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useAuthStore } from '../../store/authStore';
-import { fetchDashboardStats, fetchAllProjects } from '../../api/projects';
+import { fetchDashboardStats, fetchAllProjects, fetchPeriodReport, type PeriodReportResponse } from '../../api/projects';
 import { workstationsListQueryOptions } from '../../store/workstationStore';
 import { fetchDesignReviews } from '../../api/designReviews';
 import { fetchTransfers } from '../../api/transfers';
@@ -10,6 +10,7 @@ import type { ProjectApiResponse, DashboardStats } from '../../api/projects';
 import type { WorkstationData } from '../../store/workstationStore';
 import type { DesignReviewApiResponse } from '../../api/designReviews';
 import type { TransferApiResponse } from '../../api/transfers';
+import type { DateRange } from './dashboardTypes';
 
 export interface DashboardData {
   stats: DashboardStats | undefined;
@@ -27,9 +28,11 @@ export interface DashboardData {
   logs: ActivityLog[];
   isLoadingLogs: boolean;
 
+  periodReport: PeriodReportResponse['report'] | undefined;
+  isLoadingPeriodReport: boolean;
 }
 
-export function useDashboardData(): DashboardData {
+export function useDashboardData(dateRange?: DateRange): DashboardData {
   const token = useAuthStore((s) => s.token);
   const isAdmin = useAuthStore((s) => s.currentUserProfile?.role === 'ADMIN');
   const enabled = !!token && isAdmin;
@@ -90,6 +93,20 @@ export function useDashboardData(): DashboardData {
     refetchOnWindowFocus: false,
   });
 
+  const periodReportFilters = dateRange
+    ? { startDate: dateRange.startDate.toISOString(), endDate: dateRange.endDate.toISOString() }
+    : undefined;
+
+  const {
+    data: periodReport,
+    isLoading: isLoadingPeriodReport,
+  } = useQuery({
+    queryKey: ['periodReport', token, dateRange?.startDate, dateRange?.endDate],
+    queryFn: () => fetchPeriodReport(token ?? undefined, periodReportFilters),
+    enabled,
+    select: (res) => res.report,
+  });
+
   return {
     stats,
     isLoadingStats,
@@ -101,5 +118,7 @@ export function useDashboardData(): DashboardData {
     isLoadingTransfers,
     logs: logsResponse?.logs ?? [],
     isLoadingLogs,
+    periodReport,
+    isLoadingPeriodReport,
   };
 }

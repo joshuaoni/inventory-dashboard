@@ -5,6 +5,7 @@ import type { WorkstationData } from '../../../store/workstationStore';
 import chartIcon from '../../../assets/icons/chart.svg';
 import radialIcon from '../../../assets/icons/radial.svg';
 import checkIcon from '../../../assets/icons/tick.svg';
+import pauseIcon from '../../../assets/icons/pause-icon.svg';
 
 interface DesignWorkstationCardProps {
   workstation: WorkstationData;
@@ -12,9 +13,10 @@ interface DesignWorkstationCardProps {
 
 export function DesignWorkstationCard({ workstation }: DesignWorkstationCardProps) {
   const statRows = [
-    { icon: chartIcon, label: 'Incoming Designs', value: workstation.incoming ?? 0 },
+    { icon: chartIcon, label: 'Not Started Designs', value: workstation.incoming ?? 0 },
     { icon: radialIcon, label: 'In Progress Designs', value: workstation.inProgress ?? 0 },
-    { icon: checkIcon, label: 'In Review Designs', value: workstation.completed ?? 0 },
+    { icon: checkIcon, label: 'Approved Designs', value: workstation.completed ?? 0 },
+    { icon: pauseIcon, label: 'Paused Designs', value: workstation.onHold ?? 0 },
   ];
 
   return (

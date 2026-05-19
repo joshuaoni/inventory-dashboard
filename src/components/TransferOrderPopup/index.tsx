@@ -1,16 +1,16 @@
-import { useState } from 'react';
-import { queryKeys } from '../../queries/queryKeys';
-import { useParams } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
-import { Box, Flex, Text, Textarea, Image } from '@chakra-ui/react';
-import { Meta4ERPInputField } from '../ui/Meta4ERPInputField';
-import { Meta4ERPButton } from '../ui/Meta4ERPButton';
-import plusIcon from '../../assets/icons/plus.svg';
-import xCloseIcon from '../../assets/icons/x-close.svg';
-import { Meta4ERPSelect } from '../ui/Meta4ERPSelect';
-import { useProjectStore } from '../../store';
-import { useAuthStore } from '../../store/authStore';
-import { createTransfer } from '../../api/transfers';
+import { useState } from "react";
+import { queryKeys } from "../../queries/queryKeys";
+import { useParams } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
+import { Box, Flex, Text, Textarea, Image } from "@chakra-ui/react";
+import { Meta4ERPInputField } from "../ui/Meta4ERPInputField";
+import { Meta4ERPButton } from "../ui/Meta4ERPButton";
+import plusIcon from "../../assets/icons/plus.svg";
+import xCloseIcon from "../../assets/icons/x-close.svg";
+import { Meta4ERPSelect } from "../ui/Meta4ERPSelect";
+import { useProjectStore } from "../../store";
+import { useAuthStore } from "../../store/authStore";
+import { createTransfer } from "../../api/transfers";
 
 export const TransferOrderPopup = () => {
   const { closeTransferOrder, openSuccessPopup, selectedProjectForStartJob } =
@@ -19,9 +19,9 @@ export const TransferOrderPopup = () => {
   const { workstationId } = useParams<{ workstationId: string }>();
   const queryClient = useQueryClient();
 
-  const [quantity, setQuantity] = useState<string>('');
-  const [toStationId, setToStationId] = useState<string>('');
-  const [reason, setReason] = useState<string>('');
+  const [quantity, setQuantity] = useState<string>("");
+  const [toStationId, setToStationId] = useState<string>("");
+  const [reason, setReason] = useState<string>("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -33,16 +33,16 @@ export const TransferOrderPopup = () => {
 
   const handleSubmit = async () => {
     if (!selectedProjectForStartJob || !toStationId || !quantity.trim()) {
-      setError('Project, destination station and quantity are required.');
+      setError("Project, destination station and quantity are required.");
       return;
     }
     if (!reason.trim()) {
-      setError('Description is required.');
+      setError("Description is required.");
       return;
     }
     const qty = Number(quantity);
     if (!Number.isInteger(qty) || qty <= 0) {
-      setError('Quantity must be a positive number.');
+      setError("Quantity must be a positive number.");
       return;
     }
     if (
@@ -50,7 +50,7 @@ export const TransferOrderPopup = () => {
       qty > selectedProjectForStartJob.quantity
     ) {
       setError(
-        `Quantity cannot exceed project quantity (${selectedProjectForStartJob.quantity}).`
+        `Quantity cannot exceed project quantity (${selectedProjectForStartJob.quantity}).`,
       );
       return;
     }
@@ -65,22 +65,28 @@ export const TransferOrderPopup = () => {
           quantity: qty,
           reason: reason.trim(),
         },
-        token ?? undefined
+        token ?? undefined,
       );
       // Invalidate all related queries to refresh data
       queryClient.invalidateQueries({ queryKey: queryKeys.transfers.all() });
-      queryClient.invalidateQueries({ queryKey: queryKeys.transfers.toStation() });
-      queryClient.invalidateQueries({ queryKey: queryKeys.transfers.fromStation() });
-      queryClient.invalidateQueries({ queryKey: queryKeys.projects.byStationRoot() });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.transfers.toStation(),
+      });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.transfers.fromStation(),
+      });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.projects.byStationRoot(),
+      });
       queryClient.invalidateQueries({ queryKey: queryKeys.projects.all });
       closeTransferOrder();
-      openSuccessPopup('Transfer order created successfully');
-      setQuantity('');
-      setToStationId('');
-      setReason('');
+      openSuccessPopup("Transfer order created successfully");
+      setQuantity("");
+      setToStationId("");
+      setReason("");
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : 'Failed to create transfer'
+        err instanceof Error ? err.message : "Failed to create transfer",
       );
     } finally {
       setIsSubmitting(false);
@@ -104,23 +110,23 @@ export const TransferOrderPopup = () => {
       zIndex={1000}
       display="flex"
       justifyContent="center"
-      alignItems={{ base: 'flex-end', sm: 'center' }}
+      alignItems={{ base: "flex-end", sm: "center" }}
       onClick={handleBackdropClick}
     >
       <Box
         bg="white"
         color="#111723"
         h="fit-content"
-        maxH={{ base: '90vh', sm: '90vh' }}
+        maxH={{ base: "90vh", sm: "90vh" }}
         overflowY="auto"
-        w={{ base: '100%', sm: '100%' }}
-        maxW={{ base: '100%', sm: '468px' }}
+        w={{ base: "100%", sm: "100%" }}
+        maxW={{ base: "100%", sm: "468px" }}
         mx={{ base: 0, sm: 0 }}
         mb={{ base: 0, sm: 0 }}
-        my={{ sm: 'auto' }}
+        my={{ sm: "auto" }}
         spaceY={2}
         border="1px solid #D1D5DC"
-        borderRadius={{ base: '16px 16px 0 0', sm: '16px' }}
+        borderRadius={{ base: "16px 16px 0 0", sm: "16px" }}
         position="relative"
         onClick={(e) => e.stopPropagation()}
       >
@@ -132,11 +138,11 @@ export const TransferOrderPopup = () => {
           mb={2}
         >
           <Box p={5}>
-            <Text fontSize={{ base: '18px', md: '22px' }} fontWeight={500}>
+            <Text fontSize={{ base: "18px", md: "22px" }} fontWeight={500}>
               Transfer Order Form
             </Text>
-            <Text color="#4A5565" fontSize={{ base: '14px', md: '16px' }}>
-              This information is required to transfer the project workflow.
+            <Text color="#4A5565" fontSize={{ base: "14px", md: "16px" }}>
+              Move items in this project from your workstation to the next.
             </Text>
           </Box>
           <Box
@@ -163,15 +169,15 @@ export const TransferOrderPopup = () => {
             </Text>
           ) : (
             <>
-              {/* <Box>
+              <Box>
                 <Text color="#111723" fontWeight={500}>
                   Project description
                 </Text>
                 <Text color="#4A5565">
                   {selectedProjectForStartJob.description ||
-                    'No description available for this project.'}
+                    "No description available for this project."}
                 </Text>
-              </Box> */}
+              </Box>
 
               <Box>
                 <Flex
@@ -182,54 +188,62 @@ export const TransferOrderPopup = () => {
                   <Box>
                     <Text
                       color="#666666"
-                      fontSize={{ base: '14px', md: '16px' }}
+                      fontSize={{ base: "14px", md: "16px" }}
                     >
                       Quantity available for transfer
                     </Text>
-                    <Text fontSize={{ base: '14px', md: '16px' }}>
+                    <Text fontSize={{ base: "14px", md: "16px" }}>
                       {selectedProjectForStartJob.quantity ?? 0}
                     </Text>
                   </Box>
-                  <Box>
+                  {/* <Box>
                     <Text
                       color="#666666"
-                      fontSize={{ base: '14px', md: '16px' }}
+                      fontSize={{ base: "14px", md: "16px" }}
                     >
                       Date completed
                     </Text>
-                    <Text fontSize={{ base: '14px', md: '16px' }}>
-                      {selectedProjectForStartJob.createdDate ?? '—'}
+                    <Text fontSize={{ base: "14px", md: "16px" }}>
+                      {selectedProjectForStartJob.createdDate ?? "—"}
                     </Text>
-                  </Box>
+                  </Box> */}
                 </Flex>
               </Box>
 
-              <Text color="#666" fontSize="14px" fontWeight={500}>
+              {/* <Text color="#666" fontSize="14px" fontWeight={500}>
                 Quantity printed
-              </Text>
+              </Text> */}
 
               <Box bg="#F8F8F8" borderRadius="xl" border="1px solid #D1D5DC">
-                <Text borderTopRadius="xl" bg="#D6EAF5" fontWeight={500} p={2}>
+                <Text
+                  borderTopRadius="xl"
+                  bg="#D6EAF5"
+                  fontWeight={500}
+                  px={3}
+                  py={3}
+                >
                   {selectedProjectForStartJob.name}
                 </Text>
-                <Box p={2}>
+                <Box px={3} py={4}>
                   <Box>
                     <Text
                       color="#666666"
-                      fontSize={{ base: '14px', md: '16px' }}
+                      mb={3}
+                      fontSize={{ base: "14px", md: "16px" }}
                     >
-                      Edit available quantity for transfer and location
+                      Enter the number of items for transfer and the destination.
                     </Text>
                   </Box>
                   <Flex gap={4}>
                     <Box flex={1}>
                       <Meta4ERPInputField
-                        label=" "
+                        label=""
                         type="number"
                         placeholder="0"
                         value={quantity}
                         onChange={(e) => setQuantity(e.target.value)}
                         placeholderColor="#666666"
+                        size="sm"
                       />
                     </Box>
                     <Box flex={1}>
@@ -237,14 +251,14 @@ export const TransferOrderPopup = () => {
                         label=""
                         placeholder={
                           stationOptions.length === 0
-                            ? 'No other stations in this project'
-                            : 'Select location'
+                            ? "No other stations in this project"
+                            : "Select location"
                         }
                         options={stationOptions}
                         value={toStationId}
                         onChange={(v) =>
                           setToStationId(
-                            typeof v === 'string' ? v : (v?.[0] ?? '')
+                            typeof v === "string" ? v : (v?.[0] ?? ""),
                           )
                         }
                         multiple={false}
@@ -255,8 +269,11 @@ export const TransferOrderPopup = () => {
               </Box>
 
               <Box>
-                <Text mb={2} fontSize="14px" color="#111723">
-                  Description <Text as="span" color="red.500">*</Text>
+                <Text mb={1} fontSize="14px" color="#111723">
+                  Comments{" "}
+                  <Text as="span" color="red.500">
+                    *
+                  </Text>
                 </Text>
                 <Textarea
                   placeholder="Enter description of transfer here"
@@ -281,9 +298,14 @@ export const TransferOrderPopup = () => {
                 icon={plusIcon}
                 width="100%"
                 onClick={handleSubmit}
-                disabled={isSubmitting || !toStationId || !quantity.trim() || !reason.trim()}
+                disabled={
+                  isSubmitting ||
+                  !toStationId ||
+                  !quantity.trim() ||
+                  !reason.trim()
+                }
               >
-                {isSubmitting ? 'Creating...' : 'Make transfer'}
+                {isSubmitting ? "Creating..." : "Make transfer"}
               </Meta4ERPButton>
             </>
           )}
