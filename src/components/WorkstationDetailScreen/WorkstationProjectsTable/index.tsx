@@ -33,6 +33,8 @@ interface WorkstationProjectsTableProps {
   onSelectionChange?: (ids: string[]) => void;
   isFulfillmentWorkstation?: boolean;
   onTabChange?: (tab: string) => void;
+  /** Production-station pipeline quantities per project. When provided, replaces the single Quantity column with Ordered + Transferred. */
+  pipelineQuantityByProject?: Map<string, { ordered: number; transferred: number }>;
 }
 
 export const WorkstationProjectsTable = ({
@@ -48,6 +50,7 @@ export const WorkstationProjectsTable = ({
   onRequestDeliver,
   onSelectionChange,
   onTabChange,
+  pipelineQuantityByProject,
 }: WorkstationProjectsTableProps) => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -248,6 +251,7 @@ export const WorkstationProjectsTable = ({
           isDesignWorkstation,
           projectBucketMap,
           isFulfillmentWorkstation,
+          pipelineQuantityByProject,
         )}
         showCheckboxes={!isStaff}
         onSelectionChange={(ids) => onSelectionChange?.(ids)}

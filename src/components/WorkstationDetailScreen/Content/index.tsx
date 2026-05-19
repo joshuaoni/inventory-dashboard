@@ -28,6 +28,8 @@ type WorkstationContentProps = Pick<
   | 'isDesignWorkstationRoute'
   | 'isFulfillmentWorkstation'
   | 'isOmoleFinishedStore'
+  | 'isProductionWorkstationRoute'
+  | 'pipelineQuantityByProject'
   | 'canDeliverCompleted'
   | 'fulfillmentPipelineProjects'
   | 'setSubmitDesignProjectId'
@@ -98,6 +100,8 @@ export function WorkstationContent({
   isDesignWorkstationRoute,
   isFulfillmentWorkstation,
   isOmoleFinishedStore,
+  isProductionWorkstationRoute,
+  pipelineQuantityByProject,
   canDeliverCompleted,
   fulfillmentPipelineProjects,
   setSubmitDesignProjectId,
@@ -221,6 +225,9 @@ export function WorkstationContent({
           projectBucketMap={projectBucketMap}
           isDesignWorkstation={isDesignWorkstationRoute}
           isFulfillmentWorkstation={isFulfillmentWorkstation}
+          pipelineQuantityByProject={
+            isProductionWorkstationRoute ? pipelineQuantityByProject : undefined
+          }
           onOpenSubmitDesign={(projectId) => {
             setSubmitDesignProjectId(projectId);
             setSubmitDesignOpen(true);

@@ -15,7 +15,13 @@ import { mapApiProjectToProject, type Project } from '../../store/projectStore';
 import { useAuthStore } from '../../store/authStore';
 import { useProjectStore } from '../../store';
 import { searchProjects } from '../ProjectScreen/utils';
-import { fetchStationById, fetchStationDashboard, fetchStationDesignStatuses, type StationDesignStatusProject } from '../../api/workstations';
+import {
+  fetchStationById,
+  fetchStationDashboard,
+  fetchStationDesignStatuses,
+  fetchStationPipelineProjects,
+  type StationDesignStatusProject,
+} from '../../api/workstations';
 import { fetchTransfersByStation } from '../../api/transfers';
 import type { ProjectApiResponse } from '../../api/projects';
 import { isTransferAwaitingApproval } from '../../api/transfers';
@@ -36,6 +42,7 @@ import {
   isOmoleFinishedStoreName,
   dashboardTransferToApiTransfer,
   mapStationToWorkstationData,
+  normalizePipelineProjectRow,
 } from './helpers';
 
 /**
@@ -122,6 +129,12 @@ export function useWorkstationDetail() {
     return Boolean(cat || name);
   }, [workstation]);
 
+  const isProductionWorkstationRoute =
+    workstation?.stationType === 'production' &&
+    !isFulfillmentWorkstation &&
+    !isOmoleFinishedStore &&
+    !isDesignWorkstationRoute;
+
   const tabs = isFulfillmentWorkstation
     ? [...FULFILLMENT_TABS]
     : isOmoleFinishedStore
@@ -184,6 +197,49 @@ export function useWorkstationDetail() {
     enabled: workstationTypeKnown && isDesignWorkstationRoute && !!workstationId && !!token,
   });
 
+  const { data: pipelineProjects, isLoading: isLoadingPipeline } = useQuery({
+    queryKey: queryKeys.workstations.pipelineProjects(workstationId!, token),
+    queryFn: () => fetchStationPipelineProjects(workstationId!, token ?? undefined),
+    enabled: workstationTypeKnown && isProductionWorkstationRoute && !!workstationId && !!token,
+  });
+
+  const pipelineQuantityByProject = useMemo(() => {
+    const map = new Map<string, { ordered: number; transferred: number }>();
+    if (!isProductionWorkstationRoute || !workstationId || !pipelineProjects) return map;
+    for (const project of pipelineProjects.data) {
+      const entry = project.stations?.find((s) => s.stationId === workstationId);
+      if (!entry) continue;
+      map.set(project.projectId, {
+        ordered: project.quantityOrdered ?? project.quantity ?? 0,
+        transferred: entry.quantityTransferred ?? 0,
+      });
+    }
+    return map;
+  }, [isProductionWorkstationRoute, workstationId, pipelineProjects]);
+
+  /**
+   * Production stations: source projects + buckets from the pipeline endpoint.
+   * Bucketing uses the *current station's* transferStatus from the project's
+   * nested `stations[]`. PENDING/IN_TRANSIT/RECEIVED → Incoming,
+   * IN_PROGRESS → In Progress, TRANSFERRED/COMPLETED → Completed.
+   */
+  const productionBuckets = useMemo(() => {
+    if (!isProductionWorkstationRoute || !workstationId || !pipelineProjects) return null;
+    const incoming: Project[] = [];
+    const inProgress: Project[] = [];
+    const completed: Project[] = [];
+    for (const row of pipelineProjects.data) {
+      const here = row.stations?.find((s) => s.stationId === workstationId);
+      if (!here) continue;
+      const project = mapApiProjectToProject(normalizePipelineProjectRow(row));
+      if (here.transferStatus === 'IN_PROGRESS') inProgress.push(project);
+      else if (here.transferStatus === 'TRANSFERRED' || here.transferStatus === 'COMPLETED')
+        completed.push(project);
+      else incoming.push(project); // PENDING | IN_TRANSIT | RECEIVED
+    }
+    return { incoming, inProgress, completed };
+  }, [isProductionWorkstationRoute, workstationId, pipelineProjects]);
+
   useEffect(() => {
     if (currentUserProfile?.role === 'STAFF' && workstationId) {
       const assignedStationIds = currentUserProfile.stations?.map((s) => s.id || s._id) || [];
@@ -217,11 +273,12 @@ export function useWorkstationDetail() {
   );
 
   const incomingProjects = useMemo(() => {
-    const rawProjects = dashboard?.projects.incoming ?? [];
+    if (productionBuckets) return filterForStaff(productionBuckets.incoming);
+    const rawProjects = dashboard?.projects?.incoming ?? [];
     const projects = rawProjects.map(mapApiProjectToProject);
 
     const latestTransferDate = new Map<string, string>();
-    for (const t of dashboard?.transfers.incoming ?? []) {
+    for (const t of dashboard?.transfers?.incoming ?? []) {
       const pid = t.projectId ?? null;
       if (!pid) continue;
       const existing = latestTransferDate.get(pid);
@@ -238,26 +295,32 @@ export function useWorkstationDetail() {
       return db.localeCompare(da);
     });
     return filterForStaff(sorted);
-  }, [dashboard, filterForStaff]);
+  }, [dashboard, filterForStaff, productionBuckets]);
 
   const inProgressProjects = useMemo(
-    () => filterForStaff(sortNewestFirst((dashboard?.projects.inProgress ?? []).map(mapApiProjectToProject))),
-    [dashboard, filterForStaff],
+    () =>
+      productionBuckets
+        ? filterForStaff(productionBuckets.inProgress)
+        : filterForStaff(sortNewestFirst((dashboard?.projects?.inProgress ?? []).map(mapApiProjectToProject))),
+    [dashboard, filterForStaff, productionBuckets],
   );
   const pausedProjects = useMemo(
-    () => filterForStaff(sortNewestFirst((dashboard?.projects.paused ?? []).map(mapApiProjectToProject))),
+    () => filterForStaff(sortNewestFirst((dashboard?.projects?.paused ?? []).map(mapApiProjectToProject))),
     [dashboard, filterForStaff],
   );
   const transferredProjects = useMemo(
-    () => filterForStaff(sortNewestFirst((dashboard?.projects.transferred ?? []).map(mapApiProjectToProject))),
+    () => filterForStaff(sortNewestFirst((dashboard?.projects?.transferred ?? []).map(mapApiProjectToProject))),
     [dashboard, filterForStaff],
   );
   const completedProjects = useMemo(
-    () => filterForStaff(sortNewestFirst((dashboard?.projects.completed ?? []).map(mapApiProjectToProject))),
-    [dashboard, filterForStaff],
+    () =>
+      productionBuckets
+        ? filterForStaff(productionBuckets.completed)
+        : filterForStaff(sortNewestFirst((dashboard?.projects?.completed ?? []).map(mapApiProjectToProject))),
+    [dashboard, filterForStaff, productionBuckets],
   );
   const rejectedProjects = useMemo(
-    () => filterForStaff(sortNewestFirst((dashboard?.projects.rejected ?? []).map(mapApiProjectToProject))),
+    () => filterForStaff(sortNewestFirst((dashboard?.projects?.rejected ?? []).map(mapApiProjectToProject))),
     [dashboard, filterForStaff],
   );
 
@@ -273,7 +336,7 @@ export function useWorkstationDetail() {
   // when the project's own designStatus field is absent.
   const designBucketMap = useMemo(() => {
     const map = new Map<string, string>();
-    if (!isDesignWorkstationRoute || !dashboard) return map;
+    if (!isDesignWorkstationRoute || !dashboard?.projects) return map;
     const tag = (arr: unknown[] | undefined, status: string) => {
       for (const p of arr ?? []) {
         const id = String((p as any)._id ?? (p as any).id ?? '');
@@ -315,12 +378,12 @@ export function useWorkstationDetail() {
         (t) => !isTransferAwaitingApproval(t),
       );
     }
-    return (dashboard?.transfers.incoming ?? [])
+    return (dashboard?.transfers?.incoming ?? [])
       .filter((t) => !isTransferAwaitingApproval(dashboardTransferToApiTransfer(t)))
       .map(dashboardTransferToApiTransfer);
   }, [isDesignWorkstationRoute, designStationTransfersResponse, dashboard]);
   const outgoingTransfers = useMemo(
-    () => (dashboard?.transfers.outgoing ?? []).map(dashboardTransferToApiTransfer),
+    () => (dashboard?.transfers?.outgoing ?? []).map(dashboardTransferToApiTransfer),
     [dashboard],
   );
 
@@ -359,7 +422,7 @@ export function useWorkstationDetail() {
 
   const projectIdsWithOutgoingTransfers = useMemo(() => {
     const ids = new Set<string>();
-    (dashboard?.transfers.outgoing ?? []).forEach((t: any) => {
+    (dashboard?.transfers?.outgoing ?? []).forEach((t: any) => {
       const pid = t.projectId ?? null;
       if (pid) ids.add(pid);
     });
@@ -551,6 +614,8 @@ export function useWorkstationDetail() {
     isFulfillmentWorkstation,
     isOmoleFinishedStore,
     isDesignWorkstationRoute,
+    isProductionWorkstationRoute,
+    pipelineQuantityByProject,
     tabs,
     activeTab,
     setActiveTab,
@@ -589,7 +654,11 @@ export function useWorkstationDetail() {
     workstationProjects,
     fulfillmentPipelineProjects,
     projectBucketMap,
-    isLoadingDashboard: isDesignWorkstationRoute ? isLoadingDesignStatuses : isLoadingDashboard,
+    isLoadingDashboard: isDesignWorkstationRoute
+      ? isLoadingDesignStatuses
+      : isProductionWorkstationRoute
+        ? isLoadingPipeline
+        : isLoadingDashboard,
     designProjectsPool,
     designTabList,
     designRawStatusMap,
