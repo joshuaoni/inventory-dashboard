@@ -58,6 +58,8 @@ export function useSupportDetailsModal({
   const { data: usersData } = useQuery({
     queryKey: ["personnel-list", token],
     queryFn: () => fetchAllUsers(token ?? undefined),
+    staleTime: 5 * 60 * 1000,
+    gcTime: 10 * 60 * 1000,
     enabled: !!token && isOpen,
   });
 

@@ -275,16 +275,24 @@ export function mapBackendRequestToIssueRecord(req: SubmitIssueResponseRequest):
 
   let status: IssueRecord['status'] = 'Submitted';
   if (req.type === 'FEATURE') {
-    if (req.featureStatus === 'UNDER_REVIEW') status = 'Under Review';
-    else if (req.featureStatus) {
-      status = (req.featureStatus.charAt(0) + req.featureStatus.slice(1).toLowerCase()) as IssueRecord['status'];
-    }
+    const featureStatusMap: Record<string, IssueRecord['status']> = {
+      'UNDER_REVIEW': 'Under Review',
+      'APPROVED': 'Approved',
+      'REJECTED': 'Rejected',
+      'PLANNED': 'Planned',
+      'IMPLEMENTED': 'Implemented',
+    };
+    status = (req.featureStatus ? featureStatusMap[req.featureStatus.toUpperCase()] : undefined) ?? 'Submitted';
   } else {
-    if (req.issueStatus === 'IN_PROGRESS') status = 'In Progress';
-    else if (req.issueStatus === 'PENDING_CLOSURE') status = 'Pending Closure';
-    else if (req.issueStatus) {
-      status = (req.issueStatus.charAt(0) + req.issueStatus.slice(1).toLowerCase()) as IssueRecord['status'];
-    }
+    const issueStatusMap: Record<string, IssueRecord['status']> = {
+      'SUBMITTED': 'Submitted',
+      'ASSIGNED': 'Assigned',
+      'IN_PROGRESS': 'In Progress',
+      'REJECTED': 'Rejected',
+      'CLOSED': 'Closed',
+      'PENDING_CLOSURE': 'Pending Closure',
+    };
+    status = (req.issueStatus ? issueStatusMap[req.issueStatus.toUpperCase()] : undefined) ?? 'Submitted';
   }
 
   let type = '';
