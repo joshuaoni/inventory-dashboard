@@ -12,7 +12,7 @@ import {
   type WorkstationFilterState,
 } from '../Filter';
 import { DESIGN_STATUS_TAB_LABEL, formatDesignStatusLabel } from '../../../utils/designWorkstationStatus';
-import type { WorkstationDetailState } from '../useWorkstationDetail';
+import type { WorkstationDetailState } from '../hooks/useWorkstationDetail';
 import type { Project } from '../../../store/projectStore';
 
 type WorkstationContentProps = Pick<
@@ -35,7 +35,6 @@ type WorkstationContentProps = Pick<
   | 'setSubmitDesignProjectId'
   | 'setSubmitDesignOpen'
   | 'setDeliverTarget'
-  | 'getSearchPlaceholder'
   | 'isLoadingDashboard'
   | 'projectStateMap'
   | 'designRawStatusMap'
@@ -107,7 +106,6 @@ export function WorkstationContent({
   setSubmitDesignProjectId,
   setSubmitDesignOpen,
   setDeliverTarget,
-  getSearchPlaceholder,
   isLoadingDashboard,
   projectStateMap,
   designRawStatusMap,
@@ -156,7 +154,7 @@ export function WorkstationContent({
               <Meta4ERPInputField
                 icon={SearchIcon}
                 type="text"
-                placeholder={getSearchPlaceholder()}
+                placeholder="Search using project name or workstations"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 width="100%"

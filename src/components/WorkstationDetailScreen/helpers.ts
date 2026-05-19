@@ -86,5 +86,6 @@ export function mapStationToWorkstationData(api: StationApiResponse): Workstatio
     location: api.location,
     description: api.description,
     category: api.category,
+    stationType: api.stationType ?? undefined,
   };
 }

@@ -6,6 +6,7 @@ export interface StationApiResponse {
   location: string;
   description: string;
   category: string;
+  stationType?: string;
   teamLead?: { _id: string; firstName?: string; lastName?: string; email?: string } | string;
   __v: number;
   createdAt: string;
