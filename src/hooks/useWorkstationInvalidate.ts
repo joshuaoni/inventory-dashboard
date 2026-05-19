@@ -15,6 +15,7 @@ export function useWorkstationInvalidate(workstationId: string | null | undefine
     queryClient.invalidateQueries({ queryKey: queryKeys.projects.pendingJobsRoot() });
     queryClient.invalidateQueries({ queryKey: queryKeys.workstations.dashboardRoot() });
     queryClient.invalidateQueries({ queryKey: queryKeys.workstations.designStatusesRoot() });
+    queryClient.invalidateQueries({ queryKey: queryKeys.workstations.pipelineProjectsRoot() });
     if (workstationId) {
       queryClient.invalidateQueries({ queryKey: queryKeys.transfers.byStation(workstationId, token) });
     }
@@ -24,6 +25,7 @@ export function useWorkstationInvalidate(workstationId: string | null | undefine
         queryClient.refetchQueries({ queryKey: queryKeys.projects.byStation(workstationId, token), exact: true }),
         queryClient.refetchQueries({ queryKey: queryKeys.workstations.dashboard(workstationId, token), exact: true }),
         queryClient.refetchQueries({ queryKey: queryKeys.workstations.designStatuses(workstationId, token), exact: true }),
+        queryClient.refetchQueries({ queryKey: queryKeys.workstations.pipelineProjects(workstationId, token), exact: true }),
       ]);
     }
   };

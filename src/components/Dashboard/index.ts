@@ -1,9 +1,9 @@
-export { DashboardHeader } from './DashboardHeader';
-export { KpiStatsGrid } from './KpiStatsGrid';
-export { ProjectsOverviewSection } from './ProjectsOverviewSection';
-export { WorkDistributionChart } from './WorkDistributionChart';
-export { ApprovalSummaryPanel } from './ApprovalSummaryPanel';
-export { NeedsAttentionPanel } from './NeedsAttentionPanel';
-export { RecentActivitiesSection } from './RecentActivitiesSection';
+export { DashboardHeader } from './Header';
+export { KpiStatsGrid } from './KpiStats';
+export { ProjectsOverviewSection } from './ProjectsOverview';
+export { WorkDistributionChart } from './WorkDistribution';
+export { ApprovalSummaryPanel } from './ApprovalSummary';
+export { NeedsAttentionPanel } from './NeedsAttention';
+export { RecentActivitiesSection } from './RecentActivities';
 export { useDashboardData } from './useDashboardData';
 export type { DateRange } from './dashboardTypes';

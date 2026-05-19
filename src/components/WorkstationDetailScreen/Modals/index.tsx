@@ -3,7 +3,7 @@ import { SubmitDesign } from '../../SubmitDesign';
 import { DeliverProjectModal } from './DeliverProjectModal';
 import { queryKeys } from '../../../queries/queryKeys';
 import type { StationDashboardResponse } from '../../../api/workstations';
-import type { WorkstationDetailState } from '../useWorkstationDetail';
+import type { WorkstationDetailState } from '../hooks/useWorkstationDetail';
 
 type WorkstationModalsProps = Pick<
   WorkstationDetailState,
