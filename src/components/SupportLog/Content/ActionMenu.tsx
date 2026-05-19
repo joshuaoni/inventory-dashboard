@@ -165,8 +165,10 @@ export function SupportActionMenu({ activeTab, isStaff, item, onViewDetails }: S
 
   if (isClosedTab) {
     menuItems = [
-      { label: "Approve", icon: tickDouble, hoverIcon: tickDouble2 },
-      { label: "Reject", icon: XCircle },
+      ...(item.status === "Pending Closure" ? [
+        { label: "Approve", icon: tickDouble, hoverIcon: tickDouble2 },
+        { label: "Reject", icon: XCircle },
+      ] : []),
       { label: "Reopen Issue", icon: RotateCcw },
     ];
   } else if (isFeatureTab && !isStaff) {

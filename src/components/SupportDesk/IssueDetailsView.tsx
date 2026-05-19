@@ -104,8 +104,6 @@ export const IssueDetailsView = ({
       ]
     : item.status === "Closed"
     ? [
-        { value: "approve", label: "Approve Project as Closed" },
-        { value: "reject", label: "Reject Project" },
         { value: "reopen", label: "Reopen Issue" },
       ]
     : [

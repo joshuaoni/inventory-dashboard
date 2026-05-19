@@ -6,8 +6,8 @@ import { SupportFilterModal } from "../../SupportDesk/SupportFilterModal";
 import { Filter } from "../../ui";
 import { SupportActionMenu } from "./ActionMenu";
 import { SupportDetailsModal } from "../../SupportDesk/SupportDetailsModal";
-import { useSupportLog } from "../useSupportLog";
 import { Pagination } from "../../NewActivityLogs/Pagination";
+import { useSupportLogContent } from "./useSupportLogContent";
 import emptySupportDeskImage from "../../../assets/empty-support-desk.png";
 
 interface SupportLogContentProps {
@@ -39,7 +39,7 @@ export function SupportLogContent({ activeTab }: SupportLogContentProps) {
     totalPages,
     setPage,
     refetch,
-  } = useSupportLog();
+  } = useSupportLogContent(activeTab);
 
   if (isLoading) {
     return (

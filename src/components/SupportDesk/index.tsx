@@ -6,29 +6,14 @@ import { Meta4ERPButton } from "../ui/Meta4ERPButton";
 import emptySupportDeskImage from "../../assets/empty-support-desk.png";
 import { SupportRequestModal } from "./SupportRequestModal";
 import { SupportLogView } from "../SupportLog";
-import { useSupportLog, SupportLogProvider } from "../SupportLog/useSupportLog";
+import { useSupportDeskWelcome } from "./useSupportDeskWelcome";
 
 export const SupportDeskContent = () => {
-  return (
-    <SupportLogProvider>
-      <SupportDeskContentInner />
-    </SupportLogProvider>
-  );
-};
+  const { showWelcome, isLoading, supportModalOpen, supportModalType,
+    setSupportModalOpen, handleAction, menuOpen, menuPos, triggerRef, menuRef, toggleMenu,
+  } = useSupportDeskWelcome();
 
-const SupportDeskContentInner = () => {
-  const {
-    showWelcome,
-    supportModalOpen,
-    setSupportModalOpen,
-    supportModalType,
-    menuOpen,
-    menuPos,
-    triggerRef,
-    menuRef,
-    toggleMenu,
-    handleAction,
-  } = useSupportLog();
+  if (isLoading) return null;
 
   if (!showWelcome) {
     return <SupportLogView />;

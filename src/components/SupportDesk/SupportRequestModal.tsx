@@ -1,20 +1,10 @@
-import { useState, useEffect, useMemo } from "react";
 import { Box, Flex, Text, Textarea, Image, Portal } from "@chakra-ui/react";
 import { Meta4ERPButton } from "../ui/Meta4ERPButton";
 import { Meta4ERPInputField } from "../ui/Meta4ERPInputField";
 import { SupportSelect } from "./SupportSelect";
 import { SupportFileSelector } from "./SupportFileSelector";
 import { Meta4ERPStatusPopup } from "../ui/Meta4ERPStatusPopup";
-import { useWorkstationStore } from "../../store/workstationStore";
-import { useAuthStore } from "../../store/authStore";
-import {
-  fetchIssueTypes,
-  submitIssue,
-  filesToAttachments,
-  type IssuePriority,
-  type IssueGroupType,
-  type IssueTypeItem,
-} from "../../api/support";
+import { useSupportRequestModal } from "./useSupportRequestModal";
 import xCloseIcon from "../../assets/icons/x-close.svg";
 
 export type SupportRequestType = "issue" | "feature";
@@ -25,7 +15,7 @@ interface SupportRequestModalProps {
   type: SupportRequestType;
 }
 
-const ISSUE_GROUP_OPTIONS: { value: IssueGroupType; label: string }[] = [
+const ISSUE_GROUP_OPTIONS = [
   { value: "OPERATIONAL", label: "Operational Issue" },
   { value: "ERP", label: "ERP Issue" },
 ];
@@ -48,152 +38,38 @@ const PRIORITY_OPTIONS = [
   { value: "LOW", label: "Low" },
 ];
 
+const Label = ({ children }: { children: React.ReactNode }) => (
+  <Text fontSize="14px" fontWeight={600} color="#111723" mb={2}>
+    {children}
+  </Text>
+);
+
 export const SupportRequestModal = ({
   isOpen,
   onClose,
   type,
 }: SupportRequestModalProps) => {
-  const [title, setTitle] = useState<string>('');
-  const [issueGroup, setIssueGroup] = useState<IssueGroupType | "">("");
-  const [operationalIssueTypeId, setOperationalIssueTypeId] = useState<string>("");
-  const [description, setDescription] = useState<string>("");
-  const [priority, setPriority] = useState<string>("");
-  const [affectedWorkstations, setAffectedWorkstations] = useState<string[]>([]);
-  const [impact, setImpact] = useState<string>("");
-  const [isSubmitted, setIsSubmitted] = useState<boolean>(false);
-  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
-  const [submitError, setSubmitError] = useState<string | null>(null);
-  const [files, setFiles] = useState<File[]>([]);
-
-  const [operationalIssueTypes, setOperationalIssueTypes] = useState<IssueTypeItem[]>([]);
-  const [erpIssueTypes, setErpIssueTypes] = useState<IssueTypeItem[]>([]);
-  const [isLoadingIssueTypes, setIsLoadingIssueTypes] = useState<boolean>(false);
-
-  const { workstations, fetchWorkstations, isLoadingWorkstations } = useWorkstationStore();
-  const token = useAuthStore((s) => s.token);
-
-  useEffect(() => {
-    if (!isOpen || !token) return;
-
-    if (workstations.length === 0) {
-      void fetchWorkstations(token);
-    }
-
-    if (operationalIssueTypes.length === 0 && erpIssueTypes.length === 0) {
-      setIsLoadingIssueTypes(true);
-      fetchIssueTypes(token)
-        .then((res) => {
-          setOperationalIssueTypes(res.operationalIssueTypes);
-          setErpIssueTypes(res.erpIssueTypes);
-        })
-        .catch(() => {
-          // Non-fatal: category dropdown will be empty
-        })
-        .finally(() => setIsLoadingIssueTypes(false));
-    }
-  }, [isOpen, token]);
-
-  useEffect(() => {
-    if (isOpen) {
-      setTitle("");
-      setIssueGroup("");
-      setOperationalIssueTypeId("");
-      setDescription("");
-      setPriority("");
-      setAffectedWorkstations([]);
-      setImpact("");
-      setIsSubmitted(false);
-      setIsSubmitting(false);
-      setSubmitError(null);
-      setFiles([]);
-    }
-  }, [isOpen, type]);
-
-  const handleIssueGroupChange = (value: string) => {
-    setIssueGroup(value as IssueGroupType);
-    setOperationalIssueTypeId("");
-  };
-
-  const categoryOptions = useMemo(() => {
-    const source: IssueTypeItem[] =
-      issueGroup === 'OPERATIONAL'
-        ? operationalIssueTypes
-        : issueGroup === 'ERP'
-        ? erpIssueTypes
-        : [];
-    return source.map((item) => ({ value: item.id, label: item.name }));
-  }, [issueGroup, operationalIssueTypes, erpIssueTypes]);
-
-  const workstationOptions = workstations.map((ws) => ({
-    value: ws.id,
-    label: ws.name,
-  }));
-
-  const isFormValid = (() => {
-    if (!title || !description || !priority) return false;
-    if (type === "issue") {
-      return !!issueGroup && !!operationalIssueTypeId && affectedWorkstations.length > 0;
-    }
-    if (type === "feature") {
-      return !!impact;
-    }
-    return true;
-  })();
-
-  const handleSubmit = async () => {
-    if (!isFormValid || isSubmitting) return;
-
-    setIsSubmitting(true);
-    setSubmitError(null);
-
-    try {
-      const attachments = files.length > 0 ? await filesToAttachments(files) : [];
-
-      if (type === 'issue') {
-        await submitIssue(
-          {
-            type: 'ISSUE',
-            title,
-            description,
-            priority: priority as IssuePriority,
-            issueType: issueGroup as IssueGroupType,
-            operationalIssueTypeId,
-            affectedWorkstationIds: affectedWorkstations,
-            ...(attachments.length > 0 && { attachments }),
-          },
-          token ?? undefined
-        );
-      } else {
-        await submitIssue(
-          {
-            type: 'FEATURE',
-            title,
-            description,
-            priority: priority as IssuePriority,
-            useCaseImpact: impact,
-            ...(attachments.length > 0 && { attachments }),
-          },
-          token ?? undefined
-        );
-      }
-
-      setIsSubmitted(true);
-    } catch (err) {
-      setSubmitError(
-        err instanceof Error ? err.message : `Failed to submit ${type}. Please try again.`
-      );
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
+  const {
+    title, setTitle,
+    issueGroup, handleIssueGroupChange,
+    operationalIssueTypeId, setOperationalIssueTypeId,
+    description, setDescription,
+    priority, setPriority,
+    affectedWorkstations, setAffectedWorkstations,
+    impact, setImpact,
+    files, setFiles,
+    categoryOptions,
+    workstationOptions,
+    isLoadingIssueTypes,
+    isLoadingWorkstations,
+    isFormValid,
+    isSubmitted,
+    isSubmitting,
+    submitError,
+    handleSubmit,
+  } = useSupportRequestModal({ isOpen, type, onClose });
 
   if (!isOpen) return null;
-
-  const Label = ({ children }: { children: React.ReactNode }) => (
-    <Text fontSize="14px" fontWeight={600} color="#111723" mb={2}>
-      {children}
-    </Text>
-  );
 
   const content = {
     issue: {
