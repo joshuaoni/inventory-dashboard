@@ -608,7 +608,10 @@ export interface StationProjectStationRow {
   stationType: string | null;
   stationIndex: number;
   transferStatus: StationTransferStatusValue;
+  quantityIn: number;
   quantityTransferred: number;
+  quantityRemaining: number;
+  quantityInTransit: number;
 }
 
 /** One project in the pipeline response, with the full list of stations it flows through. */
@@ -630,12 +633,15 @@ export interface StationProjectsFlatResponse {
   success: boolean;
   stationId: string;
   data: StationProjectRow[];
+  totalCount: number;
+  page: number;
+  limit: number;
 }
 
 export async function fetchStationPipelineProjects(
   stationId: string,
   token?: string,
-  options: { project?: string; limit?: number } = {},
+  options: { project?: string; page?: number; limit?: number } = {},
 ): Promise<StationProjectsFlatResponse> {
   const headers: HeadersInit = { 'Content-Type': 'application/json' };
   const authToken = token || API_TOKEN;
@@ -643,7 +649,8 @@ export async function fetchStationPipelineProjects(
 
   const params = new URLSearchParams();
   if (options.project) params.set('project', options.project);
-  params.set('limit', String(options.limit ?? 500));
+  if (options.page) params.set('page', String(options.page));
+  params.set('limit', String(options.limit ?? 20));
   const qs = params.toString();
 
   const response = await fetch(

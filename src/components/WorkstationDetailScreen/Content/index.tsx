@@ -30,6 +30,9 @@ type WorkstationContentProps = Pick<
   | 'isOmoleFinishedStore'
   | 'isProductionWorkstationRoute'
   | 'pipelineQuantityByProject'
+  | 'pipelinePage'
+  | 'setPipelinePage'
+  | 'pipelineTotalPages'
   | 'canDeliverCompleted'
   | 'fulfillmentPipelineProjects'
   | 'setSubmitDesignProjectId'
@@ -101,6 +104,9 @@ export function WorkstationContent({
   isOmoleFinishedStore,
   isProductionWorkstationRoute,
   pipelineQuantityByProject,
+  pipelinePage,
+  setPipelinePage,
+  pipelineTotalPages,
   canDeliverCompleted,
   fulfillmentPipelineProjects,
   setSubmitDesignProjectId,
@@ -226,6 +232,9 @@ export function WorkstationContent({
           pipelineQuantityByProject={
             isProductionWorkstationRoute ? pipelineQuantityByProject : undefined
           }
+          serverPage={isProductionWorkstationRoute ? pipelinePage : undefined}
+          serverTotalPages={isProductionWorkstationRoute ? pipelineTotalPages : undefined}
+          onServerPageChange={isProductionWorkstationRoute ? setPipelinePage : undefined}
           onOpenSubmitDesign={(projectId) => {
             setSubmitDesignProjectId(projectId);
             setSubmitDesignOpen(true);

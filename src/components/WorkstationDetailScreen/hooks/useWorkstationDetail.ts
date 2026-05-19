@@ -32,8 +32,12 @@ export function useWorkstationDetail() {
     designStatusesResponse,
     isLoadingDesignStatuses,
     designStationTransfersResponse,
+    productionStationTransfersResponse,
     productionBuckets,
     isLoadingPipeline,
+    pipelinePage,
+    setPipelinePage,
+    pipelineTotalPages,
     pipelineQuantityByProject,
   } = dataState;
 
@@ -76,6 +80,7 @@ export function useWorkstationDetail() {
     dashboard,
     designStatusesResponse,
     designStationTransfersResponse,
+    productionStationTransfersResponse,
     productionBuckets,
   });
   const {
@@ -144,6 +149,9 @@ export function useWorkstationDetail() {
     isDesignWorkstationRoute,
     isProductionWorkstationRoute,
     pipelineQuantityByProject,
+    pipelinePage,
+    setPipelinePage,
+    pipelineTotalPages,
     tabs,
     activeTab,
     setActiveTab,

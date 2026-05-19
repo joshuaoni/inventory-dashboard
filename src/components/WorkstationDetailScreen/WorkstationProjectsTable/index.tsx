@@ -33,8 +33,11 @@ interface WorkstationProjectsTableProps {
   onSelectionChange?: (ids: string[]) => void;
   isFulfillmentWorkstation?: boolean;
   onTabChange?: (tab: string) => void;
-  /** Production-station pipeline quantities per project. When provided, replaces the single Quantity column with Ordered + Transferred. */
-  pipelineQuantityByProject?: Map<string, { ordered: number; transferred: number }>;
+  /** Production-station pipeline quantities per project. When provided, replaces the single Quantity column with Qty + Qty Transferred. */
+  pipelineQuantityByProject?: Map<string, { remaining: number; transferred: number; inTransit: number }>;
+  serverPage?: number;
+  serverTotalPages?: number;
+  onServerPageChange?: (page: number) => void;
 }
 
 export const WorkstationProjectsTable = ({
@@ -51,6 +54,9 @@ export const WorkstationProjectsTable = ({
   onSelectionChange,
   onTabChange,
   pipelineQuantityByProject,
+  serverPage,
+  serverTotalPages,
+  onServerPageChange,
 }: WorkstationProjectsTableProps) => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -256,7 +262,10 @@ export const WorkstationProjectsTable = ({
         showCheckboxes={!isStaff}
         onSelectionChange={(ids) => onSelectionChange?.(ids)}
         actions={actions}
-        pageSize={10}
+        pageSize={serverPage !== undefined ? 0 : 10}
+        serverPage={serverPage}
+        serverTotalPages={serverTotalPages}
+        onServerPageChange={onServerPageChange}
         onRowClick={(item) => navigate(`/projects/${item.id}`)}
       />
 
