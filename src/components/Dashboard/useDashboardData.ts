@@ -104,7 +104,7 @@ export function useDashboardData(dateRange?: DateRange): DashboardData {
     queryKey: ['periodReport', token, dateRange?.startDate, dateRange?.endDate],
     queryFn: () => fetchPeriodReport(token ?? undefined, periodReportFilters),
     enabled,
-    select: (res) => res.report,
+    select: (res: PeriodReportResponse) => res.report,
   });
 
   return {
