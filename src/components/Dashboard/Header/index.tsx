@@ -1,6 +1,6 @@
 import { Box, Flex, Text } from '@chakra-ui/react';
 import { DateRangePicker } from './DateRangePicker';
-import type { DateRange } from './dashboardTypes';
+import type { DateRange } from '../dashboardTypes';
 
 interface DashboardHeaderProps {
   firstName: string;

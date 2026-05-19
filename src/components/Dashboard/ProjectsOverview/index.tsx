@@ -10,11 +10,11 @@ import {
   ResponsiveContainer,
   Cell,
 } from "recharts";
-import { DateRangePicker } from "./DateRangePicker";
-import { PROJECT_STATUS_BARS } from "./dashboardTypes";
+import { DateRangePicker } from "../Header/DateRangePicker";
+import { PROJECT_STATUS_BARS } from "../dashboardTypes";
 import { formatNumber } from "../../../utils/numberFormat";
 import type { ProjectApiResponse } from "../../../api/projects";
-import type { DateRange } from "./dashboardTypes";
+import type { DateRange } from "../dashboardTypes";
 
 interface ProjectsOverviewSectionProps {
   projects: ProjectApiResponse[];
@@ -140,7 +140,7 @@ export const ProjectsOverviewSection = ({
     const counts: Record<string, number> = {};
     PROJECT_STATUS_BARS.forEach((bar) => (counts[bar.key] = 0));
     filtered.forEach((p) => {
-      const key = mapStatus(p.status ?? "");
+      const key = p.productionRequired ? "PRODUCTION_READY" : mapStatus(p.status ?? "");
       if (key in counts) counts[key]++;
     });
 

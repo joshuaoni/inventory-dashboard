@@ -1,6 +1,6 @@
 import { Box, Text, Skeleton } from "@chakra-ui/react";
 import { formatNumber } from "../../../utils/numberFormat";
-import { KPI_VARIANT_STYLES, type KpiVariant } from "./dashboardTypes";
+import { KPI_VARIANT_STYLES, type KpiVariant } from "../dashboardTypes";
 
 interface KpiCardProps {
   label: string;

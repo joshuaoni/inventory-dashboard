@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { Box, Flex, Text } from '@chakra-ui/react';
 import { Calendar, ChevronDown } from 'lucide-react';
-import type { DateRange } from './dashboardTypes';
+import type { DateRange } from '../dashboardTypes';
 
 function toInputValue(d: Date): string {
   return d.toISOString().slice(0, 10);

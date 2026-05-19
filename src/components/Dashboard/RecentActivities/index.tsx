@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react';
 import { Box, Flex, Text } from '@chakra-ui/react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import type { ActivityLog } from '../../api/logs';
-import { friendlyLogParts } from '../../api/logs';
+import type { ActivityLog } from '../../../api/logs';
+import { friendlyLogParts } from '../../../api/logs';
 
 const PAGE_SIZE = 6;
 
