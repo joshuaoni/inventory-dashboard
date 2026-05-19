@@ -17,6 +17,8 @@ interface Meta4ERPInputFieldOwnProps {
   disabled?: boolean;
   min?: string;
   max?: string;
+  /** Controls input height: "xs" ≈ 24px, "sm" ≈ 32px, "md" ≈ 40px, "lg" ≈ 48px. Default "md". */
+  size?: 'xs' | 'sm' | 'md' | 'lg';
 }
 
 // Any extra Chakra Box props (e.g. border, borderColor, bg) are spread onto the InputGroup
@@ -47,6 +49,7 @@ export const Meta4ERPInputField = ({
   disabled = false,
   min,
   max,
+  size = 'md',
   flex,
   flexGrow,
   flexShrink,
@@ -128,6 +131,7 @@ export const Meta4ERPInputField = ({
         }
         {...rest}>
         <Input
+          size={size}
           type={inputType}
           placeholder={placeholder}
           value={value}

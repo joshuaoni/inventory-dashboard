@@ -5,6 +5,7 @@ import type { WorkstationData } from '../../../store/workstationStore';
 import radialIcon from '../../../assets/icons/radial.svg';
 import chartIcon from '../../../assets/icons/chart.svg';
 import checkIcon from '../../../assets/icons/tick.svg';
+import pauseIcon from '../../../assets/icons/pause-icon.svg';
 
 interface WorkstationCardProps {
   workstation: WorkstationData;
@@ -26,8 +27,9 @@ export function WorkstationCard({ workstation }: WorkstationCardProps) {
   } else {
     statRows = [
       { icon: chartIcon, label: 'Incoming Job Orders', value: workstation.incoming ?? 0 },
-      { icon: radialIcon, label: 'Active Job Orders', value: workstation.inProgress ?? 0 },
+      { icon: radialIcon, label: 'In Progress Job Orders', value: workstation.inProgress ?? 0 },
       { icon: checkIcon, label: 'Completed Job Orders', value: workstation.completed ?? 0 },
+      { icon: pauseIcon, label: 'Paused Job Orders', value: workstation.onHold ?? 0 },
     ];
   }
 
