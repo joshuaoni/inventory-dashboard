@@ -1,4 +1,4 @@
-import { useMemo, useEffect } from 'react';
+import { useMemo, useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useWorkstationStore } from '../../../store/workstationStore';
@@ -74,7 +74,7 @@ export function useWorkstationData() {
   const { data: dashboard, isLoading: isLoadingDashboard } = useQuery({
     queryKey: queryKeys.workstations.dashboard(workstationId!, token),
     queryFn: () => fetchStationDashboard(workstationId!, token ?? undefined),
-    enabled: workstationTypeKnown && !isDesignWorkstationRoute && !!workstationId && !!token,
+    enabled: workstationTypeKnown && !isDesignWorkstationRoute && !isProductionWorkstationRoute && !!workstationId && !!token,
   });
 
   const { data: designStatusesResponse, isLoading: isLoadingDesignStatuses } = useQuery({
@@ -92,21 +92,40 @@ export function useWorkstationData() {
     enabled: workstationTypeKnown && isDesignWorkstationRoute && !!workstationId && !!token,
   });
 
-  const { data: pipelineProjects, isLoading: isLoadingPipeline } = useQuery({
-    queryKey: queryKeys.workstations.pipelineProjects(workstationId!, token),
-    queryFn: () => fetchStationPipelineProjects(workstationId!, token ?? undefined),
+  // Incoming transfers for production workstations — needed to receive real inter-station
+  // transfers at downstream stations (start-at-station is only for the first station).
+  const { data: productionStationTransfersResponse } = useQuery({
+    queryKey: queryKeys.transfers.byStation(workstationId!, token),
+    queryFn: () => fetchTransfersByStation(workstationId!, 'to', token ?? undefined),
     enabled: workstationTypeKnown && isProductionWorkstationRoute && !!workstationId && !!token,
   });
 
+  const PIPELINE_PAGE_SIZE = 20;
+  const [pipelinePage, setPipelinePage] = useState(1);
+
+  useEffect(() => { setPipelinePage(1); }, [workstationId]);
+
+  const { data: pipelineProjects, isLoading: isLoadingPipeline } = useQuery({
+    queryKey: queryKeys.workstations.pipelineProjects(workstationId!, token, pipelinePage),
+    queryFn: () => fetchStationPipelineProjects(workstationId!, token ?? undefined, { page: pipelinePage, limit: PIPELINE_PAGE_SIZE }),
+    enabled: workstationTypeKnown && isProductionWorkstationRoute && !!workstationId && !!token,
+  });
+
+  const pipelineTotalPages = useMemo(() => {
+    if (!pipelineProjects?.totalCount) return 1;
+    return Math.max(1, Math.ceil(pipelineProjects.totalCount / PIPELINE_PAGE_SIZE));
+  }, [pipelineProjects?.totalCount]);
+
   const pipelineQuantityByProject = useMemo(() => {
-    const map = new Map<string, { ordered: number; transferred: number }>();
+    const map = new Map<string, { remaining: number; transferred: number; inTransit: number }>();
     if (!isProductionWorkstationRoute || !workstationId || !pipelineProjects) return map;
     for (const project of pipelineProjects.data) {
       const entry = project.stations?.find((s) => s.stationId === workstationId);
       if (!entry) continue;
       map.set(project.projectId, {
-        ordered: project.quantityOrdered ?? project.quantity ?? 0,
+        remaining: entry.quantityRemaining ?? 0,
         transferred: entry.quantityTransferred ?? 0,
+        inTransit: entry.quantityInTransit ?? 0,
       });
     }
     return map;
@@ -121,21 +140,24 @@ export function useWorkstationData() {
     incoming: Project[];
     inProgress: Project[];
     completed: Project[];
+    all: Project[];
   } | null => {
     if (!isProductionWorkstationRoute || !workstationId || !pipelineProjects) return null;
     const incoming: Project[] = [];
     const inProgress: Project[] = [];
     const completed: Project[] = [];
+    const all: Project[] = [];
     for (const row of pipelineProjects.data) {
       const here = row.stations?.find((s) => s.stationId === workstationId);
       if (!here) continue;
       const project = mapApiProjectToProject(normalizePipelineProjectRow(row));
+      all.push(project);
       if (here.transferStatus === 'IN_PROGRESS') inProgress.push(project);
       else if (here.transferStatus === 'TRANSFERRED' || here.transferStatus === 'COMPLETED')
         completed.push(project);
       else incoming.push(project);
     }
-    return { incoming, inProgress, completed };
+    return { incoming, inProgress, completed, all };
   }, [isProductionWorkstationRoute, workstationId, pipelineProjects]);
 
   return {
@@ -154,8 +176,12 @@ export function useWorkstationData() {
     designStatusesResponse,
     isLoadingDesignStatuses,
     designStationTransfersResponse,
+    productionStationTransfersResponse,
     pipelineProjects,
     isLoadingPipeline,
+    pipelinePage,
+    setPipelinePage,
+    pipelineTotalPages,
     pipelineQuantityByProject,
     productionBuckets,
   };

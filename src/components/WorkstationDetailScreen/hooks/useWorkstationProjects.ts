@@ -56,6 +56,7 @@ type UseWorkstationProjectsParams = Pick<
   | 'dashboard'
   | 'designStatusesResponse'
   | 'designStationTransfersResponse'
+  | 'productionStationTransfersResponse'
   | 'productionBuckets'
 > & {
   activeTab: string;
@@ -72,6 +73,7 @@ export function useWorkstationProjects({
   dashboard,
   designStatusesResponse,
   designStationTransfersResponse,
+  productionStationTransfersResponse,
   productionBuckets,
 }: UseWorkstationProjectsParams) {
   const currentUserProfile = useAuthStore((s) => s.currentUserProfile);
@@ -197,10 +199,15 @@ export function useWorkstationProjects({
         (t) => !isTransferAwaitingApproval(t),
       );
     }
+    if (productionBuckets) {
+      return (productionStationTransfersResponse?.transfers ?? []).filter(
+        (t) => !isTransferAwaitingApproval(t),
+      );
+    }
     return (dashboard?.transfers?.incoming ?? [])
       .filter((t) => !isTransferAwaitingApproval(dashboardTransferToApiTransfer(t)))
       .map(dashboardTransferToApiTransfer);
-  }, [isDesignWorkstationRoute, designStationTransfersResponse, dashboard]);
+  }, [isDesignWorkstationRoute, designStationTransfersResponse, productionBuckets, productionStationTransfersResponse, dashboard]);
 
   const outgoingTransfers = useMemo(
     () => (dashboard?.transfers?.outgoing ?? []).map(dashboardTransferToApiTransfer),
@@ -208,6 +215,7 @@ export function useWorkstationProjects({
   );
 
   const allWorkstationProjects = useMemo(() => {
+    if (productionBuckets) return filterForStaff(productionBuckets.all);
     const seen = new Set<string>();
     const result: Project[] = [];
     for (const p of [
@@ -223,7 +231,7 @@ export function useWorkstationProjects({
       }
     }
     return result;
-  }, [incomingProjects, inProgressProjects, pausedProjects, transferredProjects, completedProjects]);
+  }, [productionBuckets, filterForStaff, incomingProjects, inProgressProjects, pausedProjects, transferredProjects, completedProjects]);
 
   const projectStateMap = useMemo(() => {
     const map = new Map<string, string>();

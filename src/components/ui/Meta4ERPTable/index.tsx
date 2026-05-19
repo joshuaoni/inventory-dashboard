@@ -60,6 +60,12 @@ export interface Meta4ERPTableProps<T> {
   maxHeight?: string;
   /** Rendered instead of an empty tbody when data is empty. */
   emptyState?: ReactNode;
+  /** Server-side pagination: current page (1-based). When provided, disables client-side slicing. */
+  serverPage?: number;
+  /** Server-side pagination: total number of pages. */
+  serverTotalPages?: number;
+  /** Server-side pagination: called when the user selects a different page. */
+  onServerPageChange?: (page: number) => void;
 }
 
 export function Meta4ERPTable<T extends object>({
@@ -77,22 +83,29 @@ export function Meta4ERPTable<T extends object>({
   stickyHeader = false,
   maxHeight,
   emptyState,
+  serverPage,
+  serverTotalPages,
+  onServerPageChange,
 }: Meta4ERPTableProps<T>) {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [currentPage, setCurrentPage] = useState(1);
   const [hoveredRowId, setHoveredRowId] = useState<string | null>(null);
 
+  const isServerPaginated = serverPage !== undefined;
   const pageSize = pageSizeProp ?? 10;
   const totalItems = data.length;
-  const totalPages =
-    pageSize > 0 ? Math.max(1, Math.ceil(totalItems / pageSize)) : 1;
-  const safePage = Math.min(Math.max(1, currentPage), totalPages);
+  const totalPages = isServerPaginated
+    ? (serverTotalPages ?? 1)
+    : pageSize > 0 ? Math.max(1, Math.ceil(totalItems / pageSize)) : 1;
+  const safePage = isServerPaginated
+    ? (serverPage ?? 1)
+    : Math.min(Math.max(1, currentPage), totalPages);
 
   const displayedData = useMemo(() => {
-    if (pageSize <= 0) return data;
+    if (isServerPaginated || pageSize <= 0) return data;
     const start = (safePage - 1) * pageSize;
     return data.slice(start, start + pageSize);
-  }, [data, pageSize, safePage]);
+  }, [isServerPaginated, data, pageSize, safePage]);
 
   const isFirstRender = useRef(true);
   useEffect(() => {
@@ -372,7 +385,7 @@ export function Meta4ERPTable<T extends object>({
         </Table.Root>
       </Box>
 
-      {pageSize > 0 && totalItems > pageSize && (
+      {(isServerPaginated ? totalPages > 1 : pageSize > 0 && totalItems > pageSize) && (
         <Box
           fontSize="14px"
           bg="white"
@@ -407,7 +420,7 @@ export function Meta4ERPTable<T extends object>({
                   color={safePage === p ? "#102A3C" : "#5E7490"}
                   cursor="pointer"
                   fontWeight={safePage === p ? 600 : 400}
-                  onClick={() => setCurrentPage(p as number)}>
+                  onClick={() => isServerPaginated ? onServerPageChange?.(p as number) : setCurrentPage(p as number)}>
                   {p}
                 </Box>
               ),
@@ -425,7 +438,7 @@ export function Meta4ERPTable<T extends object>({
                 value: String(i + 1),
               }))}
               value={String(safePage)}
-              onChange={(val) => setCurrentPage(Number(val))}
+              onChange={(val) => isServerPaginated ? onServerPageChange?.(Number(val)) : setCurrentPage(Number(val))}
               width="80px"
               border="1px solid #D1D5DC"
             />

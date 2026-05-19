@@ -92,6 +92,11 @@ export const StartJobPopup = () => {
       );
 
       if (incomingForProjectAtStation.length === 0) {
+        if (selectedProjectForStartJob.status !== "Not Started") {
+          openSuccessPopup("Error", "No incoming transfer found for this project. Ask an admin to send materials first.");
+          closeStartJobPopup();
+          return;
+        }
         setIsReceiving(true);
         try {
           await startProjectAtStation(selectedProjectForStartJob.id, startJobWorkstationId, token ?? undefined);
