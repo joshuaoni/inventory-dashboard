@@ -22,7 +22,7 @@ export function Meta4ERPConfirmationPopup({
   loadingLabel
 }: Meta4ERPConfirmationPopupProps) {
   return (
-    <VStack py={4} gap={4} textAlign="center">
+    <VStack py={4} gap={{ base: 2, md: 4 }} textAlign="center">
       <Box
         borderRadius="full"
         display="flex"

@@ -1,7 +1,6 @@
 import { createPortal } from "react-dom";
 import { Box, Flex, Text, Image } from "@chakra-ui/react";
 import { ChevronDown } from "lucide-react";
-import { BreadCrumb } from "../ui/Breadcrumb";
 import { Meta4ERPButton } from "../ui/Meta4ERPButton";
 import emptySupportDeskImage from "../../assets/empty-support-desk.png";
 import { SupportRequestModal } from "./SupportRequestModal";
@@ -20,17 +19,13 @@ export const SupportDeskContent = () => {
   }
 
   return (
-    <Box bg="#FFFFFF" minH="100vh" p={{ base: 4, md: 5 }}>
-      <Box mb={8}>
-        <BreadCrumb segments={[{ label: "Create Request" }]} />
-      </Box>
-
-      <Flex direction="column" align="center" justify="center" pt={20}>
-        <Box mb={6}>
+    <Box bg="#FFFFFF" display="flex" flexDirection="column" alignItems="center" justifyContent="center" minH="100vh" p={{ base: 4, md: 5 }}>
+      <Flex direction="column" align="center" justify="center" pb={20}>
+        <Box mb={{base:4, md:6}}>
           <Image
             src={emptySupportDeskImage}
             alt="Support"
-            w="160px"
+            w={{base:"100px", md:"160px"}}
             h="auto"
             objectFit="contain"
           />
@@ -38,7 +33,7 @@ export const SupportDeskContent = () => {
 
         <Text
           as="h1"
-          fontSize="24px"
+          fontSize={{base:"20px", md:"24px"}}
           fontWeight={700}
           color="#111723"
           mb={2}
@@ -47,7 +42,7 @@ export const SupportDeskContent = () => {
           Welcome to Meta4's Support Desk
         </Text>
 
-        <Text color="#718096" fontSize="16px" mb={10} textAlign="center">
+        <Text color="#718096" lineHeight={{base:"23px", md:"auto"}} fontSize="16px" mb={{base:4, md:10}} textAlign="center">
           Request Support to report an issue or suggest a feature.
         </Text>
 

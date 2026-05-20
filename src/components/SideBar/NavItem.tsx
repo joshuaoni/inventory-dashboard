@@ -59,6 +59,7 @@ export function NavItem({
         borderRadius={5}>
         <Image
           src={icon}
+          h={6}
           alt={label}
           filter={isActive ? "brightness(0) invert(1)" : "none"}
         />

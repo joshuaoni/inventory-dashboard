@@ -72,15 +72,16 @@ export const SupportDetailsModal = ({
         display="flex"
         justifyContent="center"
         alignItems="center"
-        p={4}
+        p={{ base: isConfirming || isSubmitted ? 4 : 0, md: 4 }}
         onClick={handleClose}
       >
         <Box
           bg="white"
-          borderRadius="24px"
+          borderRadius={{ base: isConfirming || isSubmitted ? "24px" : 0, md: "24px" }}
           w="100%"
-          maxW="590px"
-          maxH="90vh"
+          maxW={{ base: "none", md: "590px" }}
+          maxH={{ base: "100vh", md: "90vh" }}
+          h={{ base: isConfirming || isSubmitted ? "auto" : "100vh", md: "auto" }}  
           position="relative"
           display="flex"
           flexDirection="column"
@@ -89,7 +90,7 @@ export const SupportDetailsModal = ({
         >
           {/* Header */}
           {!isConfirming && !isSubmitted && (
-            <Box p={8} pb={4}>
+            <Box p={{ base: 6, md: 8 }} pb={{ base: 2, md: 4 }}>
               <Flex justifyContent="space-between" alignItems="center">
                 <SupportSelect
                   options={viewOptions}
@@ -121,7 +122,7 @@ export const SupportDetailsModal = ({
           <Box
             flex="1"
             overflowY="auto"
-            p={8}
+            p={{ base: 6, md: 8 }}
             pt={!isConfirming && !isSubmitted ? 0 : 8}
             css={{
               "&::-webkit-scrollbar": { display: "none" },
@@ -178,7 +179,7 @@ export const SupportDetailsModal = ({
 
           {/* Fixed Footer */}
           {view === "details" && !isConfirming && !isSubmitted && !isReadOnlyView && (
-            <Box p={8} pt={4} borderTop="1px solid #F3F5F8">
+            <Box p={{ base: 6, md: 8 }} pt={4} borderTop="1px solid #F3F5F8">
               <Meta4ERPButton
                 w="100%"
                 h="52px"

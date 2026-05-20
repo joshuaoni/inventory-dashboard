@@ -38,7 +38,7 @@ export const ActivityLogView = ({ requestId }: ActivityLogViewProps) => {
 
   return (
     <Box>
-      <Text fontWeight={600} color="#102A3C" mb={6} fontSize="18px">
+      <Text fontWeight={600} color="#102A3C" mb={6}  pt={{base: 4, md: 0}} fontSize={{base: "14px", md: "18px"}}>
         Activity Log
       </Text>
       <VStack align="stretch" gap={0} position="relative">

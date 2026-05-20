@@ -122,11 +122,11 @@ export const IssueDetailsView = ({
     <VStack align="stretch" gap={2}>
       {/* Title & Priority */}
       <Box>
-        <Text fontSize="14px" color="#3C5470" mb={2}>
+        <Text pt={{base: 4, md: 0}} fontSize="14px" color="#3C5470" mb={2}>
           {isFeatureRequest ? "Feature Name" : "Issue Title"}
         </Text>
         <Flex alignItems="center" gap={4}>
-          <Text fontSize="32px" fontWeight={700} letterSpacing={"-1.2px"} color="#102A3C">
+          <Text fontSize={{ base: "24px", md: "32px" }} fontWeight={700} letterSpacing={"-1.2px"} color="#102A3C">
             {item.title}
           </Text>
           <Badge
@@ -187,7 +187,7 @@ export const IssueDetailsView = ({
       </Flex>
 
       {/* Description Box */}
-      <Box bg="#F3F5F8" border={"1px solid #E4E7EC"} p={6} borderRadius="8px">
+      <Box bg="#F3F5F8" border={"1px solid #E4E7EC"} p={{ base: 4, md: 6 } } borderRadius="8px">
         <Text fontWeight={700} color="#102A3C" mb={3} fontSize="18px">
           {isFeatureRequest ? "Feature Description" : "Issue Description"}{" "}
           <Text as="span" fontWeight={700} ml={2}>

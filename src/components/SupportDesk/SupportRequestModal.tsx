@@ -103,15 +103,16 @@ export const SupportRequestModal = ({
         display="flex"
         alignItems="center"
         justifyContent="center"
-        p={4}
+        p={{ base: isSubmitted ? 4 : 0, md: 4 }}
         onClick={onClose}
       >
         <Box
           bg="white"
-          borderRadius="24px"
-          maxW="520px"
+          borderRadius={{ base: isSubmitted ? "24px" : 0, md: "24px" }}
+          maxW={{ base: "none", md: "520px" }}
           w="100%"
-          maxH="90vh"
+          maxH={{ base: "100vh", md: "90vh" }}
+          h={{ base: isSubmitted ? "auto" : "100vh", md: "auto" }}
           position="relative"
           onClick={(e) => e.stopPropagation()}
           boxShadow="0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)"
@@ -119,7 +120,7 @@ export const SupportRequestModal = ({
           flexDirection="column"
         >
           {isSubmitted ? (
-            <Box p={{ base: 6, md: 8 }}>
+            <Box p={{ base: 6, md: 8 }} flex="1" display="flex" alignItems="center" justifyContent="center">
               <Meta4ERPStatusPopup
                 variant="success"
                 title={content.successTitle}
@@ -130,7 +131,7 @@ export const SupportRequestModal = ({
           ) : (
             <>
               {/* Fixed Header */}
-              <Box p={{ base: 6, md: 8 }} pb={{md: 2}} position="relative">
+              <Box p={{ base: 6, md: 8 }} pb={{ md: 2 }} position="relative">
                 <Box pr={10}>
                   <Text fontSize="24px" fontWeight={700} color="#111723" mb={1}>
                     {content.title}
@@ -143,8 +144,8 @@ export const SupportRequestModal = ({
                 {/* Close Button in Header */}
                 <Box
                   position="absolute"
-                  top={6}
-                  right={6}
+                  top={{ base: 4, md: 6 }}
+                  right={{ base: 4, md: 6 }}
                   cursor="pointer"
                   onClick={onClose}
                   zIndex={10010}

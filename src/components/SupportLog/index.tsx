@@ -1,12 +1,14 @@
 import { createPortal } from "react-dom";
-import { Box, Text } from "@chakra-ui/react";
+import { Box, Text, useMediaQuery } from "@chakra-ui/react";
 import { SupportLogHeader } from "./Header";
 import { SupportLogTabBar } from "./TabBar";
 import { SupportLogContent } from "./Content";
 import { SupportRequestModal } from "../SupportDesk/SupportRequestModal";
 import { useSupportLog } from "./useSupportLog";
+import { SupportLogMobileView } from "./mobile";
 
 export function SupportLogView() {
+  const [isMobile] = useMediaQuery(["(max-width: 768px)"]);
   const {
     title,
     tabs,
@@ -22,6 +24,10 @@ export function SupportLogView() {
     menuRef,
     toggleMenu,
   } = useSupportLog();
+
+  if (isMobile) {
+    return <SupportLogMobileView />;
+  }
 
   return (
     <Box bg="white" minH="100vh">
