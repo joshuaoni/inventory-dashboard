@@ -1,9 +1,7 @@
 import { useState } from 'react';
-import { Box, Flex, Image, Text } from '@chakra-ui/react';
-import { Meta4ERPInputField } from '../ui/Meta4ERPInputField';
+import { Box, Flex, Text, Textarea } from '@chakra-ui/react';
 import { Meta4ERPButton } from '../ui/Meta4ERPButton';
 import { Meta4ERPSelect } from '../ui/Meta4ERPSelect';
-import cautionIcon from '../../assets/icons/caution-icon.svg';
 import { useAuthStore } from '../../store/authStore';
 import { submitDesignReview } from '../../api/designReviews';
 
@@ -108,7 +106,7 @@ export const SubmitDesign = ({
         bg="white"
         color="#111723"
         w={{ base: '100%', sm: '100%' }}
-        maxW={{ base: '100%', sm: '420px' }}
+        maxW={{ base: '100%', sm: '500px' }}
         maxH={{ base: '90vh', sm: '90vh' }}
         overflowY="auto"
         border="1px solid #D1D5DC"
@@ -118,11 +116,11 @@ export const SubmitDesign = ({
         p={5}
         my={{ sm: 'auto' }}
       >
-        <Text fontSize="18px" fontWeight={600} mb={1}>
+        <Text fontSize="18px" fontWeight={600} mb={2}>
           Submit Design
         </Text>
-        <Text fontSize="14px" color="#4A5565" mb={4}>
-          Enter the design link and an optional comment. An admin will assign the destination workstation when reviewing.
+        <Text fontSize="15px" color="#4A5565" mb={7}>
+          The design will be sent for approval.
         </Text>
 
         {showProjectDropdown && (
@@ -145,10 +143,15 @@ export const SubmitDesign = ({
           <Text fontSize="13px" fontWeight={500} color="#111723" mb={2}>
             Design link
           </Text>
-          <Meta4ERPInputField
+          <Textarea
             placeholder="Enter link to design here"
             value={designLink}
             onChange={(e) => setDesignLink(e.target.value)}
+            rows={4}
+            fontSize="14px"
+            borderColor="#E2E8F0"
+            resize="vertical"
+            borderRadius="8px"
           />
         </Box>
 
@@ -156,10 +159,15 @@ export const SubmitDesign = ({
           <Text fontSize="13px" fontWeight={500} color="#111723" mb={2}>
             Comment (optional)
           </Text>
-          <Meta4ERPInputField
+          <Textarea
             placeholder="Add a comment for the reviewer"
             value={comment}
             onChange={(e) => setComment(e.target.value)}
+            rows={4}
+            fontSize="14px"
+            borderColor="#E2E8F0"
+            resize="vertical"
+            borderRadius="8px"
           />
         </Box>
 
@@ -169,22 +177,6 @@ export const SubmitDesign = ({
           </Text>
         )}
 
-        <Flex
-          alignItems="center"
-          gap={2}
-          mb={6}
-          p={3}
-          bg="orange.50"
-          borderRadius="8px"
-          borderWidth="1px"
-          borderColor="orange.200"
-        >
-          <Image src={cautionIcon} alt="Caution" w={4} h={4} flexShrink={0} />
-          <Text fontSize="13px" color="orange.800">
-            This action cannot be undone.
-          </Text>
-        </Flex>
-
         <Flex gap={3}>
           <Meta4ERPButton
             variant="outline"
@@ -193,6 +185,7 @@ export const SubmitDesign = ({
             color="#111723"
             onClick={onClose}
             disabled={loading}
+            paddingY={6}
           >
             Cancel
           </Meta4ERPButton>
@@ -201,6 +194,7 @@ export const SubmitDesign = ({
             onClick={handleSubmit}
             loading={loading}
             disabled={loading}
+            paddingY={6}
           >
             {loading ? 'Submitting…' : 'Submit for approval'}
           </Meta4ERPButton>

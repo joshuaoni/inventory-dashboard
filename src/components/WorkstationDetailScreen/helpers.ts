@@ -1,5 +1,10 @@
-import type { StationApiResponse, StationDashboardTransfer } from '../../api/workstations';
+import type {
+  StationApiResponse,
+  StationDashboardTransfer,
+  StationProjectRow,
+} from '../../api/workstations';
 import type { TransferApiResponse } from '../../api/transfers';
+import type { ProjectApiResponse } from '../../api/projects';
 import type { WorkstationData } from '../../store/workstationStore';
 
 export function isFulfillmentWorkstationName(name: string | undefined): boolean {
@@ -28,6 +33,41 @@ export function dashboardTransferToApiTransfer(t: StationDashboardTransfer): Tra
   };
 }
 
+/**
+ * Convert a project row from `/api/transfers/metrics/stations/:id/projects`
+ * (with nested `stations[]`) into a `ProjectApiResponse`-compatible object so
+ * it flows through `mapApiProjectToProject`. All stations are preserved so the
+ * Transfer Order popup can populate its destination dropdown.
+ */
+export function normalizePipelineProjectRow(
+  row: StationProjectRow,
+): ProjectApiResponse {
+  const sortedStations = [...(row.stations ?? [])].sort(
+    (a, b) => (a.stationIndex ?? 0) - (b.stationIndex ?? 0),
+  );
+  return {
+    _id: row.projectId,
+    projectName: row.projectName ?? '',
+    projectCode: row.projectCode ?? undefined,
+    status: (row.projectStatus ?? undefined) as ProjectApiResponse['status'],
+    projectType: row.projectType ?? undefined,
+    clientName: row.clientName ?? undefined,
+    quantity: row.quantity ?? row.quantityOrdered ?? undefined,
+    quantityOrdered: row.quantityOrdered ?? undefined,
+    startDate: row.startDate ?? undefined,
+    deadline: row.deadline ?? undefined,
+    stations: sortedStations.map((s) => ({
+      station: {
+        _id: s.stationId,
+        name: s.stationName ?? '',
+        ...(s.stationType ? { stationType: s.stationType } : {}),
+      },
+      index: s.stationIndex ?? 0,
+      quantity: s.quantityTransferred ?? 0,
+    })),
+  } as ProjectApiResponse;
+}
+
 export function mapStationToWorkstationData(api: StationApiResponse): WorkstationData {
   return {
     id: api._id,
@@ -46,5 +86,6 @@ export function mapStationToWorkstationData(api: StationApiResponse): Workstatio
     location: api.location,
     description: api.description,
     category: api.category,
+    stationType: api.stationType ?? undefined,
   };
 }

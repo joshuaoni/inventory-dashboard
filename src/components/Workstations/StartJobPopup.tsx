@@ -13,7 +13,6 @@ export const StartJobPopup = () => {
     closeStartJobPopup,
     selectedProjectForStartJob,
     openTransferOrder,
-    startJobActiveTab,
     startJobIncomingTransfers,
     startJobWorkstationId,
     startJobActionMode,
@@ -77,68 +76,60 @@ export const StartJobPopup = () => {
       return;
     }
 
-    // Non-design workstation: receive a transfer or start at this station.
-    if (startJobActiveTab === "Incoming") {
-      // Group incoming transfers at THIS station for THIS project
-      const incomingForProjectAtStation = startJobIncomingTransfers.filter(
-        (transfer: TransferApiResponse) => {
-          const projectId = (transfer as TransferApiResponse & { projectId?: string }).projectId;
-          if (projectId) return projectId === selectedProjectForStartJob.id;
-          if (!transfer.project) return false;
-          if (typeof transfer.project === "string") return transfer.project === selectedProjectForStartJob.id;
-          const pid = transfer.project._id ?? transfer.project.id;
-          return pid === selectedProjectForStartJob.id;
-        },
-      );
-
-      if (incomingForProjectAtStation.length === 0) {
-        setIsReceiving(true);
-        try {
-          await startProjectAtStation(selectedProjectForStartJob.id, startJobWorkstationId, token ?? undefined);
-          await invalidateAndRefetch();
-          closeStartJobPopup();
-          openSuccessPopup("Job started successfully. Project moved to In Progress.");
-        } catch (err: unknown) {
-          openSuccessPopup("Error", err instanceof Error ? err.message : String(err));
-        } finally {
-          setIsReceiving(false);
-        }
-        return;
+    // First production station — no real incoming transfer, start fresh.
+    if (startJobActionMode === "station") {
+      setIsReceiving(true);
+      try {
+        await startProjectAtStation(selectedProjectForStartJob.id, startJobWorkstationId, token ?? undefined);
+        await invalidateAndRefetch();
+        closeStartJobPopup();
+        openSuccessPopup("Job started successfully. Project moved to In Progress.");
+      } catch (err: unknown) {
+        openSuccessPopup("Error", err instanceof Error ? err.message : String(err));
+      } finally {
+        setIsReceiving(false);
       }
-
-      const projectTransfer = incomingForProjectAtStation.find(
-        (t) => t.status === "PENDING" || t.status === "IN_TRANSIT" || t.status === "PAUSED",
-      );
-
-      if (projectTransfer) {
-        setIsReceiving(true);
-        try {
-          const safeQty = Math.max(1, projectTransfer.quantity ?? 1);
-          await receiveTransfer(
-            (projectTransfer as TransferApiResponse & { id?: string }).id ?? projectTransfer._id,
-            token ?? undefined,
-            safeQty,
-          );
-          await invalidateAndRefetch();
-          closeStartJobPopup();
-          openSuccessPopup("Transfer received. Project moved to In Progress.");
-        } catch (err: unknown) {
-          openSuccessPopup("Error", err instanceof Error ? err.message : String(err));
-        } finally {
-          setIsReceiving(false);
-        }
-        return;
-      }
-
-      closeStartJobPopup();
-      openSuccessPopup("Notice", "This transfer has already been received or is not in a receivable state.");
       return;
     }
 
-    if (startJobActiveTab !== "Incoming") {
-      openTransferOrder();
-      closeStartJobPopup(true);
+    // Downstream production station — receive the real incoming transfer.
+    if (startJobActionMode === "station-receive") {
+      const transfer = (startJobIncomingTransfers as TransferApiResponse[]).find((t) => {
+        const isReceivable = t.status === "PENDING" || t.status === "IN_TRANSIT" || t.status === "PAUSED";
+        if (!isReceivable) return false;
+        const pid = (t as TransferApiResponse & { projectId?: string }).projectId
+          ?? (typeof t.project === "string" ? t.project : (t.project?._id ?? t.project?.id));
+        return pid === selectedProjectForStartJob.id;
+      });
+
+      if (!transfer) {
+        openSuccessPopup("Error", "No incoming transfer found. Ask an admin to send materials first.");
+        closeStartJobPopup();
+        return;
+      }
+
+      setIsReceiving(true);
+      try {
+        const safeQty = Math.max(1, transfer.quantity ?? 1);
+        await receiveTransfer(
+          (transfer as TransferApiResponse & { id?: string }).id ?? transfer._id,
+          token ?? undefined,
+          safeQty,
+        );
+        await invalidateAndRefetch();
+        closeStartJobPopup();
+        openSuccessPopup("Transfer received. Project moved to In Progress.");
+      } catch (err: unknown) {
+        openSuccessPopup("Error", err instanceof Error ? err.message : String(err));
+      } finally {
+        setIsReceiving(false);
+      }
+      return;
     }
+
+    // Not Incoming tab — open transfer order flow.
+    openTransferOrder();
+    closeStartJobPopup(true);
   };
 
   if (!selectedProjectForStartJob) return null;

@@ -29,6 +29,7 @@ export const DESIGN_STATUS_ORDER = [
 /** Fixed tab list for design workstation views — always shown in this order. */
 export const DESIGN_WORKSTATION_TABS = [
   'All',
+  'Not Started Designs',
   'Incoming Designs',
   'In Progress Designs',
   'In Review Designs',
@@ -39,7 +40,7 @@ export const DESIGN_WORKSTATION_TABS = [
 
 /** Maps raw designStatus values to their design workstation tab label. */
 export const DESIGN_STATUS_TAB_LABEL: Record<string, string> = {
-  NOT_SUBMITTED: 'Incoming Designs',
+  NOT_SUBMITTED: 'Not Started Designs',
   INCOMING:      'Incoming Designs',
   IN_PROGRESS:   'In Progress Designs',
   IN_REVIEW:     'In Review Designs',
@@ -48,7 +49,7 @@ export const DESIGN_STATUS_TAB_LABEL: Record<string, string> = {
 };
 
 const DESIGN_STATUS_DISPLAY: Record<string, string> = {
-  NOT_SUBMITTED: 'Incoming',
+  NOT_SUBMITTED: 'Not Started',
   ACCEPTED: 'Approved',
 };
 

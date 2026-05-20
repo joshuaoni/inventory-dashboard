@@ -1,7 +1,7 @@
 import { Box, Text, Image, Flex, Checkbox } from '@chakra-ui/react';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import meta4logo from '../assets/meta4.png';
 import messageIcon from '../assets/icons/message-icon.svg';
 import passwordIcon from '../assets/icons/password-icon.svg';
@@ -11,6 +11,8 @@ import { useAuthStore } from '../store/authStore';
 
 export const Login = () => {
   const navigate = useNavigate();
+  const location = useLocation();
+  const from = (location.state as { from?: { pathname: string } } | null)?.from;
   const login = useAuthStore((s) => s.login);
   const clearError = useAuthStore((s) => s.clearError);
   const isLoading = useAuthStore((s) => s.isLoading);
@@ -52,7 +54,7 @@ export const Login = () => {
         email: formData.email.trim(),
         password: formData.password,
       });
-      navigate('/');
+      navigate(from ? from.pathname : '/');
     } catch (err) {
       console.error('Login error:', err);
     }

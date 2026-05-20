@@ -6,6 +6,7 @@ export interface StationApiResponse {
   location: string;
   description: string;
   category: string;
+  stationType?: string;
   teamLead?: { _id: string; firstName?: string; lastName?: string; email?: string } | string;
   __v: number;
   createdAt: string;
@@ -592,6 +593,80 @@ export async function fetchStationsOverview(token?: string): Promise<StationsOve
   return response.json();
 }
 
+export type StationTransferStatusValue =
+  | 'PENDING'
+  | 'IN_TRANSIT'
+  | 'RECEIVED'
+  | 'IN_PROGRESS'
+  | 'COMPLETED'
+  | 'TRANSFERRED';
+
+/** One station entry inside a project's `stations[]` array on the pipeline response. */
+export interface StationProjectStationRow {
+  stationId: string;
+  stationName: string | null;
+  stationType: string | null;
+  stationIndex: number;
+  transferStatus: StationTransferStatusValue;
+  quantityIn: number;
+  quantityTransferred: number;
+  quantityRemaining: number;
+  quantityInTransit: number;
+}
+
+/** One project in the pipeline response, with the full list of stations it flows through. */
+export interface StationProjectRow {
+  projectId: string;
+  projectName: string | null;
+  projectCode: string | null;
+  projectStatus: string | null;
+  quantity: number | null;
+  quantityOrdered: number | null;
+  startDate: string | null;
+  deadline: string | null;
+  clientName: string | null;
+  projectType: string | null;
+  stations: StationProjectStationRow[];
+}
+
+export interface StationProjectsFlatResponse {
+  success: boolean;
+  stationId: string;
+  data: StationProjectRow[];
+  totalCount: number;
+  page: number;
+  limit: number;
+}
+
+export async function fetchStationPipelineProjects(
+  stationId: string,
+  token?: string,
+  options: { project?: string; page?: number; limit?: number } = {},
+): Promise<StationProjectsFlatResponse> {
+  const headers: HeadersInit = { 'Content-Type': 'application/json' };
+  const authToken = token || API_TOKEN;
+  if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+
+  const params = new URLSearchParams();
+  if (options.project) params.set('project', options.project);
+  if (options.page) params.set('page', String(options.page));
+  params.set('limit', String(options.limit ?? 20));
+  const qs = params.toString();
+
+  const response = await fetch(
+    `${API_BASE_URL}/api/transfers/metrics/stations/${stationId}/projects${qs ? `?${qs}` : ''}`,
+    { method: 'GET', headers },
+  );
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(
+      errorData.message || `Failed to fetch station pipeline projects: ${response.statusText}`,
+    );
+  }
+  return response.json();
+}
+
 export async function fetchStationDashboard(
   stationId: string,
   token?: string
@@ -601,7 +676,7 @@ export async function fetchStationDashboard(
   if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
 
   const response = await fetch(
-    `${API_BASE_URL}/api/projects/station/${stationId}/dashboard`,
+    `${API_BASE_URL}/api/transfers/metrics/stations/${stationId}/projects`,
     { method: 'GET', headers }
   );
 

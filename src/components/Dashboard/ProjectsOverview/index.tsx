@@ -10,16 +10,14 @@ import {
   ResponsiveContainer,
   Cell,
 } from "recharts";
-import { DateRangePicker } from "./DateRangePicker";
-import { PROJECT_STATUS_BARS } from "./dashboardTypes";
+import { PROJECT_STATUS_BARS } from "../dashboardTypes";
 import { formatNumber } from "../../../utils/numberFormat";
 import type { ProjectApiResponse } from "../../../api/projects";
-import type { DateRange } from "./dashboardTypes";
+import type { DateRange } from "../dashboardTypes";
 
 interface ProjectsOverviewSectionProps {
   projects: ProjectApiResponse[];
   dateRange: DateRange;
-  onDateRangeChange: (range: DateRange) => void;
 }
 
 function mapStatus(raw: string): string {
@@ -126,7 +124,6 @@ const YAxisTick = (props: { x?: number; y?: number; payload?: { value: number } 
 export const ProjectsOverviewSection = ({
   projects,
   dateRange,
-  onDateRangeChange,
 }: ProjectsOverviewSectionProps) => {
   const limit = useBreakpointValue({ base: 4, lg: PROJECT_STATUS_BARS.length }) ?? PROJECT_STATUS_BARS.length;
 
@@ -140,7 +137,7 @@ export const ProjectsOverviewSection = ({
     const counts: Record<string, number> = {};
     PROJECT_STATUS_BARS.forEach((bar) => (counts[bar.key] = 0));
     filtered.forEach((p) => {
-      const key = mapStatus(p.status ?? "");
+      const key = p.productionRequired ? "PRODUCTION_READY" : mapStatus(p.status ?? "");
       if (key in counts) counts[key]++;
     });
 
@@ -170,7 +167,6 @@ export const ProjectsOverviewSection = ({
         <Text fontSize="16px" fontWeight={600} color="#111723">
           Projects Overview
         </Text>
-        <DateRangePicker value={dateRange} onChange={onDateRangeChange} />
       </Flex>
 
       {/* Chart + labels share one scrollable container so they move together */}

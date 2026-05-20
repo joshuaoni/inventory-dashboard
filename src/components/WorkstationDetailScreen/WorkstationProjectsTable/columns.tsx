@@ -69,6 +69,7 @@ export const getColumns = (
   isDesignWorkstation?: boolean,
   projectBucketMap?: Map<string, string>,
   isFulfillmentWorkstation?: boolean,
+  pipelineQuantityByProject?: Map<string, { remaining: number; transferred: number; inTransit: number }>,
 ): TableColumn<Project>[] => {
   const getStationIdFromField = (s: any): string | undefined => {
     if (!s) return undefined;
@@ -207,14 +208,25 @@ export const getColumns = (
       : [
           {
             key: "quantity" as const,
-            label:
-              activeTab === "Transferred" ||
-              (isDesignWorkstation && activeTab === "In Review")
+            label: pipelineQuantityByProject
+              ? "Qty"
+              : activeTab === "Transferred" ||
+                  (isDesignWorkstation && activeTab === "In Review")
                 ? "Transferred"
                 : activeTab === "Incoming"
                   ? "Incoming"
                   : "Quantity",
             render: (item: Project) => {
+              if (pipelineQuantityByProject) {
+                const quantities = pipelineQuantityByProject.get(item.id);
+                const isIncoming =
+                  activeTab === "Incoming" ||
+                  (activeTab === "All" && projectBucketMap?.get(item.id) === "Incoming");
+                const qty = isIncoming && (quantities?.inTransit ?? 0) > 0
+                  ? quantities?.inTransit ?? 0
+                  : quantities?.remaining ?? 0;
+                return <Text>{qty}</Text>;
+              }
               const bucket =
                 activeTab !== "All"
                   ? activeTab
@@ -243,7 +255,11 @@ export const getColumns = (
             key: "quantityOrdered" as const,
             label: "Qty Transferred",
             render: (item: Project) => (
-              <Text>{getTransferredQuantity(item.id, item.name)}</Text>
+              <Text>
+                {pipelineQuantityByProject
+                  ? (pipelineQuantityByProject.get(item.id)?.transferred ?? 0)
+                  : getTransferredQuantity(item.id, item.name)}
+              </Text>
             ),
           },
         ]

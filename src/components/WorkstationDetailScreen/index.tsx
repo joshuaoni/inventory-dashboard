@@ -2,7 +2,7 @@ import { Box, Flex, Text } from "@chakra-ui/react";
 import { usePageLoading } from "../../hooks/usePageLoading";
 import { Meta4Loader } from "../ui/Meta4Loader";
 import { WorkstationMobileView } from "../WorkstationMobileView";
-import { useWorkstationDetail } from "./useWorkstationDetail";
+import { useWorkstationDetail } from "./hooks/useWorkstationDetail";
 import { WorkstationDetailHeader } from "./Header";
 import { WorkstationTabBar } from "./TabBar";
 import { WorkstationContent } from "./Content";

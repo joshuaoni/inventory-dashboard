@@ -60,6 +60,9 @@ const MyTasksPage = lazy(() =>
 const SupportDesk = lazy(() =>
   import("./pages/SupportDesk").then((m) => ({ default: m.SupportDesk })),
 );
+const NotFoundPage = lazy(() =>
+  import("./pages/NotFoundPage").then((m) => ({ default: m.NotFoundPage })),
+);
 
 // Layout
 import { Layout } from "./components/Layout";
@@ -237,6 +240,18 @@ function App() {
                     }
                   />
                 ))}
+
+                {/* 404 catch-all */}
+                <Route
+                  path="*"
+                  element={
+                    <Layout>
+                      <PageShell>
+                        <NotFoundPage />
+                      </PageShell>
+                    </Layout>
+                  }
+                />
               </Routes>
             </Suspense>
           </AuthInitializer>

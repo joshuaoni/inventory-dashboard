@@ -904,3 +904,97 @@ export async function markProjectProductionReady(
   }
   return response.json();
 }
+
+export interface PeriodReportResponse {
+  success: boolean;
+  report: {
+    range: {
+      period: string;
+      start: string;
+      end: string;
+      days: number;
+    };
+    filters: {
+      status: string | null;
+    };
+    headerStats: {
+      totalProjects: number;
+      overdueProjects: number;
+      pendingTransfers: number;
+      transferApprovals: number;
+    };
+    personnel: {
+      active: number;
+      total: number;
+    };
+    periodSummary: {
+      newProjects: number;
+      designsApproved: number;
+      transferApprovalsProcessed: number;
+      projectsBecameOverdue: number;
+    };
+    needsAttention: {
+      overdueInPeriod: {
+        count: number;
+        projects: string[];
+      };
+      designsAwaitingApproval48h: {
+        count: number;
+        projects: string[];
+      };
+      idleProjects3Days: {
+        count: number;
+        projects: Array<{ name: string; idleDays: number }>;
+      };
+      transfersNotAcknowledged24h: {
+        count: number;
+      };
+    };
+    designWorkstation: {
+      submitted: number;
+      rejected: number;
+      pendingApprovals: number;
+      approved: number;
+    };
+    transferUpdates: {
+      submitted: number;
+      rejected: number;
+      pendingApprovals: number;
+      approved: number;
+    };
+  };
+}
+
+export interface PeriodReportFilters {
+  period?: string;
+  startDate?: string;
+  endDate?: string;
+  status?: string;
+}
+
+export async function fetchPeriodReport(
+  token?: string,
+  filters?: PeriodReportFilters,
+): Promise<PeriodReportResponse> {
+  const headers: HeadersInit = { 'Content-Type': 'application/json' };
+  const authToken = token || API_TOKEN;
+  if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+
+  const params = new URLSearchParams();
+  if (filters?.period) params.set('period', filters.period);
+  if (filters?.startDate) params.set('startDate', filters.startDate);
+  if (filters?.endDate) params.set('endDate', filters.endDate);
+  if (filters?.status) params.set('status', filters.status);
+  const qs = params.toString();
+  const url = `${API_BASE_URL}/api/projects/period-report${qs ? `?${qs}` : ''}`;
+
+  const response = await fetch(url, {
+    method: 'GET',
+    headers,
+  });
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(errorData.message || `Failed to fetch period report: ${response.statusText}`);
+  }
+  return response.json();
+}

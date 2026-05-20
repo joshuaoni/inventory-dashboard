@@ -25,6 +25,9 @@ export const queryKeys = {
     designStatuses: (stationId: string, token?: string | null) =>
       ['stationDesignStatuses', stationId, token] as const,
     designStatusesRoot: () => ['stationDesignStatuses'] as const,
+    pipelineProjects: (stationId: string, token?: string | null, page?: number) =>
+      ['stationPipelineProjects', stationId, token, page] as const,
+    pipelineProjectsRoot: () => ['stationPipelineProjects'] as const,
   },
   transfers: {
     all: () => ['transfers'] as const,

@@ -11,7 +11,7 @@ import {
 } from 'recharts';
 import { ChevronDown } from 'lucide-react';
 import type { WorkstationData } from '../../../store/workstationStore';
-import type { WorkDistributionSort } from './dashboardTypes';
+import type { WorkDistributionSort } from '../dashboardTypes';
 import { formatNumber } from '../../../utils/numberFormat';
 
 const SORT_OPTIONS: { value: WorkDistributionSort; label: string }[] = [
