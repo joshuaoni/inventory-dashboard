@@ -117,7 +117,7 @@ export function useWorkstationData() {
   }, [pipelineProjects?.totalCount]);
 
   const pipelineQuantityByProject = useMemo(() => {
-    const map = new Map<string, { remaining: number; transferred: number; inTransit: number }>();
+    const map = new Map<string, { remaining: number; transferred: number; inTransit: number; index: number }>();
     if (!isProductionWorkstationRoute || !workstationId || !pipelineProjects) return map;
     for (const project of pipelineProjects.data) {
       const entry = project.stations?.find((s) => s.stationId === workstationId);
@@ -126,6 +126,7 @@ export function useWorkstationData() {
         remaining: entry.quantityRemaining ?? 0,
         transferred: entry.quantityTransferred ?? 0,
         inTransit: entry.quantityInTransit ?? 0,
+        index: entry.stationIndex ?? 0,
       });
     }
     return map;

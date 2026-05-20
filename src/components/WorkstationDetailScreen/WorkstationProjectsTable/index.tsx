@@ -34,7 +34,7 @@ interface WorkstationProjectsTableProps {
   isFulfillmentWorkstation?: boolean;
   onTabChange?: (tab: string) => void;
   /** Production-station pipeline quantities per project. When provided, replaces the single Quantity column with Qty + Qty Transferred. */
-  pipelineQuantityByProject?: Map<string, { remaining: number; transferred: number; inTransit: number }>;
+  pipelineQuantityByProject?: Map<string, { remaining: number; transferred: number; inTransit: number; index: number }>;
   serverPage?: number;
   serverTotalPages?: number;
   onServerPageChange?: (page: number) => void;
@@ -106,6 +106,7 @@ export const WorkstationProjectsTable = ({
         isDesignWorkstation
           ? "In Progress Designs"
           : "In Progress";
+      const stationIndex = pipelineQuantityByProject?.get(item.id)?.index ?? 0;
       openStartJobPopup(
         item,
         syntheticEvent,
@@ -116,7 +117,9 @@ export const WorkstationProjectsTable = ({
             ? "design-project"
             : isDesignWorkstation
             ? "design-receive"
-            : "station",
+            : stationIndex === 0
+            ? "station"
+            : "station-receive",
         () => {
           if (activeTab !== "All") onTabChange?.(targetTab);
         },
