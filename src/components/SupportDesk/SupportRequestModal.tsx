@@ -131,7 +131,7 @@ export const SupportRequestModal = ({
           ) : (
             <>
               {/* Fixed Header */}
-              <Box p={{ base: 6, md: 8 }} pb={{ md: 2 }} position="relative">
+              <Box p={{ base: 6, md: 8 }} pt={{base: 16, md: 8}} pb={{ md: 2 }} position="relative">
                 <Box pr={10}>
                   <Text fontSize="24px" fontWeight={700} color="#111723" mb={1}>
                     {content.title}

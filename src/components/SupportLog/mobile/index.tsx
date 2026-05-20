@@ -1,10 +1,9 @@
+import { useState } from "react";
 import { Box, Flex, Text, Image, Spinner } from "@chakra-ui/react";
-import { Search, ChevronDown } from "lucide-react";
-import { createPortal } from "react-dom";
+import { Search } from "lucide-react";
 import { useSupportLog } from "../useSupportLog";
 import { useSupportLogContent } from "../Content/useSupportLogContent";
 import { SupportRequestCard } from "./SupportRequestCard";
-import { Meta4ERPButton } from "../../ui/Meta4ERPButton";
 import { Meta4ERPInputField } from "../../ui/Meta4ERPInputField";
 import { Filter } from "../../ui";
 import { Pagination } from "../../NewActivityLogs/Pagination";
@@ -12,8 +11,12 @@ import { SupportDetailsModal } from "../../SupportDesk/SupportDetailsModal";
 import { SupportFilterModal } from "../../SupportDesk/SupportFilterModal";
 import { SupportRequestModal } from "../../SupportDesk/SupportRequestModal";
 import emptySupportDeskImage from "../../../assets/empty-support-desk.png";
+import { MobileFABMenu } from "./MobileFABMenu";
+import penIcon from "../../../assets/icons/pay-by-check.svg";
+import tvIcon from "../../../assets/icons/modern-tv-issue.svg";
 
 export function SupportLogMobileView() {
+  const [fabOpen, setFabOpen] = useState(false);
   const {
     title,
     tabs,
@@ -23,11 +26,6 @@ export function SupportLogMobileView() {
     supportModalType,
     closeSupportModal,
     handleAction,
-    menuOpen,
-    menuPos,
-    triggerRef,
-    menuRef,
-    toggleMenu,
   } = useSupportLog();
 
   const {
@@ -63,23 +61,6 @@ export function SupportLogMobileView() {
           <Text fontSize="28px" fontWeight={600} color="#102A3C" letterSpacing="-0.56px">
             {title}
           </Text>
-          <Box ref={triggerRef}>
-            <Meta4ERPButton
-              bg="#102A3C"
-              _hover={{ bg: "#1A3A52" }}
-              height="40px"
-              borderRadius="8px"
-              px={4}
-              fontSize="14px"
-              display="flex"
-              alignItems="center"
-              gap={2}
-              onClick={toggleMenu}
-            >
-              <ChevronDown size={16} />
-              Create New
-            </Meta4ERPButton>
-          </Box>
         </Flex>
       </Box>
 
@@ -193,44 +174,24 @@ export function SupportLogMobileView() {
         />
       </Box>
 
-      {/* Modals & Portals */}
-      {menuOpen &&
-        menuPos &&
-        createPortal(
-          <Box
-            ref={menuRef}
-            position="fixed"
-            style={{ top: `${menuPos.top}px`, left: `${menuPos.left}px` }}
-            bg="white"
-            border="1px solid #E2E8F0"
-            borderRadius="10px"
-            boxShadow="0 8px 24px rgba(0,0,0,0.12)"
-            zIndex={9999}
-            minW="220px"
-            py={2}
-            px={2}
-          >
-            {[{ label: "Report an issue" }, { label: "Suggest a feature" }].map(
-              (item) => (
-                <Box
-                  key={item.label}
-                  px={4}
-                  py={2.5}
-                  borderRadius="8px"
-                  cursor="pointer"
-                  color="#7890A2"
-                  _hover={{ bg: "#D2D9E4", color: "#000000" }}
-                  onClick={() => handleAction(item.label)}
-                >
-                  <Text fontSize="14px" fontWeight={400}>
-                    {item.label}
-                  </Text>
-                </Box>
-              )
-            )}
-          </Box>,
-          document.body
-        )}
+      <MobileFABMenu
+        isOpen={fabOpen}
+        onOpen={() => setFabOpen(true)}
+        onClose={() => setFabOpen(false)}
+        onAction={handleAction}
+        items={[
+          {
+            label: "Issue Report",
+            value: "Report an issue",
+            icon: tvIcon,
+          },
+          {
+            label: "Feature Request",
+            value: "Suggest a feature",
+            icon: penIcon,
+          },
+        ]}
+      />
 
       <SupportRequestModal
         isOpen={supportModalOpen}

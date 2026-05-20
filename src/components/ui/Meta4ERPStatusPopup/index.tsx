@@ -1,13 +1,16 @@
-import { Box, Text, Image, Flex } from '@chakra-ui/react';
+import { Box, Text, Image, Flex, useMediaQuery } from '@chakra-ui/react';
 import { Meta4ERPButton } from '../Meta4ERPButton';
+import { MobileSheet } from '../MobileSheet';
 import successIcon from '../../../assets/success-green.png';
 import errorIcon from '../../../assets/error-red.svg';
 
 interface Meta4ERPStatusPopupProps {
+  isOpen?: boolean;
   variant: 'success' | 'error';
   title: string;
   description?: string;
   onClose: () => void;
+  zIndex?: number;
 }
 
 const CONFIG = {
@@ -15,7 +18,12 @@ const CONFIG = {
   error:   { icon: errorIcon,   titleColor: '#B91C1C', buttonBg: '#B91C1C' },
 };
 
-export function Meta4ERPStatusPopup({ variant, title, description, onClose }: Meta4ERPStatusPopupProps) {
+function StatusContent({
+  variant,
+  title,
+  description,
+  onClose,
+}: Omit<Meta4ERPStatusPopupProps, 'isOpen' | 'zIndex'>) {
   const { icon, titleColor, buttonBg } = CONFIG[variant];
   return (
     <Box textAlign="center">
@@ -29,4 +37,26 @@ export function Meta4ERPStatusPopup({ variant, title, description, onClose }: Me
       <Meta4ERPButton w="60%" bg={buttonBg} onClick={onClose} mt={3}>Close</Meta4ERPButton>
     </Box>
   );
+}
+
+export function Meta4ERPStatusPopup({
+  isOpen,
+  zIndex,
+  ...contentProps
+}: Meta4ERPStatusPopupProps) {
+  const [isMobile] = useMediaQuery(["(max-width: 768px)"]);
+
+  if (isMobile && isOpen) {
+    return (
+      <MobileSheet isOpen={isOpen} onClose={contentProps.onClose} zIndex={zIndex}>
+        <Box px={6} pb={4}>
+          <StatusContent {...contentProps} />
+        </Box>
+      </MobileSheet>
+    );
+  }
+
+  // Desktop: render inline as before
+  if (!isOpen) return null;
+  return <StatusContent {...contentProps} />;
 }

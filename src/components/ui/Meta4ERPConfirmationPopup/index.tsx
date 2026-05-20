@@ -1,8 +1,10 @@
-import { Box, Text, Image, HStack, VStack } from '@chakra-ui/react';
+import { Box, Text, Image, HStack, VStack, useMediaQuery } from '@chakra-ui/react';
 import { Meta4ERPButton } from '../Meta4ERPButton';
+import { MobileSheet } from '../MobileSheet';
 import helpCircleIcon from '../../../assets/icons/help-circle.svg';
 
 interface Meta4ERPConfirmationPopupProps {
+  isOpen?: boolean;
   title: string;
   description: string;
   confirmLabel: string;
@@ -10,17 +12,18 @@ interface Meta4ERPConfirmationPopupProps {
   onConfirm: () => void;
   loading?: boolean;
   loadingLabel?: string;
+  zIndex?: number;
 }
 
-export function Meta4ERPConfirmationPopup({ 
-  title, 
-  description, 
-  confirmLabel, 
-  onCancel, 
+function ConfirmationContent({
+  title,
+  description,
+  confirmLabel,
+  onCancel,
   onConfirm,
   loading = false,
-  loadingLabel
-}: Meta4ERPConfirmationPopupProps) {
+  loadingLabel,
+}: Omit<Meta4ERPConfirmationPopupProps, 'isOpen' | 'zIndex'>) {
   return (
     <VStack py={4} gap={{ base: 2, md: 4 }} textAlign="center">
       <Box
@@ -77,4 +80,26 @@ export function Meta4ERPConfirmationPopup({
       </HStack>
     </VStack>
   );
+}
+
+export function Meta4ERPConfirmationPopup({
+  isOpen,
+  zIndex,
+  ...contentProps
+}: Meta4ERPConfirmationPopupProps) {
+  const [isMobile] = useMediaQuery(["(max-width: 768px)"]);
+
+  if (isMobile && isOpen) {
+    return (
+      <MobileSheet isOpen={isOpen} onClose={contentProps.onCancel} zIndex={zIndex}>
+        <Box px={6} pb={4}>
+          <ConfirmationContent {...contentProps} />
+        </Box>
+      </MobileSheet>
+    );
+  }
+
+  // Desktop: render inline as before (no wrapper — parent modal owns the shell)
+  if (!isOpen) return null;
+  return <ConfirmationContent {...contentProps} />;
 }

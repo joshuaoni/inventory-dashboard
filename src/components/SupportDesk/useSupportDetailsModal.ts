@@ -15,6 +15,7 @@ import {
   decideClosure,
 } from "../../api/support";
 import type { IssueRecord } from "../SupportLog/types";
+import { useMediaQuery } from "@chakra-ui/react";
 
 type ViewType = "details" | "activity";
 
@@ -53,6 +54,7 @@ export function useSupportDetailsModal({
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const token = useAuthStore((s) => s.token);
+  const [isMobile] = useMediaQuery(["(max-width: 768px)"]);
 
   // Fetch resolver list
   const { data: usersData } = useQuery({
@@ -132,6 +134,7 @@ export function useSupportDetailsModal({
           comment,
         }, token ?? undefined);
       }
+      setIsConfirming(false);
       setIsSubmitted(true);
     } catch (err) {
       console.error(err);
@@ -296,6 +299,7 @@ export function useSupportDetailsModal({
     setIsConfirming,
     isSubmitted,
     isSubmitting,
+    isMobile,
     // action state
     selectedAction,
     setSelectedAction,

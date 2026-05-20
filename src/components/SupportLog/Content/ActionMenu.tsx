@@ -1,4 +1,4 @@
-import { Box, Flex, Text, Portal, useDisclosure } from "@chakra-ui/react";
+import { Box, Flex, Text, Portal, useDisclosure, useMediaQuery } from "@chakra-ui/react";
 import { 
   Eye, 
   RotateCcw,  
@@ -8,10 +8,11 @@ import {
   ChevronUp,
   MoreHorizontal 
 } from "lucide-react";
-import { useRef, useState, useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import tickDouble from '../../../assets/icons/tick-double.svg';
 import type { IssueRecord } from "../../SupportLog/types";
 import tickDouble2 from '../../../assets/icons/tick-double-02.svg';
+import { MobileActionSheet } from "../mobile/MobileActionSheet";
 
 interface MenuItem {
   label: string;
@@ -93,6 +94,8 @@ export function SupportActionMenu({ activeTab, isStaff, item, onViewDetails }: S
   const [menuPos, setMenuPos] = useState({ top: 0, left: 0 });
   const [placement, setPlacement] = useState<"top" | "bottom">("bottom");
   const [isTakeActionExpanded, setIsTakeActionExpanded] = useState(false);
+  const [isMobile] = useMediaQuery(["(max-width: 768px)"]);
+  const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
   
   const triggerRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -102,6 +105,10 @@ export function SupportActionMenu({ activeTab, isStaff, item, onViewDetails }: S
 
   const handleToggle = (e: React.MouseEvent) => {
     e.stopPropagation();
+    if (isMobile) {
+      setMobileSheetOpen(true);
+      return;
+    }
     if (triggerRef.current) {
       const rect = triggerRef.current.getBoundingClientRect();
       const windowHeight = window.innerHeight;
@@ -200,7 +207,8 @@ export function SupportActionMenu({ activeTab, isStaff, item, onViewDetails }: S
         <MoreHorizontal size={20} color="#111723" />
       </Box>
 
-      {open && (
+      {/* Desktop dropdown */}
+      {!isMobile && open && (
         <Portal>
           <Box
             ref={menuRef}
@@ -217,20 +225,32 @@ export function SupportActionMenu({ activeTab, isStaff, item, onViewDetails }: S
             overflow="hidden"
             p={1.5}
           >
-            {menuItems.map((item, index) => (
+            {menuItems.map((menuItem, index) => (
               <SupportActionMenuItem 
                 key={index} 
-                item={item} 
+                item={menuItem} 
                 isTakeActionExpanded={isTakeActionExpanded}
                 onTakeActionClick={(e) => {
                   e.stopPropagation();
                   setIsTakeActionExpanded(!isTakeActionExpanded);
                 }}
-                onClick={() => handleItemClick(item.label)}
+                onClick={() => handleItemClick(menuItem.label)}
               />
             ))}
           </Box>
         </Portal>
+      )}
+
+      {/* Mobile bottom sheet */}
+      {isMobile && (
+        <MobileActionSheet
+          isOpen={mobileSheetOpen}
+          onClose={() => setMobileSheetOpen(false)}
+          activeTab={activeTab}
+          isStaff={isStaff}
+          item={item}
+          onViewDetails={onViewDetails}
+        />
       )}
     </>
   );
