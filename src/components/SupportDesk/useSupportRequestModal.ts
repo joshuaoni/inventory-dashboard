@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from "react";
 import { useWorkstationStore } from "../../store/workstationStore";
 import { useAuthStore } from "../../store/authStore";
+import { useProjectStore } from "../../store";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   fetchIssueTypes,
@@ -24,6 +25,7 @@ export function useSupportRequestModal({
   onClose,
 }: UseSupportRequestModalOptions) {
   const queryClient = useQueryClient();
+  const openErrorPopup = useProjectStore((s) => s.openErrorPopup);
   const [title, setTitle] = useState("");
   const [issueGroup, setIssueGroup] = useState<IssueGroupType | "">("");
   const [operationalIssueTypeId, setOperationalIssueTypeId] = useState("");
@@ -33,7 +35,6 @@ export function useSupportRequestModal({
   const [impact, setImpact] = useState("");
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [submitError, setSubmitError] = useState<string | null>(null);
   const [files, setFiles] = useState<File[]>([]);
 
   const [operationalIssueTypes, setOperationalIssueTypes] = useState<IssueTypeItem[]>([]);
@@ -71,7 +72,6 @@ export function useSupportRequestModal({
     setImpact("");
     setIsSubmitted(false);
     setIsSubmitting(false);
-    setSubmitError(null);
     setFiles([]);
   }, [isOpen, type]);
 
@@ -102,7 +102,6 @@ export function useSupportRequestModal({
   const handleSubmit = async () => {
     if (!isFormValid || isSubmitting) return;
     setIsSubmitting(true);
-    setSubmitError(null);
     try {
       const attachments = files.length > 0 ? await filesToAttachments(files) : [];
       if (type === "issue") {
@@ -136,7 +135,9 @@ export function useSupportRequestModal({
       void queryClient.invalidateQueries({ queryKey: ["supportRequests"] });
       void queryClient.invalidateQueries({ queryKey: ["supportRequestsCount"] });
     } catch (err) {
-      setSubmitError(
+      onClose();
+      openErrorPopup(
+        "Submission Failed",
         err instanceof Error ? err.message : `Failed to submit ${type}. Please try again.`,
       );
     } finally {
@@ -163,7 +164,6 @@ export function useSupportRequestModal({
     // submit
     isSubmitted,
     isSubmitting,
-    submitError,
     handleSubmit,
     onClose,
   };

@@ -65,7 +65,6 @@ export const SupportRequestModal = ({
     isFormValid,
     isSubmitted,
     isSubmitting,
-    submitError,
     handleSubmit,
   } = useSupportRequestModal({ isOpen, type, onClose });
 
@@ -298,13 +297,6 @@ export const SupportRequestModal = ({
                       onClear={() => setFiles([])}
                     />
                   </Box>
-
-                  {/* Inline error */}
-                  {submitError && (
-                    <Text fontSize="14px" color="#E53E3E">
-                      {submitError}
-                    </Text>
-                  )}
                 </Flex>
               </Box>
 

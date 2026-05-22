@@ -1,6 +1,7 @@
 import { useState, useMemo, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuthStore } from "../../store/authStore";
+import { useProjectStore } from "../../store";
 import { fetchAllUsers } from "../../api/personnel";
 import {
   assignResolverToIssue,
@@ -54,6 +55,7 @@ export function useSupportDetailsModal({
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const token = useAuthStore((s) => s.token);
+  const openErrorPopup = useProjectStore((s) => s.openErrorPopup);
   const [isMobile] = useMediaQuery(["(max-width: 768px)"]);
 
   // Fetch resolver list
@@ -137,7 +139,11 @@ export function useSupportDetailsModal({
       setIsConfirming(false);
       setIsSubmitted(true);
     } catch (err) {
-      console.error(err);
+      handleClose();
+      openErrorPopup(
+        "Action Failed",
+        err instanceof Error ? err.message : "Something went wrong. Please try again.",
+      );
     } finally {
       setIsSubmitting(false);
     }

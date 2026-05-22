@@ -67,7 +67,7 @@ export function useSupportLogContent(activeTab: string) {
         if (isRaisedTab && currentUserProfile?.id) params.reporterId = currentUserProfile.id;
       } else {
         if (isClosedTab) params.issueStatus = "CLOSED,PENDING_CLOSURE";
-        else if (isReportedTab) params.issueStatus = "SUBMITTED";
+        else if (isReportedTab) params.issueStatus = "ASSIGNED,IN_PROGRESS,SUBMITTED,REJECTED";
       }
     }
 

@@ -1,6 +1,21 @@
 import { API_BASE_URL, API_TOKEN } from './config';
 import type { IssueRecord } from '../components/SupportLog/types';
 
+function extractApiError(
+  errorData: unknown,
+  fallback: string,
+): string {
+  if (errorData && typeof errorData === 'object') {
+    const d = errorData as Record<string, unknown>;
+    if (typeof d.message === 'string' && d.message) return d.message;
+    if (Array.isArray(d.errors) && d.errors.length > 0) {
+      const first = d.errors[0] as Record<string, unknown>;
+      if (typeof first.msg === 'string' && first.msg) return first.msg;
+    }
+  }
+  return fallback;
+}
+
 // GET /api/requests/config/operational-issue-types
 export interface IssueTypeItem {
   id: string;
@@ -36,10 +51,7 @@ export async function fetchIssueTypes(token?: string): Promise<IssueTypesRespons
 
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
-    throw new Error(
-      (errorData as { message?: string }).message ||
-      `Failed to fetch issue types: ${response.statusText}`
-    );
+    throw new Error(extractApiError(errorData, `Failed to fetch issue types: ${response.statusText}`));
   }
 
   return response.json() as Promise<IssueTypesResponse>;
@@ -156,10 +168,7 @@ export async function submitIssue(
 
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
-    throw new Error(
-      (errorData as { message?: string }).message ||
-      `Failed to submit request: ${response.statusText}`
-    );
+    throw new Error(extractApiError(errorData, `Failed to submit request: ${response.statusText}`));
   }
 
   return response.json() as Promise<SubmitIssueResponse>;
@@ -177,10 +186,7 @@ export async function uploadFileToCdn(file: File): Promise<string> {
 
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
-    throw new Error(
-      (errorData as { message?: string }).message ||
-      `Image upload failed: ${response.statusText}`
-    );
+    throw new Error(extractApiError(errorData, `Image upload failed: ${response.statusText}`));
   }
 
   const data = (await response.json()) as { success: boolean; url?: string; message?: string };
@@ -250,10 +256,7 @@ export async function fetchSupportRequests(
 
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
-    throw new Error(
-      (errorData as { message?: string }).message ||
-      `Failed to fetch requests: ${response.statusText}`
-    );
+    throw new Error(extractApiError(errorData, `Failed to fetch requests: ${response.statusText}`));
   }
 
   const data = (await response.json()) as FetchRequestsResponse;
@@ -372,10 +375,7 @@ export async function assignResolverToIssue(
 
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
-    throw new Error(
-      (errorData as { message?: string }).message ||
-      `Failed to assign resolver: ${response.statusText}`
-    );
+    throw new Error(extractApiError(errorData, `Failed to assign resolver: ${response.statusText}`));
   }
 
   return response.json() as Promise<{ success: boolean; request: SubmitIssueResponseRequest }>;
@@ -404,10 +404,7 @@ export async function rejectIssue(
 
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
-    throw new Error(
-      (errorData as { message?: string }).message ||
-      `Failed to reject issue: ${response.statusText}`
-    );
+    throw new Error(extractApiError(errorData, `Failed to reject issue: ${response.statusText}`));
   }
 
   return response.json() as Promise<{ success: boolean; request: SubmitIssueResponseRequest }>;
@@ -437,10 +434,7 @@ export async function resolveIssue(
 
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
-    throw new Error(
-      (errorData as { message?: string }).message ||
-      `Failed to resolve issue: ${response.statusText}`
-    );
+    throw new Error(extractApiError(errorData, `Failed to resolve issue: ${response.statusText}`));
   }
 
   return response.json() as Promise<{ success: boolean; request: SubmitIssueResponseRequest }>;
@@ -468,10 +462,7 @@ export async function acknowledgeIssue(
 
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
-    throw new Error(
-      (errorData as { message?: string }).message ||
-      `Failed to acknowledge issue: ${response.statusText}`
-    );
+    throw new Error(extractApiError(errorData, `Failed to acknowledge issue: ${response.statusText}`));
   }
 
   return response.json() as Promise<{ success: boolean; request: SubmitIssueResponseRequest }>;
@@ -499,10 +490,7 @@ export async function declineAssignment(
 
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
-    throw new Error(
-      (errorData as { message?: string }).message ||
-      `Failed to decline assignment: ${response.statusText}`
-    );
+    throw new Error(extractApiError(errorData, `Failed to decline assignment: ${response.statusText}`));
   }
 
   return response.json() as Promise<{ success: boolean; request: SubmitIssueResponseRequest }>;
@@ -530,10 +518,7 @@ export async function markFeatureUnderReview(
 
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
-    throw new Error(
-      (errorData as { message?: string }).message ||
-      `Failed to mark feature under review: ${response.statusText}`
-    );
+    throw new Error(extractApiError(errorData, `Failed to mark feature under review: ${response.statusText}`));
   }
 
   return response.json() as Promise<{ success: boolean; request: SubmitIssueResponseRequest }>;
@@ -564,10 +549,7 @@ export async function decideFeature(
 
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
-    throw new Error(
-      (errorData as { message?: string }).message ||
-      `Failed to record feature decision: ${response.statusText}`
-    );
+    throw new Error(extractApiError(errorData, `Failed to record feature decision: ${response.statusText}`));
   }
 
   return response.json() as Promise<{ success: boolean; request: SubmitIssueResponseRequest }>;
@@ -589,10 +571,7 @@ export async function reopenIssue(
 
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
-    throw new Error(
-      (errorData as { message?: string }).message ||
-      `Failed to reopen issue: ${response.statusText}`
-    );
+    throw new Error(extractApiError(errorData, `Failed to reopen issue: ${response.statusText}`));
   }
 
   return response.json() as Promise<{ success: boolean; request: SubmitIssueResponseRequest }>;
@@ -621,10 +600,7 @@ export async function decideClosure(
 
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
-    throw new Error(
-      (errorData as { message?: string }).message ||
-      `Failed to record closure decision: ${response.statusText}`
-    );
+    throw new Error(extractApiError(errorData, `Failed to record closure decision: ${response.statusText}`));
   }
 
   return response.json() as Promise<{ success: boolean; request: SubmitIssueResponseRequest }>;
@@ -782,10 +758,7 @@ export async function fetchRequestActivity(
 
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
-    throw new Error(
-      (errorData as { message?: string }).message ||
-      `Failed to fetch request activity: ${response.statusText}`
-    );
+    throw new Error(extractApiError(errorData, `Failed to fetch request activity: ${response.statusText}`));
   }
 
   const data = await response.json();

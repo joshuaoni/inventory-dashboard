@@ -85,8 +85,13 @@ export const IssueDetailsView = ({
     return "Enter closing remarks";
   };
 
-  const actionOptions = isAssigned
+ const actionOptions = isAssigned
+  ? item.status === "In Progress"
     ? [
+        { value: "reject", label: "Reject Issue" },
+        { value: "resolve", label: "Resolve Issue" },
+      ]
+    : [
         { value: "accept", label: "Accept Issue" },
         { value: "reject", label: "Reject Issue" },
         { value: "resolve", label: "Resolve Issue" },
